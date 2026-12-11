@@ -1,0 +1,74 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+ENV/
+.eggs/
+*.egg-info/
+build/
+dist/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
+.nox/
+
+# Tests and tooling scratch space
+test-results/
+.benchmarks/
+
+# Editors and OS files
+.idea/
+.vscode/
+*.code-workspace
+tags
+.DS_Store
+Thumbs.db
+
+# Flatpak and Meson build trees
+.flatpak-builder/
+build-flatpak/
+flatpak/build-dir/
+_build/
+builddir/
+meson-private/
+meson-dist/
+*.flatpak
+*.flatpakrepo
+
+# Native packaging output
+*.deb
+*.rpm
+*.pkg.tar.*
+*.src.tar.*
+rpmbuild/
+packaging/debian/.debhelper/
+packaging/debian/debhelper-build-stamp
+packaging/debian/files
+packaging/debian/*.substvars
+packaging/debian/*.debhelper
+packaging/debian/pac-manager/
+packaging/arch/pkg/
+packaging/arch/src/
+
+# Generated translations
+*.mo
+*.gmo
+po/*.pot
+
+# Application runtime artifacts that must never be committed
+*.log
+*.bak
+*.tmp
+.env
+.env.*
+!.env.example
+pac.yml
+pac.yml.*

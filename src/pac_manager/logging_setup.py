@@ -166,6 +166,18 @@ def configure(
     return log_path
 
 
+def set_level(level: int) -> None:
+    """Set the ``pac_manager`` logger and its handlers to *level*.
+
+    ``--log-level`` needs to override the level chosen by :func:`configure`
+    without changing whether file logging is enabled.
+    """
+    logger = logging.getLogger(LOGGER_NAME)
+    logger.setLevel(level)
+    for handler in logger.handlers:
+        handler.setLevel(level)
+
+
 def handle_unhandled_exception(
     exc_type: type[BaseException],
     exc_value: BaseException,

@@ -1,16 +1,15 @@
-"""Entry point for ``python -m pac_manager`` and the ``pac`` console script.
-
-The command-line parser and the GTK application are introduced in P0-04 and
-P0-05. For now the skeleton deliberately does nothing and exits successfully,
-which keeps packaging and smoke checks meaningful from the first commit.
-"""
+"""Entry point for ``python -m pac_manager`` and the ``pac`` console script."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 
-def main() -> int:
+from pac_manager import cli
+
+
+def main(argv: Sequence[str] | None = None) -> int:
     """Run PAC Manager and return the process exit code."""
-    return 0
+    return cli.main(argv)
 
 
 if __name__ == "__main__":

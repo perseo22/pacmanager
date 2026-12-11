@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import pytest
+
 import pac_manager
 import pac_manager.__main__ as entry
 
@@ -13,8 +15,11 @@ def test_version_is_5_0_0() -> None:
     assert pac_manager.__version__ == "5.0.0"
 
 
-def test_main_returns_zero() -> None:
-    assert entry.main() == 0
+def test_main_prints_version(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as raised:
+        entry.main(["--version"])
+    assert raised.value.code == 0
+    assert capsys.readouterr().out == "PAC Manager 5.0.0\n"
 
 
 def test_xdg_fixture_isolates_home(isolated_xdg: dict[str, Path]) -> None:

@@ -20,6 +20,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio  # noqa: E402  (require_version must run first)
 
 from pac_manager import cli, constants  # noqa: E402
+from pac_manager.ui.main_window import PacManagerWindow  # noqa: E402
 
 log = logging.getLogger(__name__)
 
@@ -74,8 +75,10 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         return status
 
     def do_activate(self) -> None:
-        # P0-05 replaces this with the real main window.
-        log.info("PAC Manager %s activated", constants.VERSION)
+        window = self.get_active_window()
+        if window is None:
+            window = PacManagerWindow(application=self)
+        window.present()
 
     def open_for_command(self, command: cli.ForwardedCommand) -> None:
         """Receive a local or forwarded request; windows consume it later."""

@@ -1,0 +1,26 @@
+/* PAC Manager application styles (P0-05 skeleton).
+ *
+ * Plan §7.12 limits custom CSS to pane separators, the terminal focus ring,
+ * and status badges. Widgets otherwise use libadwaita defaults.
+ */
+
+window.pac-manager-window .pac-sidebar {
+  border-right: 1px solid alpha(@borders, 0.6);
+}
+
+window.pac-manager-window .pac-content {
+  background-color: @window_bg_color;
+}
+
+window.pac-manager-window .terminal-focus-ring {
+  outline: 1px solid @accent_bg_color;
+  outline-offset: -1px;
+}
+
+window.pac-manager-window .running-badge,
+window.pac-manager-window .broadcast-badge {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+  border-radius: 999px;
+  padding: 0 6px;
+}

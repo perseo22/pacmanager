@@ -1,8 +1,8 @@
-# Package metadata and install entry points.
+# Package metadata, entry points, and development tool configuration.
 #
-# P0-02 extends this file with the development tool configuration (ruff, mypy,
-# pytest, coverage) and the optional "dev" dependency group. Keep versioning
-# single-sourced: the version comes from pac_manager.__version__.
+# Keep versioning single-sourced: the version comes from pac_manager.__version__.
+# Runtime dependencies are limited to the allow-list in plan §2.5; the "dev"
+# extra is never installed for end users.
 
 [build-system]
 requires = ["setuptools>=77"]
@@ -19,6 +19,27 @@ license-files = ["LICENSE"]
 dependencies = [
     "PyYAML>=6",
 ]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: X11 Applications :: GTK",
+    "Intended Audience :: System Administrators",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Terminals :: Terminal Emulators/X Terminals",
+]
+
+[project.optional-dependencies]
+dev = [
+    "mypy>=1.11",
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "pytest-cov>=5.0",
+    "ruff>=0.6.0",
+    "types-PyYAML",
+]
 
 [project.scripts]
 pac = "pac_manager.__main__:main"
@@ -32,3 +53,63 @@ where = ["src"]
 
 [tool.setuptools.dynamic]
 version = {attr = "pac_manager.__version__"}
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["pac_manager"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "src"
+packages = ["pac_manager"]
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+ignore_missing_imports = true
+
+# Plan §13.2: strict typing for the GTK-free domain, secrets, and the wire
+# protocol. UI modules stay typed where practical.
+[[tool.mypy.overrides]]
+module = [
+    "pac_manager.core",
+    "pac_manager.core.*",
+    "pac_manager.secrets",
+    "pac_manager.secrets.*",
+    "pac_manager.backends.protocol",
+]
+strict = true
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers --strict-config"
+asyncio_mode = "auto"
+
+[tool.coverage.run]
+branch = true
+relative_files = true
+source = ["pac_manager"]
+
+[tool.coverage.report]
+precision = 1
+show_missing = true
+skip_covered = true
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]

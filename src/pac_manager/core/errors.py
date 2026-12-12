@@ -125,3 +125,16 @@ class ProtocolError(PacManagerError, ValueError):
     def __init__(self, message: str, *, code: str = "protocol") -> None:
         self.code = code
         super().__init__(message)
+
+
+class SpawnError(PacManagerError, OSError):
+    """Failed to spawn a child process under a PTY."""
+
+    def __init__(self, message: str, *, errno: int | None = None, code: str = "spawn") -> None:
+        self.errno = errno
+        self.code = code
+        # OSError expects errno as first positional arg or keyword
+        if errno is not None:
+            super().__init__(errno, message)
+        else:
+            super().__init__(message)

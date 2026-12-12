@@ -1,0 +1,339 @@
+"""Tests for the shell-free argv builders (plan P1-08)."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+import pytest
+
+from pac_manager.core.commands import (
+    build,
+    build_custom,
+    build_local,
+    build_mosh,
+    build_rdp,
+    build_ssh,
+    build_telnet,
+    build_vnc,
+)
+from pac_manager.core.errors import CommandError
+from pac_manager.core.model import (
+    AuthMethod,
+    AuthSettings,
+    CommandSettings,
+    Connection,
+    ConnectionOptions,
+    ConnectionType,
+    LocalShellSettings,
+    ProxySettings,
+    ProxyType,
+    Settings,
+)
+
+
+def uid(value: int) -> str:
+    return uuid.UUID(int=value, version=4).hex
+
+
+HOST = "prod.example.com"
+JUMP_ID = uid(50)
+
+
+def conn(
+    type_: ConnectionType = ConnectionType.SSH,
+    *,
+    host: str | None = HOST,
+    port: int | None = None,
+    user: str | None = None,
+    auth: AuthSettings | None = None,
+    proxy: ProxySettings | None = None,
+    options: ConnectionOptions | None = None,
+    commands: CommandSettings | None = None,
+    **overrides: Any,
+) -> Connection:
+    values: dict[str, Any] = {
+        "id": uid(1),
+        "name": "test",
+        "type": type_,
+        "host": host,
+        "port": port,
+        "user": user,
+        "auth": auth or AuthSettings(),
+        "proxy": proxy or ProxySettings(),
+        "options": options or ConnectionOptions(),
+        "commands": commands or CommandSettings(),
+    }
+    values.update(overrides)
+    return Connection(**values)
+
+
+# -- ssh -------------------------------------------------------------------
+
+
+def test_ssh_golden_argv_with_user_port_and_key() -> None:
+    spec = build_ssh(
+        conn(
+            port=2222,
+            user="deploy",
+            auth=AuthSettings(method="key", key_file="~/.ssh/id_ed25519"),
+        )
+    )
+    assert spec.argv == ["ssh", "-p", "2222", "-i", "~/.ssh/id_ed25519", "deploy@prod.example.com"]
+    assert spec.env == {}
+    assert spec.cwd is None
+
+
+def test_ssh_jump_golden_argv() -> None:
+    spec = build_ssh(conn(user="deploy"), jump="jump-user@jump.example.com:2222")
+    assert spec.argv == ["ssh", "-J", "jump-user@jump.example.com:2222", "deploy@prod.example.com"]
+
+
+def test_ssh_uses_the_stored_jump_destination_when_not_supplied() -> None:
+    spec = build_ssh(conn(proxy=ProxySettings(type=ProxyType.JUMP, jump=JUMP_ID)))
+    assert spec.argv == ["ssh", "-J", JUMP_ID, "prod.example.com"]
+
+
+def test_ssh_rejects_a_jump_proxy_without_a_destination() -> None:
+    with pytest.raises(CommandError) as caught:
+        build_ssh(conn(proxy=ProxySettings(type=ProxyType.JUMP)))
+    assert caught.value.code == "proxy"
+
+
+def test_ssh_rejects_command_proxies() -> None:
+    with pytest.raises(CommandError) as caught:
+        build_ssh(conn(proxy=ProxySettings(type=ProxyType.COMMAND, command="nc proxy 22")))
+    assert caught.value.code == "proxy"
+
+
+def test_ssh_command_proxy_without_a_command_is_left_to_later_tasks() -> None:
+    spec = build_ssh(conn(proxy=ProxySettings(type=ProxyType.COMMAND)))
+    assert spec.argv == ["ssh", "prod.example.com"]
+
+
+def test_ssh_key_method_requires_a_key_file() -> None:
+    with pytest.raises(CommandError) as caught:
+        build_ssh(conn(auth=AuthSettings(method=AuthMethod.KEY)))
+    assert caught.value.code == "auth"
+    assert caught.value.path == "auth.key_file"
+
+
+def test_ssh_no_user_uses_the_bare_host() -> None:
+    assert build_ssh(conn()).argv == ["ssh", "prod.example.com"]
+
+
+def test_ssh_keeps_ipv6_as_one_argument() -> None:
+    spec = build_ssh(conn(host="2001:db8::1", user="deploy"))
+    assert spec.argv[-1] == "deploy@2001:db8::1"
+
+
+def test_ssh_appends_extra_args_as_separate_elements() -> None:
+    spec = build_ssh(conn(options=ConnectionOptions(extra_args=["-vv", "-o", "Foo=bar"])))
+    assert spec.argv == ["ssh", "prod.example.com", "-vv", "-o", "Foo=bar"]
+
+
+def test_ssh_never_adds_a_password() -> None:
+    spec = build_ssh(conn(auth=AuthSettings(method=AuthMethod.PASSWORD)))
+    assert all("password" not in item for item in spec.argv)
+
+
+# -- local -----------------------------------------------------------------
+
+
+def test_local_golden_argv_uses_global_settings() -> None:
+    settings = Settings()
+    settings.local_shell = LocalShellSettings(binary="/bin/zsh", options=["-l"], directory="/work")
+    spec = build_local(conn(ConnectionType.LOCAL, host=None), settings=settings)
+
+    assert spec.argv == ["/bin/zsh", "-l"]
+    assert spec.cwd == "/work"
+
+
+def test_local_removes_login_flags_when_login_is_disabled() -> None:
+    settings = Settings()
+    settings.local_shell = LocalShellSettings(binary="/bin/bash", options=["-login"])
+    spec = build_local(
+        conn(ConnectionType.LOCAL, host=None, commands=CommandSettings(local_shell_login=False)),
+        settings=settings,
+    )
+    assert spec.argv == ["/bin/bash"]
+
+
+def test_local_cwd_override_wins_over_the_shell_directory() -> None:
+    settings = Settings()
+    settings.local_shell = LocalShellSettings(directory="/from-settings")
+    spec = build_local(conn(ConnectionType.LOCAL, host=None), settings=settings, cwd="/override")
+    assert spec.cwd == "/override"
+
+
+# -- mosh / telnet ---------------------------------------------------------
+
+
+def test_mosh_golden_argv() -> None:
+    spec = build_mosh(conn(ConnectionType.MOSH, port=2222, user="deploy"))
+    assert spec.argv == ["mosh", "--ssh=ssh -p 2222", "deploy@prod.example.com"]
+    assert spec.notes == ("MOSH needs UDP connectivity",)
+
+
+def test_mosh_without_a_port_omits_the_ssh_option() -> None:
+    assert build_mosh(conn(ConnectionType.MOSH)).argv == ["mosh", "prod.example.com"]
+
+
+def test_telnet_golden_argv_with_host_and_port_separate() -> None:
+    spec = build_telnet(conn(ConnectionType.TELNET, host="2001:db8::1", port=23, user="admin"))
+    assert spec.argv == ["telnet", "-l", "admin", "2001:db8::1", "23"]
+
+
+def test_telnet_without_user_or_port() -> None:
+    assert build_telnet(conn(ConnectionType.TELNET)).argv == ["telnet", "prod.example.com"]
+
+
+# -- rdp / vnc -------------------------------------------------------------
+
+
+def test_rdp_golden_argv() -> None:
+    spec = build_rdp(conn(ConnectionType.RDP, port=3389, user="Administrator"))
+    assert spec.argv == ["xfreerdp", "/v:prod.example.com:3389", "/u:Administrator"]
+    assert spec.notes == ("password is supplied out-of-band, never in argv",)
+
+
+def test_rdp_can_use_wlfreerdp_and_host_only() -> None:
+    assert build_rdp(conn(ConnectionType.RDP), binary="wlfreerdp").argv == [
+        "wlfreerdp",
+        "/v:prod.example.com",
+    ]
+
+
+def test_vnc_golden_argv_uses_an_explicit_port() -> None:
+    assert build_vnc(conn(ConnectionType.VNC, port=5901)).argv == [
+        "vncviewer",
+        "prod.example.com::5901",
+    ]
+
+
+def test_vnc_without_a_port_uses_the_host() -> None:
+    assert build_vnc(conn(ConnectionType.VNC)).argv == ["vncviewer", "prod.example.com"]
+
+
+# -- custom ----------------------------------------------------------------
+
+
+def test_custom_golden_argv() -> None:
+    spec = build_custom(
+        conn(
+            ConnectionType.COMMAND,
+            host=None,
+            options=ConnectionOptions(extra_args=["/usr/bin/tool", "--flag", "value with space"]),
+        )
+    )
+    assert spec.argv == ["/usr/bin/tool", "--flag", "value with space"]
+    assert spec.notes == ("custom argv runs without a shell",)
+
+
+def test_custom_falls_back_to_the_host_as_the_executable() -> None:
+    assert build_custom(conn(ConnectionType.COMMAND, host="/bin/tool")).argv == ["/bin/tool"]
+
+
+def test_custom_requires_an_argv_or_host() -> None:
+    with pytest.raises(CommandError) as caught:
+        build_custom(conn(ConnectionType.COMMAND, host=None))
+    assert caught.value.code == "required"
+
+
+# -- env and dispatcher ----------------------------------------------------
+
+
+def test_env_merges_connection_options_and_overrides() -> None:
+    spec = build_ssh(
+        conn(options=ConnectionOptions(env={"A": "1", "B": "2"})),
+        env={"B": "override", "C": "3"},
+    )
+    assert spec.env == {"A": "1", "B": "override", "C": "3"}
+
+
+def test_env_values_must_be_strings() -> None:
+    connection = conn()
+    connection.options.env["A"] = 1  # type: ignore[assignment]
+    with pytest.raises(CommandError):
+        build_ssh(connection)
+
+
+def test_env_override_keys_must_be_strings() -> None:
+    with pytest.raises(CommandError):
+        build_ssh(conn(), env={1: "x"})  # type: ignore[dict-item]
+
+
+@pytest.mark.parametrize(
+    ("type_", "builder"),
+    [
+        (ConnectionType.SSH, build_ssh),
+        (ConnectionType.LOCAL, build_local),
+        (ConnectionType.MOSH, build_mosh),
+        (ConnectionType.TELNET, build_telnet),
+        (ConnectionType.RDP, build_rdp),
+        (ConnectionType.VNC, build_vnc),
+        (ConnectionType.COMMAND, build_custom),
+    ],
+)
+def test_build_dispatches_by_type(type_: ConnectionType, builder: Any) -> None:
+    host = None if type_ is ConnectionType.LOCAL else HOST
+    connection = conn(type_, host=host)
+    assert build(connection).argv == builder(connection).argv
+
+
+def test_build_rejects_an_unknown_type() -> None:
+    connection = conn()
+    connection.type = "bogus"  # type: ignore[assignment]
+    with pytest.raises(CommandError) as caught:
+        build(connection)
+    assert caught.value.code == "type"
+
+
+# -- validation ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "code"),
+    [
+        ("host", None, "required"),
+        ("host", "   ", "required"),
+        ("port", 0, "range"),
+        ("port", 65536, "range"),
+        ("port", True, "range"),
+        ("port", "22", "range"),
+    ],
+)
+def test_invalid_fields_raise_before_spawn(field: str, value: Any, code: str) -> None:
+    connection = conn()
+    setattr(connection, field, value)
+    with pytest.raises(CommandError) as caught:
+        build_ssh(connection)
+    assert caught.value.code == code
+
+
+BUILDERS = {
+    ConnectionType.SSH: build_ssh,
+    ConnectionType.LOCAL: build_local,
+    ConnectionType.MOSH: build_mosh,
+    ConnectionType.TELNET: build_telnet,
+    ConnectionType.RDP: build_rdp,
+    ConnectionType.VNC: build_vnc,
+    ConnectionType.COMMAND: build_custom,
+}
+
+
+@pytest.mark.parametrize("type_", list(BUILDERS))
+def test_each_builder_rejects_the_wrong_connection_type(type_: ConnectionType) -> None:
+    wrong = ConnectionType.VNC if type_ != ConnectionType.VNC else ConnectionType.SSH
+    with pytest.raises(CommandError) as caught:
+        BUILDERS[type_](conn(wrong))
+    assert caught.value.code == "type"
+
+
+def test_extra_args_must_all_be_strings() -> None:
+    connection = conn()
+    connection.options.extra_args = [1]  # type: ignore[list-item]
+    with pytest.raises(CommandError) as caught:
+        build_ssh(connection)
+    assert caught.value.path == "options.extra_args"
+    assert caught.value.code == "type"

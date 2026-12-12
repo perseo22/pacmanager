@@ -108,3 +108,12 @@ class MigrationError(PacManagerError):
         self.from_version = from_version
         self.to_version = to_version
         super().__init__(message)
+
+
+class CommandError(PacManagerError, ValueError):
+    """An argv builder rejected a connection before any process is spawned."""
+
+    def __init__(self, message: str, *, path: str = "command", code: str = "command") -> None:
+        self.path = path
+        self.code = code
+        super().__init__(f"{path}: {message}")

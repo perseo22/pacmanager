@@ -127,8 +127,8 @@ class TestSessionClient:
             argv=[
                 sys.executable,
                 FAKE_SSH,
-                "--exit-after",
-                "1",
+                "--mode",
+                "wait-exit",
             ],
             env={"TERM": "xterm-256color"},
             cwd=str(PROJECT_ROOT),
@@ -167,7 +167,7 @@ class TestSessionClient:
         # Check we got some output
         assert len(self.output_data) > 0
         combined = b"".join(self.output_data)
-        assert b"Welcome to fake SSH" in combined
+        assert b"SSH-2.0-FakeSSH (wait-exit)" in combined
 
     def test_write_and_read(self) -> None:
         """Test writing data and receiving output."""
@@ -234,8 +234,8 @@ class TestSessionClient:
             argv=[
                 sys.executable,
                 FAKE_SSH,
-                "--exit-after",
-                "1",
+                "--mode",
+                "wait-exit",
             ],
             env={"TERM": "xterm-256color"},
             cwd=str(PROJECT_ROOT),
@@ -320,8 +320,8 @@ class TestSessionClient:
             argv=[
                 sys.executable,
                 FAKE_SSH,
-                "--exit-after",
-                "1",
+                "--mode",
+                "wait-exit",
             ],
             env={"TERM": "xterm-256color"},
             cwd=str(PROJECT_ROOT),

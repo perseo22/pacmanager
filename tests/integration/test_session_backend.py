@@ -56,8 +56,8 @@ def test_start_ready_output_exit():
                 "argv": [
                     sys.executable,
                     "/home/david/Projects/pac-manager/scripts/fake-ssh.py",
-                    "--exit-after",
-                    "2",
+                    "--mode",
+                    "wait-exit",
                 ],
                 "env": {"TERM": "xterm-256color"},
                 "cwd": "/home/david/Projects/pac-manager",
@@ -104,7 +104,7 @@ def test_start_ready_output_exit():
 
     # First output should be banner
     first_output = base64.b64decode(output_msgs[0]["payload"]["data"])
-    assert b"Welcome to fake SSH" in first_output
+    assert b"SSH-2.0-FakeSSH (wait-exit)" in first_output
 
     # Second output should be echoed ls
     second_output = base64.b64decode(output_msgs[1]["payload"]["data"])
@@ -195,8 +195,8 @@ def test_resize():
                 "argv": [
                     sys.executable,
                     "/home/david/Projects/pac-manager/scripts/fake-ssh.py",
-                    "--exit-after",
-                    "1",
+                    "--mode",
+                    "wait-exit",
                 ],
                 "env": {"TERM": "xterm-256color"},
                 "cwd": "/home/david/Projects/pac-manager",
@@ -339,8 +339,8 @@ def test_unknown_type_ignored():
                 "argv": [
                     sys.executable,
                     "/home/david/Projects/pac-manager/scripts/fake-ssh.py",
-                    "--exit-after",
-                    "1",
+                    "--mode",
+                    "wait-exit",
                 ],
                 "env": {"TERM": "xterm-256color"},
                 "cwd": "/home/david/Projects/pac-manager",
@@ -389,8 +389,8 @@ def test_session_logging(tmp_path):
                 "argv": [
                     sys.executable,
                     "/home/david/Projects/pac-manager/scripts/fake-ssh.py",
-                    "--exit-after",
-                    "1",
+                    "--mode",
+                    "wait-exit",
                 ],
                 "env": {"TERM": "xterm-256color"},
                 "cwd": "/home/david/Projects/pac-manager",

@@ -204,14 +204,27 @@ class SessionClient:
             return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
         try:
-            data = os.read(fd, 65536)
-            if not data:
-                # EOF - backend closed stdout
-                logger.debug("Backend stdout EOF")
-                return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
+            # Read in a loop to drain the pipe buffer completely
+            total_read = 0
+            while total_read < 1024 * 1024:  # Read up to 1MB per callback
+                data = os.read(fd, 65536)
+                if not data:
+                    # EOF - backend closed stdout
+                    logger.debug("Backend stdout EOF after %d bytes", total_read)
+                    return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
-            self._buffer.extend(data)
-            self._process_buffer()
+                logger.debug(
+                    "Read %d bytes from backend stdout (total this callback: %d)",
+                    len(data),
+                    total_read + len(data),
+                )
+                self._buffer.extend(data)
+                total_read += len(data)
+                self._process_buffer()
+
+                # If we read less than requested, pipe buffer is empty
+                if len(data) < 65536:
+                    break
 
         except OSError as e:
             if e.errno != 11:  # EAGAIN
@@ -310,19 +323,19 @@ class SessionClient:
         self._cleanup()
 
     def _cleanup(self) -> None:
-        """Clean up GLib sources and process references."""
-        if self._stdout_source:
-            GLib.source_remove(self._stdout_source)
-            self._stdout_source = None
-        if self._stderr_source:
-            GLib.source_remove(self._stderr_source)
-            self._stderr_source = None
+        """Clean up GLib sources and process references.
+
+        Note: We do NOT remove stdout/stderr sources here. They are removed
+        naturally when EOF is received in _on_stdout_ready/_on_stderr_ready.
+        This ensures all data is read from pipes before sources are removed.
+        """
+        # Don't remove stdout/stderr sources here - let them be removed on EOF
         if self._process:
-            # Ensure pipes are closed
-            for pipe in (self._process.stdin, self._process.stdout, self._process.stderr):
-                if pipe:
-                    with contextlib.suppress(Exception):
-                        pipe.close()
+            # Close stdin immediately (we're done writing)
+            if self._process.stdin:
+                with contextlib.suppress(Exception):
+                    self._process.stdin.close()
+            # Note: stdout/stderr are closed when their sources are removed on EOF
             self._process = None
 
     def _handle_backend_error(self, code: str, message: str) -> None:

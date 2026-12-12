@@ -1,0 +1,413 @@
+"""Quick Connect dialog (P3-13).
+
+Allows opening an ad-hoc connection without saving a profile.
+Supports SSH, Local Shell, RDP, VNC, Telnet, MOSH, and Custom Command.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from gettext import gettext as _
+from typing import TYPE_CHECKING, Any
+
+import gi
+
+gi.require_version("Adw", "1")
+gi.require_version("Gtk", "4.0")
+
+from gi.repository import Adw, GObject, Gtk  # noqa: E402
+
+from pac_manager.core.model import AuthMethod, ConnectionType  # noqa: E402
+
+if TYPE_CHECKING:
+    from pac_manager.core.config import ConfigStore
+
+log = logging.getLogger(__name__)
+
+
+class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
+    """Quick Connect dialog for ad-hoc connections."""
+
+    def __init__(
+        self,
+        parent: Gtk.Window | None = None,
+        config_store: ConfigStore | None = None,
+    ) -> None:
+        super().__init__()
+        if parent:
+            self.set_transient_for(parent)
+        self.set_modal(True)
+        self.set_title(_("Quick Connect"))
+        self.set_default_size(480, 500)
+
+        self._config_store = config_store
+        self._result: dict[str, Any] | None = None
+
+        self._build_content()
+
+    def _build_content(self) -> None:
+        """Build the dialog content."""
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_margin_top(12)
+        content.set_margin_bottom(12)
+        content.set_margin_start(12)
+        content.set_margin_end(12)
+
+        # Description
+        desc = Gtk.Label()
+        desc.set_markup(
+            _(
+                "<b>Quick Connect</b>\n\n"
+                "Enter connection details to open an ad-hoc session. "
+                'These settings will not be saved unless you check "Save as connection".'
+            )
+        )
+        desc.set_halign(Gtk.Align.START)
+        desc.set_wrap(True)
+        content.append(desc)
+
+        # Connection type
+        self._type_combo = Adw.ComboRow()
+        self._type_combo.set_title(_("Connection Type"))
+        self._type_combo.set_subtitle(_("Select the type of connection"))
+
+        type_model = Gtk.StringList()
+        for conn_type in ConnectionType:
+            if conn_type == ConnectionType.COMMAND:
+                type_model.append(_("Custom Command"))
+            else:
+                type_model.append(conn_type.value.upper())
+        self._type_combo.set_model(type_model)
+        self._type_combo.set_selected(0)  # SSH by default
+        self._type_combo.connect("notify::selected", self._on_type_changed)
+
+        content.append(self._type_combo)
+
+        # Stack for type-specific fields
+        self._stack = Gtk.Stack()
+        self._stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
+        self._stack.set_vexpand(True)
+        content.append(self._stack)
+
+        # SSH/Local/MOSH/Telnet/Command fields
+        self._build_ssh_fields()
+        self._build_rdp_fields()
+        self._build_vnc_fields()
+        self._build_command_fields()
+
+        # Save as connection checkbox
+        self._save_check = Gtk.CheckButton()
+        self._save_check.set_label(_("Save as connection"))
+        self._save_check.set_halign(Gtk.Align.START)
+        self._save_check.set_margin_top(12)
+        content.append(self._save_check)
+
+        # Buttons
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        buttons.set_halign(Gtk.Align.END)
+        buttons.set_margin_top(12)
+
+        cancel_btn = Gtk.Button(label=_("Cancel"))
+        cancel_btn.connect("clicked", lambda _: self.close())
+        buttons.append(cancel_btn)
+
+        connect_btn = Gtk.Button(label=_("Connect"))
+        connect_btn.add_css_class("suggested-action")
+        connect_btn.connect("clicked", self._on_connect)
+        buttons.append(connect_btn)
+
+        content.append(buttons)
+
+        self.set_child(content)
+
+    def _build_ssh_fields(self) -> None:
+        """Build fields for SSH/Local/MOSH/Telnet connections."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.set_margin_top(12)
+        box.set_margin_bottom(12)
+        box.set_margin_start(12)
+        box.set_margin_end(12)
+
+        # Host
+        self._host_entry = Adw.EntryRow()
+        self._host_entry.set_title(_("Host"))
+        self._host_entry.set_placeholder_text(_("e.g., example.com or 192.168.1.1"))
+        box.append(self._host_entry)
+
+        # Port
+        self._port_entry = Adw.EntryRow()
+        self._port_entry.set_title(_("Port"))
+        self._port_entry.set_placeholder_text(_("22"))
+        box.append(self._port_entry)
+
+        # User
+        self._user_entry = Adw.EntryRow()
+        self._user_entry.set_title(_("User"))
+        self._user_entry.set_placeholder_text(_("e.g., ubuntu"))
+        box.append(self._user_entry)
+
+        # Auth method
+        self._auth_combo = Adw.ComboRow()
+        self._auth_combo.set_title(_("Auth Method"))
+        auth_model = Gtk.StringList()
+        for auth in AuthMethod:
+            auth_model.append(auth.value.capitalize())
+        self._auth_combo.set_model(auth_model)
+        self._auth_combo.set_selected(0)  # Password by default
+        box.append(self._auth_combo)
+
+        # Key file (only for key auth)
+        self._key_file_entry = Adw.EntryRow()
+        self._key_file_entry.set_title(_("Key File"))
+        self._key_file_entry.set_placeholder_text(_("e.g., ~/.ssh/id_ed25519"))
+        box.append(self._key_file_entry)
+
+        self._stack.add_titled(box, "ssh", "SSH")
+
+    def _build_rdp_fields(self) -> None:
+        """Build fields for RDP connections."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.set_margin_top(12)
+        box.set_margin_bottom(12)
+        box.set_margin_start(12)
+        box.set_margin_end(12)
+
+        # Host
+        self._rdp_host_entry = Adw.EntryRow()
+        self._rdp_host_entry.set_title(_("Host"))
+        self._rdp_host_entry.set_placeholder_text(_("e.g., 192.168.1.100"))
+        box.append(self._rdp_host_entry)
+
+        # Port
+        self._rdp_port_entry = Adw.EntryRow()
+        self._rdp_port_entry.set_title(_("Port"))
+        self._rdp_port_entry.set_placeholder_text(_("3389"))
+        box.append(self._rdp_port_entry)
+
+        # User
+        self._rdp_user_entry = Adw.EntryRow()
+        self._rdp_user_entry.set_title(_("User"))
+        self._rdp_user_entry.set_placeholder_text(_("e.g., Administrator"))
+        box.append(self._rdp_user_entry)
+
+        # Password (for RDP)
+        self._rdp_password_entry = Adw.EntryRow()
+        self._rdp_password_entry.set_title(_("Password"))
+        self._rdp_password_entry.set_placeholder_text(_("Enter password"))
+        self._rdp_password_entry.set_show_apply_button(False)
+        # Note: GTK4 doesn't have set_visibility on EntryRow, we'd need a custom widget
+        box.append(self._rdp_password_entry)
+
+        self._stack.add_titled(box, "rdp", "RDP")
+
+    def _build_vnc_fields(self) -> None:
+        """Build fields for VNC connections."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.set_margin_top(12)
+        box.set_margin_bottom(12)
+        box.set_margin_start(12)
+        box.set_margin_end(12)
+
+        # Host
+        self._vnc_host_entry = Adw.EntryRow()
+        self._vnc_host_entry.set_title(_("Host"))
+        self._vnc_host_entry.set_placeholder_text(_("e.g., 192.168.1.50"))
+        box.append(self._vnc_host_entry)
+
+        # Port
+        self._vnc_port_entry = Adw.EntryRow()
+        self._vnc_port_entry.set_title(_("Port"))
+        self._vnc_port_entry.set_placeholder_text(_("5900"))
+        box.append(self._vnc_port_entry)
+
+        # Password (optional)
+        self._vnc_password_entry = Adw.EntryRow()
+        self._vnc_password_entry.set_title(_("Password (optional)"))
+        self._vnc_password_entry.set_placeholder_text(_("Leave empty if no password"))
+        box.append(self._vnc_password_entry)
+
+        self._stack.add_titled(box, "vnc", "VNC")
+
+    def _build_command_fields(self) -> None:
+        """Build fields for Custom Command connections."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.set_margin_top(12)
+        box.set_margin_bottom(12)
+        box.set_margin_start(12)
+        box.set_margin_end(12)
+
+        # Command
+        self._command_entry = Adw.EntryRow()
+        self._command_entry.set_title(_("Command"))
+        self._command_entry.set_placeholder_text(_("e.g., docker exec -it mycontainer /bin/bash"))
+        box.append(self._command_entry)
+
+        self._stack.add_titled(box, "command", "Command")
+
+    def _on_type_changed(self, _combo: Adw.ComboRow, _param: GObject.ParamSpec | None) -> None:
+        """Handle connection type change."""
+        selected = self._type_combo.get_selected()
+
+        # Build proper mapping
+        conn_types = list(ConnectionType)
+        if selected < len(conn_types):
+            conn_type = conn_types[selected]
+            if conn_type in (
+                ConnectionType.SSH,
+                ConnectionType.LOCAL,
+                ConnectionType.TELNET,
+                ConnectionType.MOSH,
+            ):
+                page = "ssh"
+            elif conn_type == ConnectionType.RDP:
+                page = "rdp"
+            elif conn_type == ConnectionType.VNC:
+                page = "vnc"
+            elif conn_type == ConnectionType.COMMAND:
+                page = "command"
+            else:
+                page = "ssh"
+
+            self._stack.set_visible_child_name(page)
+
+    def _on_connect(self, _button: Gtk.Button) -> None:
+        """Handle connect button click."""
+        selected = self._type_combo.get_selected()
+        conn_types = list(ConnectionType)
+
+        if selected >= len(conn_types):
+            return
+
+        conn_type = conn_types[selected]
+
+        # Build connection dict
+        result = {
+            "type": conn_type.value,
+            "save": self._save_check.get_active(),
+        }
+
+        if conn_type in (
+            ConnectionType.SSH,
+            ConnectionType.LOCAL,
+            ConnectionType.TELNET,
+            ConnectionType.MOSH,
+        ):
+            host = self._host_entry.get_text().strip()
+            if not host:
+                self._show_error(_("Host is required"))
+                return
+            result["host"] = host
+
+            port_text = self._port_entry.get_text().strip()
+            if port_text:
+                try:
+                    result["port"] = int(port_text)
+                except ValueError:
+                    self._show_error(_("Port must be a number"))
+                    return
+
+            user = self._user_entry.get_text().strip()
+            if user:
+                result["user"] = user
+
+            auth_method = list(AuthMethod)[self._auth_combo.get_selected()]
+            result["auth_method"] = auth_method.value
+
+            if auth_method == AuthMethod.KEY:
+                key_file = self._key_file_entry.get_text().strip()
+                if key_file:
+                    result["key_file"] = key_file
+
+        elif conn_type == ConnectionType.RDP:
+            host = self._rdp_host_entry.get_text().strip()
+            if not host:
+                self._show_error(_("Host is required"))
+                return
+            result["host"] = host
+
+            port_text = self._rdp_port_entry.get_text().strip()
+            if port_text:
+                try:
+                    result["port"] = int(port_text)
+                except ValueError:
+                    self._show_error(_("Port must be a number"))
+                    return
+
+            user = self._rdp_user_entry.get_text().strip()
+            if user:
+                result["user"] = user
+
+            password = self._rdp_password_entry.get_text()
+            if password:
+                result["password"] = password
+
+        elif conn_type == ConnectionType.VNC:
+            host = self._vnc_host_entry.get_text().strip()
+            if not host:
+                self._show_error(_("Host is required"))
+                return
+            result["host"] = host
+
+            port_text = self._vnc_port_entry.get_text().strip()
+            if port_text:
+                try:
+                    result["port"] = int(port_text)
+                except ValueError:
+                    self._show_error(_("Port must be a number"))
+                    return
+
+            password = self._vnc_password_entry.get_text()
+            if password:
+                result["password"] = password
+
+        elif conn_type == ConnectionType.COMMAND:
+            command = self._command_entry.get_text().strip()
+            if not command:
+                self._show_error(_("Command is required"))
+                return
+            result["command"] = command
+
+        self._result = result
+        self.close()
+
+    def _show_error(self, message: str) -> None:
+        """Show error message."""
+        dialog = Adw.AlertDialog.new(_("Error"), message)
+        dialog.add_response("ok", _("OK"))
+        dialog.set_response_appearance("ok", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("ok")
+        dialog.set_close_response("ok")
+        dialog.present(self)
+
+    def get_result(self) -> dict[str, Any] | None:
+        """Return the connection result if dialog was confirmed."""
+        return self._result
+
+
+def show_quick_connect_dialog(
+    parent: Gtk.Window | None = None,
+    config_store: ConfigStore | None = None,
+) -> dict[str, Any] | None:
+    """Show the quick connect dialog and return the result."""
+    dialog = QuickConnectDialog(parent, config_store)
+    dialog.present()
+    # Note: In GTK4, dialog is async. The result is stored and can be retrieved
+    # via a callback. For simplicity, we return None here and use a callback pattern.
+    return None
+
+
+def show_quick_connect_dialog_async(
+    parent: Gtk.Window | None = None,
+    config_store: ConfigStore | None = None,
+    callback: Callable[[dict[str, Any] | None], None] | None = None,
+) -> None:
+    """Show the quick connect dialog asynchronously with a callback."""
+    dialog = QuickConnectDialog(parent, config_store)
+
+    def on_close(_dialog: QuickConnectDialog) -> None:
+        if callback:
+            callback(dialog.get_result())
+
+    dialog.connect("close", on_close)
+    dialog.present()

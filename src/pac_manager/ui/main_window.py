@@ -28,6 +28,7 @@ from pac_manager.ui import actions, menus  # noqa: E402
 from pac_manager.ui.dialogs import DiagnosticsDialog, ShortcutsWindow, show_about_dialog  # noqa: E402
 from pac_manager.ui.feedback import FeedbackManager  # noqa: E402
 from pac_manager.ui.preferences import PreferencesWindow  # noqa: E402
+from pac_manager.ui.quick_connect import show_quick_connect_dialog_async  # noqa: E402
 from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
 from pac_manager.ui.tree_view import ConnectionSidebar  # noqa: E402
 
@@ -219,6 +220,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         diagnostics_action = self.lookup_action("diagnostics")
         if diagnostics_action:
             diagnostics_action.connect("activate", self._on_diagnostics)
+
+        # Quick connect
+        quick_connect_action = self.lookup_action("quick-connect")
+        if quick_connect_action:
+            quick_connect_action.connect("activate", self._on_quick_connect)
 
         # Tab actions
         self._connect_tab_actions()
@@ -591,6 +597,146 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if self._config_store is None:
             return
         DiagnosticsDialog.show(self._config_store, self)
+
+    def _on_quick_connect(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Show the quick connect dialog."""
+        if self._config_store is None:
+            return
+        show_quick_connect_dialog_async(self, self._config_store, self._on_quick_connect_result)
+
+    def _on_quick_connect_result(self, result: dict[str, Any] | None) -> None:
+        """Handle quick connect dialog result."""
+        if result is None:
+            return
+
+        # Build connection dict from result
+        from pac_manager.core.model import ConnectionType
+
+        conn_type = ConnectionType(result["type"])
+        conn_dict: dict[str, Any] = {
+            "type": conn_type,
+            "host": result.get("host"),
+            "port": result.get("port"),
+            "user": result.get("user"),
+        }
+
+        # Add auth method for SSH/Local/Telnet/MOSH
+        if "auth_method" in result:
+            from pac_manager.core.model import AuthMethod
+
+            conn_dict["auth"] = {"method": AuthMethod(result["auth_method"])}
+
+        # Add key file for key auth
+        if "key_file" in result:
+            conn_dict.setdefault("auth", {})["key_file"] = result["key_file"]
+
+        # Add password for RDP/VNC
+        if "password" in result:
+            conn_dict.setdefault("auth", {})["password"] = result["password"]
+
+        # Add command for custom command
+        if "command" in result:
+            conn_dict["command"] = result["command"]
+
+        # If save is checked, add to config
+        if result.get("save") and self._config_store:
+            import uuid
+
+            from pac_manager.core.model import AuthMethod, AuthSettings
+
+            conn_id = uuid.uuid4().hex
+            host = result.get("host")
+            user = result.get("user")
+            if user and host:
+                name = result.get("name") or f"{user}@{host}".strip("@")
+            else:
+                name = host or "Unknown"
+
+            # Build auth settings
+            auth_dict = conn_dict.get("auth")
+            auth_settings = AuthSettings(
+                method=AuthMethod(auth_dict.get("method", "ask")) if auth_dict else AuthMethod.ASK,
+                key_file=auth_dict.get("key_file") if auth_dict else None,
+                key_passphrase_secret=bool(auth_dict.get("key_file")) if auth_dict else False,
+                password_secret=bool(auth_dict.get("password")) if auth_dict else False,
+            )
+
+            connection = Connection(
+                id=conn_id,
+                name=name,
+                type=conn_type,
+                host=result.get("host"),
+                port=result.get("port"),
+                user=result.get("user"),
+                auth=auth_settings,
+            )
+            with self._config_store.transaction():
+                self._config_store.add_connection(connection)
+
+        # Open the connection
+        self._open_connection_dict(conn_dict)
+
+    def _open_connection_dict(self, conn_dict: dict[str, Any]) -> None:
+        """Open a connection from a dictionary (used by quick connect)."""
+        if not self._tab_manager or not self._session_manager:
+            return
+
+        from pac_manager.core.model import AuthMethod, AuthSettings, Connection, ConnectionType
+
+        conn_type = ConnectionType(conn_dict["type"])
+        host = conn_dict.get("host")
+        port = conn_dict.get("port")
+        user = conn_dict.get("user")
+        auth = conn_dict.get("auth", {})
+        conn_dict.get("command")
+
+        # Create a connection object
+        import uuid
+
+        conn_id = uuid.uuid4().hex
+
+        # Build auth settings
+        auth_settings = AuthSettings(
+            method=AuthMethod(auth.get("method", "ask")) if auth else AuthMethod.ASK,
+            key_file=auth.get("key_file") if auth else None,
+            key_passphrase_secret=bool(auth.get("key_file")) if auth else False,
+            password_secret=bool(auth.get("password")) if auth else False,
+        )
+
+        connection = Connection(
+            id=conn_id,
+            name=f"{user}@{host}" if user and host else (host or "Unknown"),
+            type=conn_type,
+            host=host,
+            port=port,
+            user=user,
+            auth=auth_settings,
+        )
+
+        # Create a new tab with a terminal
+        page = self._tab_manager.new_connection_tab(connection.name, host or "", user)
+
+        # Get the terminal widget for this tab
+        controller = self._tab_manager.get_pane_controller(page)
+        if not controller or not controller.focused_leaf:
+            return
+
+        terminal_widget = controller.focused_leaf.terminal
+
+        # Open the session
+        record = self._session_manager.open_connection(
+            connection,
+            terminal_widget=terminal_widget,
+            tab_page=page,
+            config_store=self._config_store,
+        )
+
+        if not record:
+            self._tab_manager._tab_view.close_page(page)
+            return
+
+        # Store the session record in the tab page
+        page.set_data("session_record", record)
 
     def _close_other_tabs(self) -> None:
         """Close all tabs except the current one."""

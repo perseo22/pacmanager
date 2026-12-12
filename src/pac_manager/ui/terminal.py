@@ -12,8 +12,9 @@ from typing import TYPE_CHECKING
 
 import gi
 
-gi.require_version("Vte", "2.91")
+gi.require_version("Vte", "3.91")
 gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
 
 from gi.repository import Gdk, Gtk, Vte  # noqa: E402
 
@@ -55,11 +56,13 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         # Add to scrolled window
         self.set_child(self.terminal)
 
-        # Focus on click
-        self.terminal.connect("button-press-event", self._on_button_press)
+        # Focus on click (GTK 4 uses GestureClick)
+        click_gesture = Gtk.GestureClick.new()
+        click_gesture.connect("pressed", self._on_button_press)
+        self.terminal.add_controller(click_gesture)
 
-        # Hyperlink handling
-        self.terminal.connect("hyperlink-hover-uri", self._on_hyperlink_hover)
+        # Hyperlink handling - VTE 3.91 API changed, skip for now
+        # TODO: Implement hyperlink handling for VTE 3.91
 
         # Selection clipboard
         self.terminal.set_mouse_autohide(True)
@@ -89,17 +92,15 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
             Vte.CursorBlinkMode.ON if self._settings.cursor_blink else Vte.CursorBlinkMode.OFF
         )
 
-        # Bell
+        # Bell - VTE 3.91 (0.84+) only has audible-bell property
+        # Visual bell is automatic when audible bell is disabled
         bell_mode = self._settings.bell.value
         if bell_mode == "visual":
             self.terminal.set_audible_bell(False)
-            self.terminal.set_visual_bell(True)
         elif bell_mode == "system":
             self.terminal.set_audible_bell(True)
-            self.terminal.set_visual_bell(False)
         else:  # none
             self.terminal.set_audible_bell(False)
-            self.terminal.set_visual_bell(False)
 
         # Theme / Colors
         if self._settings.theme and self._settings.theme != "System":
@@ -108,9 +109,9 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
             # Custom palette
             self._apply_custom_palette()
 
-        # Word chars for selection
+        # Word chars for selection (VTE 3.91 uses word-char-exceptions property)
         if self._settings.word_chars:
-            self.terminal.set_word_chars(self._settings.word_chars)
+            self.terminal.set_word_char_exceptions(self._settings.word_chars)
 
     def _apply_custom_palette(self) -> None:
         """Apply custom color palette from settings."""
@@ -126,10 +127,11 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
             colors.append(color)
         self.terminal.set_colors(None, None, colors)
 
-    def _on_button_press(self, _widget: Vte.Terminal, event: Gdk.EventButton) -> bool:
-        """Focus terminal on click."""
+    def _on_button_press(
+        self, _gesture: Gtk.GestureClick, _n_press: int, _x: float, _y: float
+    ) -> None:
+        """Focus terminal on click (GTK 4 GestureClick)."""
         self.terminal.grab_focus()
-        return False  # Propagate event
 
     def _on_hyperlink_hover(self, _terminal: Vte.Terminal, uri: str | None) -> None:
         """Handle hyperlink hover - could show tooltip or change cursor."""
@@ -144,7 +146,8 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
 
     def feed(self, data: bytes) -> None:
         """Feed raw bytes to the terminal."""
-        self.terminal.feed(data, len(data))
+        # VTE 3.91 expects a list of integers (bytes)
+        self.terminal.feed(list(data))
 
     def feed_child(self, data: bytes) -> None:
         """Feed data to the child process (alias for feed)."""

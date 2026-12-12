@@ -106,7 +106,6 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._win_actions = actions.register_window_actions(
             self, accelerator_overrides=accelerator_overrides, application=application
         )
-        self._connect_action_handlers()
 
         self.header_bar = self._build_header()
         self._setup_menus()
@@ -124,6 +123,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self.content = self._build_content()
         self.split_view.set_sidebar(self.sidebar)
         self.split_view.set_content(self.content)
+
+        # Now connect action handlers (after _tab_manager is created)
+        self._connect_action_handlers()
 
         self.toolbar_view = Adw.ToolbarView()
         self.toolbar_view.add_top_bar(self.header_bar)
@@ -223,6 +225,29 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         }
 
         for action_name, handler in tab_actions.items():
+            action = self.lookup_action(action_name)
+            if action:
+                action.connect("activate", handler)
+
+        # Pane actions (P3-08)
+        self._connect_pane_actions()
+
+    def _connect_pane_actions(self) -> None:
+        """Connect pane-specific action handlers."""
+        if not self._tab_manager:
+            return
+
+        tm = self._tab_manager
+        pane_actions = {
+            "split-right": lambda a, p: tm.split_right(),
+            "split-down": lambda a, p: tm.split_down(),
+            "close-pane": lambda a, p: tm.close_pane(),
+            "focus-next-pane": lambda a, p: tm.focus_next_pane(),
+            "focus-prev-pane": lambda a, p: tm.focus_prev_pane(),
+            "equalize-panes": lambda a, p: tm.equalize_panes(),
+        }
+
+        for action_name, handler in pane_actions.items():
             action = self.lookup_action(action_name)
             if action:
                 action.connect("activate", handler)

@@ -1,9 +1,9 @@
-"""Tab view management (P2-08).
+"""Tab view management (P2-08/P3-08).
 
 Provides tab lifecycle management with Adw.TabView: placeholder pages,
 close confirmation, rename, duplicate, close others/right, middle-click
 close, keyboard navigation, tab tooltip, move to new window, and
-optional session restore.
+optional session restore. Also manages PaneController for split panes.
 """
 
 from __future__ import annotations
@@ -26,6 +26,8 @@ from pac_manager import constants  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
+    from pac_manager.core.model import TerminalSettings
+    from pac_manager.ui.pane import PaneController
 
 log = logging.getLogger(__name__)
 
@@ -53,8 +55,14 @@ class TabViewManager:
         # Page factory for different content types
         self._page_factories: dict[str, Callable[..., Gtk.Widget]] = {}
 
+        # Track PaneController for each tab page (key = page, value = PaneController)
+        self._pane_controllers: dict[Adw.TabPage, PaneController] = {}
+
         # Register default page factory
         self.register_page_factory("placeholder", self._create_placeholder_page)
+
+        # Register terminal page factory (creates a PaneController with initial terminal)
+        self.register_page_factory("terminal", self._create_terminal_page)
 
         # Setup tab view
         self._setup_tab_view()
@@ -106,6 +114,29 @@ class TabViewManager:
         placeholder.set_description(_("Open a connection to get started."))
         placeholder.set_vexpand(True)
         return placeholder
+
+    def _create_terminal_page(self, *, settings: TerminalSettings | None = None) -> Gtk.Widget:
+        """Create a terminal page with PaneController.
+
+        Args:
+            settings: Optional TerminalSettings for the initial terminal
+
+        Returns:
+            The root GTK widget of the PaneController
+        """
+        from pac_manager.core.model import TerminalSettings
+        from pac_manager.ui.pane import PaneController
+
+        terminal_settings = settings or TerminalSettings()
+        controller = PaneController(config_store=self._config_store)
+        controller.create_initial_leaf(terminal_settings)
+
+        # Store the controller for this page (the page is created after the widget)
+        # We'll link it when the page is appended in append_page()
+        root_widget = controller.widget
+        if root_widget is None:
+            raise RuntimeError("PaneController failed to create widget")
+        return root_widget
 
     def _on_middle_click(self, gesture: Gtk.GestureClick, n_press: int, x: float, y: float) -> None:
         """Handle middle-click on tab bar to close tab."""
@@ -254,6 +285,7 @@ class TabViewManager:
             def on_response(dialog: Adw.MessageDialog, response: str) -> None:
                 if response == "close":
                     tab_view.close_page_finish(page, True)
+                    self._on_page_closed(page)
                 else:
                     tab_view.close_page_finish(page, False)
                 dialog.destroy()
@@ -262,6 +294,8 @@ class TabViewManager:
             dialog.present()
             return True  # Handled asynchronously
 
+        # No confirmation needed, close immediately and clean up
+        self._on_page_closed(page)
         return False  # Allow close
 
     def _should_confirm_close(self, page: Adw.TabPage) -> bool:
@@ -283,6 +317,15 @@ class TabViewManager:
         # Could persist tab order here if needed
         pass
 
+    def _on_page_closed(self, page: Adw.TabPage) -> None:
+        """Clean up when a page is closed."""
+        if page in self._pane_controllers:
+            controller = self._pane_controllers.pop(page)
+            # Clean up the terminal widgets
+            for terminal in controller.get_all_terminals():
+                if terminal.get_parent():
+                    terminal.unparent()
+
     # -----------------------------------------------------------------------
     # Public API
     # -----------------------------------------------------------------------
@@ -297,11 +340,37 @@ class TabViewManager:
 
         widget = factory(**kwargs)
         page = self._tab_view.append(widget)
+
+        # If this is a terminal page, create and associate a PaneController
+        if page_type == "terminal":
+            from pac_manager.core.model import TerminalSettings
+            from pac_manager.ui.pane import PaneController
+
+            terminal_settings = kwargs.get("settings") or TerminalSettings()
+            controller = PaneController(config_store=self._config_store)
+            controller.create_initial_leaf(terminal_settings)
+            self._pane_controllers[page] = controller
+
         return page
 
+    def get_pane_controller(self, page: Adw.TabPage | None = None) -> PaneController | None:
+        """Get the PaneController for a tab page.
+
+        Args:
+            page: The tab page, or None for the currently selected page.
+
+        Returns:
+            The PaneController if the page has one, None otherwise.
+        """
+        if page is None:
+            page = self._tab_view.get_selected_page()
+        if page is None:
+            return None
+        return self._pane_controllers.get(page)
+
     def new_local_shell(self) -> Adw.TabPage:
-        """Create a new local shell tab."""
-        page = self.append_page("placeholder")  # Will be replaced with real terminal
+        """Create a new local shell tab with a terminal."""
+        page = self.append_page("terminal")
         page.set_title(_("Local Shell"))
         page.set_tooltip_text(_("Local shell"))
         return page
@@ -309,8 +378,8 @@ class TabViewManager:
     def new_connection_tab(
         self, connection_name: str, host: str, user: str | None = None
     ) -> Adw.TabPage:
-        """Create a new tab for a connection."""
-        page = self.append_page("placeholder")  # Will be replaced with real terminal
+        """Create a new tab for a connection with a terminal."""
+        page = self.append_page("terminal")
         page.set_title(connection_name)
         tooltip = f"{user}@{host}" if user else host
         page.set_tooltip_text(tooltip)
@@ -326,11 +395,38 @@ class TabViewManager:
         title = page.get_title()
         tooltip = page.get_tooltip_text()
 
-        # Create duplicate
-        new_page = self.append_page("placeholder")
-        new_page.set_title(title)
-        if tooltip:
-            new_page.set_tooltip_text(tooltip)
+        # Check if the current tab has a PaneController to duplicate its layout
+        controller = self.get_pane_controller(page)
+        if controller:
+            # Create new tab with terminal, then deserialize the layout
+            new_page = self.append_page("terminal")
+            new_page.set_title(title)
+            if tooltip:
+                new_page.set_tooltip_text(tooltip)
+
+            # Deserialize the layout into the new tab
+            new_controller = self.get_pane_controller(new_page)
+            if new_controller:
+                layout = controller.serialize_layout()
+                # Replace the new controller's root with deserialized layout
+                from pac_manager.ui.pane import PaneController
+
+                deserialized = PaneController.deserialize_layout(
+                    layout,
+                    config_store=self._config_store,
+                )
+                # We need to swap the internal state
+                new_controller._root = deserialized._root
+                new_controller._rebuild_leaf_list()
+                if new_controller._leaf_nodes:
+                    new_controller._focused_leaf = new_controller._leaf_nodes[0]
+                return new_page
+        else:
+            # No pane controller (placeholder page), create a simple duplicate
+            new_page = self.append_page("placeholder")
+            new_page.set_title(title)
+            if tooltip:
+                new_page.set_tooltip_text(tooltip)
 
         return new_page
 
@@ -348,6 +444,77 @@ class TabViewManager:
             other = self._tab_view.get_page(i)
             if other:
                 self._tab_view.close_page(other)
+
+    # -----------------------------------------------------------------------
+    # Pane actions (delegated to current tab's PaneController)
+    # -----------------------------------------------------------------------
+
+    def split_right(self) -> bool:
+        """Split the focused pane in the current tab horizontally (right).
+
+        Returns:
+            True if a split was created, False if no pane controller or no focused pane.
+        """
+        controller = self.get_pane_controller()
+        if controller:
+            return controller.split_right() is not None
+        return False
+
+    def split_down(self) -> bool:
+        """Split the focused pane in the current tab vertically (down).
+
+        Returns:
+            True if a split was created, False if no pane controller or no focused pane.
+        """
+        controller = self.get_pane_controller()
+        if controller:
+            return controller.split_down() is not None
+        return False
+
+    def close_pane(self) -> bool:
+        """Close the focused pane in the current tab.
+
+        Returns:
+            True if a pane was closed, False if no pane controller or only one pane.
+        """
+        controller = self.get_pane_controller()
+        if controller:
+            return controller.close_focused_pane()
+        return False
+
+    def focus_next_pane(self) -> bool:
+        """Focus the next pane in the current tab.
+
+        Returns:
+            True if focus moved, False if no pane controller or already at last pane.
+        """
+        controller = self.get_pane_controller()
+        if controller:
+            return controller.focus_next_pane()
+        return False
+
+    def focus_prev_pane(self) -> bool:
+        """Focus the previous pane in the current tab.
+
+        Returns:
+            True if focus moved, False if no pane controller or already at first pane.
+        """
+        controller = self.get_pane_controller()
+        if controller:
+            return controller.focus_prev_pane()
+        return False
+
+    def equalize_panes(self) -> bool:
+        """Equalize all panes in the current tab.
+
+        Returns:
+            True if panes were equalized, False if no pane controller.
+        """
+        controller = self.get_pane_controller()
+        if controller:
+            controller.equalize_panes()
+            return True
+        return False
 
     def move_to_new_window(self, page: Adw.TabPage) -> None:
         """Move a tab to a new window."""

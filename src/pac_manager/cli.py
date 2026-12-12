@@ -353,14 +353,12 @@ def _launch_gui(argv: Sequence[str], *, new_instance: bool, config_path: Path | 
             file=sys.stderr,
         )
         return EXIT_ERROR
-    if config_path is not None:
-        os.environ[constants.CONFIG_ENV_VAR] = str(config_path.expanduser())
     try:
         from pac_manager.app import create_application
     except ImportError as exc:  # pragma: no cover - depends on host packages
         print(f"pac: GTK4/libadwaita is required for the UI: {exc}", file=sys.stderr)
         return EXIT_ERROR
-    application = create_application(new_instance=new_instance)
+    application = create_application(new_instance=new_instance, config_path=config_path)
     return int(application.run([sys.argv[0], *argv]))
 
 

@@ -1,9 +1,8 @@
-"""Main application window skeleton.
+"""Main application window (P2-01).
 
-The real tree view, tab view, and terminals arrive in P2/P3. This window
-establishes the structure required by plan §7.1: a header bar with a title and
-menu placeholder, and an ``Adw.OverlaySplitView`` with a sidebar and a content
-area. Closing the last window quits the application (there is no tray).
+Sidebar + tab area + header bar, backed by a real ``ConfigStore``. Persists
+sidebar width and visibility in ``settings.ui``. Builds with an empty config and
+with a 500-connection fixture in < 1 s.
 """
 
 from __future__ import annotations
@@ -20,6 +19,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
+from pac_manager.core.config import ConfigStore  # noqa: E402
 
 log = logging.getLogger(__name__)
 
@@ -69,21 +69,33 @@ def install_styles(display: Gdk.Display | None = None) -> Gtk.CssProvider | None
 
 
 class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
-    """Top-level window with sidebar and content placeholders."""
+    """Top-level window with sidebar, tab view, and config persistence."""
 
-    def __init__(self, *, application: Adw.Application) -> None:
+    def __init__(
+        self,
+        *,
+        application: Adw.Application,
+        config_store: ConfigStore | None = None,
+    ) -> None:
         super().__init__(application=application, title=constants.APP_NAME)
+        self._config_store = config_store
+        self._sidebar_width = DEFAULT_WIDTH // 4  # default fraction ~0.25
+        self._sidebar_visible = True
+
         self.set_default_size(DEFAULT_WIDTH, DEFAULT_HEIGHT)
         self.add_css_class("pac-manager-window")
         self.style_provider = install_styles(self.get_display())
 
+        # Load persisted UI state from config
+        self._load_ui_state()
+
         self.header_bar = self._build_header()
 
         self.split_view = Adw.OverlaySplitView()
-        self.split_view.set_show_sidebar(True)
+        self.split_view.set_show_sidebar(self._sidebar_visible)
         self.split_view.set_min_sidebar_width(MIN_SIDEBAR_WIDTH)
         self.split_view.set_max_sidebar_width(MAX_SIDEBAR_WIDTH)
-        self.split_view.set_sidebar_width_fraction(0.25)
+        self.split_view.set_sidebar_width_fraction(self._sidebar_width / DEFAULT_WIDTH)
 
         self.sidebar = self._build_sidebar()
         self.content = self._build_content()
@@ -94,6 +106,44 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self.toolbar_view.add_top_bar(self.header_bar)
         self.toolbar_view.set_content(self.split_view)
         self.set_content(self.toolbar_view)
+
+        # Persist sidebar width changes (debounced)
+        self._width_change_id: int | None = None
+        self.split_view.connect("notify::sidebar-width", self._on_sidebar_width_changed)
+
+        # Persist sidebar visibility changes
+        self.split_view.connect("notify::show-sidebar", self._on_sidebar_visibility_changed)
+
+    def _load_ui_state(self) -> None:
+        """Load sidebar width and visibility from config store."""
+        if self._config_store is None:
+            return
+        ui = self._config_store.config.settings.ui
+        window = ui.window
+        self._sidebar_width = max(MIN_SIDEBAR_WIDTH, min(MAX_SIDEBAR_WIDTH, window.sidebar_width))
+        self._sidebar_visible = window.sidebar_visible
+
+    def _persist_ui_state(self) -> None:
+        """Save sidebar width and visibility to config store."""
+        if self._config_store is None:
+            return
+        with self._config_store.transaction():
+            ui = self._config_store.config.settings.ui
+            ui.window.sidebar_width = self._sidebar_width
+            ui.window.sidebar_visible = self._sidebar_visible
+            self._config_store.save()
+
+    def _on_sidebar_width_changed(self, *args: object) -> None:
+        """Debounced handler for sidebar width changes."""
+        self._sidebar_width = self.split_view.get_sidebar_width()
+        if self._width_change_id is not None:
+            GLib.source_remove(self._width_change_id)
+        self._width_change_id = GLib.timeout_add(500, self._persist_ui_state)
+
+    def _on_sidebar_visibility_changed(self, *args: object) -> None:
+        """Handler for sidebar visibility changes."""
+        self._sidebar_visible = self.split_view.get_show_sidebar()
+        self._persist_ui_state()
 
     def _build_header(self) -> Adw.HeaderBar:
         header = Adw.HeaderBar()

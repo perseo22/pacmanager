@@ -4,13 +4,15 @@ Importing this module requires GTK4 and libadwaita, so ``cli.py`` imports it
 lazily only for graphical launches. The application follows plan §4.7 and
 §10.2: it registers with ``HANDLES_COMMAND_LINE | HANDLES_OPEN`` and accepts
 forwarded ``--start-uuid``/``--open-cluster``/UUID/``--separate-window``
-arguments from a secondary process. Window construction arrives in P0-05.
+arguments from a secondary process. Window construction arrives in P2-01 with
+ConfigStore integration.
 """
 
 from __future__ import annotations
 
 import io
 import logging
+from pathlib import Path
 
 import gi
 
@@ -20,6 +22,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio  # noqa: E402  (require_version must run first)
 
 from pac_manager import cli, constants  # noqa: E402
+from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.ui.main_window import PacManagerWindow  # noqa: E402
 
 log = logging.getLogger(__name__)
@@ -42,15 +45,29 @@ class _CommandLineText(io.TextIOBase):
 
 
 class PacManagerApplication(Adw.Application):  # type: ignore[misc]
-    """Application object owning lifecycle and forwarded commands."""
+    """Application object owning lifecycle, config, and forwarded commands."""
 
-    def __init__(self, *, new_instance: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        new_instance: bool = False,
+        config_path: Path | None = None,
+    ) -> None:
         flags = Gio.ApplicationFlags.HANDLES_COMMAND_LINE | Gio.ApplicationFlags.HANDLES_OPEN
         if new_instance:
             flags |= Gio.ApplicationFlags.NON_UNIQUE
         super().__init__(application_id=constants.APP_ID, flags=flags)
         self._first_command_line = True
         self.pending_commands: list[cli.ForwardedCommand] = []
+        self._config_store = ConfigStore(config_path)
+        load_result = self._config_store.load()
+        if load_result.created:
+            self._config_store.save()
+
+    @property
+    def config_store(self) -> ConfigStore:
+        """The loaded configuration store."""
+        return self._config_store
 
     def do_command_line(self, command_line: Gio.ApplicationCommandLine) -> int:
         arguments = list(command_line.get_arguments())
@@ -77,7 +94,7 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
     def do_activate(self) -> None:
         window = self.get_active_window()
         if window is None:
-            window = PacManagerWindow(application=self)
+            window = PacManagerWindow(application=self, config_store=self._config_store)
         window.present()
 
     def open_for_command(self, command: cli.ForwardedCommand) -> None:
@@ -95,7 +112,18 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         )
         self.pending_commands.append(command)
 
+    def do_shutdown(self) -> None:
+        """Save configuration on shutdown."""
+        if self._config_store.dirty:
+            try:
+                self._config_store.save()
+            except Exception:
+                log.exception("failed to save config on shutdown")
+        super().do_shutdown()
 
-def create_application(*, new_instance: bool = False) -> PacManagerApplication:
+
+def create_application(
+    *, new_instance: bool = False, config_path: Path | None = None
+) -> PacManagerApplication:
     """Create the ``Adw.Application`` used by the ``pac`` entry point."""
-    return PacManagerApplication(new_instance=new_instance)
+    return PacManagerApplication(new_instance=new_instance, config_path=config_path)

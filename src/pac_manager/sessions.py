@@ -1,0 +1,318 @@
+"""Session manager (P3-11).
+
+Single owner of running sessions. Registry of session_id -> SessionRecord,
+open/close/close_all, lookup by connection id, signals for UI,
+shutdown integration with app quit, max-sessions guard.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from pac_manager.backends.client import SessionClient
+from pac_manager.backends.protocol import LogConfig
+from pac_manager.core.commands import build
+from pac_manager.core.errors import CommandError
+from pac_manager.core.model import Connection, TerminalSettings
+from pac_manager.core.profiles import resolve
+
+if __name__ == "__main__":
+    import gi
+
+    gi.require_version("GLib", "2.0")
+    from gi.repository import GLib
+else:
+    gi = None
+    GLib = None
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class SessionRecord:
+    """Record of a running session."""
+
+    session_id: str
+    connection_id: str
+    connection: Connection
+    client: SessionClient
+    tab_page: Any = None  # Adw.TabPage
+    terminal_widget: Any = None  # TerminalWidget
+    start_time: float = 0.0  # time.monotonic()
+
+
+class SessionManager:
+    """Manages all running terminal sessions.
+
+    Acts as the single source of truth for active sessions.
+    """
+
+    def __init__(
+        self,
+        max_sessions: int = 200,
+        on_session_started: Callable[[SessionRecord], None] | None = None,
+        on_session_ended: Callable[[SessionRecord], None] | None = None,
+        on_session_error: Callable[[SessionRecord, str, str], None] | None = None,
+    ) -> None:
+        """Initialize the session manager.
+
+        Args:
+            max_sessions: Maximum number of concurrent sessions
+            on_session_started: Callback when a session is successfully started
+            on_session_ended: Callback when a session ends
+            on_session_error: Callback when a session error occurs
+        """
+        self._max_sessions = max_sessions
+        self._on_session_started = on_session_started
+        self._on_session_ended = on_session_ended
+        self._on_session_error = on_session_error
+
+        # Registry: session_id -> SessionRecord
+        self._sessions: dict[str, SessionRecord] = {}
+
+    @property
+    def max_sessions(self) -> int:
+        return self._max_sessions
+
+    @property
+    def session_count(self) -> int:
+        return len(self._sessions)
+
+    def can_open_session(self) -> bool:
+        """Check if we can open a new session without exceeding the limit."""
+        return self.session_count < self._max_sessions
+
+    def get_session(self, session_id: str) -> SessionRecord | None:
+        """Get a session by its ID."""
+        return self._sessions.get(session_id)
+
+    def get_sessions_for_connection(self, connection_id: str) -> list[SessionRecord]:
+        """Get all sessions for a given connection ID."""
+        return [
+            record for record in self._sessions.values() if record.connection_id == connection_id
+        ]
+
+    def get_all_sessions(self) -> list[SessionRecord]:
+        """Get all active sessions."""
+        return list(self._sessions.values())
+
+    def open_connection(
+        self,
+        connection: Connection,
+        *,
+        terminal_widget: Any = None,
+        tab_page: Any = None,
+        config_store: Any = None,
+    ) -> SessionRecord | None:
+        """Open a new session for the given connection.
+
+        Args:
+            connection: The connection profile to open
+            terminal_widget: The TerminalWidget to use for this session
+            tab_page: The Adw.TabPage to associate with this session
+            config_store: ConfigStore for settings
+
+        Returns:
+            The SessionRecord if successful, None if max sessions reached
+        """
+        if not self.can_open_session():
+            logger.warning("Max sessions (%d) reached, cannot open new session", self._max_sessions)
+            return None
+
+        # Resolve effective profile (variables, terminal settings, etc.)
+        # This will be expanded later when profile resolution is complete
+
+        if config_store:
+            try:
+                resolve(config_store.config, connection.id)
+            except Exception as e:
+                logger.error("Failed to resolve profile for %s: %s", connection.id, e)
+                self._notify_error(connection.id, "profile_error", str(e))
+                return None
+
+        # Build command line
+        settings = config_store.config.settings if config_store else None
+        try:
+            command_spec = build(connection, settings=settings)
+        except CommandError as e:
+            logger.error("Failed to build command for %s: %s", connection.id, e)
+            self._notify_error(connection.id, "command_error", str(e))
+            return None
+
+        # Create terminal widget if not provided
+        if terminal_widget is None:
+            from pac_manager.ui.terminal import TerminalWidget
+
+            terminal_settings = TerminalSettings()
+            if config_store:
+                terminal_settings = config_store.config.settings.terminal
+            terminal_widget = TerminalWidget(settings=terminal_settings, config_store=config_store)
+
+        # Create SessionClient
+        client = SessionClient()
+
+        # Set up callbacks
+        session_id = uuid.uuid4().hex[:12]
+
+        def on_ready(tty: str, pid: int) -> None:
+            logger.info("Session %s ready: tty=%s, pid=%d", session_id, tty, pid)
+
+        def on_output(data: bytes) -> None:
+            if terminal_widget:
+                terminal_widget.feed(data)
+
+        def on_exit(code: int | None, signal: str | None, duration_ms: int) -> None:
+            logger.info(
+                "Session %s exited: code=%s, signal=%s, duration=%dms",
+                session_id,
+                code,
+                signal,
+                duration_ms,
+            )
+            self._cleanup_session(session_id, code, signal)
+
+        def on_error(code: str, message: str, details: str) -> None:
+            logger.error("Session %s error: %s - %s", session_id, code, message)
+            self._notify_error(connection.id, code, message)
+
+        client.on_ready = on_ready
+        client.on_output = on_output
+        client.on_exit = on_exit
+        client.on_error = on_error
+
+        # Start the session
+        import os
+
+        env = dict(os.environ)
+        env["TERM"] = "xterm-256color"
+        cwd = os.environ.get("HOME", "/tmp")
+
+        # Get terminal size from the widget
+        terminal = terminal_widget.get_terminal()
+        rows = terminal.get_row_count() if terminal.get_row_count() > 0 else 24
+        cols = terminal.get_column_count() if terminal.get_column_count() > 0 else 80
+
+        # Expect rules from connection
+        expect_rules = []
+        if connection.expect and connection.expect.enabled:
+            for rule in connection.expect.rules:
+                expect_rules.append(
+                    {
+                        "expect": rule.expect,
+                        "send": rule.send,
+                        "delay_ms": rule.delay_ms,
+                        "timeout_ms": rule.timeout_ms,
+                        "once": rule.once,
+                        "enabled": rule.enabled,
+                    }
+                )
+
+        # Logging config
+        log_config = LogConfig(
+            enabled=False,  # TODO: enable based on connection settings
+            path="",
+            timestamp_lines=False,
+            rotate_size_mb=0,
+        )
+
+        redact: list[str] = []  # TODO: collect secret values for redaction
+
+        try:
+            client.start(
+                argv=command_spec.argv,
+                env=env,
+                cwd=cwd,
+                rows=rows,
+                cols=cols,
+                expect_rules=expect_rules,
+                log=log_config,
+                redact=redact,
+                close_on_child_exit=True,
+            )
+        except Exception as e:
+            logger.exception("Failed to start session for %s: %s", connection.id, e)
+            self._notify_error(connection.id, "start_failed", str(e))
+            return None
+
+        # Create session record
+        record = SessionRecord(
+            session_id=session_id,
+            connection_id=connection.id,
+            connection=connection,
+            client=client,
+            tab_page=tab_page,
+            terminal_widget=terminal_widget,
+            start_time=time.monotonic(),
+        )
+
+        self._sessions[session_id] = record
+
+        # Notify
+        if self._on_session_started:
+            self._on_session_started(record)
+
+        logger.info("Opened session %s for connection %s", session_id, connection.id)
+        return record
+
+    def close_session(self, session_id: str, grace_ms: int = 2000) -> bool:
+        """Close a session gracefully.
+
+        Args:
+            session_id: The session to close
+            grace_ms: Grace period in milliseconds before force-killing
+
+        Returns:
+            True if session was found and close initiated, False otherwise
+        """
+        record = self._sessions.get(session_id)
+        if not record:
+            return False
+
+        record.client.stop(grace_ms=grace_ms)
+        return True
+
+    def close_all_sessions(self, grace_ms: int = 2000) -> None:
+        """Close all running sessions."""
+        for session_id in list(self._sessions.keys()):
+            self.close_session(session_id, grace_ms)
+
+    def _cleanup_session(self, session_id: str, code: int | None, signal: str | None) -> None:
+        """Clean up a session after it exits."""
+        record = self._sessions.pop(session_id, None)
+        if not record:
+            return
+
+        # Notify
+        if self._on_session_ended:
+            self._on_session_ended(record)
+
+    def _notify_error(self, connection_id: str, code: str, message: str) -> None:
+        """Notify error callback."""
+        if self._on_session_error:
+            # Find a session for this connection to pass to callback
+            record = None
+            for r in self._sessions.values():
+                if r.connection_id == connection_id:
+                    record = r
+                    break
+            if record:
+                self._on_session_error(record, code, message)
+
+    def shutdown(self, grace_ms: int = 3000) -> None:
+        """Shutdown all sessions (called on app quit).
+
+        Args:
+            grace_ms: Grace period before force-killing
+        """
+        logger.info("SessionManager shutdown with grace_ms=%d", grace_ms)
+        self.close_all_sessions(grace_ms)
+
+    # For backward compatibility
+    def get_session_by_connection(self, connection_id: str) -> list[SessionRecord]:
+        """Alias for get_sessions_for_connection."""
+        return self.get_sessions_for_connection(connection_id)

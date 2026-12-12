@@ -12,7 +12,7 @@ import logging
 from collections.abc import Callable
 from gettext import gettext as _
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import gi
 
@@ -23,6 +23,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.sessions import SessionManager  # noqa: E402
 from pac_manager.ui import actions, menus  # noqa: E402
 from pac_manager.ui.dialogs import DiagnosticsDialog, ShortcutsWindow, show_about_dialog  # noqa: E402
 from pac_manager.ui.feedback import FeedbackManager  # noqa: E402
@@ -31,6 +32,8 @@ from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
 from pac_manager.ui.tree_view import ConnectionSidebar  # noqa: E402
 
 if TYPE_CHECKING:
+    from pac_manager.core.model import Connection
+    from pac_manager.sessions import SessionRecord
     from pac_manager.ui.terminal import TerminalWidget
 
 log = logging.getLogger(__name__)
@@ -96,6 +99,15 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._sidebar_visible = True
         self._win_actions: dict[str, Gio.SimpleAction] = {}
 
+        # Session manager for running sessions (P3-11)
+        max_sessions = config_store.config.settings.behavior.max_sessions if config_store else 200
+        self._session_manager = SessionManager(
+            max_sessions=max_sessions,
+            on_session_started=self._on_session_started,
+            on_session_ended=self._on_session_ended,
+            on_session_error=self._on_session_error,
+        )
+
         # Load persisted UI state from config (includes window geometry)
         self._load_ui_state()
 
@@ -124,6 +136,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self.content = self._build_content()
         self.split_view.set_sidebar(self.sidebar)
         self.split_view.set_content(self.content)
+
+        # Connect sidebar tree view entity-activated signal (after sidebar is built)
+        if self.sidebar and hasattr(self.sidebar, "tree_view"):
+            self.sidebar.tree_view.connect("entity-activated", self._on_entity_activated)
 
         # Now connect action handlers (after _tab_manager is created)
         self._connect_action_handlers()
@@ -162,14 +178,19 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self.connect("close-request", self._on_close_request)
 
     def _connect_action_handlers(self) -> None:
-        """Connect action callbacks. Stubs log 'not implemented' for now."""
+        """Connect action callbacks."""
 
         def not_implemented(action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
             log.info("Action '%s' not implemented yet", action.get_name())
 
-        # Connect all window actions to the stub
+        # Connect all window actions to the stub, then override specific ones
         for action in self._win_actions.values():
             action.connect("activate", not_implemented)
+
+        # Connect action - open selected connection
+        connect_action = self.lookup_action("connect")
+        if connect_action:
+            connect_action.connect("activate", self._on_connect_action)
 
         # Special handling for stateful toggle-sidebar
         toggle_sidebar = self.lookup_action("toggle-sidebar")
@@ -332,6 +353,181 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         terminal = terminal_getter()
         if terminal:
             terminal.reset()
+
+    # Session manager callbacks (P3-11)
+
+    def _on_session_started(self, record: SessionRecord) -> None:
+        """Handle session started callback."""
+        # Update tree view running indicator
+        if self._sidebar and hasattr(self._sidebar, "tree_view"):
+            self._sidebar.tree_view.set_running(record.connection_id, True, 1)
+
+        # Update tab title with user@host
+        if record.tab_page and record.connection:
+            host = record.connection.host or ""
+            user_host = f"{record.connection.user}@{host}" if record.connection.user else host
+            record.tab_page.set_tooltip_text(user_host)
+
+    def _on_session_ended(self, record: SessionRecord) -> None:
+        """Handle session ended callback."""
+        # Update tree view running indicator
+        if self._sidebar and hasattr(self._sidebar, "tree_view"):
+            self._sidebar.tree_view.set_running(record.connection_id, False, 0)
+
+        # Show exit page if configured
+        behavior = self._config_store.config.settings.behavior if self._config_store else None
+        if behavior and not behavior.close_tab_on_exit:
+            self._show_exit_page(record)
+
+    def _on_session_error(self, record: SessionRecord, code: str, message: str) -> None:
+        """Handle session error callback."""
+        self.feedback.show_error(f"Session error: {message}", message)
+
+    def _on_entity_activated(self, _tree_view: Any, entity_id: str) -> None:
+        """Handle entity activated (double-click/Enter on connection)."""
+        if not self._config_store:
+            return
+
+        entity = self._config_store.tree.get(entity_id)
+        if not entity:
+            return
+
+        # Only connections can be activated
+        from pac_manager.core.model import Connection
+
+        if not isinstance(entity, Connection):
+            return
+
+        self._open_connection(entity)
+
+    def _on_connect_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Handle connect action (Enter on selected connection or menu item)."""
+        # Get the selected connection from the tree view
+        if not self._sidebar or not hasattr(self._sidebar, "tree_view"):
+            return
+
+        selected_ids = self._sidebar.tree_view.get_selected_entity_ids()
+        if not selected_ids:
+            return
+
+        # Only handle the first selected connection
+        entity_id = selected_ids[0]
+        if not self._config_store:
+            return
+
+        entity = self._config_store.tree.get(entity_id)
+        if not entity:
+            return
+
+        from pac_manager.core.model import Connection
+
+        if isinstance(entity, Connection):
+            self._open_connection(entity)
+
+    def _open_connection(self, connection: Connection) -> None:
+        """Open a connection in a new tab with a real session."""
+        if not self._tab_manager or not self._session_manager:
+            return
+
+        # Create a new tab with a terminal
+        host = connection.host or ""
+        page = self._tab_manager.new_connection_tab(connection.name, host, connection.user)
+
+        # Get the terminal widget for this tab
+        controller = self._tab_manager.get_pane_controller(page)
+        if not controller or not controller.focused_leaf:
+            return
+
+        terminal_widget = controller.focused_leaf.terminal
+
+        # Open the session
+        record = self._session_manager.open_connection(
+            connection,
+            terminal_widget=terminal_widget,
+            tab_page=page,
+            config_store=self._config_store,
+        )
+
+        if not record:
+            # Session couldn't be opened (max sessions reached, etc.)
+            self._tab_manager._tab_view.close_page(page)
+            return
+
+        # Store the session record in the tab page for later reference
+        page.set_data("session_record", record)
+
+        # Set up tab close handler to clean up session
+        self._setup_tab_session_close(page)
+
+    def _show_exit_page(self, record: SessionRecord) -> None:
+        """Show an exit page with Reconnect/Close options."""
+        if not record.tab_page:
+            return
+
+        placeholder = Adw.StatusPage()
+        placeholder.set_icon_name("dialog-warning-symbolic")
+        placeholder.set_title(_("Session Ended"))
+
+        exit_code = "unknown"
+        if record.client and record.client._process:
+            exit_code = str(record.client._process.poll() or "unknown")
+        placeholder.set_description(_("The session has ended (exit code: {}).").format(exit_code))
+
+        # Add Reconnect and Close buttons
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        box.set_halign(Gtk.Align.CENTER)
+        box.set_margin_top(12)
+
+        btn_reconnect = Gtk.Button(label=_("Reconnect"))
+        btn_reconnect.add_css_class("suggested-action")
+        btn_reconnect.connect("clicked", lambda _: self._reconnect_session(record))
+
+        btn_close = Gtk.Button(label=_("Close"))
+        btn_close.connect("clicked", lambda _: self._close_session_tab(record.tab_page))
+
+        box.append(btn_reconnect)
+        box.append(btn_close)
+
+        placeholder.set_child(box)
+        placeholder.set_vexpand(True)
+
+        # Replace the tab's content with the exit page
+        # Note: Adw.TabPage doesn't allow direct child replacement, so we need a different approach
+        # For now, we'll just show a toast and keep the tab open
+        self.feedback.toast(_("Session ended. Tab kept open for review."))
+
+    def _reconnect_session(self, record: SessionRecord) -> None:
+        """Reconnect a session (spawn a new child)."""
+        if not record.connection or not self._tab_manager or not self._session_manager:
+            return
+
+        controller = self._tab_manager.get_pane_controller(record.tab_page)
+        if not controller or not controller.focused_leaf:
+            return
+
+        terminal_widget = controller.focused_leaf.terminal
+
+        # Open a new session for the same connection
+        new_record = self._session_manager.open_connection(
+            record.connection,
+            terminal_widget=terminal_widget,
+            tab_page=record.tab_page,
+            config_store=self._config_store,
+        )
+
+        if new_record:
+            # Update the tab page's session record
+            record.tab_page.set_data("session_record", new_record)
+
+    def _close_session_tab(self, tab_page: Any) -> None:
+        """Close a tab and its session."""
+        if self._tab_manager and tab_page:
+            self._tab_manager._tab_view.close_page(tab_page)
+
+    def _setup_tab_session_close(self, tab_page: Any) -> None:
+        """Set up close handler for a tab with a session."""
+        # We'll handle this in the tab manager's close_page callback
+        pass
 
     def _on_toggle_sidebar_state(self, action: Gio.SimpleAction, value: GLib.Variant) -> None:
         """Handle toggle-sidebar state change from menu/accelerator."""

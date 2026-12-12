@@ -289,6 +289,7 @@ def build(
 
 
 __all__ = [
+    "CommandError",
     "CommandSpec",
     "build",
     "build_custom",

@@ -15,11 +15,12 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Gio, GObject, Gtk  # noqa: E402
+from gi.repository import Gio, GLib, GObject, Gtk  # noqa: E402
 
 from pac_manager.core.model import Connection, Entity, Group  # noqa: E402
 
 if TYPE_CHECKING:
+    from pac_manager.core.config import ConfigStore
     from pac_manager.core.tree import Tree
 
 log = logging.getLogger(__name__)
@@ -108,10 +109,16 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         "entity-selected": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
     }
 
-    def __init__(self, tree: Tree, actions: Gio.ActionMap) -> None:
+    def __init__(
+        self,
+        tree: Tree,
+        actions: Gio.ActionMap,
+        config_store: ConfigStore | None = None,
+    ) -> None:
         super().__init__()
         self._tree = tree
         self._actions = actions
+        self._config_store = config_store
         self._store = Gio.ListStore.new(TreeItem)
         self._filter_model = Gtk.FilterListModel.new(self._store, None)
         self._selection_model = Gtk.MultiSelection.new(self._filter_model)
@@ -119,6 +126,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
 
         # Store expanded state per group id
         self._expanded_groups: set[str] = set()
+        self._expand_persist_id: int | None = None
 
         self._setup_factory()
         self._setup_model()
@@ -146,6 +154,69 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
 
         # Focus handling
         self.connect("notify::focus-within", self._on_focus_changed)
+
+        # Subscribe to config store changes
+        if self._config_store is not None:
+            self._unsubscribe = self._config_store.subscribe(self._on_config_changed)
+        else:
+            self._unsubscribe = lambda: None
+
+    def _on_config_changed(self, store: ConfigStore) -> None:
+        """Handle configuration changes - refresh tree incrementally."""
+        # Use idle_add to run on main loop after the change is processed
+        GLib.idle_add(self._incremental_refresh)
+
+    def _incremental_refresh(self) -> bool:
+        """Refresh the tree incrementally, preserving expansion and selection."""
+        # Save current expanded state
+        expanded = {
+            item.entity.id
+            for item in self._store
+            if isinstance(item, TreeItem) and item.is_group and item.expanded
+        }
+        self._expanded_groups = expanded
+
+        # Save selection
+        selected_ids = self._get_selected_entity_ids()
+
+        # Repopulate
+        self._populate()
+
+        # Restore selection
+        self._restore_selection(selected_ids)
+
+        # Schedule expanded state persistence
+        self._schedule_expand_persist()
+        return False  # Remove idle callback
+
+    def _schedule_expand_persist(self) -> None:
+        """Debounced persistence of expanded groups to config."""
+        if self._config_store is None:
+            return
+        if self._expand_persist_id is not None:
+            GLib.source_remove(self._expand_persist_id)
+        self._expand_persist_id = GLib.timeout_add(500, self._persist_expanded)
+
+    def _persist_expanded(self) -> bool:
+        """Persist expanded groups to config store."""
+        if self._config_store is None:
+            return False
+        with self._config_store.transaction():
+            # Update expanded state on groups in the tree
+            for item in self._store:
+                if isinstance(item, TreeItem) and item.is_group:
+                    group = self._tree.get(item.entity.id)
+                    if isinstance(group, Group):
+                        group.expanded = item.expanded
+            self._config_store.save()
+        self._expand_persist_id = None
+        return False
+
+    def do_destroy(self) -> None:
+        """Clean up subscription on destroy."""
+        if hasattr(self, "_unsubscribe"):
+            self._unsubscribe()
+        super().do_destroy()
 
     def _setup_factory(self) -> None:
         """Set up the list item factory."""
@@ -525,11 +596,13 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
 class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
     """The sidebar widget containing the connection tree with filter."""
 
-    def __init__(self, tree: Tree, actions: Gio.ActionMap) -> None:
+    def __init__(
+        self, tree: Tree, actions: Gio.ActionMap, config_store: ConfigStore | None = None
+    ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.add_css_class("pac-sidebar")
 
-        self._tree_view = ConnectionTreeView(tree, actions)
+        self._tree_view = ConnectionTreeView(tree, actions, config_store)
 
         # Filter entry
         self._filter_entry = Gtk.SearchEntry()

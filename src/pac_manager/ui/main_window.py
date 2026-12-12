@@ -232,7 +232,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return sidebar
 
         # Use the real ConnectionSidebar with tree view
-        self._sidebar = ConnectionSidebar(self._config_store.tree, self._win_actions)
+        self._sidebar = ConnectionSidebar(
+            self._config_store.tree, self._win_actions, self._config_store
+        )
         return self._sidebar
 
     def _build_content(self) -> Gtk.Widget:

@@ -1,8 +1,576 @@
-"""Placeholder for pane tree view.
+"""Pane tree model and view (P3-07).
 
-Implemented in P3-07. This module exists now so the architecture
-guard (P0-07) can enforce layering from the first milestone; it
-deliberately contains no behavior yet.
+Implements recursive pane tree with Gtk.Paned construction from PaneNode,
+terminal widget embedding, and split/focus/close/equalize actions.
 """
 
 from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import TYPE_CHECKING, Any
+from uuid import uuid4
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gtk  # noqa: E402
+
+from pac_manager.ui.terminal import TerminalWidget  # noqa: E402
+
+if TYPE_CHECKING:
+    from pac_manager.core.config import ConfigStore
+    from pac_manager.core.model import TerminalSettings
+
+log = logging.getLogger(__name__)
+
+
+class PaneOrientation(Enum):
+    """Pane split orientation."""
+
+    HORIZONTAL = "horizontal"  # Side by side (split right)
+    VERTICAL = "vertical"  # Top/bottom (split down)
+
+
+@dataclass
+class PaneNode:
+    """Node in the pane tree.
+
+    A pane is either a leaf containing a terminal, or a split
+    containing two child panes with an orientation and divider position.
+    """
+
+    # Unique identifier for this pane node
+    id: str = field(default_factory=lambda: uuid4().hex[:12])
+
+    # For leaf nodes: the terminal widget
+    terminal: TerminalWidget | None = None
+
+    # For split nodes: orientation and children
+    orientation: PaneOrientation | None = None
+    position: int = 0  # Divider position (0-1000, 500 = center)
+    child1: PaneNode | None = None
+    child2: PaneNode | None = None
+
+    # Parent reference (set when added to tree)
+    parent: PaneNode | None = None
+
+    # GTK widget for this node (Gtk.Paned for splits, terminal container for leaves)
+    widget: Gtk.Widget | None = None
+
+    def is_leaf(self) -> bool:
+        """Return True if this is a leaf node (contains a terminal)."""
+        return self.terminal is not None
+
+    def is_split(self) -> bool:
+        """Return True if this is a split node."""
+        return self.orientation is not None
+
+    def set_child1(self, child: PaneNode) -> None:
+        """Set first child and update parent reference."""
+        self.child1 = child
+        if child:
+            child.parent = self
+
+    def set_child2(self, child: PaneNode) -> None:
+        """Set second child and update parent reference."""
+        self.child2 = child
+        if child:
+            child.parent = self
+
+
+class PaneController:
+    """Controls a pane tree and its GTK widget representation.
+
+    Manages the recursive tree of PaneNode objects and their corresponding
+    Gtk.Paned widgets. Handles split, focus, close, and equalize operations.
+    """
+
+    def __init__(
+        self,
+        config_store: ConfigStore | None = None,
+        on_focus_change: Callable[[PaneNode], None] | None = None,
+    ) -> None:
+        """Initialize the pane controller.
+
+        Args:
+            config_store: Optional config store for settings
+            on_focus_change: Callback when focus changes to a different terminal
+        """
+        self._config_store = config_store
+        self._on_focus_change = on_focus_change
+        self._root: PaneNode | None = None
+        self._focused_leaf: PaneNode | None = None
+        self._leaf_nodes: list[PaneNode] = []  # All leaf nodes in order
+
+    @property
+    def root(self) -> PaneNode | None:
+        return self._root
+
+    @property
+    def focused_leaf(self) -> PaneNode | None:
+        return self._focused_leaf
+
+    @property
+    def widget(self) -> Gtk.Widget | None:
+        """Return the root GTK widget for this pane tree."""
+        return self._root.widget if self._root else None
+
+    def create_initial_leaf(
+        self,
+        settings: TerminalSettings | None = None,
+    ) -> PaneNode:
+        """Create the initial leaf pane with a terminal.
+
+        Args:
+            settings: Terminal settings to apply
+
+        Returns:
+            The created leaf PaneNode
+        """
+        from pac_manager.core.model import TerminalSettings
+
+        terminal = TerminalWidget(
+            settings=settings or TerminalSettings(), config_store=self._config_store
+        )
+        leaf = PaneNode(terminal=terminal)
+        leaf.widget = terminal  # The terminal is already a Gtk.ScrolledWindow
+        self._root = leaf
+        self._leaf_nodes = [leaf]
+        self._focused_leaf = leaf
+        self._connect_terminal_signals(terminal)
+        return leaf
+
+    def _connect_terminal_signals(self, terminal: TerminalWidget) -> None:
+        """Connect signals for a terminal widget."""
+        # Focus tracking using Gtk.EventControllerFocus (GTK 4)
+        focus_controller = Gtk.EventControllerFocus.new()
+        focus_controller.connect("enter", self._on_terminal_focus_enter, terminal)
+        terminal.get_terminal().add_controller(focus_controller)
+
+    def _on_terminal_focus_enter(
+        self, _controller: Gtk.EventControllerFocus, terminal: TerminalWidget
+    ) -> None:
+        """Handle terminal focus enter event."""
+        # Find the leaf node for this terminal
+        for leaf in self._leaf_nodes:
+            if leaf.terminal == terminal:
+                self._focused_leaf = leaf
+                if self._on_focus_change:
+                    self._on_focus_change(leaf)
+                break
+
+    def split_right(self) -> PaneNode | None:
+        """Split the focused pane horizontally (side by side).
+
+        Returns:
+            The new leaf pane created, or None if no focused pane.
+        """
+        return self._split_focused(PaneOrientation.HORIZONTAL)
+
+    def split_down(self) -> PaneNode | None:
+        """Split the focused pane vertically (top/bottom).
+
+        Returns:
+            The new leaf pane created, or None if no focused pane.
+        """
+        return self._split_focused(PaneOrientation.VERTICAL)
+
+    def _split_focused(self, orientation: PaneOrientation) -> PaneNode | None:
+        """Split the currently focused leaf pane.
+
+        Args:
+            orientation: Split orientation
+
+        Returns:
+            The new leaf pane created, or None if no focused pane.
+        """
+        if not self._focused_leaf or not self._focused_leaf.is_leaf():
+            return None
+
+        # Create new terminal for the new pane
+        from pac_manager.core.model import TerminalSettings
+
+        new_terminal = TerminalWidget(settings=TerminalSettings(), config_store=self._config_store)
+        new_leaf = PaneNode(terminal=new_terminal)
+        new_leaf.widget = new_terminal
+        self._connect_terminal_signals(new_terminal)
+
+        # Create split node
+        split = PaneNode(
+            orientation=orientation,
+            position=500,  # Center
+        )
+
+        # Replace focused leaf with split in the tree
+        old_leaf = self._focused_leaf
+        parent = old_leaf.parent
+
+        if parent is None:
+            # Focused leaf was root
+            split.set_child1(old_leaf)
+            split.set_child2(new_leaf)
+            self._root = split
+        else:
+            # Replace old_leaf with split in parent
+            if parent.child1 == old_leaf:
+                parent.set_child1(split)
+            else:
+                parent.set_child2(split)
+            split.set_child1(old_leaf)
+            split.set_child2(new_leaf)
+
+        # Build GTK widget for the split
+        self._build_split_widget(split)
+
+        # Update leaf nodes list
+        self._rebuild_leaf_list()
+
+        # Focus the new pane
+        self._focused_leaf = new_leaf
+        new_terminal.get_terminal().grab_focus()
+
+        if self._on_focus_change:
+            self._on_focus_change(new_leaf)
+
+        return new_leaf
+
+    def _build_split_widget(self, split: PaneNode) -> None:
+        """Build the GTK widget for a split node."""
+        if split.orientation == PaneOrientation.HORIZONTAL:
+            paned = Gtk.Paned.new(Gtk.Orientation.HORIZONTAL)
+        else:
+            paned = Gtk.Paned.new(Gtk.Orientation.VERTICAL)
+
+        # Set position (0-1000 scale, GTK uses pixels but we store as ratio)
+        # We'll set the actual pixel position when the widget is realized
+        split.widget = paned
+
+        # Add children
+        if split.child1 and split.child1.widget:
+            paned.set_start_child(split.child1.widget)
+        if split.child2 and split.child2.widget:
+            paned.set_end_child(split.child2.widget)
+
+        # Set initial position (will be refined on realize)
+        paned.connect("realize", self._on_paned_realize, split)
+
+    def _on_paned_realize(self, paned: Gtk.Paned, split: PaneNode) -> None:
+        """Handle paned realize to set initial position."""
+        # Set position based on stored ratio (0-1000)
+        # For now, use center. Later we can persist/restore actual pixel position.
+        allocation = paned.get_allocation()
+        if split.orientation == PaneOrientation.HORIZONTAL:
+            width = allocation.width
+            pos = int(width * split.position / 1000)
+        else:
+            height = allocation.height
+            pos = int(height * split.position / 1000)
+        paned.set_position(pos)
+
+    def close_focused_pane(self) -> bool:
+        """Close the currently focused pane.
+
+        Returns:
+            True if a pane was closed, False if not (e.g., only one pane).
+        """
+        if not self._focused_leaf or not self._focused_leaf.is_leaf():
+            return False
+
+        # Don't close if it's the only pane
+        if self._root == self._focused_leaf and not self._root.is_split():
+            return False
+
+        leaf_to_close = self._focused_leaf
+        parent = leaf_to_close.parent
+
+        if parent is None:
+            # Should not happen (checked above)
+            return False
+
+        # Determine sibling
+        sibling = parent.child2 if parent.child1 == leaf_to_close else parent.child1
+
+        if sibling is None:
+            # Should not happen for a split node, but handle gracefully
+            return False
+
+        # Replace parent with sibling in grandparent
+        grandparent = parent.parent
+
+        if grandparent is None:
+            # Parent was root
+            self._root = sibling
+            sibling.parent = None
+        else:
+            if grandparent.child1 == parent:
+                grandparent.set_child1(sibling)
+            else:
+                grandparent.set_child2(sibling)
+
+        # Clean up
+        self._rebuild_leaf_list()
+
+        # Focus the sibling
+        self._focus_sibling_or_ancestor(sibling)
+
+        # Destroy the old terminal widget
+        if leaf_to_close.terminal:
+            leaf_to_close.terminal.unparent()
+
+        return True
+
+    def _focus_sibling_or_ancestor(self, sibling: PaneNode | None) -> None:
+        """Focus a sibling leaf or find another leaf to focus."""
+        if sibling is None:
+            # Fallback: focus any leaf
+            if self._leaf_nodes:
+                self._focused_leaf = self._leaf_nodes[0]
+                if self._leaf_nodes[0].terminal:
+                    self._leaf_nodes[0].terminal.get_terminal().grab_focus()
+                if self._on_focus_change:
+                    self._on_focus_change(self._leaf_nodes[0])
+            return
+
+        # Find a leaf in the sibling subtree
+        leaf = self._find_leaf(sibling)
+        if leaf:
+            self._focused_leaf = leaf
+            if leaf.terminal:
+                leaf.terminal.get_terminal().grab_focus()
+            if self._on_focus_change:
+                self._on_focus_change(leaf)
+        else:
+            # Fallback: focus any leaf
+            if self._leaf_nodes:
+                self._focused_leaf = self._leaf_nodes[0]
+                if self._leaf_nodes[0].terminal:
+                    self._leaf_nodes[0].terminal.get_terminal().grab_focus()
+                if self._on_focus_change:
+                    self._on_focus_change(self._leaf_nodes[0])
+
+    def _find_leaf(self, node: PaneNode) -> PaneNode | None:
+        """Find a leaf node in the subtree."""
+        if node.is_leaf():
+            return node
+        if node.child1:
+            leaf = self._find_leaf(node.child1)
+            if leaf:
+                return leaf
+        if node.child2:
+            return self._find_leaf(node.child2)
+        return None
+
+    def focus_next_pane(self) -> bool:
+        """Move focus to the next pane (in order).
+
+        Returns:
+            True if focus moved, False if already at last pane.
+        """
+        if not self._focused_leaf or not self._leaf_nodes:
+            return False
+
+        try:
+            idx = self._leaf_nodes.index(self._focused_leaf)
+        except ValueError:
+            return False
+
+        if idx + 1 < len(self._leaf_nodes):
+            next_leaf = self._leaf_nodes[idx + 1]
+            self._focused_leaf = next_leaf
+            if next_leaf.terminal:
+                next_leaf.terminal.get_terminal().grab_focus()
+            if self._on_focus_change:
+                self._on_focus_change(next_leaf)
+            return True
+        return False
+
+    def focus_prev_pane(self) -> bool:
+        """Move focus to the previous pane (in order).
+
+        Returns:
+            True if focus moved, False if already at first pane.
+        """
+        if not self._focused_leaf or not self._leaf_nodes:
+            return False
+
+        try:
+            idx = self._leaf_nodes.index(self._focused_leaf)
+        except ValueError:
+            return False
+
+        if idx > 0:
+            prev_leaf = self._leaf_nodes[idx - 1]
+            self._focused_leaf = prev_leaf
+            if prev_leaf.terminal:
+                prev_leaf.terminal.get_terminal().grab_focus()
+            if self._on_focus_change:
+                self._on_focus_change(prev_leaf)
+            return True
+        return False
+
+    def equalize_panes(self) -> None:
+        """Make all panes in the current tab equal size."""
+        # Find all split nodes and set their positions to 500 (center)
+        for split in self._find_splits(self._root):
+            split.position = 500
+            if split.widget:
+                paned = split.widget
+                if isinstance(paned, Gtk.Paned):
+                    allocation = paned.get_allocation()
+                    if split.orientation == PaneOrientation.HORIZONTAL:
+                        width = allocation.width
+                        pos = width // 2
+                    else:
+                        height = allocation.height
+                        pos = height // 2
+                    paned.set_position(pos)
+
+    def _find_splits(self, node: PaneNode | None) -> list[PaneNode]:
+        """Find all split nodes in the tree."""
+        splits: list[PaneNode] = []
+        if node is None:
+            return splits
+        if node.is_split():
+            splits.append(node)
+        if node.child1:
+            splits.extend(self._find_splits(node.child1))
+        if node.child2:
+            splits.extend(self._find_splits(node.child2))
+        return splits
+
+    def _rebuild_leaf_list(self) -> None:
+        """Rebuild the list of leaf nodes in left-to-right, top-to-bottom order."""
+        self._leaf_nodes = []
+        self._collect_leaves(self._root)
+
+    def _collect_leaves(self, node: PaneNode | None) -> None:
+        """Collect leaf nodes in order."""
+        if node is None:
+            return
+        if node.is_leaf():
+            self._leaf_nodes.append(node)
+        else:
+            if node.child1:
+                self._collect_leaves(node.child1)
+            if node.child2:
+                self._collect_leaves(node.child2)
+
+    def get_all_terminals(self) -> list[TerminalWidget]:
+        """Get all terminal widgets in the pane tree."""
+        return [leaf.terminal for leaf in self._leaf_nodes if leaf.terminal]
+
+    def serialize_layout(self) -> dict[str, Any]:
+        """Serialize the pane layout for session restore."""
+        result = self._serialize_node(self._root)
+        assert result is not None  # _root should never be None after initialization
+        return result
+
+    def _serialize_node(self, node: PaneNode | None) -> dict[str, Any] | None:
+        """Serialize a pane node to a dictionary."""
+        if node is None:
+            return None
+
+        if node.is_leaf():
+            return {
+                "type": "leaf",
+                "id": node.id,
+                # Terminal state could be added here (title, etc.)
+            }
+        else:
+            # node.is_split() is True here, so orientation is not None
+            assert node.orientation is not None
+            return {
+                "type": "split",
+                "id": node.id,
+                "orientation": node.orientation.value,
+                "position": node.position,
+                "child1": self._serialize_node(node.child1),
+                "child2": self._serialize_node(node.child2),
+            }
+
+    @classmethod
+    def deserialize_layout(
+        cls,
+        data: dict[str, Any],
+        config_store: ConfigStore | None = None,
+        on_focus_change: Callable[[PaneNode], None] | None = None,
+    ) -> PaneController:
+        """Create a PaneController from serialized layout data."""
+        controller = cls(config_store=config_store, on_focus_change=on_focus_change)
+        controller._root = cls._deserialize_node(data, controller)
+        controller._rebuild_leaf_list()
+        if controller._leaf_nodes:
+            controller._focused_leaf = controller._leaf_nodes[0]
+        return controller
+
+    @classmethod
+    def _deserialize_node(
+        cls, data: dict[str, Any] | None, controller: PaneController
+    ) -> PaneNode | None:
+        """Deserialize a pane node from a dictionary."""
+        if data is None:
+            return None
+
+        if data["type"] == "leaf":
+            from pac_manager.core.model import TerminalSettings
+
+            terminal = TerminalWidget(
+                settings=TerminalSettings(), config_store=controller._config_store
+            )
+            leaf = PaneNode(id=data["id"], terminal=terminal)
+            leaf.widget = terminal
+            controller._connect_terminal_signals(terminal)
+            return leaf
+        else:
+            child1 = cls._deserialize_node(data.get("child1"), controller)
+            child2 = cls._deserialize_node(data.get("child2"), controller)
+            split = PaneNode(
+                id=data["id"],
+                orientation=PaneOrientation(data["orientation"]),
+                position=data.get("position", 500),
+            )
+            if child1 is not None:
+                split.set_child1(child1)
+            if child2 is not None:
+                split.set_child2(child2)
+            # Build widget
+            cls._build_split_widget_static(split)
+            return split
+
+    @staticmethod
+    def _build_split_widget_static(split: PaneNode) -> None:
+        """Build the GTK widget for a split node (static method for deserialization)."""
+        if split.orientation == PaneOrientation.HORIZONTAL:
+            paned = Gtk.Paned.new(Gtk.Orientation.HORIZONTAL)
+        else:
+            paned = Gtk.Paned.new(Gtk.Orientation.VERTICAL)
+
+        split.widget = paned
+
+        if split.child1 and split.child1.widget:
+            child1 = split.child1.widget
+            if child1.get_parent():
+                child1.unparent()
+            paned.set_start_child(child1)
+        if split.child2 and split.child2.widget:
+            child2 = split.child2.widget
+            if child2.get_parent():
+                child2.unparent()
+            paned.set_end_child(child2)
+
+        paned.connect("realize", PaneController._on_paned_realize_static, split)
+
+    @staticmethod
+    def _on_paned_realize_static(paned: Gtk.Paned, split: PaneNode) -> None:
+        """Handle paned realize to set initial position."""
+        allocation = paned.get_allocation()
+        if split.orientation == PaneOrientation.HORIZONTAL:
+            width = allocation.width
+            pos = int(width * split.position / 1000)
+        else:
+            height = allocation.height
+            pos = int(height * split.position / 1000)
+        paned.set_position(pos)

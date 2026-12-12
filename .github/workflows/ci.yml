@@ -1,0 +1,101 @@
+# Continuous integration for PAC Manager 5.0.0 (P0-06).
+#
+# Mirrors the local `make check` gate (lint + format-check + typecheck + test)
+# while splitting the work so Python 3.11 and 3.12 are both exercised and the
+# GUI smoke tests run against a real X server. No job needs repository
+# secrets, and no test performs network calls.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  lint:
+    name: Lint, format, and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - run: make lint
+      - run: make format-check
+      - run: make typecheck
+
+  unit:
+    name: Unit tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Run the test suite
+        run: python -m pytest
+
+  gui-smoke:
+    name: GUI smoke (Xvfb)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Xvfb has no GPU; force the software renderer and the X11 backend.
+      GSK_RENDERER: cairo
+      GDK_BACKEND: x11
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GTK4, libadwaita, PyGObject, and Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            adwaita-icon-theme \
+            dbus-x11 \
+            gir1.2-adw-1 \
+            gir1.2-gtk-4.0 \
+            libadwaita-1-0 \
+            libgtk-4-1 \
+            python3-gi \
+            python3-gi-cairo \
+            python3-venv \
+            xvfb
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-gui-${{ hashFiles('pyproject.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-gui-
+      - name: Create a venv that sees the system GTK bindings
+        run: |
+          python3 -m venv --system-site-packages .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -e ".[dev]"
+      - name: Run the GUI smoke tests under Xvfb
+        run: dbus-run-session -- xvfb-run -a .venv/bin/python -m pytest tests/gui

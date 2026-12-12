@@ -22,6 +22,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.ui import actions, menus  # noqa: E402
+from pac_manager.ui.preferences import PreferencesWindow  # noqa: E402
 from pac_manager.ui.tree_view import ConnectionSidebar  # noqa: E402
 
 if TYPE_CHECKING:
@@ -149,6 +150,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if search_action:
             search_action.connect("activate", self._on_search_toggle)
 
+        # Preferences
+        prefs_action = self.lookup_action("preferences")
+        if prefs_action:
+            prefs_action.connect("activate", self._on_preferences)
+
     def _on_toggle_sidebar_state(self, action: Gio.SimpleAction, value: GLib.Variant) -> None:
         """Handle toggle-sidebar state change from menu/accelerator."""
         self.split_view.set_show_sidebar(value.get_boolean())
@@ -190,6 +196,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
     def _on_search_stop(self, entry: Gtk.SearchEntry) -> None:
         """Handle Escape in search - hide search entry."""
         self._hide_search()
+
+    def _on_preferences(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Open the preferences window."""
+        if self._config_store is None:
+            return
+        prefs = PreferencesWindow(self._config_store, self)
+        prefs.present()
 
     def _setup_menus(self) -> None:
         """Build and attach menu models."""

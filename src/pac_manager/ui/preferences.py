@@ -1,0 +1,835 @@
+"""Preferences window with all settings pages (P2-07).
+
+Pages: Appearance, Behavior, Terminal, Logging, Secrets,
+Clusters, Keybindings, Advanced.
+Every setting maps 1:1 to ``settings.*`` and writes immediately
+through ``ConfigStore.transaction()``.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from gettext import gettext as _
+from typing import TYPE_CHECKING
+
+import gi
+
+gi.require_version("Adw", "1")
+gi.require_version("Gtk", "4.0")
+
+from gi.repository import Adw, GObject, Gtk  # noqa: E402
+
+from pac_manager.core.model import (  # noqa: E402
+    BellMode,
+    CursorShape,
+    DoubleClickAction,
+    SecretBackend,
+    Settings,
+    WhenNoTabs,
+)
+
+if TYPE_CHECKING:
+    from pac_manager.core.config import ConfigStore
+
+log = logging.getLogger(__name__)
+
+
+class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
+    """Application preferences dialog."""
+
+    def __init__(self, config_store: ConfigStore, parent: Gtk.Window | None = None) -> None:
+        super().__init__()
+        self._config_store = config_store
+        self.set_title(_("Preferences"))
+        if parent:
+            self.set_transient_for(parent)
+        self.set_modal(True)
+        self.set_default_size(600, 500)
+
+        self._build_pages()
+
+    def _build_pages(self) -> None:
+        """Build all preference pages."""
+        # Appearance page
+        self.add(self._build_appearance_page())
+
+        # Behavior page
+        self.add(self._build_behavior_page())
+
+        # Terminal page
+        self.add(self._build_terminal_page())
+
+        # Logging page
+        self.add(self._build_logging_page())
+
+        # Secrets page
+        self.add(self._build_secrets_page())
+
+        # Clusters page
+        self.add(self._build_clusters_page())
+
+        # Keybindings page
+        self.add(self._build_keybindings_page())
+
+        # Advanced page
+        self.add(self._build_advanced_page())
+
+    # -----------------------------------------------------------------------
+    # Appearance page
+    # -----------------------------------------------------------------------
+    def _build_appearance_page(self) -> Adw.PreferencesPage:
+        page = Adw.PreferencesPage.new()
+        page.set_title(_("Appearance"))
+        page.set_icon_name("preferences-desktop-theme-symbolic")
+
+        # Theme group
+        theme_group = Adw.PreferencesGroup.new()
+        theme_group.set_title(_("Theme"))
+        theme_group.set_description(_("Application theme and language"))
+        page.add(theme_group)
+
+        # Theme
+        self._theme_row = Adw.ComboRow.new()
+        self._theme_row.set_title(_("Theme"))
+        self._theme_row.set_subtitle(_("Application color theme"))
+        themes = ["System", "Light", "Dark"]
+        self._theme_row.set_model(Gtk.StringList.new(themes))
+        ui = self._config_store.config.settings.ui
+        self._theme_row.set_selected(themes.index(ui.theme) if ui.theme in themes else 0)
+        self._theme_row.connect("notify::selected", self._on_theme_changed)
+        theme_group.add(self._theme_row)
+
+        # Language
+        self._language_row = Adw.EntryRow.new()
+        self._language_row.set_title(_("Language"))
+        self._language_row.set_subtitle(_("UI language (empty = system default)"))
+        self._language_row.set_text(ui.language or "")
+        self._language_row.connect("notify::text", self._on_language_changed)
+        theme_group.add(self._language_row)
+
+        # Show recent
+        self._show_recent_row = Adw.SwitchRow.new()
+        self._show_recent_row.set_title(_("Show Recent Connections"))
+        self._show_recent_row.set_active(ui.show_recent)
+        self._show_recent_row.connect("notify::active", self._on_show_recent_changed)
+        theme_group.add(self._show_recent_row)
+
+        return page
+
+    # -----------------------------------------------------------------------
+    # Behavior page
+    # -----------------------------------------------------------------------
+    def _build_behavior_page(self) -> Adw.PreferencesPage:
+        page = Adw.PreferencesPage.new()
+        page.set_title(_("Behavior"))
+        page.set_icon_name("preferences-system-symbolic")
+
+        behavior = self._config_store.config.settings.behavior
+
+        # Tabs group
+        tabs_group = Adw.PreferencesGroup.new()
+        tabs_group.set_title(_("Tabs"))
+        page.add(tabs_group)
+
+        # Close tab on exit
+        self._close_tab_on_exit_row = Adw.SwitchRow.new()
+        self._close_tab_on_exit_row.set_title(_("Close Tab on Exit"))
+        self._close_tab_on_exit_row.set_subtitle(_("Close the tab when the session ends"))
+        self._close_tab_on_exit_row.set_active(behavior.close_tab_on_exit)
+        self._close_tab_on_exit_row.connect("notify::active", self._on_close_tab_on_exit_changed)
+        tabs_group.add(self._close_tab_on_exit_row)
+
+        # Confirm close multiple tabs
+        self._confirm_close_row = Adw.SwitchRow.new()
+        self._confirm_close_row.set_title(_("Confirm Closing Multiple Tabs"))
+        self._confirm_close_row.set_subtitle(_("Ask before closing multiple tabs at once"))
+        self._confirm_close_row.set_active(behavior.confirm_close_multiple_tabs)
+        self._confirm_close_row.connect("notify::active", self._on_confirm_close_changed)
+        tabs_group.add(self._confirm_close_row)
+
+        # Restore last session
+        self._restore_session_row = Adw.SwitchRow.new()
+        self._restore_session_row.set_title(_("Restore Last Session"))
+        self._restore_session_row.set_subtitle(_("Reopen tabs from previous session on startup"))
+        self._restore_session_row.set_active(behavior.restore_last_session)
+        self._restore_session_row.connect("notify::active", self._on_restore_session_changed)
+        tabs_group.add(self._restore_session_row)
+
+        # Double-click action
+        self._double_click_row = Adw.ComboRow.new()
+        self._double_click_row.set_title(_("Double-Click Action"))
+        self._double_click_row.set_subtitle(_("Action on double-click in connection tree"))
+        actions = [_("Connect"), _("Edit")]
+        self._double_click_row.set_model(Gtk.StringList.new(actions))
+        self._double_click_row.set_selected(
+            0 if behavior.double_click_action == DoubleClickAction.CONNECT else 1
+        )
+        self._double_click_row.connect("notify::selected", self._on_double_click_changed)
+        tabs_group.add(self._double_click_row)
+
+        # Single click open
+        self._single_click_row = Adw.SwitchRow.new()
+        self._single_click_row.set_title(_("Single-Click to Open"))
+        self._single_click_row.set_subtitle(_("Open connection on single click"))
+        self._single_click_row.set_active(behavior.single_click_open)
+        self._single_click_row.connect("notify::active", self._on_single_click_changed)
+        tabs_group.add(self._single_click_row)
+
+        # General group
+        general_group = Adw.PreferencesGroup.new()
+        general_group.set_title(_("General"))
+        page.add(general_group)
+
+        # Auto-save interval
+        self._auto_save_row = Adw.SpinRow.new()
+        self._auto_save_row.set_title(_("Auto-Save Interval"))
+        self._auto_save_row.set_subtitle(_("Seconds between automatic config saves"))
+        self._auto_save_row.set_adjustment(
+            Gtk.Adjustment.new(behavior.auto_save_interval_seconds, 0, 3600, 1, 10, 0)
+        )
+        self._auto_save_row.connect("notify::value", self._on_auto_save_changed)
+        general_group.add(self._auto_save_row)
+
+        # Connect timeout
+        self._connect_timeout_row = Adw.SpinRow.new()
+        self._connect_timeout_row.set_title(_("Connect Timeout"))
+        self._connect_timeout_row.set_subtitle(
+            _("Seconds before giving up on a connection attempt")
+        )
+        self._connect_timeout_row.set_adjustment(
+            Gtk.Adjustment.new(behavior.connect_timeout, 1, 300, 1, 10, 0)
+        )
+        self._connect_timeout_row.connect("notify::value", self._on_connect_timeout_changed)
+        general_group.add(self._connect_timeout_row)
+
+        # Max sessions
+        self._max_sessions_row = Adw.SpinRow.new()
+        self._max_sessions_row.set_title(_("Maximum Sessions"))
+        self._max_sessions_row.set_subtitle(_("Maximum number of concurrent sessions"))
+        self._max_sessions_row.set_adjustment(
+            Gtk.Adjustment.new(behavior.max_sessions, 1, 1000, 1, 10, 0)
+        )
+        self._max_sessions_row.connect("notify::value", self._on_max_sessions_changed)
+        general_group.add(self._max_sessions_row)
+
+        # When no tabs
+        self._when_no_tabs_row = Adw.ComboRow.new()
+        self._when_no_tabs_row.set_title(_("When No Tabs"))
+        self._when_no_tabs_row.set_subtitle(_("What to show when all tabs are closed"))
+        options = [_("Placeholder"), _("Local Shell"), _("Quit")]
+        self._when_no_tabs_row.set_model(Gtk.StringList.new(options))
+        self._when_no_tabs_row.set_selected(
+            [WhenNoTabs.PLACEHOLDER, WhenNoTabs.LOCAL_SHELL, WhenNoTabs.QUIT].index(
+                behavior.when_no_tabs
+            )
+        )
+        self._when_no_tabs_row.connect("notify::selected", self._on_when_no_tabs_changed)
+        general_group.add(self._when_no_tabs_row)
+
+        # Allow local commands
+        self._allow_local_cmd_row = Adw.SwitchRow.new()
+        self._allow_local_cmd_row.set_title(_("Allow Local Commands"))
+        self._allow_local_cmd_row.set_subtitle(_("Allow <CMD:> variable substitution"))
+        self._allow_local_cmd_row.set_active(behavior.allow_local_commands)
+        self._allow_local_cmd_row.connect("notify::active", self._on_allow_local_cmd_changed)
+        general_group.add(self._allow_local_cmd_row)
+
+        return page
+
+    # -----------------------------------------------------------------------
+    # Terminal page
+    # -----------------------------------------------------------------------
+    def _build_terminal_page(self) -> Adw.PreferencesPage:
+        page = Adw.PreferencesPage.new()
+        page.set_title(_("Terminal"))
+        page.set_icon_name("utilities-terminal-symbolic")
+
+        terminal = self._config_store.config.settings.terminal
+
+        # Appearance group
+        appearance_group = Adw.PreferencesGroup.new()
+        appearance_group.set_title(_("Appearance"))
+        page.add(appearance_group)
+
+        # Font
+        self._font_row = Adw.EntryRow.new()
+        self._font_row.set_title(_("Font"))
+        self._font_row.set_subtitle(_("Terminal font (e.g. Monospace 11)"))
+        self._font_row.set_text(terminal.font)
+        self._font_row.connect("notify::text", self._on_font_changed)
+        appearance_group.add(self._font_row)
+
+        # Theme
+        self._terminal_theme_row = Adw.ComboRow.new()
+        self._terminal_theme_row.set_title(_("Color Theme"))
+        self._terminal_theme_row.set_subtitle(_("Terminal color palette"))
+        themes = [
+            "System",
+            "Tango",
+            "Solarized Light",
+            "Solarized Dark",
+            "Dracula",
+            "Nord",
+            "One Dark",
+        ]
+        self._terminal_theme_row.set_model(Gtk.StringList.new(themes))
+        self._terminal_theme_row.set_selected(
+            themes.index(terminal.theme) if terminal.theme in themes else 0
+        )
+        self._terminal_theme_row.connect("notify::selected", self._on_terminal_theme_changed)
+        appearance_group.add(self._terminal_theme_row)
+
+        # Scrollback
+        self._scrollback_row = Adw.SpinRow.new()
+        self._scrollback_row.set_title(_("Scrollback Lines"))
+        self._scrollback_row.set_subtitle(_("Number of lines to keep in scrollback buffer"))
+        self._scrollback_row.set_adjustment(
+            Gtk.Adjustment.new(terminal.scrollback, 100, 1000000, 100, 1000, 0)
+        )
+        self._scrollback_row.connect("notify::value", self._on_scrollback_changed)
+        appearance_group.add(self._scrollback_row)
+
+        # Cursor shape
+        self._cursor_shape_row = Adw.ComboRow.new()
+        self._cursor_shape_row.set_title(_("Cursor Shape"))
+        shapes = [_("Block"), _("I-Beam"), _("Underline")]
+        self._cursor_shape_row.set_model(Gtk.StringList.new(shapes))
+        self._cursor_shape_row.set_selected(
+            [CursorShape.BLOCK, CursorShape.IBEAM, CursorShape.UNDERLINE].index(
+                terminal.cursor_shape
+            )
+        )
+        self._cursor_shape_row.connect("notify::selected", self._on_cursor_shape_changed)
+        appearance_group.add(self._cursor_shape_row)
+
+        # Cursor blink
+        self._cursor_blink_row = Adw.SwitchRow.new()
+        self._cursor_blink_row.set_title(_("Cursor Blink"))
+        self._cursor_blink_row.set_active(terminal.cursor_blink)
+        self._cursor_blink_row.connect("notify::active", self._on_cursor_blink_changed)
+        appearance_group.add(self._cursor_blink_row)
+
+        # Bell mode
+        self._bell_row = Adw.ComboRow.new()
+        self._bell_row.set_title(_("Bell Mode"))
+        bells = [_("Visual"), _("System"), _("None")]
+        self._bell_row.set_model(Gtk.StringList.new(bells))
+        self._bell_row.set_selected(
+            [BellMode.VISUAL, BellMode.SYSTEM, BellMode.NONE].index(terminal.bell)
+        )
+        self._bell_row.connect("notify::selected", self._on_bell_changed)
+        appearance_group.add(self._bell_row)
+
+        # Copy on select
+        self._copy_on_select_row = Adw.SwitchRow.new()
+        self._copy_on_select_row.set_title(_("Copy on Select"))
+        self._copy_on_select_row.set_subtitle(_("Automatically copy selected text to clipboard"))
+        self._copy_on_select_row.set_active(terminal.copy_on_select)
+        self._copy_on_select_row.connect("notify::active", self._on_copy_on_select_changed)
+        appearance_group.add(self._copy_on_select_row)
+
+        # Middle-click paste
+        self._middle_click_row = Adw.SwitchRow.new()
+        self._middle_click_row.set_title(_("Middle-Click Paste"))
+        self._middle_click_row.set_subtitle(_("Paste clipboard on middle-click"))
+        self._middle_click_row.set_active(terminal.middle_click_paste)
+        self._middle_click_row.connect("notify::active", self._on_middle_click_changed)
+        appearance_group.add(self._middle_click_row)
+
+        # Word chars
+        self._word_chars_row = Adw.EntryRow.new()
+        self._word_chars_row.set_title(_("Word Characters"))
+        self._word_chars_row.set_subtitle(
+            _("Characters considered part of a word for double-click selection")
+        )
+        self._word_chars_row.set_text(terminal.word_chars)
+        self._word_chars_row.connect("notify::text", self._on_word_chars_changed)
+        appearance_group.add(self._word_chars_row)
+
+        return page
+
+    # -----------------------------------------------------------------------
+    # Logging page
+    # -----------------------------------------------------------------------
+    def _build_logging_page(self) -> Adw.PreferencesPage:
+        page = Adw.PreferencesPage.new()
+        page.set_title(_("Logging"))
+        page.set_icon_name("preferences-system-symbolic")
+
+        logging = self._config_store.config.settings.logging
+
+        # Logging group
+        log_group = Adw.PreferencesGroup.new()
+        log_group.set_title(_("Session Logging"))
+        page.add(log_group)
+
+        # Enabled
+        self._log_enabled_row = Adw.SwitchRow.new()
+        self._log_enabled_row.set_title(_("Enable Session Logging"))
+        self._log_enabled_row.set_active(logging.enabled)
+        self._log_enabled_row.connect("notify::active", self._on_log_enabled_changed)
+        log_group.add(self._log_enabled_row)
+
+        # Directory
+        self._log_dir_row = Adw.EntryRow.new()
+        self._log_dir_row.set_title(_("Log Directory"))
+        self._log_dir_row.set_subtitle(_("Directory for session log files (empty = default)"))
+        self._log_dir_row.set_text(logging.directory or "")
+        self._log_dir_row.connect("notify::text", self._on_log_dir_changed)
+        log_group.add(self._log_dir_row)
+
+        # Filename pattern
+        self._log_pattern_row = Adw.EntryRow.new()
+        self._log_pattern_row.set_title(_("Filename Pattern"))
+        self._log_pattern_row.set_subtitle(
+            _("Pattern: %n=name %h=host %u=user %t=type %Y%m%d %H%M%S")
+        )
+        self._log_pattern_row.set_text(logging.filename_pattern)
+        self._log_pattern_row.connect("notify::text", self._on_log_pattern_changed)
+        log_group.add(self._log_pattern_row)
+
+        # Timestamp lines
+        self._log_timestamp_row = Adw.SwitchRow.new()
+        self._log_timestamp_row.set_title(_("Timestamp Lines"))
+        self._log_timestamp_row.set_subtitle(_("Prefix each line with [YYYY-MM-DD HH:MM:SS]"))
+        self._log_timestamp_row.set_active(logging.timestamp_lines)
+        self._log_timestamp_row.connect("notify::active", self._on_log_timestamp_changed)
+        log_group.add(self._log_timestamp_row)
+
+        # Rotation
+        self._log_rotate_row = Adw.SpinRow.new()
+        self._log_rotate_row.set_title(_("Rotate Size (MB)"))
+        self._log_rotate_row.set_subtitle(
+            _("Rotate log file when it reaches this size (0 = disabled)")
+        )
+        self._log_rotate_row.set_adjustment(
+            Gtk.Adjustment.new(logging.rotate_size_mb, 0, 1000, 1, 10, 0)
+        )
+        self._log_rotate_row.connect("notify::value", self._on_log_rotate_changed)
+        log_group.add(self._log_rotate_row)
+
+        return page
+
+    # -----------------------------------------------------------------------
+    # Secrets page
+    # -----------------------------------------------------------------------
+    def _build_secrets_page(self) -> Adw.PreferencesPage:
+        page = Adw.PreferencesPage.new()
+        page.set_title(_("Secrets"))
+        page.set_icon_name("preferences-desktop-encryption-symbolic")
+
+        secrets = self._config_store.config.settings.secrets
+
+        # Backend group
+        backend_group = Adw.PreferencesGroup.new()
+        backend_group.set_title(_("Secret Backend"))
+        page.add(backend_group)
+
+        # Backend
+        self._secret_backend_row = Adw.ComboRow.new()
+        self._secret_backend_row.set_title(_("Backend"))
+        self._secret_backend_row.set_subtitle(_("Where to store passwords and passphrases"))
+        backends = [_("Auto"), _("libsecret"), _("KeePassXC"), _("None (ask each time)")]
+        self._secret_backend_row.set_model(Gtk.StringList.new(backends))
+        self._secret_backend_row.set_selected(
+            [
+                SecretBackend.AUTO,
+                SecretBackend.LIBSECRET,
+                SecretBackend.KEEPASS,
+                SecretBackend.NONE,
+            ].index(secrets.backend)
+        )
+        self._secret_backend_row.connect("notify::selected", self._on_secret_backend_changed)
+        backend_group.add(self._secret_backend_row)
+
+        # KeePass group (shown conditionally)
+        self._keepass_group = Adw.PreferencesGroup.new()
+        self._keepass_group.set_title(_("KeePassXC Settings"))
+        self._keepass_group.set_visible(secrets.backend == SecretBackend.KEEPASS)
+        page.add(self._keepass_group)
+
+        # Database
+        self._keepass_db_row = Adw.EntryRow.new()
+        self._keepass_db_row.set_title(_("Database File"))
+        self._keepass_db_row.set_subtitle(_("Path to KeePassXC database (.kdbx)"))
+        self._keepass_db_row.set_text(secrets.keepass.database or "")
+        self._keepass_db_row.connect("notify::text", self._on_keepass_db_changed)
+        self._keepass_group.add(self._keepass_db_row)
+
+        # Keyfile
+        self._keepass_keyfile_row = Adw.EntryRow.new()
+        self._keepass_keyfile_row.set_title(_("Key File"))
+        self._keepass_keyfile_row.set_subtitle(_("Optional key file for database"))
+        self._keepass_keyfile_row.set_text(secrets.keepass.keyfile or "")
+        self._keepass_keyfile_row.connect("notify::text", self._on_keepass_keyfile_changed)
+        self._keepass_group.add(self._keepass_keyfile_row)
+
+        # Entry group
+        self._keepass_group_row = Adw.EntryRow.new()
+        self._keepass_group_row.set_title(_("Entry Group"))
+        self._keepass_group_row.set_text(secrets.keepass.entry_group)
+        self._keepass_group_row.connect("notify::text", self._on_keepass_group_changed)
+        self._keepass_group.add(self._keepass_group_row)
+
+        return page
+
+    # -----------------------------------------------------------------------
+    # Clusters page
+    # -----------------------------------------------------------------------
+    def _build_clusters_page(self) -> Adw.PreferencesPage:
+        page = Adw.PreferencesPage.new()
+        page.set_title(_("Clusters"))
+        page.set_icon_name("preferences-system-network-symbolic")
+
+        cluster = self._config_store.config.settings.cluster
+
+        # Cluster group
+        cluster_group = Adw.PreferencesGroup.new()
+        cluster_group.set_title(_("Cluster Defaults"))
+        page.add(cluster_group)
+
+        # Default broadcast
+        self._cluster_broadcast_row = Adw.SwitchRow.new()
+        self._cluster_broadcast_row.set_title(_("Default Broadcast"))
+        self._cluster_broadcast_row.set_subtitle(_("Enable broadcast for new clusters by default"))
+        self._cluster_broadcast_row.set_active(cluster.default_broadcast)
+        self._cluster_broadcast_row.connect("notify::active", self._on_cluster_broadcast_changed)
+        cluster_group.add(self._cluster_broadcast_row)
+
+        # Badge on tabs
+        self._cluster_badge_row = Adw.SwitchRow.new()
+        self._cluster_badge_row.set_title(_("Show Badge on Tabs"))
+        self._cluster_badge_row.set_subtitle(_("Show cluster badge on cluster member tabs"))
+        self._cluster_badge_row.set_active(cluster.show_badge_on_tabs)
+        self._cluster_badge_row.connect("notify::active", self._on_cluster_badge_changed)
+        cluster_group.add(self._cluster_badge_row)
+
+        return page
+
+    # -----------------------------------------------------------------------
+    # Keybindings page
+    # -----------------------------------------------------------------------
+    def _build_keybindings_page(self) -> Adw.PreferencesPage:
+        page = Adw.PreferencesPage.new()
+        page.set_title(_("Keyboard Shortcuts"))
+        page.set_icon_name("preferences-desktop-keyboard-symbolic")
+
+        group = Adw.PreferencesGroup.new()
+        group.set_title(_("Custom Shortcuts"))
+        group.set_description(
+            _("Override default keyboard shortcuts. Leave empty to use defaults.")
+        )
+        page.add(group)
+
+        # Get action names from actions module
+        from pac_manager.ui import actions
+
+        self._keybinding_rows: dict[str, Adw.EntryRow] = {}
+
+        for defn in actions.ALL_ACTIONS:
+            if defn.accelerator:
+                row = Adw.EntryRow.new()
+                row.set_title(defn.label)
+                row.set_subtitle(f"Default: {defn.accelerator}")
+                current = self._config_store.config.settings.ui.keybindings.get(defn.name, "")
+                row.set_text(current)
+                row.connect("notify::text", self._make_keybinding_handler(defn.name))
+                group.add(row)
+                self._keybinding_rows[defn.name] = row
+
+        return page
+
+    def _make_keybinding_handler(
+        self, action_name: str
+    ) -> Callable[[Adw.EntryRow, GObject.ParamSpec], None]:
+        def handler(row: Adw.EntryRow, _pspec: GObject.ParamSpec) -> None:
+            text = row.get_text().strip()
+            with self._config_store.transaction():
+                kb = self._config_store.config.settings.ui.keybindings
+                if text:
+                    kb[action_name] = text
+                elif action_name in kb:
+                    del kb[action_name]
+                self._config_store.save()
+
+        return handler
+
+    # -----------------------------------------------------------------------
+    # Advanced page
+    # -----------------------------------------------------------------------
+    def _build_advanced_page(self) -> Adw.PreferencesPage:
+        page = Adw.PreferencesPage.new()
+        page.set_title(_("Advanced"))
+        page.set_icon_name("preferences-system-symbolic")
+
+        # Config group
+        config_group = Adw.PreferencesGroup.new()
+        config_group.set_title(_("Configuration"))
+        page.add(config_group)
+
+        # Config file path
+        self._config_path_row = Adw.EntryRow.new()
+        self._config_path_row.set_title(_("Config File"))
+        self._config_path_row.set_subtitle(_("Path to the configuration file"))
+        from pac_manager import constants
+
+        self._config_path_row.set_text(str(constants.config_file()))
+        self._config_path_row.set_editable(False)
+        config_group.add(self._config_path_row)
+
+        # Open config folder button
+        self._open_config_btn = Adw.ActionRow.new()
+        self._open_config_btn.set_title(_("Open Config Folder"))
+        self._open_config_btn.set_subtitle(_("Open the configuration directory in file manager"))
+        self._open_config_btn.add_prefix(Gtk.Image.new_from_icon_name("folder-symbolic"))
+        self._open_config_btn.set_activatable(True)
+        self._open_config_btn.connect("activated", self._on_open_config_folder)
+        config_group.add(self._open_config_btn)
+
+        # Reset all button
+        self._reset_all_btn = Adw.ActionRow.new()
+        self._reset_all_btn.set_title(_("Reset All Preferences"))
+        self._reset_all_btn.set_subtitle(_("Restore all settings to defaults"))
+        self._reset_all_btn.add_suffix(Gtk.Image.new_from_icon_name("view-refresh-symbolic"))
+        self._reset_all_btn.set_activatable(True)
+        self._reset_all_btn.connect("activated", self._on_reset_all)
+        config_group.add(self._reset_all_btn)
+
+        return page
+
+    # -----------------------------------------------------------------------
+    # Change handlers
+    # -----------------------------------------------------------------------
+    def _on_theme_changed(self, row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
+        themes = ["System", "Light", "Dark"]
+        with self._config_store.transaction():
+            self._config_store.config.settings.ui.theme = themes[row.get_selected()]
+            self._config_store.save()
+
+    def _on_language_changed(self, row: Adw.EntryRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            text = row.get_text().strip()
+            self._config_store.config.settings.ui.language = text if text else None
+            self._config_store.save()
+
+    def _on_show_recent_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.ui.show_recent = row.get_active()
+            self._config_store.save()
+
+    def _on_close_tab_on_exit_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.close_tab_on_exit = row.get_active()
+            self._config_store.save()
+
+    def _on_confirm_close_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.confirm_close_multiple_tabs = (
+                row.get_active()
+            )
+            self._config_store.save()
+
+    def _on_restore_session_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.restore_last_session = row.get_active()
+            self._config_store.save()
+
+    def _on_double_click_changed(self, row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.double_click_action = (
+                DoubleClickAction.CONNECT if row.get_selected() == 0 else DoubleClickAction.EDIT
+            )
+            self._config_store.save()
+
+    def _on_single_click_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.single_click_open = row.get_active()
+            self._config_store.save()
+
+    def _on_auto_save_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.auto_save_interval_seconds = int(
+                row.get_value()
+            )
+            self._config_store.save()
+
+    def _on_connect_timeout_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.connect_timeout = int(row.get_value())
+            self._config_store.save()
+
+    def _on_max_sessions_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.max_sessions = int(row.get_value())
+            self._config_store.save()
+
+    def _on_when_no_tabs_changed(self, row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            options = [WhenNoTabs.PLACEHOLDER, WhenNoTabs.LOCAL_SHELL, WhenNoTabs.QUIT]
+            self._config_store.config.settings.behavior.when_no_tabs = options[row.get_selected()]
+            self._config_store.save()
+
+    def _on_allow_local_cmd_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.allow_local_commands = row.get_active()
+            self._config_store.save()
+
+    def _on_font_changed(self, row: Adw.EntryRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.terminal.font = row.get_text()
+            self._config_store.save()
+
+    def _on_terminal_theme_changed(self, row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
+        themes = [
+            "System",
+            "Tango",
+            "Solarized Light",
+            "Solarized Dark",
+            "Dracula",
+            "Nord",
+            "One Dark",
+        ]
+        with self._config_store.transaction():
+            self._config_store.config.settings.terminal.theme = themes[row.get_selected()]
+            self._config_store.save()
+
+    def _on_scrollback_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.terminal.scrollback = int(row.get_value())
+            self._config_store.save()
+
+    def _on_cursor_shape_changed(self, row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
+        shapes = [CursorShape.BLOCK, CursorShape.IBEAM, CursorShape.UNDERLINE]
+        with self._config_store.transaction():
+            self._config_store.config.settings.terminal.cursor_shape = shapes[row.get_selected()]
+            self._config_store.save()
+
+    def _on_cursor_blink_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.terminal.cursor_blink = row.get_active()
+            self._config_store.save()
+
+    def _on_bell_changed(self, row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
+        bells = [BellMode.VISUAL, BellMode.SYSTEM, BellMode.NONE]
+        with self._config_store.transaction():
+            self._config_store.config.settings.terminal.bell = bells[row.get_selected()]
+            self._config_store.save()
+
+    def _on_copy_on_select_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.terminal.copy_on_select = row.get_active()
+            self._config_store.save()
+
+    def _on_middle_click_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.terminal.middle_click_paste = row.get_active()
+            self._config_store.save()
+
+    def _on_word_chars_changed(self, row: Adw.EntryRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.terminal.word_chars = row.get_text()
+            self._config_store.save()
+
+    def _on_log_enabled_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.logging.enabled = row.get_active()
+            self._config_store.save()
+
+    def _on_log_dir_changed(self, row: Adw.EntryRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            text = row.get_text().strip()
+            self._config_store.config.settings.logging.directory = text if text else None
+            self._config_store.save()
+
+    def _on_log_pattern_changed(self, row: Adw.EntryRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.logging.filename_pattern = row.get_text()
+            self._config_store.save()
+
+    def _on_log_timestamp_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.logging.timestamp_lines = row.get_active()
+            self._config_store.save()
+
+    def _on_log_rotate_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.logging.rotate_size_mb = int(row.get_value())
+            self._config_store.save()
+
+    def _on_secret_backend_changed(self, row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
+        backends = [
+            SecretBackend.AUTO,
+            SecretBackend.LIBSECRET,
+            SecretBackend.KEEPASS,
+            SecretBackend.NONE,
+        ]
+        with self._config_store.transaction():
+            self._config_store.config.settings.secrets.backend = backends[row.get_selected()]
+            self._config_store.save()
+        self._keepass_group.set_visible(backends[row.get_selected()] == SecretBackend.KEEPASS)
+
+    def _on_keepass_db_changed(self, row: Adw.EntryRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            text = row.get_text().strip()
+            self._config_store.config.settings.secrets.keepass.database = text if text else None
+            self._config_store.save()
+
+    def _on_keepass_keyfile_changed(self, row: Adw.EntryRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            text = row.get_text().strip()
+            self._config_store.config.settings.secrets.keepass.keyfile = text if text else None
+            self._config_store.save()
+
+    def _on_keepass_group_changed(self, row: Adw.EntryRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.secrets.keepass.entry_group = row.get_text()
+            self._config_store.save()
+
+    def _on_cluster_broadcast_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.cluster.default_broadcast = row.get_active()
+            self._config_store.save()
+
+    def _on_cluster_badge_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.cluster.show_badge_on_tabs = row.get_active()
+            self._config_store.save()
+
+    def _on_open_config_folder(self, _row: Adw.ActionRow) -> None:
+        import subprocess
+
+        from pac_manager import constants
+
+        try:
+            subprocess.Popen(["xdg-open", str(constants.config_file().parent)])
+        except Exception as e:
+            log.warning("Failed to open config folder: %s", e)
+
+    def _on_reset_all(self, _row: Adw.ActionRow) -> None:
+        dialog = Adw.MessageDialog.new(
+            self,
+            _("Reset All Preferences?"),
+            _(
+                "This will restore all settings to their default values. "
+                "This action cannot be undone."
+            ),
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("reset", _("Reset"))
+        dialog.set_response_appearance("reset", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+            if response == "reset":
+                with self._config_store.transaction():
+                    # Reset all settings to defaults
+                    self._config_store.config.settings = Settings()
+                    self._config_store.save()
+                # Close and reopen to refresh
+                self.close()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()

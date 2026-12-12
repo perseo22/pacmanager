@@ -318,6 +318,46 @@ _WIN_ACTIONS: tuple[ActionDef, ...] = (
         _("Reconnect"),
         _("Reconnect the focused session"),
     ),
+    ActionDef(
+        "export-group",
+        ActionScope.WIN,
+        _("Export Group…"),
+        _("Export the selected group and its children"),
+        parameter_type="s",
+    ),
+    ActionDef(
+        "assign-cluster",
+        ActionScope.WIN,
+        _("Assign to Cluster…"),
+        _("Assign the selected connection to a cluster"),
+        parameter_type="s",
+    ),
+    ActionDef(
+        "copy-id",
+        ActionScope.WIN,
+        _("Copy ID"),
+        _("Copy the connection ID to clipboard"),
+        parameter_type="s",
+    ),
+    ActionDef(
+        "export",
+        ActionScope.WIN,
+        _("Export…"),
+        _("Export the selected connection"),
+        parameter_type="s",
+    ),
+    ActionDef(
+        "delete-selected",
+        ActionScope.WIN,
+        _("Delete Selected"),
+        _("Delete all selected connections and groups"),
+    ),
+    ActionDef(
+        "assign-cluster-multi",
+        ActionScope.WIN,
+        _("Assign to Cluster…"),
+        _("Assign all selected connections to a cluster"),
+    ),
 )
 
 

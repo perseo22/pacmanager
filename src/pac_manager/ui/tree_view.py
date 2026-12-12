@@ -15,9 +15,10 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Gio, GLib, GObject, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from pac_manager.core.model import Connection, Entity, Group  # noqa: E402
+from pac_manager.ui import menus  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -442,6 +443,16 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         item = model.get_item(position)
         return item if isinstance(item, TreeItem) else None
 
+    def _get_list_item_at(self, position: int) -> Gtk.ListItem | None:
+        """Get the Gtk.ListItem widget at the given position."""
+        if position < 0:
+            return None
+        # Get the list item from the list view's factory
+        # This is a bit tricky - we need to access the list view's children
+        # For now, use a simpler approach: iterate through list view children
+        # In practice, the factory creates list items on demand
+        return None  # Placeholder - would need more complex implementation
+
     def _toggle_expand(self, position: int) -> None:
         """Toggle expansion of a group at the given position."""
         item = self._get_item_at(position)
@@ -468,6 +479,14 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                     ids.append(item.entity.id)
         return ids
 
+    def _get_selected_position(self) -> int:
+        """Get the first selected position."""
+        selection = self._selection_model
+        for i in range(selection.get_model().get_n_items()):
+            if selection.is_selected(i):
+                return i
+        return -1
+
     def _restore_selection(self, entity_ids: list[str]) -> None:
         """Restore selection by entity IDs."""
         selection = self._selection_model
@@ -479,17 +498,91 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                 selection.select_item(i, True)
 
     def _start_rename(self, position: int) -> None:
-        """Start inline rename of the item at position."""
-        # TODO: Implement inline rename with Gtk.Entry overlay
-        log.info("Rename not yet implemented for position %d", position)
+        """Start rename of the item at position using a dialog."""
+        item = self._get_item_at(position)
+        if not item:
+            return
+
+        window = self.get_root()
+        if not isinstance(window, Gtk.Window):
+            return
+
+        dialog = Adw.EntryDialog.new(
+            window,
+            _("Rename"),
+            _("Enter a new name for %s:") % item.entity.name,
+            item.entity.name,
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("cancel")
+        dialog.set_extra_child(None)
+
+        def on_response(dialog: Adw.EntryDialog, response: str) -> None:
+            if response == "ok":
+                new_name = dialog.get_text().strip()
+                if new_name and new_name != item.entity.name:
+                    item.entity.name = new_name
+                    if self._config_store is not None:
+                        self._config_store.save()
+                    self._incremental_refresh()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
 
     def _delete_selected(self) -> None:
-        """Delete selected entities."""
-        # TODO: Implement delete with confirmation
-        log.info("Delete not yet implemented")
+        """Delete selected entities with confirmation."""
+        selected_ids = self._get_selected_entity_ids()
+        if not selected_ids:
+            return
+
+        # Show confirmation dialog
+        from pac_manager.ui.main_window import PacManagerWindow
+
+        window = self.get_root()
+        if not isinstance(window, PacManagerWindow):
+            return
+
+        count = len(selected_ids)
+        dialog = Adw.MessageDialog.new(
+            window, _("Delete %d item(s)?") % count, _("This action cannot be undone.")
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("delete", _("Delete"))
+        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+            if response == "delete":
+                self._perform_delete(selected_ids)
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
+    def _perform_delete(self, entity_ids: list[str]) -> None:
+        """Actually perform the deletion."""
+        if self._config_store is None:
+            return
+        with self._config_store.transaction():
+            for entity_id in entity_ids:
+                try:
+                    self._config_store.delete(entity_id, recursive=True)
+                except Exception as e:
+                    log.warning("Failed to delete %s: %s", entity_id, e)
+            self._config_store.save()
+        self._incremental_refresh()
 
     def _on_right_click(self, gesture: Gtk.GestureClick, n_press: int, x: float, y: float) -> None:
         """Handle right-click for context menu."""
+        # Select the item under the cursor first
+        pos = self._get_position_at(x, y)
+        if pos >= 0:
+            self._selection_model.unselect_all()
+            self._selection_model.select_item(pos, True)
         self._show_context_menu_at(x, y)
 
     def _on_double_click(self, gesture: Gtk.GestureClick, n_press: int, x: float, y: float) -> None:
@@ -506,19 +599,51 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
 
     def _get_position_at(self, x: float, y: float) -> int:
         """Get the position in the list at the given coordinates."""
-        # This is a simplified version; real implementation would use
-        # Gtk.ListView.get_position_at_coords or similar
-        return -1
+        # Use Gtk.ListView's built-in method
+        pos, _ = self.get_position_at_coords(x, y)
+        return int(pos) if pos is not None else -1
 
     def _show_context_menu_at(self, x: float, y: float) -> None:
         """Show context menu at the given coordinates."""
-        # TODO: Build context menu from menus.build_tree_context_menu
-        log.info("Context menu at (%f, %f) - not yet implemented", x, y)
+        selected_ids = self._get_selected_entity_ids()
+        if not selected_ids:
+            return
+
+        # Determine selection type
+        multi_select = len(selected_ids) > 1
+        is_group = False
+        is_connection = False
+        if not multi_select:
+            item = self._get_item_at(self._get_selected_position())
+            if item:
+                is_group = item.is_group
+                is_connection = item.is_connection
+
+        menu = menus.build_tree_context_menu(
+            selected_ids,
+            is_group=is_group,
+            is_connection=is_connection,
+            multi_select=multi_select,
+        )
+
+        popover = Gtk.PopoverMenu.new_from_model(menu)
+        popover.set_parent(self)
+        popover.set_pointing_to(Gdk.Rectangle.new(int(x), int(y), 1, 1))
+        popover.popup()
 
     def _show_context_menu_at_cursor(self) -> None:
-        """Show context menu at the current cursor position."""
-        # TODO: Get cursor position and show context menu
-        pass
+        """Show context menu at the current cursor position (Shift+F10)."""
+        pos = self._get_selected_position()
+        if pos < 0:
+            return
+        # Get approximate position of the selected row
+        item = self._get_item_at(pos)
+        if not item:
+            return
+        # Use a reasonable default position
+        x = 50
+        y = pos * 30  # approximate
+        self._show_context_menu_at(x, y)
 
     def _on_focus_changed(self, _view: Gtk.ListView, _pspec: GObject.ParamSpec) -> None:
         """Handle focus changes."""

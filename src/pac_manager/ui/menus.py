@@ -242,10 +242,19 @@ def build_tree_context_menu(
         menu.append_item(_item(_("Rename"), "win.rename", parameter=selected_ids[0]))
         menu.append_item(_item(_("Delete"), "win.delete", parameter=selected_ids[0]))
         if is_group:
-            menu.append_item(_item(_("Export Group…"), "app.export"))  # placeholder
+            menu.append_item(
+                _item(_("Export Group…"), "win.export-group", parameter=selected_ids[0])
+            )
+        else:
+            menu.append_item(
+                _item(_("Assign to Cluster…"), "win.assign-cluster", parameter=selected_ids[0])
+            )
+            menu.append_item(_item(_("Export…"), "win.export", parameter=selected_ids[0]))
+            menu.append_item(_item(_("Copy ID"), "win.copy-id", parameter=selected_ids[0]))
     else:
         # Multi-select actions
-        menu.append_item(_item(_("Delete Selected"), "win.delete"))  # handled specially
+        menu.append_item(_item(_("Delete Selected"), "win.delete-selected"))
+        menu.append_item(_item(_("Assign to Cluster…"), "win.assign-cluster-multi"))
 
     return menu
 

@@ -117,3 +117,11 @@ class CommandError(PacManagerError, ValueError):
         self.path = path
         self.code = code
         super().__init__(f"{path}: {message}")
+
+
+class ProtocolError(PacManagerError, ValueError):
+    """A backend protocol message was malformed or violated invariants."""
+
+    def __init__(self, message: str, *, code: str = "protocol") -> None:
+        self.code = code
+        super().__init__(message)

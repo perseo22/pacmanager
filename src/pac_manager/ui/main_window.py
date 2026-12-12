@@ -22,6 +22,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.ui import actions, menus  # noqa: E402
+from pac_manager.ui.dialogs import DiagnosticsDialog, ShortcutsWindow, show_about_dialog  # noqa: E402
 from pac_manager.ui.preferences import PreferencesWindow  # noqa: E402
 from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
 from pac_manager.ui.tree_view import ConnectionSidebar  # noqa: E402
@@ -156,6 +157,19 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if prefs_action:
             prefs_action.connect("activate", self._on_preferences)
 
+        # Dialog actions
+        about_action = self.lookup_action("about")
+        if about_action:
+            about_action.connect("activate", self._on_about)
+
+        shortcuts_action = self.lookup_action("shortcuts")
+        if shortcuts_action:
+            shortcuts_action.connect("activate", self._on_shortcuts)
+
+        diagnostics_action = self.lookup_action("diagnostics")
+        if diagnostics_action:
+            diagnostics_action.connect("activate", self._on_diagnostics)
+
         # Tab actions
         self._connect_tab_actions()
 
@@ -235,6 +249,20 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         prefs = PreferencesWindow(self._config_store, self)
         prefs.present()
+
+    def _on_about(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Show the about dialog."""
+        show_about_dialog(self)
+
+    def _on_shortcuts(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Show the keyboard shortcuts window."""
+        ShortcutsWindow.show(self)
+
+    def _on_diagnostics(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Show the diagnostics dialog."""
+        if self._config_store is None:
+            return
+        DiagnosticsDialog.show(self._config_store, self)
 
     def _close_other_tabs(self) -> None:
         """Close all tabs except the current one."""

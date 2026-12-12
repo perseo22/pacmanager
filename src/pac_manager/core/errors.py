@@ -76,3 +76,20 @@ class TreeError(PacManagerError, ValueError):
         self.path = path
         self.code = code
         super().__init__(f"{path}: {message}")
+
+
+class ConfigError(PacManagerError):
+    """Base class for configuration storage failures."""
+
+
+class ConfigLockError(ConfigError):
+    """Another process or store already holds the configuration lock."""
+
+
+class ConfigConflictError(ConfigError):
+    """The file changed on disk after it was loaded; refusing to overwrite."""
+
+    def __init__(self, path: str, detail: str = "configuration changed on disk") -> None:
+        self.path = path
+        self.detail = detail
+        super().__init__(f"{path}: {detail}")

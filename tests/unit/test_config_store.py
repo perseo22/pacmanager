@@ -1,0 +1,620 @@
+"""Tests for crash-safe configuration storage (plan P1-04)."""
+
+from __future__ import annotations
+
+import os
+import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from pac_manager.core.config import (
+    BACKUP_COUNT,
+    ConfigStore,
+    ImportReport,
+    LoadResult,
+    PACConfig,
+    _carry_extensions,
+)
+from pac_manager.core.errors import (
+    ConfigConflictError,
+    ConfigError,
+    ConfigLockError,
+    TreeError,
+    ValidationError,
+    ValidationIssue,
+)
+from pac_manager.core.model import Connection, Group, Settings, Variable
+from pac_manager.core.schema import default_document, default_meta, serialize_document
+from pac_manager.core.tree import DeleteReport
+
+
+def uid(value: int) -> str:
+    return uuid.UUID(int=value, version=4).hex
+
+
+G1 = uid(1)
+C1 = uid(11)
+C2 = uid(12)
+C3 = uid(13)
+
+
+def conn(
+    id_: str = C1,
+    name: str = "alpha",
+    *,
+    parent: str | None = None,
+    position: int = 0,
+    **overrides: Any,
+) -> Connection:
+    values: dict[str, Any] = {
+        "id": id_,
+        "name": name,
+        "parent": parent,
+        "position": position,
+        "host": f"{name}.example.com",
+        "user": "deploy",
+    }
+    values.update(overrides)
+    return Connection(**values)
+
+
+def group(
+    id_: str = G1,
+    name: str = "Production",
+    *,
+    parent: str | None = None,
+    position: int = 0,
+    **overrides: Any,
+) -> Group:
+    values: dict[str, Any] = {
+        "id": id_,
+        "name": name,
+        "parent": parent,
+        "position": position,
+    }
+    values.update(overrides)
+    return Group(**values)
+
+
+@pytest.fixture
+def path(tmp_path: Path) -> Path:
+    return tmp_path / "pac.yml"
+
+
+def test_default_path_uses_the_isolated_environment() -> None:
+    store = ConfigStore()
+    assert str(store.path).endswith("pac-manager/pac.yml")
+
+
+def test_pac_config_defaults() -> None:
+    config = PACConfig()
+    assert config.settings == Settings()
+    assert config.global_variables == []
+    assert config.macros == []
+    assert config.clusters == []
+    assert len(config.tree) == 0
+    assert config.meta == default_meta()
+
+
+def test_load_missing_file_starts_empty_and_writes_nothing(path: Path) -> None:
+    store = ConfigStore(path)
+    result = store.load()
+
+    assert isinstance(result, LoadResult)
+    assert result.created is True
+    assert result.path == path
+    assert result.config.settings == Settings()
+    assert len(result.config.tree) == 0
+    assert result.warnings == ()
+    assert not path.exists()
+    assert store.lock_path.exists()
+    store.close()
+
+
+def test_save_creates_private_file_and_round_trips(path: Path) -> None:
+    store = ConfigStore(path)
+    store.load()
+    store.add_group(group())
+    store.add_connection(conn(parent=G1))
+    store.save()
+
+    assert path.exists()
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert path.parent.stat().st_mode & 0o777 == 0o700
+    assert os.stat(store.lock_path).st_mode & 0o777 == 0o600
+
+    store.close()
+    reloaded = ConfigStore(path)
+    result = reloaded.load()
+    assert result.created is False
+    assert [entity.name for entity in result.config.tree] == ["Production", "alpha"]
+    assert result.config.tree.get(C1).parent == G1
+    assert result.config.meta["created"] is not None
+    assert result.config.meta["modified"] is not None
+    reloaded.close()
+
+
+def test_save_updates_timestamps_and_keeps_created(path: Path) -> None:
+    store = ConfigStore(path)
+    store.load()
+    store.save()
+    created = store.config.meta["created"]
+    first_modified = store.config.meta["modified"]
+    assert created == first_modified
+    store.add_connection(conn())
+    store.save()
+    assert store.config.meta["created"] == created
+    assert store.config.meta["modified"] is not None
+    store.close()
+
+
+def test_simulated_crash_before_replace_leaves_original_intact(
+    path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = ConfigStore(path)
+    store.load()
+    store.add_connection(conn())
+    store.save()
+    original = path.read_text(encoding="utf-8")
+
+    store.add_connection(conn(C2, "beta", position=1))
+
+    def boom(temp: Path, target: Path) -> None:
+        raise OSError("simulated crash before replace")
+
+    monkeypatch.setattr(store, "_atomic_replace", boom)
+    with pytest.raises(OSError):
+        store.save()
+
+    assert path.read_text(encoding="utf-8") == original
+    store.close()
+
+
+def test_backups_rotate_and_keep_only_three(path: Path) -> None:
+    store = ConfigStore(path)
+    store.load()
+    for index in range(5):
+        store.add_connection(conn(uid(100 + index), f"item{index}", position=index))
+        store.save()
+
+    for index in range(BACKUP_COUNT + 1):
+        backup = Path(str(path) + (".bak" if index == 0 else f".bak.{index}"))
+        assert backup.exists()
+        assert backup.stat().st_mode & 0o777 == 0o600
+    assert not Path(str(path) + ".bak.4").exists()
+
+    counts = []
+    for index in range(BACKUP_COUNT + 1):
+        backup = Path(str(path) + (".bak" if index == 0 else f".bak.{index}"))
+        counts.append(len(yaml.safe_load(backup.read_text(encoding="utf-8"))["connections"]))
+    # .bak is the previous save, .bak.3 the oldest retained.
+    assert counts == [4, 3, 2, 1]
+    store.close()
+
+
+def test_concurrent_lock_fails_cleanly_then_succeeds_after_release(path: Path) -> None:
+    first = ConfigStore(path)
+    first.load()
+
+    second = ConfigStore(path)
+    with pytest.raises(ConfigLockError):
+        second.load()
+
+    first.close()
+    second.load()
+    second.close()
+
+
+def test_load_recovers_from_backup_and_quarantines_primary(path: Path) -> None:
+    store = ConfigStore(path)
+    store.load()
+    store.add_connection(conn())
+    store.save()
+    store.save()
+    store.close()
+
+    path.write_text("[not yaml", encoding="utf-8")
+
+    recovered = ConfigStore(path)
+    result = recovered.load()
+
+    assert result.recovered_from == Path(str(path) + ".bak")
+    assert result.corrupt is not None
+    assert result.corrupt.exists()
+    assert not path.exists()
+    assert result.config.tree.get(C1).name == "alpha"
+    assert [warning.code for warning in result.warnings] == ["recovered"]
+    recovered.close()
+
+
+def test_load_falls_back_through_backup_chain(path: Path) -> None:
+    store = ConfigStore(path)
+    store.load()
+    for index in range(3):
+        store.add_connection(conn(uid(100 + index), f"item{index}", position=index))
+        store.save()
+    store.close()
+
+    path.write_text("[", encoding="utf-8")
+    Path(str(path) + ".bak").write_text("[", encoding="utf-8")
+
+    recovered = ConfigStore(path)
+    result = recovered.load()
+    assert result.recovered_from == Path(str(path) + ".bak.1")
+    assert len(result.config.tree) == 1
+    recovered.close()
+
+
+def test_load_with_every_source_corrupt_starts_empty_and_quarantines(path: Path) -> None:
+    path.write_text("[", encoding="utf-8")
+    Path(str(path) + ".bak").write_text("[", encoding="utf-8")
+
+    store = ConfigStore(path)
+    result = store.load()
+
+    assert result.created is True
+    assert result.config.settings == Settings()
+    assert result.corrupt is not None
+    assert result.corrupt.exists()
+    assert [warning.code for warning in result.warnings] == ["corrupt"]
+    assert not path.exists()
+    store.close()
+
+
+def test_invalid_entity_in_primary_triggers_recovery(path: Path) -> None:
+    document = default_document()
+    document["connections"] = [{"kind": "connection", "id": "not-a-uuid", "name": "bad"}]
+    path.write_text(serialize_document(document)[0], encoding="utf-8")
+    Path(str(path) + ".bak").write_text(serialize_document(default_document())[0], encoding="utf-8")
+
+    store = ConfigStore(path)
+    result = store.load()
+    assert result.recovered_from == Path(str(path) + ".bak")
+    assert len(result.config.tree) == 0
+    store.close()
+
+
+def test_external_modification_is_detected_and_force_overwrites(path: Path) -> None:
+    store = ConfigStore(path)
+    store.load()
+    store.add_connection(conn())
+    store.save()
+
+    store.add_connection(conn(C2, "beta", position=1))
+    path.write_text(path.read_text(encoding="utf-8") + "# external edit\n", encoding="utf-8")
+
+    with pytest.raises(ConfigConflictError):
+        store.save()
+
+    store.save(force=True)
+    text = path.read_text(encoding="utf-8")
+    assert "# external edit" not in text
+    assert "beta" in text
+    store.close()
+
+
+def test_externally_created_file_conflicts_with_an_empty_load(path: Path) -> None:
+    store = ConfigStore(path)
+    store.load()
+    path.write_text("version: 5\n", encoding="utf-8")
+    with pytest.raises(ConfigConflictError):
+        store.save()
+    store.close()
+
+
+def test_unreadable_primary_raises_config_error(
+    path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = ConfigStore(path)
+    store.load()
+    store.save()
+
+    def deny(self: Path, *args: object, **kwargs: object) -> str:
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(Path, "read_text", deny)
+    with pytest.raises(ConfigError):
+        store.load()
+    store.close()
+
+
+def test_transaction_batches_one_notification_and_rolls_back(path: Path) -> None:
+    store = ConfigStore(path)
+    store.load()
+    notifications: list[bool] = []
+    unsubscribe = store.subscribe(lambda _store: notifications.append(True))
+
+    with store.transaction():
+        store.add_connection(conn())
+        with store.transaction():
+            store.add_connection(conn(C2, "beta", position=1))
+
+    assert len(store.tree) == 2
+    assert notifications == [True]
+    assert store.dirty is True
+
+    with pytest.raises(RuntimeError), store.transaction():
+        store.add_connection(conn(C3, "gamma", position=2))
+        raise RuntimeError("rollback")
+
+    assert len(store.tree) == 2
+    assert C3 not in store.tree
+    assert notifications == [True]
+
+    unsubscribe()
+    store.add_connection(conn(C3, "gamma", position=2))
+    assert notifications == [True]
+    store.close()
+
+
+def test_mutations_delegate_to_the_tree_and_notify(path: Path) -> None:
+    store = ConfigStore(path)
+    store.load()
+    notifications: list[bool] = []
+    store.subscribe(lambda _store: notifications.append(True))
+
+    store.add_group(group())
+    store.add_connection(conn(parent=G1))
+    store.add_connection(conn(C2, "beta", parent=G1, position=1))
+
+    store.move(C1, None, 0)
+    assert store.tree.get(C1).parent is None
+
+    clone = store.duplicate(G1)
+    assert store.tree.get(clone).name == "Production (copy)"
+
+    report = store.delete(C1)
+    assert isinstance(report, DeleteReport)
+    assert C1 not in store.tree
+
+    assert [entity.name for entity in store.find("beta")] == ["beta", "beta (copy)"]
+    assert store.validate() == []
+    assert notifications
+    assert store.dirty is True
+    store.close()
+
+
+def test_validate_reports_orphans() -> None:
+    store = ConfigStore()
+    store.load()
+    store.add_connection(conn())
+    store.tree.get(C1).parent = uid(999)
+    issues = store.validate()
+    assert [issue.code for issue in issues] == ["orphan"]
+    store.close()
+
+
+def test_extensions_are_preserved_across_load_and_save(path: Path) -> None:
+    document = default_document()
+    document["x-top"] = {"b": 2, "a": 1}
+    document["meta"]["x-meta"] = True
+    document["settings"]["terminal"]["x-term"] = "keep"
+    document["connections"] = [
+        {
+            "kind": "group",
+            "id": G1,
+            "name": "Production",
+            "variables": [{"name": "TOKEN", "value": "v", "x-var": 1}],
+            "x-entity": "group-extension",
+        }
+    ]
+    path.write_text(serialize_document(document)[0], encoding="utf-8")
+
+    store = ConfigStore(path)
+    store.load()
+    store.save()
+    store.close()
+
+    saved = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert saved["x-top"] == {"a": 1, "b": 2}
+    assert saved["meta"]["x-meta"] is True
+    assert saved["settings"]["terminal"]["x-term"] == "keep"
+    assert saved["connections"][0]["x-entity"] == "group-extension"
+    assert saved["connections"][0]["variables"][0]["x-var"] == 1
+
+
+def test_export_subtree_blanks_secret_values_and_import_remaps_ids(
+    path: Path, tmp_path: Path
+) -> None:
+    store = ConfigStore(path)
+    store.load()
+    store.add_group(
+        group(
+            variables=[
+                Variable("TOKEN", "s3cr3t", secret=True),
+                Variable("PUBLIC", "visible"),
+            ]
+        )
+    )
+    store.add_connection(conn(parent=G1, variables=[Variable("PASS", "pw", secret=True)]))
+
+    export_path = tmp_path / "export.yml"
+    store.export_subtree(G1, export_path)
+    text = export_path.read_text(encoding="utf-8")
+    assert "s3cr3t" not in text
+    assert "pw" not in text
+    assert "visible" in text
+    assert "secret: true" in text
+    assert export_path.stat().st_mode & 0o777 == 0o600
+
+    target = group(uid(50), "Imported")
+    store.add_group(target)
+    report = store.import_subtree(export_path, parent=target.id)
+
+    assert isinstance(report, ImportReport)
+    assert len(report.imported) == 2
+    imported_group = next(
+        entity
+        for entity in store.tree.children(target.id)
+        if isinstance(entity, Group) and entity.name == "Production"
+    )
+    assert imported_group.id != G1
+    children = store.tree.children(imported_group.id)
+    assert [child.name for child in children] == ["alpha"]
+    assert all(variable.value == "" for variable in children[0].variables if variable.secret)
+    store.close()
+
+
+def test_import_subtree_rejects_a_non_group_parent(path: Path, tmp_path: Path) -> None:
+    store = ConfigStore(path)
+    store.load()
+    store.add_connection(conn())
+    export_path = tmp_path / "export.yml"
+    store.export_subtree(C1, export_path)
+
+    with pytest.raises(TreeError):
+        store.import_subtree(export_path, parent=C1)
+    store.close()
+
+
+def test_import_subtree_rejects_invalid_connections_shape(path: Path, tmp_path: Path) -> None:
+    store = ConfigStore(path)
+    store.load()
+    bad = tmp_path / "bad.yml"
+    bad.write_text("version: 5\nconnections: nope\n", encoding="utf-8")
+    with pytest.raises(ValidationError):
+        store.import_subtree(bad)
+    store.close()
+
+
+def test_load_merges_settings_defaults(path: Path) -> None:
+    path.write_text("version: 5\nsettings:\n  terminal:\n    font: Fira\n", encoding="utf-8")
+    store = ConfigStore(path)
+    result = store.load()
+    assert result.config.settings.terminal.font == "Fira"
+    assert result.config.settings.terminal.scrollback == 10000
+    store.close()
+
+
+def test_warnings_from_unknown_keys_are_reported(path: Path) -> None:
+    path.write_text("version: 5\nbogus: 1\n", encoding="utf-8")
+    store = ConfigStore(path)
+    result = store.load()
+    assert [warning.path for warning in result.warnings] == ["bogus"]
+    assert store.warnings == result.warnings
+    store.close()
+
+
+def test_quarantine_names_are_unique(path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    store = ConfigStore(path)
+    store.load()
+    store.close()
+    path.write_text("[", encoding="utf-8")
+    existing = path.with_name(f"{path.name}.corrupt-20260101T000000Z")
+    existing.write_text("old", encoding="utf-8")
+
+    class FixedDatetime:
+        @staticmethod
+        def now(tz: object = None) -> Any:
+            return datetime(2026, 1, 1, tzinfo=UTC)
+
+    import pac_manager.core.config as config_module
+
+    monkeypatch.setattr(config_module, "datetime", FixedDatetime)
+    result = store.load()
+    assert result.corrupt == path.with_name(f"{path.name}.corrupt-20260101T000000Z-1")
+    store.close()
+
+
+def test_validation_issue_is_stored_on_the_warning_list() -> None:
+    issue = ValidationIssue("document", "corrupt", "bad", "error")
+    assert issue.severity == "error"
+    assert issue.to_dict()["code"] == "corrupt"
+
+
+def test_context_manager_and_path_override(tmp_path: Path) -> None:
+    other = tmp_path / "other.yml"
+    with ConfigStore() as store:
+        result = store.load(other)
+        assert result.path == other
+        store.save()
+
+    reopened = ConfigStore(other)
+    reopened.load()
+    reopened.close()
+
+
+def test_unsubscribe_is_idempotent_and_subscriber_errors_are_isolated(path: Path) -> None:
+    store = ConfigStore(path)
+    store.load()
+    notifications: list[bool] = []
+
+    def explode(_store: ConfigStore) -> None:
+        raise RuntimeError("subscriber failure")
+
+    unsubscribe_explode = store.subscribe(explode)
+    unsubscribe = store.subscribe(lambda _store: notifications.append(True))
+
+    store.add_connection(conn())
+    assert notifications == [True]
+    unsubscribe()
+    unsubscribe()
+    unsubscribe_explode()
+    store.close()
+
+
+def test_validate_reports_entity_validation_problems() -> None:
+    store = ConfigStore()
+    store.load()
+    store.add_connection(conn())
+    store.tree.get(C1).name = ""
+    issues = store.validate()
+    assert [(issue.path, issue.code) for issue in issues] == [("name", "required")]
+    store.close()
+
+
+def test_carry_extensions_helper_branches() -> None:
+    assert _carry_extensions({"a": 1}, {"b": 2}) == {"a": 1}
+    assert _carry_extensions([], [{"x-extra": 1}]) == []
+    assert _carry_extensions({"a": {"b": 1}}, {"a": {"x-extra": 2}}) == {
+        "a": {"b": 1, "x-extra": 2}
+    }
+
+
+def test_fsync_dir_ignores_missing_directories() -> None:
+    ConfigStore._fsync_dir(Path("/nonexistent/pac-manager-directory"))
+
+
+def test_import_subtree_rejects_a_non_list_connections_value(
+    path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import pac_manager.core.config as config_module
+
+    store = ConfigStore(path)
+    store.load()
+    bad = tmp_path / "bad.yml"
+    bad.write_text("version: 5\n", encoding="utf-8")
+    monkeypatch.setattr(config_module, "load_document", lambda _text: ({"connections": "nope"}, []))
+    with pytest.raises(ValidationError):
+        store.import_subtree(bad)
+    store.close()
+
+
+def test_quarantine_failure_is_reported(path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import pac_manager.core.config as config_module
+
+    store = ConfigStore(path)
+    store.load()
+    path.write_text("[", encoding="utf-8")
+
+    def deny_replace(_src: object, _dst: object) -> None:
+        raise PermissionError("cannot rename")
+
+    monkeypatch.setattr(config_module.os, "replace", deny_replace)
+    with pytest.raises(ConfigError):
+        store.load()
+    store.close()
+
+
+def test_to_document_tolerates_a_sparse_baseline() -> None:
+    store = ConfigStore()
+    store.load()
+    store._baseline = {}
+    document = store.to_document()
+    assert document["version"] == 5
+    assert document["connections"] == []
+    store.close()

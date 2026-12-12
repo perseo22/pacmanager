@@ -60,8 +60,8 @@ def test_header_has_title_and_menu_placeholder(window: main_window.PacManagerWin
     assert isinstance(toast_overlay, Adw.ToastOverlay)
     assert toast_overlay.get_child() is window.toolbar_view
     assert header.get_ancestor(Adw.ToolbarView) is window.toolbar_view
-    assert isinstance(window.title_widget, Adw.WindowTitle)
-    assert window.title_widget.get_title() == constants.APP_NAME
+    assert isinstance(window.title_widget, Gtk.Label)
+    assert window.title_widget.get_label() == constants.APP_NAME
     assert window.menu_button.get_icon_name() == "open-menu-symbolic"
     assert window.menu_button.get_ancestor(Adw.HeaderBar) is header
 

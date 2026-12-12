@@ -7,6 +7,7 @@ menu models. Uses ConnectionSidebar with tree view.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from gettext import gettext as _
 from pathlib import Path
@@ -94,12 +95,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._sidebar_visible = True
         self._win_actions: dict[str, Gio.SimpleAction] = {}
 
+        # Load persisted UI state from config (includes window geometry)
+        self._load_ui_state()
+
         self.set_default_size(DEFAULT_WIDTH, DEFAULT_HEIGHT)
         self.add_css_class("pac-manager-window")
         self.style_provider = install_styles(self.get_display())
-
-        # Load persisted UI state from config
-        self._load_ui_state()
 
         # Register window actions
         self._win_actions = actions.register_window_actions(
@@ -115,6 +116,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self.split_view.set_min_sidebar_width(MIN_SIDEBAR_WIDTH)
         self.split_view.set_max_sidebar_width(MAX_SIDEBAR_WIDTH)
         self.split_view.set_sidebar_width_fraction(self._sidebar_width / DEFAULT_WIDTH)
+
+        # Enable adaptive behavior: sidebar becomes overlay below 700px
+        self.split_view.set_collapsed(self._should_collapse_sidebar())
 
         self.sidebar = self._build_sidebar()
         self.content = self._build_content()
@@ -140,6 +144,19 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         # Persist sidebar visibility changes
         self.split_view.connect("notify::show-sidebar", self._on_sidebar_visibility_changed)
+
+        # Handle window size changes for adaptive behavior
+        self.connect("notify::default-width", self._on_window_size_changed)
+        self.connect("notify::default-height", self._on_window_size_changed)
+
+        # Set default size after loading geometry (may be overridden by saved geometry)
+        self.set_default_size(DEFAULT_WIDTH, DEFAULT_HEIGHT)
+
+        # Load window geometry after setting defaults (so it can be overridden)
+        self._load_window_geometry()
+
+        # Save window geometry on close
+        self.connect("close-request", self._on_close_request)
 
     def _connect_action_handlers(self) -> None:
         """Connect action callbacks. Stubs log 'not implemented' for now."""
@@ -373,9 +390,56 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._sidebar_visible = self.split_view.get_show_sidebar()
         self._persist_ui_state()
 
+    def _should_collapse_sidebar(self) -> bool:
+        """Determine if sidebar should be collapsed based on window width."""
+        # Collapse sidebar when window width is below 700px
+        width, _height = self.get_default_size()
+        return int(width) < 700
+
+    def _on_window_size_changed(self, *args: object) -> None:
+        """Handle window size changes for adaptive sidebar behavior."""
+        should_collapse = self._should_collapse_sidebar()
+        if self.split_view.get_collapsed() != should_collapse:
+            self.split_view.set_collapsed(should_collapse)
+
+    def _load_window_geometry(self) -> None:
+        """Load window geometry from config."""
+        if self._config_store is None:
+            return
+        window = self._config_store.config.settings.ui.window
+        if window.width > 0 and window.height > 0:
+            self.set_default_size(window.width, window.height)
+        # X11: restore position if available
+        if hasattr(window, "x") and hasattr(window, "y") and window.x >= 0 and window.y >= 0:
+            with contextlib.suppress(Exception):
+                self.move(window.x, window.y)
+
+    def _save_window_geometry(self) -> None:
+        """Save window geometry to config."""
+        if self._config_store is None:
+            return
+        with self._config_store.transaction():
+            ui = self._config_store.config.settings.ui
+            ui.window.width = self.get_default_width()
+            ui.window.height = self.get_default_height()
+            # Try to get position (X11 only)
+            with contextlib.suppress(Exception):
+                x, y = self.get_position()
+                ui.window.x = x
+                ui.window.y = y
+            self._config_store.save()
+
+    def _on_close_request(self, _window: Adw.ApplicationWindow) -> bool:
+        """Handle window close request - save geometry."""
+        self._save_window_geometry()
+        return False  # Allow close (False = don't prevent close)
+
     def _build_header(self) -> Adw.HeaderBar:
         header = Adw.HeaderBar()
-        self.title_widget = Adw.WindowTitle(title=constants.APP_NAME)
+        # Use Gtk.Label for title with ellipsization support
+        self.title_widget = Gtk.Label(label=constants.APP_NAME)
+        self.title_widget.set_ellipsize(3)  # PANGO_ELLIPSIZE_END
+        self.title_widget.add_css_class("title-1")
         header.set_title_widget(self.title_widget)
 
         # Search entry (hidden by default, shown via win.search action)

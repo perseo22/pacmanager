@@ -509,6 +509,9 @@ class WindowSettings(_Model):
     height: int = 720
     sidebar_width: int = 280
     sidebar_visible: bool = True
+    # X11 window position (not used on Wayland)
+    x: int = -1
+    y: int = -1
 
     def __post_init__(self) -> None:
         _int_in_range(self.width, "width", 1)

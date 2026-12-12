@@ -144,9 +144,52 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if toggle_sidebar:
             toggle_sidebar.connect("change-state", self._on_toggle_sidebar_state)
 
+        # Search toggle
+        search_action = self.lookup_action("search")
+        if search_action:
+            search_action.connect("activate", self._on_search_toggle)
+
     def _on_toggle_sidebar_state(self, action: Gio.SimpleAction, value: GLib.Variant) -> None:
         """Handle toggle-sidebar state change from menu/accelerator."""
         self.split_view.set_show_sidebar(value.get_boolean())
+
+    def _on_search_toggle(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Toggle search entry visibility."""
+        if self.search_entry.get_visible():
+            self._hide_search()
+        else:
+            self._show_search()
+
+    def _show_search(self) -> None:
+        """Show the search entry and focus it."""
+        self.search_entry.set_visible(True)
+        self.search_entry.grab_focus()
+
+    def _hide_search(self) -> None:
+        """Hide the search entry and clear it."""
+        self.search_entry.set_text("")
+        self.search_entry.set_visible(False)
+        # Restore focus to the tree view if possible
+        if self._sidebar is not None and hasattr(self._sidebar, "tree_view"):
+            self._sidebar.tree_view.grab_focus()
+
+    def _on_search_changed(self, entry: Gtk.SearchEntry) -> None:
+        """Handle search text changes (debounced via tree view)."""
+        if self._sidebar is not None and hasattr(self._sidebar, "tree_view"):
+            self._sidebar.tree_view.set_filter_text(entry.get_text())
+
+    def _on_search_activate(self, entry: Gtk.SearchEntry) -> None:
+        """Handle Enter in search - focus first result."""
+        if self._sidebar is not None and hasattr(self._sidebar, "tree_view"):
+            tree_view = self._sidebar.tree_view
+            model = tree_view._selection_model.get_model()
+            if model.get_n_items() > 0:
+                tree_view._selection_model.select_item(0, True)
+                tree_view.grab_focus()
+
+    def _on_search_stop(self, entry: Gtk.SearchEntry) -> None:
+        """Handle Escape in search - hide search entry."""
+        self._hide_search()
 
     def _setup_menus(self) -> None:
         """Build and attach menu models."""
@@ -203,6 +246,17 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self.title_widget = Adw.WindowTitle(title=constants.APP_NAME)
         header.set_title_widget(self.title_widget)
 
+        # Search entry (hidden by default, shown via win.search action)
+        self.search_entry = Gtk.SearchEntry()
+        self.search_entry.set_placeholder_text(_("Search connections…"))
+        self.search_entry.set_hexpand(True)
+        self.search_entry.set_max_width_chars(40)
+        self.search_entry.connect("search-changed", self._on_search_changed)
+        self.search_entry.connect("activate", self._on_search_activate)
+        self.search_entry.connect("stop-search", self._on_search_stop)
+        self.search_entry.set_visible(False)
+        header.pack_start(self.search_entry)
+
         self.menu_button = Gtk.MenuButton()
         self.menu_button.set_icon_name("open-menu-symbolic")
         self.menu_button.set_tooltip_text(_("Main Menu"))
@@ -235,7 +289,94 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._sidebar = ConnectionSidebar(
             self._config_store.tree, self._win_actions, self._config_store
         )
+
+        # Add empty state panel to the sidebar (shown when tree is empty)
+        self._sidebar_empty_state = self._build_sidebar_empty_state()
+        self._sidebar.append(self._sidebar_empty_state)
+
+        # Update empty state visibility based on tree contents
+        self._update_sidebar_empty_state()
+
+        # Connect to tree changes to update empty state
+        self._config_store.subscribe(self._on_config_changed_for_empty_state)
+
         return self._sidebar
+
+    def _build_sidebar_empty_state(self) -> Gtk.Widget:
+        """Build the empty state panel with action buttons."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.add_css_class("sidebar-empty-state")
+        box.set_margin_top(12)
+        box.set_margin_start(12)
+        box.set_margin_end(12)
+        box.set_margin_bottom(12)
+        box.set_vexpand(True)
+        box.set_halign(Gtk.Align.CENTER)
+        box.set_valign(Gtk.Align.CENTER)
+
+        icon = Gtk.Image()
+        icon.set_from_icon_name("folder-symbolic")
+        icon.set_pixel_size(48)
+        box.append(icon)
+
+        title = Gtk.Label()
+        title.set_markup(f"<b>{_('No connections')}</b>")
+        title.add_css_class("title-2")
+        box.append(title)
+
+        desc = Gtk.Label()
+        desc.set_label(_("Create your first connection or import existing ones."))
+        desc.add_css_class("dim-label")
+        box.append(desc)
+
+        # Action buttons
+        buttons_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        buttons_box.set_halign(Gtk.Align.CENTER)
+        box.append(buttons_box)
+
+        # New Connection button
+        btn_new = Gtk.Button(label=_("New Connection…"))
+        btn_new.add_css_class("suggested-action")
+        btn_new.set_hexpand(True)
+        btn_new.connect("clicked", lambda _: self._activate_action("app.new-connection"))
+        buttons_box.append(btn_new)
+
+        # Quick Connect button
+        btn_quick = Gtk.Button(label=_("Quick Connect…"))
+        btn_quick.set_hexpand(True)
+        btn_quick.connect("clicked", lambda _: self._activate_action("app.quick-connect"))
+        buttons_box.append(btn_quick)
+
+        # Import button
+        btn_import = Gtk.Button(label=_("Import…"))
+        btn_import.set_hexpand(True)
+        btn_import.connect("clicked", lambda _: self._activate_action("app.import"))
+        buttons_box.append(btn_import)
+
+        return box
+
+    def _update_sidebar_empty_state(self) -> None:
+        """Show/hide empty state based on whether there are any connections."""
+        if self._sidebar is None or self._sidebar_empty_state is None:
+            return
+        if self._config_store is None:
+            return
+        has_connections = len(self._config_store.tree) > 0
+        self._sidebar_empty_state.set_visible(not has_connections)
+        # Also hide/show the tree view's scrolled window
+        for child in self._sidebar:
+            if isinstance(child, Gtk.ScrolledWindow):
+                child.set_visible(has_connections)
+
+    def _on_config_changed_for_empty_state(self, store: ConfigStore) -> None:
+        """Update empty state when config changes."""
+        GLib.idle_add(self._update_sidebar_empty_state)
+
+    def _activate_action(self, action_name: str) -> None:
+        """Activate an application action by name."""
+        action = self.lookup_action(action_name.replace("app.", "").replace("win.", ""))
+        if action:
+            action.activate(None)
 
     def _build_content(self) -> Gtk.Widget:
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)

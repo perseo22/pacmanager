@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+from collections.abc import Callable
 from gettext import gettext as _
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -30,7 +31,7 @@ from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
 from pac_manager.ui.tree_view import ConnectionSidebar  # noqa: E402
 
 if TYPE_CHECKING:
-    pass
+    from pac_manager.ui.terminal import TerminalWidget
 
 log = logging.getLogger(__name__)
 
@@ -232,6 +233,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # Pane actions (P3-08)
         self._connect_pane_actions()
 
+        # Terminal actions (P3-09)
+        self._connect_terminal_actions()
+
     def _connect_pane_actions(self) -> None:
         """Connect pane-specific action handlers."""
         if not self._tab_manager:
@@ -251,6 +255,83 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             action = self.lookup_action(action_name)
             if action:
                 action.connect("activate", handler)
+
+    def _connect_terminal_actions(self) -> None:
+        """Connect terminal-specific action handlers."""
+        if not self._tab_manager:
+            return
+
+        tm = self._tab_manager
+
+        def get_terminal() -> TerminalWidget | None:
+            return tm.get_focused_terminal()
+
+        terminal_actions: dict[str, Callable[[Gio.SimpleAction, GLib.Variant | None], None]] = {
+            "terminal-search": lambda a, p: self._on_terminal_search(get_terminal),
+            "copy": lambda a, p: self._on_terminal_copy(get_terminal),
+            "paste": lambda a, p: self._on_terminal_paste(get_terminal),
+            "zoom-in": lambda a, p: self._on_terminal_zoom_in(get_terminal),
+            "zoom-out": lambda a, p: self._on_terminal_zoom_out(get_terminal),
+            "zoom-reset": lambda a, p: self._on_terminal_zoom_reset(get_terminal),
+            "clear": lambda a, p: self._on_terminal_clear(get_terminal),
+            "reset": lambda a, p: self._on_terminal_reset(get_terminal),
+        }
+
+        for action_name, handler in terminal_actions.items():
+            action = self.lookup_action(action_name)
+            if action:
+                action.connect("activate", handler)
+
+    def _on_terminal_search(self, terminal_getter: Callable[[], TerminalWidget | None]) -> None:
+        """Open terminal search dialog."""
+        terminal = terminal_getter()
+        if terminal is None:
+            return
+        # TODO: Implement search dialog (Adw.EntryDialog for search pattern)
+        # For now, just log
+        log.info("Terminal search action triggered")
+
+    def _on_terminal_copy(self, terminal_getter: Callable[[], TerminalWidget | None]) -> None:
+        """Copy selection to clipboard."""
+        terminal = terminal_getter()
+        if terminal:
+            terminal.copy_selection()
+
+    def _on_terminal_paste(self, terminal_getter: Callable[[], TerminalWidget | None]) -> None:
+        """Paste clipboard to terminal."""
+        terminal = terminal_getter()
+        if terminal:
+            terminal.paste_clipboard()
+
+    def _on_terminal_zoom_in(self, terminal_getter: Callable[[], TerminalWidget | None]) -> None:
+        """Zoom in (increase font size)."""
+        terminal = terminal_getter()
+        if terminal:
+            terminal.zoom_in()
+
+    def _on_terminal_zoom_out(self, terminal_getter: Callable[[], TerminalWidget | None]) -> None:
+        """Zoom out (decrease font size)."""
+        terminal = terminal_getter()
+        if terminal:
+            terminal.zoom_out()
+
+    def _on_terminal_zoom_reset(self, terminal_getter: Callable[[], TerminalWidget | None]) -> None:
+        """Reset zoom to default."""
+        terminal = terminal_getter()
+        if terminal:
+            terminal.zoom_reset()
+
+    def _on_terminal_clear(self, terminal_getter: Callable[[], TerminalWidget | None]) -> None:
+        """Clear terminal screen and scrollback."""
+        terminal = terminal_getter()
+        if terminal:
+            terminal.clear()
+
+    def _on_terminal_reset(self, terminal_getter: Callable[[], TerminalWidget | None]) -> None:
+        """Reset terminal state (soft reset)."""
+        terminal = terminal_getter()
+        if terminal:
+            terminal.reset()
 
     def _on_toggle_sidebar_state(self, action: Gio.SimpleAction, value: GLib.Variant) -> None:
         """Handle toggle-sidebar state change from menu/accelerator."""

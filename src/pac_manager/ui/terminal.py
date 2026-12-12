@@ -1,8 +1,9 @@
-"""VTE terminal widget wrapper (P3-01).
+"""VTE terminal widget wrapper (P3-01/P3-09).
 
 Wraps ``Vte.Terminal`` with configuration from settings/profile:
 font, scrollback, cursor, bell, colors from themes, selection clipboard,
 hyperlink handling, ``Gtk.ScrolledWindow`` integration, focus on click.
+Terminal search, clipboard, zoom, clear, reset (P3-09).
 """
 
 from __future__ import annotations
@@ -266,6 +267,61 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         """Check if there's a text selection."""
         has_selection, _ = self.terminal.get_selection()
         return bool(has_selection)
+
+    # -----------------------------------------------------------------------
+    # Search (P3-09)
+    # -----------------------------------------------------------------------
+
+    def search_init(self, pattern: str, regex: bool = False, case_sensitive: bool = False) -> bool:
+        """Initialize terminal search with a pattern.
+
+        Args:
+            pattern: Search pattern string
+            regex: Whether to treat pattern as regex
+            case_sensitive: Whether search is case sensitive
+
+        Returns:
+            True if search was initialized and found a match, False otherwise
+        """
+        if not pattern:
+            return False
+
+        # Clear any existing search
+        self.terminal.search_set_regex(None, 0)
+
+        flags = 0
+        if regex:
+            flags |= Vte.RegexFlags.PCRE2
+        if not case_sensitive:
+            flags |= Vte.RegexFlags.CASELESS
+
+        # Create regex for search
+        search_regex = Vte.Regex.new_for_search(pattern, len(pattern), flags)
+        self.terminal.search_set_regex(search_regex, flags)
+        self.terminal.search_set_wrap_around(True)
+
+        # Find first match
+        return bool(self.terminal.search_find_next())
+
+    def search_next(self) -> bool:
+        """Find next search match.
+
+        Returns:
+            True if a match was found, False otherwise
+        """
+        return bool(self.terminal.search_find_next())
+
+    def search_prev(self) -> bool:
+        """Find previous search match.
+
+        Returns:
+            True if a match was found, False otherwise
+        """
+        return bool(self.terminal.search_find_previous())
+
+    def search_clear(self) -> None:
+        """Clear search highlighting."""
+        self.terminal.search_set_regex(None, 0)
 
     # -----------------------------------------------------------------------
     # Lifecycle

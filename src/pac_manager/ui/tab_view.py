@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
     from pac_manager.core.model import TerminalSettings
     from pac_manager.ui.pane import PaneController
+    from pac_manager.ui.terminal import TerminalWidget
 
 log = logging.getLogger(__name__)
 
@@ -515,6 +516,17 @@ class TabViewManager:
             controller.equalize_panes()
             return True
         return False
+
+    def get_focused_terminal(self) -> TerminalWidget | None:
+        """Get the focused terminal widget in the current tab.
+
+        Returns:
+            The TerminalWidget if there's a focused pane with a terminal, None otherwise.
+        """
+        controller = self.get_pane_controller()
+        if controller and controller.focused_leaf and controller.focused_leaf.terminal:
+            return controller.focused_leaf.terminal
+        return None
 
     def move_to_new_window(self, page: Adw.TabPage) -> None:
         """Move a tab to a new window."""

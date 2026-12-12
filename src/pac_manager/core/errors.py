@@ -93,3 +93,18 @@ class ConfigConflictError(ConfigError):
         self.path = path
         self.detail = detail
         super().__init__(f"{path}: {detail}")
+
+
+class MigrationError(PacManagerError):
+    """A document cannot be migrated to the requested schema version."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        from_version: int | None = None,
+        to_version: int | None = None,
+    ) -> None:
+        self.from_version = from_version
+        self.to_version = to_version
+        super().__init__(message)

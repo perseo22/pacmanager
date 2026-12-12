@@ -55,7 +55,10 @@ def test_window_title_and_two_panes(window: main_window.PacManagerWindow) -> Non
 def test_header_has_title_and_menu_placeholder(window: main_window.PacManagerWindow) -> None:
     header = window.header_bar
     assert isinstance(header, Adw.HeaderBar)
-    assert window.get_content() is window.toolbar_view
+    # Content is now ToastOverlay containing ToolbarView
+    toast_overlay = window.get_content()
+    assert isinstance(toast_overlay, Adw.ToastOverlay)
+    assert toast_overlay.get_child() is window.toolbar_view
     assert header.get_ancestor(Adw.ToolbarView) is window.toolbar_view
     assert isinstance(window.title_widget, Adw.WindowTitle)
     assert window.title_widget.get_title() == constants.APP_NAME

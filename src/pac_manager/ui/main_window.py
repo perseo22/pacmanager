@@ -23,6 +23,7 @@ from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.ui import actions, menus  # noqa: E402
 from pac_manager.ui.dialogs import DiagnosticsDialog, ShortcutsWindow, show_about_dialog  # noqa: E402
+from pac_manager.ui.feedback import FeedbackManager  # noqa: E402
 from pac_manager.ui.preferences import PreferencesWindow  # noqa: E402
 from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
 from pac_manager.ui.tree_view import ConnectionSidebar  # noqa: E402
@@ -123,7 +124,15 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self.toolbar_view = Adw.ToolbarView()
         self.toolbar_view.add_top_bar(self.header_bar)
         self.toolbar_view.set_content(self.split_view)
-        self.set_content(self.toolbar_view)
+
+        # Add toast overlay for notifications
+        self.toast_overlay = Adw.ToastOverlay()
+        self.toast_overlay.set_child(self.toolbar_view)
+        self.set_content(self.toast_overlay)
+
+        # Initialize feedback manager
+        self.feedback = FeedbackManager(self)
+        self.feedback.set_toast_overlay(self.toast_overlay)
 
         # Persist sidebar width changes (debounced)
         self._width_change_id: int | None = None

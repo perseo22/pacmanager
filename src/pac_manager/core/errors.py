@@ -67,3 +67,12 @@ class ValidationError(PacManagerError, ValueError):
     def to_dict(self) -> dict[str, Any]:
         """Return the plan §5.7 issue dictionary."""
         return self.issue.to_dict()
+
+
+class TreeError(PacManagerError, ValueError):
+    """An invalid tree operation: missing node, cycle, or wrong parent kind."""
+
+    def __init__(self, message: str, *, path: str = "tree", code: str = "tree") -> None:
+        self.path = path
+        self.code = code
+        super().__init__(f"{path}: {message}")

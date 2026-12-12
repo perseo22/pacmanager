@@ -12,7 +12,6 @@ import io
 import logging
 import logging.handlers
 import os
-import re
 import sys
 import traceback
 from collections.abc import Iterable, Mapping
@@ -22,37 +21,13 @@ from types import TracebackType
 from typing import TextIO, cast
 
 from pac_manager import constants
+from pac_manager.core.log_rules import Redactor
 from pac_manager.util import paths
 
 LOGGER_NAME = "pac_manager"
 
-_REDACTED = "********"
-_REDACT_PATTERN = re.compile(r"(?i)(password|passwd|passphrase)\s*[=:]\s*(\S+)")
-_REDACT_REPLACEMENT = r"\1=" + _REDACTED
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
 _HANDLER_MARKER = "_pac_manager_handler"
-
-
-class Redactor:
-    """Replace known secret values and password-like assignments in text."""
-
-    def __init__(self, secrets: Iterable[str] = ()) -> None:
-        self._secrets: tuple[str, ...] = ()
-        self.set_secrets(secrets)
-
-    def set_secrets(self, secrets: Iterable[str]) -> None:
-        """Replace the literal secrets; values shorter than two chars are kept."""
-        # Empty/one-character secrets would destroy useful log content (plan
-        # §9.3), so they are deliberately not redacted.
-        unique = {secret for secret in secrets if len(secret) >= 2}
-        self._secrets = tuple(sorted(unique, key=len, reverse=True))
-
-    def redact(self, text: str) -> str:
-        """Return *text* with known secrets and password assignments masked."""
-        for secret in self._secrets:
-            text = text.replace(secret, _REDACTED)
-        return _REDACT_PATTERN.sub(_REDACT_REPLACEMENT, text)
-
 
 _REDACTOR = Redactor()
 

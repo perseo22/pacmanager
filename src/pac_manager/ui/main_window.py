@@ -23,6 +23,7 @@ from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.ui import actions, menus  # noqa: E402
 from pac_manager.ui.preferences import PreferencesWindow  # noqa: E402
+from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
 from pac_manager.ui.tree_view import ConnectionSidebar  # noqa: E402
 
 if TYPE_CHECKING:
@@ -155,6 +156,37 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if prefs_action:
             prefs_action.connect("activate", self._on_preferences)
 
+        # Tab actions
+        self._connect_tab_actions()
+
+    def _connect_tab_actions(self) -> None:
+        """Connect tab-specific action handlers."""
+        tab_actions = {
+            "close-tab": lambda a, p: (
+                self._tab_manager._close_current_tab() if self._tab_manager else None
+            ),
+            "next-tab": lambda a, p: self._tab_manager._next_tab() if self._tab_manager else None,
+            "prev-tab": lambda a, p: self._tab_manager._prev_tab() if self._tab_manager else None,
+            "duplicate-tab": lambda a, p: (
+                self._tab_manager.duplicate_current_tab() if self._tab_manager else None
+            ),
+            "close-other-tabs": lambda a, p: (
+                self._close_other_tabs() if self._tab_manager else None
+            ),
+            "close-tabs-right": lambda a, p: (
+                self._close_tabs_right() if self._tab_manager else None
+            ),
+            "move-to-new-window": lambda a, p: (
+                self._move_tab_to_new_window() if self._tab_manager else None
+            ),
+            "rename-tab": lambda a, p: self._rename_tab() if self._tab_manager else None,
+        }
+
+        for action_name, handler in tab_actions.items():
+            action = self.lookup_action(action_name)
+            if action:
+                action.connect("activate", handler)
+
     def _on_toggle_sidebar_state(self, action: Gio.SimpleAction, value: GLib.Variant) -> None:
         """Handle toggle-sidebar state change from menu/accelerator."""
         self.split_view.set_show_sidebar(value.get_boolean())
@@ -203,6 +235,56 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         prefs = PreferencesWindow(self._config_store, self)
         prefs.present()
+
+    def _close_other_tabs(self) -> None:
+        """Close all tabs except the current one."""
+        if self._tab_manager:
+            page = self._tab_manager._tab_view.get_selected_page()
+            if page:
+                self._tab_manager.close_other_tabs(page)
+
+    def _close_tabs_right(self) -> None:
+        """Close all tabs to the right of the current one."""
+        if self._tab_manager:
+            page = self._tab_manager._tab_view.get_selected_page()
+            if page:
+                self._tab_manager.close_tabs_right(page)
+
+    def _move_tab_to_new_window(self) -> None:
+        """Move the current tab to a new window."""
+        if self._tab_manager:
+            page = self._tab_manager._tab_view.get_selected_page()
+            if page:
+                self._tab_manager.move_to_new_window(page)
+
+    def _rename_tab(self) -> None:
+        """Rename the current tab."""
+        if not self._tab_manager:
+            return
+        page = self._tab_manager._tab_view.get_selected_page()
+        if not page:
+            return
+
+        dialog = Adw.EntryDialog.new(
+            self,
+            _("Rename Tab"),
+            _("Enter a new name for the tab:"),
+            page.get_title(),
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.EntryDialog, response: str) -> None:
+            if response == "ok":
+                new_title = dialog.get_text().strip()
+                if new_title:
+                    self._tab_manager.rename_tab(page, new_title)
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
 
     def _setup_menus(self) -> None:
         """Build and attach menu models."""
@@ -403,13 +485,16 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         content.append(self.tab_bar)
         content.append(self.tab_view)
 
-        placeholder = Adw.StatusPage()
-        placeholder.set_icon_name("utilities-terminal-symbolic")
-        placeholder.set_title(_("No sessions"))
-        placeholder.set_description(_("Open a connection to get started."))
-        placeholder.set_vexpand(True)
+        # Create TabViewManager for full tab lifecycle management
+        self._tab_manager = TabViewManager(
+            tab_view=self.tab_view,
+            tab_bar=self.tab_bar,
+            config_store=self._config_store,
+            actions=self._win_actions,
+            application=self.get_application(),
+        )
 
-        self.tab_view.set_vexpand(True)
-        page = self.tab_view.append(placeholder)
-        page.set_title(_("Welcome"))
+        # Initial welcome page
+        self._tab_manager.append_page("placeholder").set_title(_("Welcome"))
+
         return content

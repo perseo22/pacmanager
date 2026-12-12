@@ -1,8 +1,8 @@
-"""Main application window (P2-01).
+"""Main application window (P2-01/02).
 
 Sidebar + tab area + header bar, backed by a real ``ConfigStore``. Persists
-sidebar width and visibility in ``settings.ui``. Builds with an empty config and
-with a 500-connection fixture in < 1 s.
+sidebar width and visibility in ``settings.ui``. Registers window actions and
+menu models.
 """
 
 from __future__ import annotations
@@ -10,16 +10,21 @@ from __future__ import annotations
 import logging
 from gettext import gettext as _
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.ui import actions, menus  # noqa: E402
+
+if TYPE_CHECKING:
+    pass
 
 log = logging.getLogger(__name__)
 
@@ -69,18 +74,20 @@ def install_styles(display: Gdk.Display | None = None) -> Gtk.CssProvider | None
 
 
 class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
-    """Top-level window with sidebar, tab view, and config persistence."""
+    """Top-level window with sidebar, tab view, actions, and menus."""
 
     def __init__(
         self,
         *,
         application: Adw.Application,
         config_store: ConfigStore | None = None,
+        accelerator_overrides: dict[str, str] | None = None,
     ) -> None:
         super().__init__(application=application, title=constants.APP_NAME)
         self._config_store = config_store
         self._sidebar_width = DEFAULT_WIDTH // 4  # default fraction ~0.25
         self._sidebar_visible = True
+        self._win_actions: dict[str, Gio.SimpleAction] = {}
 
         self.set_default_size(DEFAULT_WIDTH, DEFAULT_HEIGHT)
         self.add_css_class("pac-manager-window")
@@ -89,7 +96,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # Load persisted UI state from config
         self._load_ui_state()
 
+        # Register window actions
+        self._win_actions = actions.register_window_actions(
+            self, accelerator_overrides=accelerator_overrides, application=application
+        )
+        self._connect_action_handlers()
+
         self.header_bar = self._build_header()
+        self._setup_menus()
 
         self.split_view = Adw.OverlaySplitView()
         self.split_view.set_show_sidebar(self._sidebar_visible)
@@ -113,6 +127,44 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         # Persist sidebar visibility changes
         self.split_view.connect("notify::show-sidebar", self._on_sidebar_visibility_changed)
+
+    def _connect_action_handlers(self) -> None:
+        """Connect action callbacks. Stubs log 'not implemented' for now."""
+
+        def not_implemented(action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+            log.info("Action '%s' not implemented yet", action.get_name())
+
+        # Connect all window actions to the stub
+        for action in self._win_actions.values():
+            action.connect("activate", not_implemented)
+
+        # Special handling for stateful toggle-sidebar
+        toggle_sidebar = self.lookup_action("toggle-sidebar")
+        if toggle_sidebar:
+            toggle_sidebar.connect("change-state", self._on_toggle_sidebar_state)
+
+    def _on_toggle_sidebar_state(self, action: Gio.SimpleAction, value: GLib.Variant) -> None:
+        """Handle toggle-sidebar state change from menu/accelerator."""
+        self.split_view.set_show_sidebar(value.get_boolean())
+
+    def _setup_menus(self) -> None:
+        """Build and attach menu models."""
+        # App menu (hamburger) - used by the menu button popover
+        app_menu = menus.build_app_menu()
+
+        # Menubar (popover menubar) - pack into header
+        menubar = menus.build_menubar()
+        self.header_bar.pack_start(menubar)
+        menubar.set_hexpand(True)
+
+        # Main menu button gets the app menu as popover
+        self.menu_button.set_menu_model(app_menu)
+
+        # Also set as application menubar for traditional menubar support
+        application = self.get_application()
+        if hasattr(application, "set_menubar"):
+            menubar_model = menus.build_menubar_model()
+            application.set_menubar(menubar_model)
 
     def _load_ui_state(self) -> None:
         """Load sidebar width and visibility from config store."""

@@ -5,7 +5,7 @@ lazily only for graphical launches. The application follows plan §4.7 and
 §10.2: it registers with ``HANDLES_COMMAND_LINE | HANDLES_OPEN`` and accepts
 forwarded ``--start-uuid``/``--open-cluster``/UUID/``--separate-window``
 arguments from a secondary process. Window construction arrives in P2-01 with
-ConfigStore integration.
+ConfigStore integration. Registers application actions and menus in P2-02.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from gi.repository import Adw, Gio  # noqa: E402  (require_version must run firs
 
 from pac_manager import cli, constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.ui import actions  # noqa: E402
 from pac_manager.ui.main_window import PacManagerWindow  # noqa: E402
 
 log = logging.getLogger(__name__)
@@ -45,7 +46,7 @@ class _CommandLineText(io.TextIOBase):
 
 
 class PacManagerApplication(Adw.Application):  # type: ignore[misc]
-    """Application object owning lifecycle, config, and forwarded commands."""
+    """Application object owning lifecycle, config, actions, and forwarded commands."""
 
     def __init__(
         self,
@@ -60,9 +61,24 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         self._first_command_line = True
         self.pending_commands: list[cli.ForwardedCommand] = []
         self._config_store = ConfigStore(config_path)
+        self._accel_overrides: dict[str, str] = {}
         load_result = self._config_store.load()
         if load_result.created:
             self._config_store.save()
+
+        # Load accelerator overrides from config
+        self._load_accelerator_overrides()
+
+        # Register application actions
+        actions.register_application_actions(self, accelerator_overrides=self._accel_overrides)
+
+    def _load_accelerator_overrides(self) -> None:
+        """Load user-defined accelerator overrides from config."""
+        if self._config_store is None:
+            return
+        keybindings = self._config_store.config.settings.ui.keybindings
+        if isinstance(keybindings, dict):
+            self._accel_overrides = {k: v for k, v in keybindings.items() if isinstance(v, str)}
 
     @property
     def config_store(self) -> ConfigStore:
@@ -94,7 +110,11 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
     def do_activate(self) -> None:
         window = self.get_active_window()
         if window is None:
-            window = PacManagerWindow(application=self, config_store=self._config_store)
+            window = PacManagerWindow(
+                application=self,
+                config_store=self._config_store,
+                accelerator_overrides=self._accel_overrides,
+            )
         window.present()
 
     def open_for_command(self, command: cli.ForwardedCommand) -> None:

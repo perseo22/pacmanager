@@ -1,8 +1,8 @@
-"""Main application window (P2-01/02).
+"""Main application window (P2-01/02/03).
 
 Sidebar + tab area + header bar, backed by a real ``ConfigStore``. Persists
 sidebar width and visibility in ``settings.ui``. Registers window actions and
-menu models.
+menu models. Uses ConnectionSidebar with tree view.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.ui import actions, menus  # noqa: E402
+from pac_manager.ui.tree_view import ConnectionSidebar  # noqa: E402
 
 if TYPE_CHECKING:
     pass
@@ -209,24 +210,30 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         return header
 
     def _build_sidebar(self) -> Gtk.Widget:
-        sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        sidebar.add_css_class("pac-sidebar")
-        sidebar.set_size_request(MIN_SIDEBAR_WIDTH, -1)
+        if self._config_store is None:
+            # Fallback placeholder when no config store
+            sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            sidebar.add_css_class("pac-sidebar")
+            sidebar.set_size_request(MIN_SIDEBAR_WIDTH, -1)
 
-        self.filter_entry = Gtk.SearchEntry()
-        self.filter_entry.set_placeholder_text(_("Filter connections"))
-        self.filter_entry.set_margin_top(6)
-        self.filter_entry.set_margin_start(6)
-        self.filter_entry.set_margin_end(6)
-        sidebar.append(self.filter_entry)
+            self.filter_entry = Gtk.SearchEntry()
+            self.filter_entry.set_placeholder_text(_("Filter connections"))
+            self.filter_entry.set_margin_top(6)
+            self.filter_entry.set_margin_start(6)
+            self.filter_entry.set_margin_end(6)
+            sidebar.append(self.filter_entry)
 
-        placeholder = Adw.StatusPage()
-        placeholder.set_icon_name("folder-symbolic")
-        placeholder.set_title(_("No connections"))
-        placeholder.set_description(_("Connections and groups will appear here."))
-        placeholder.set_vexpand(True)
-        sidebar.append(placeholder)
-        return sidebar
+            placeholder = Adw.StatusPage()
+            placeholder.set_icon_name("folder-symbolic")
+            placeholder.set_title(_("No connections"))
+            placeholder.set_description(_("Connections and groups will appear here."))
+            placeholder.set_vexpand(True)
+            sidebar.append(placeholder)
+            return sidebar
+
+        # Use the real ConnectionSidebar with tree view
+        self._sidebar = ConnectionSidebar(self._config_store.tree, self._win_actions)
+        return self._sidebar
 
     def _build_content(self) -> Gtk.Widget:
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)

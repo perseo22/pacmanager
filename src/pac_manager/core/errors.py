@@ -138,3 +138,11 @@ class SpawnError(PacManagerError, OSError):
             super().__init__(errno, message)
         else:
             super().__init__(message)
+
+
+class BackendError(PacManagerError):
+    """A backend process failed to start or communicate."""
+
+    def __init__(self, message: str, *, code: str = "backend") -> None:
+        self.code = code
+        super().__init__(message)

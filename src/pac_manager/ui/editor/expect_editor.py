@@ -595,7 +595,7 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
             case_sensitive=self._case_sensitive_switch.get_active(),
             on_timeout=list(TimeoutAction)[self._on_timeout_combo.get_selected()],
             enabled=self._enabled_switch.get_active(),
-            expand=True,
+            expand=self._expand_switch.get_active(),
         )
 
         # Call save callback

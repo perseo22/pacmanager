@@ -551,6 +551,30 @@ class SessionManager:
             # SSH_ASKPASS is an alternative but more complex
             pass
 
+        # Build variables dict for backend expect expansion
+        # Combine connection variables, global variables, and literals
+        backend_variables: dict[str, str] = {}
+        if profile:
+            backend_variables.update(profile.variables)
+            if self._config_store:
+                for var in self._config_store.config.global_variables:
+                    backend_variables[var.name] = var.value
+            # Add literals
+            backend_variables.update(
+                {
+                    "UUID": connection.id,
+                    "TITLE": connection.name,
+                    "HOST": profile.host or "",
+                    "USER": profile.user or "",
+                    "TYPE": profile.type.value,
+                }
+            )
+            # Add resolved secrets (only if referenced in expect rules - for now include all)
+            if hasattr(resolved_secrets, "password") and resolved_secrets.password:
+                backend_variables["PASSWORD"] = resolved_secrets.password
+            if hasattr(resolved_secrets, "key_passphrase") and resolved_secrets.key_passphrase:
+                backend_variables["KEY_PASSPHRASE"] = resolved_secrets.key_passphrase
+
         try:
             client.start(
                 argv=command_spec.argv,
@@ -562,6 +586,7 @@ class SessionManager:
                 log=log_config,
                 redact=redact,
                 close_on_child_exit=True,
+                variables=backend_variables,
             )
         except Exception as e:
             logger.exception("Failed to start session for %s: %s", connection.id, e)

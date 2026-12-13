@@ -90,6 +90,7 @@ class SessionClient:
         log: LogConfig,
         redact: list[str],
         close_on_child_exit: bool,
+        variables: dict[str, str] | None = None,
     ) -> None:
         """Start the backend process and send the start message."""
         if self._running:
@@ -154,6 +155,7 @@ class SessionClient:
             log=log,
             redact=redact,
             close_on_child_exit=close_on_child_exit,
+            variables=variables or {},
         )
         self._send(start_msg)
 

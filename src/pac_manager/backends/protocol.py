@@ -43,6 +43,7 @@ class StartPayload(TypedDict):
     log: LogConfigPayload
     redact: list[str]
     close_on_child_exit: bool
+    variables: dict[str, str]
 
 
 class WritePayload(TypedDict):
@@ -80,6 +81,7 @@ class ExpectRulePayload(TypedDict):
     enabled: bool
     case_sensitive: bool
     on_timeout: Literal["ignore", "disconnect", "notify"]
+    expand: bool
 
 
 class LogConfigPayload(TypedDict):
@@ -178,6 +180,7 @@ class Start:
     log: LogConfig
     redact: list[str]
     close_on_child_exit: bool
+    variables: dict[str, str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,6 +199,7 @@ class ExpectRule:
     enabled: bool
     case_sensitive: bool
     on_timeout: Literal["ignore", "disconnect", "notify"]
+    expand: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -464,6 +468,7 @@ def _expect_rule_to_dict(rule: ExpectRule) -> dict[str, Any]:
         "enabled": rule.enabled,
         "case_sensitive": rule.case_sensitive,
         "on_timeout": rule.on_timeout,
+        "expand": rule.expand,
     }
 
 
@@ -513,6 +518,7 @@ def _decode_start(d: dict[str, Any]) -> Start:
         log=_decode_log_config(d["log"]),
         redact=[str(x) for x in _require_list(d, "redact")],
         close_on_child_exit=_require_bool(d, "close_on_child_exit"),
+        variables={str(k): str(v) for k, v in d.get("variables", {}).items()},
     )
 
 
@@ -609,6 +615,7 @@ def _decode_expect_rule(d: dict[str, Any]) -> ExpectRule:
         enabled=_require_bool(d, "enabled"),
         case_sensitive=_require_bool(d, "case_sensitive"),
         on_timeout=on_timeout_str,  # type: ignore[arg-type]
+        expand=d.get("expand", True),
     )
 
 
@@ -638,6 +645,7 @@ def make_start(
     log: LogConfig,
     redact: list[str],
     close_on_child_exit: bool,
+    variables: dict[str, str] | None = None,
 ) -> Message:
     return Message(
         v=PROTOCOL_VERSION,
@@ -652,6 +660,7 @@ def make_start(
             log=log,
             redact=redact,
             close_on_child_exit=close_on_child_exit,
+            variables=variables or {},
         ),
     )
 

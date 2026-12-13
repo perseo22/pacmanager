@@ -15,7 +15,7 @@ import select
 import signal
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
@@ -74,6 +74,7 @@ class SessionState:
     start_time: float = 0.0
     stdin_closed: bool = False
     stdin_closed_time: float | None = None
+    variables: dict[str, str] = field(default_factory=dict)
 
 
 def _send_message(msg: Any) -> None:
@@ -93,6 +94,9 @@ def _handle_start(state: SessionState, payload: Any) -> None:
     log_config = payload.log
     redact = payload.redact
     state.close_on_child_exit = payload.close_on_child_exit
+
+    # Store variables for expect expansion
+    state.variables = getattr(payload, "variables", {}) or {}
 
     # Build redact byte sequences (longest first)
     state.redact_strings = sorted([s.encode() for s in redact], key=len, reverse=True)
@@ -143,6 +147,14 @@ def _handle_start(state: SessionState, payload: Any) -> None:
     if expect_rules:
 
         def writer(data: bytes) -> None:
+            # Expand variables in the send data before writing to PTY
+            if state.variables:
+                try:
+                    text = data.decode("utf-8", errors="replace")
+                    expanded = _expand_variables(text, state.variables)
+                    data = expanded.encode("utf-8")
+                except Exception as e:
+                    logger.warning("Variable expansion failed: %s", e)
             if state.pty:
                 with contextlib.suppress(OSError):
                     os.write(state.pty.fd, data)
@@ -215,6 +227,14 @@ def _handle_set_expect(state: SessionState, payload: Any) -> None:
     if payload.rules:
 
         def writer(data: bytes) -> None:
+            # Expand variables in the send data before writing to PTY
+            if state.variables:
+                try:
+                    text = data.decode("utf-8", errors="replace")
+                    expanded = _expand_variables(text, state.variables)
+                    data = expanded.encode("utf-8")
+                except Exception as e:
+                    logger.warning("Variable expansion failed: %s", e)
             if state.pty:
                 with contextlib.suppress(OSError):
                     os.write(state.pty.fd, data)
@@ -257,6 +277,23 @@ def _redact_data(data: bytes, redact_strings: list[bytes]) -> bytes:
         if secret in result:
             result = result.replace(secret, b"********")
     return result
+
+
+def _expand_variables(text: str, variables: dict[str, str]) -> str:
+    """Expand <V:name> and <GV:name> tokens in text using variables dict.
+
+    This is a simplified expander for the backend. Complex tokens like
+    <ASK:>, <CMD:>, <ENV:> should be pre-resolved by the UI.
+    """
+    import re
+
+    def replace_var(match: re.Match[str]) -> str:
+        var_name = match.group(1)
+        return variables.get(var_name, match.group(0))
+
+    # Match <V:name> and <GV:name> patterns
+    pattern = re.compile(r"<(?:V|GV):([^>]+)>")
+    return pattern.sub(replace_var, text)
 
 
 def _write_log(state: SessionState, data: bytes) -> None:

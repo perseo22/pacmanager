@@ -1,0 +1,835 @@
+"""Cluster editor (P7-04).
+
+Provides a dialog for creating and editing clusters with
+name, members multi-select, variables, and scripts.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from gettext import gettext as _
+from typing import TYPE_CHECKING, Any
+
+import gi
+
+gi.require_version("Adw", "1")
+gi.require_version("Gtk", "4.0")
+
+from gi.repository import Adw, Gtk  # noqa: E402
+
+from pac_manager.core.model import (  # noqa: E402
+    Cluster,
+    ClusterScript,
+    Variable,
+)
+
+if TYPE_CHECKING:
+    from pac_manager.core.config import ConfigStore
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class ClusterEditData:
+    """Data for a cluster being edited."""
+
+    cluster: Cluster
+    is_new: bool = False
+
+
+class ClusterEditor(Adw.Dialog):  # type: ignore[misc]
+    """Cluster editor dialog."""
+
+    def __init__(
+        self,
+        parent: Gtk.Window,
+        config_store: ConfigStore,
+        clusters: list[Cluster],
+        connections: list[Any],  # list of Connection entities for member selection
+        on_save: Callable[[list[Cluster]], None] | None = None,
+    ) -> None:
+        super().__init__()
+        self.set_transient_for(parent)
+        self.set_modal(True)
+        self.set_title(_("Clusters"))
+        self.set_default_size(700, 500)
+
+        self._config_store = config_store
+        self._original_clusters = clusters
+        self._connections = connections
+        self._on_save_callback: Callable[[list[Cluster]], None] | None = on_save
+        self._dirty = False
+
+        # Working copy of clusters
+        self._clusters = [
+            Cluster(
+                id=c.id,
+                name=c.name,
+                variables=[
+                    Variable(name=v.name, value=v.value, secret=v.secret, description=v.description)
+                    for v in c.variables
+                ],
+                members=list(c.members),
+                scripts=[
+                    ClusterScript(name=s.name, command=s.command, send_on_open=s.send_on_open)
+                    for s in c.scripts
+                ],
+            )
+            for c in clusters
+        ]
+
+        self._build_ui()
+        self._populate_clusters()
+        self._connect_signals()
+
+    def _build_ui(self) -> None:
+        """Build the dialog UI."""
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_margin_top(12)
+        content.set_margin_bottom(12)
+        content.set_margin_start(12)
+        content.set_margin_end(12)
+
+        # Title
+        title = Gtk.Label()
+        title.set_markup("<b><big>{}</big></b>".format(_("Clusters")))
+        title.set_halign(Gtk.Align.START)
+        content.append(title)
+
+        # Description
+        desc = Gtk.Label()
+        desc.set_label(
+            _(
+                "Define groups of connections that can be opened together "
+                "or receive broadcast input. Each cluster can have its own "
+                "variables and scripts."
+            )
+        )
+        desc.set_halign(Gtk.Align.START)
+        desc.set_wrap(True)
+        desc.add_css_class("dim-label")
+        content.append(desc)
+
+        # Clusters list
+        self._clusters_group = Adw.PreferencesGroup()
+        self._clusters_group.set_title(_("Clusters"))
+        self._clusters_group.set_description(_("Clusters group connections for batch operations"))
+
+        # Add cluster button
+        self._add_cluster_btn = Gtk.Button(label=_("Add Cluster"))
+        self._add_cluster_btn.add_css_class("suggested-action")
+        self._add_cluster_btn.connect("clicked", self._on_add_cluster)
+        self._clusters_group.add(self._add_cluster_btn)
+
+        # Clusters list
+        self._clusters_list = Gtk.ListBox()
+        self._clusters_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self._clusters_group.add(self._clusters_list)
+
+        content.append(self._clusters_group)
+
+        # Buttons
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        buttons.set_halign(Gtk.Align.END)
+        buttons.set_margin_top(12)
+
+        cancel_btn = Gtk.Button(label=_("Cancel"))
+        cancel_btn.connect("clicked", lambda _: self.close())
+        buttons.append(cancel_btn)
+
+        self._save_btn = Gtk.Button(label=_("Save"))
+        self._save_btn.add_css_class("suggested-action")
+        self._save_btn.connect("clicked", self._on_save)
+        buttons.append(self._save_btn)
+
+        content.append(buttons)
+
+        self.set_child(content)
+
+    def _connect_signals(self) -> None:
+        """Connect signals for dirty tracking."""
+        pass
+
+    def _mark_dirty(self) -> None:
+        """Mark the form as dirty."""
+        self._dirty = True
+        self._save_btn.set_sensitive(True)
+
+    def _populate_clusters(self) -> None:
+        """Populate the clusters list."""
+        # Clear existing
+        for child in self._clusters_list.get_children():
+            self._clusters_list.remove(child)
+
+        for i, cluster in enumerate(self._clusters):
+            self._add_cluster_row(cluster, i)
+
+    def _add_cluster_row(self, cluster: Cluster, index: int) -> None:
+        """Add a cluster row to the list."""
+        row = Adw.ActionRow()
+        row.set_title(cluster.name)
+        row.set_subtitle(
+            _("{count} members, {vars} variables, {scripts} scripts").format(
+                count=len(cluster.members),
+                vars=len(cluster.variables),
+                scripts=len(cluster.scripts),
+            )
+        )
+
+        # Move up button
+        move_up_btn = Gtk.Button(icon_name="go-up-symbolic")
+        move_up_btn.set_tooltip_text(_("Move up"))
+        move_up_btn.connect("clicked", lambda _, c=cluster: self._on_move_cluster_up(c))
+        row.add_suffix(move_up_btn)
+
+        # Move down button
+        move_down_btn = Gtk.Button(icon_name="go-down-symbolic")
+        move_down_btn.set_tooltip_text(_("Move down"))
+        move_down_btn.connect("clicked", lambda _, c=cluster: self._on_move_cluster_down(c))
+        row.add_suffix(move_down_btn)
+
+        # Edit button
+        edit_btn = Gtk.Button(icon_name="edit-symbolic")
+        edit_btn.set_tooltip_text(_("Edit cluster"))
+        edit_btn.connect("clicked", lambda _, c=cluster: self._on_edit_cluster(c))
+        row.add_suffix(edit_btn)
+
+        # Remove button
+        remove_btn = Gtk.Button(icon_name="list-remove-symbolic")
+        remove_btn.add_css_class("destructive-action")
+        remove_btn.set_tooltip_text(_("Remove cluster"))
+        remove_btn.connect("clicked", lambda _, c=cluster: self._on_remove_cluster(c))
+        row.add_suffix(remove_btn)
+
+        self._clusters_list.append(row)
+
+    def _on_add_cluster(self, _button: Gtk.Button) -> None:
+        """Add a new cluster."""
+        dialog = ClusterDialog(self, _("Add Cluster"), self._connections)
+        dialog.present()
+
+    def _on_edit_cluster(self, cluster: Cluster) -> None:
+        """Edit an existing cluster."""
+        dialog = ClusterDialog(self, _("Edit Cluster"), self._connections, cluster)
+        dialog.present()
+
+    def _on_remove_cluster(self, cluster: Cluster) -> None:
+        """Remove a cluster with confirmation."""
+        dialog = Adw.MessageDialog.new(
+            self,
+            _("Remove Cluster"),
+            _("Are you sure you want to remove this cluster?"),
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("remove", _("Remove"))
+        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+            if response == "remove":
+                self._clusters.remove(cluster)
+                self._populate_clusters()
+                self._mark_dirty()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
+    def _on_move_cluster_up(self, cluster: Cluster) -> None:
+        """Move a cluster up in the list."""
+        clusters = self._clusters
+        idx = clusters.index(cluster)
+        if idx > 0:
+            clusters[idx], clusters[idx - 1] = clusters[idx - 1], clusters[idx]
+            self._populate_clusters()
+            self._mark_dirty()
+
+    def _on_move_cluster_down(self, cluster: Cluster) -> None:
+        """Move a cluster down in the list."""
+        clusters = self._clusters
+        idx = clusters.index(cluster)
+        if idx < len(clusters) - 1:
+            clusters[idx], clusters[idx + 1] = clusters[idx + 1], clusters[idx]
+            self._populate_clusters()
+            self._mark_dirty()
+
+    def _on_save(self, _button: Gtk.Button) -> None:
+        """Handle save button click."""
+        if self._on_save_callback:
+            self._on_save_callback(self._clusters)
+        self.close()
+
+
+class ClusterDialog(Adw.Dialog):  # type: ignore[misc]
+    """Dialog for adding/editing a single cluster."""
+
+    def __init__(
+        self,
+        parent: Gtk.Window,
+        title: str,
+        connections: list[Any],
+        cluster: Cluster | None = None,
+    ) -> None:
+        super().__init__()
+        self.set_transient_for(parent)
+        self.set_modal(True)
+        self.set_title(title)
+        self.set_default_size(600, 500)
+
+        self._connections = connections
+        self._original_cluster = cluster
+        self._is_new = cluster is None
+        self._on_save_callback: Callable[[Cluster], None] | None = None
+
+        # Working copy
+        if cluster:
+            self._cluster = Cluster(
+                id=cluster.id,
+                name=cluster.name,
+                variables=[
+                    Variable(name=v.name, value=v.value, secret=v.secret, description=v.description)
+                    for v in cluster.variables
+                ],
+                members=list(cluster.members),
+                scripts=[
+                    ClusterScript(name=s.name, command=s.command, send_on_open=s.send_on_open)
+                    for s in cluster.scripts
+                ],
+            )
+        else:
+            import uuid
+
+            self._cluster = Cluster(
+                id=uuid.uuid4().hex, name="", variables=[], members=[], scripts=[]
+            )
+
+        self._build_ui()
+        self._populate_form()
+
+    def _build_ui(self) -> None:
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_margin_top(12)
+        content.set_margin_bottom(12)
+        content.set_margin_start(12)
+        content.set_margin_end(12)
+
+        # Name
+        self._name_entry = Adw.EntryRow()
+        self._name_entry.set_title(_("Name"))
+        self._name_entry.set_subtitle(_("Display name for the cluster"))
+        content.append(self._name_entry)
+
+        # Members selection
+        self._members_group = Adw.PreferencesGroup()
+        self._members_group.set_title(_("Members"))
+        self._members_group.set_description(_("Select connections to include in this cluster"))
+
+        # Members list with checkboxes
+        self._members_list = Gtk.ListBox()
+        self._members_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        self._member_rows: dict[str, Gtk.CheckButton] = {}
+
+        for conn in self._connections:
+            row = Adw.ActionRow()
+            row.set_title(conn.name)
+            row.set_subtitle(conn.host or _("(local)"))
+
+            check = Gtk.CheckButton()
+            check.connect(
+                "toggled", lambda btn, c=conn: self._on_member_toggled(c, btn.get_active())
+            )
+            row.add_suffix(check)
+            row.set_activatable_widget(check)
+
+            self._member_rows[conn.id] = check
+            self._members_list.append(row)
+
+        self._members_group.add(self._members_list)
+        content.append(self._members_group)
+
+        # Variables
+        self._variables_group = Adw.PreferencesGroup()
+        self._variables_group.set_title(_("Variables"))
+        self._variables_group.set_description(
+            _("Cluster-specific variables (override global/connection variables)")
+        )
+
+        self._add_var_btn = Gtk.Button(label=_("Add Variable"))
+        self._add_var_btn.connect("clicked", self._on_add_variable)
+        self._variables_group.add(self._add_var_btn)
+
+        self._variables_list = Gtk.ListBox()
+        self._variables_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self._variables_group.add(self._variables_list)
+
+        content.append(self._variables_group)
+
+        # Scripts
+        self._scripts_group = Adw.PreferencesGroup()
+        self._scripts_group.set_title(_("Scripts"))
+        self._scripts_group.set_description(
+            _("Named commands that can be broadcast to all cluster members")
+        )
+
+        self._add_script_btn = Gtk.Button(label=_("Add Script"))
+        self._add_script_btn.connect("clicked", self._on_add_script)
+        self._scripts_group.add(self._add_script_btn)
+
+        self._scripts_list = Gtk.ListBox()
+        self._scripts_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self._scripts_group.add(self._scripts_list)
+
+        content.append(self._scripts_group)
+
+        # Buttons
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        buttons.set_halign(Gtk.Align.END)
+        buttons.set_margin_top(12)
+
+        cancel_btn = Gtk.Button(label=_("Cancel"))
+        cancel_btn.connect("clicked", lambda _: self.close())
+        buttons.append(cancel_btn)
+
+        self._save_btn = Gtk.Button(label=_("Save"))
+        self._save_btn.add_css_class("suggested-action")
+        self._save_btn.connect("clicked", self._on_save)
+        buttons.append(self._save_btn)
+
+        content.append(buttons)
+
+        self.set_child(content)
+
+    def _populate_form(self) -> None:
+        """Populate form with cluster data."""
+        cluster = self._cluster
+
+        self._name_entry.set_text(cluster.name)
+
+        # Update member checkboxes
+        for conn_id, check in self._member_rows.items():
+            check.set_active(conn_id in cluster.members)
+
+        # Populate variables
+        self._populate_variables()
+        self._populate_scripts()
+
+    def _populate_variables(self) -> None:
+        """Populate variables list."""
+        for child in self._variables_list.get_children():
+            self._variables_list.remove(child)
+
+        for var in self._cluster.variables:
+            self._add_variable_row(var)
+
+    def _populate_scripts(self) -> None:
+        """Populate scripts list."""
+        for child in self._scripts_list.get_children():
+            self._scripts_list.remove(child)
+
+        for script in self._cluster.scripts:
+            self._add_script_row(script)
+
+    def _on_member_toggled(self, conn: Any, active: bool) -> None:
+        """Handle member checkbox toggle."""
+        if active:
+            if conn.id not in self._cluster.members:
+                self._cluster.members.append(conn.id)
+        else:
+            if conn.id in self._cluster.members:
+                self._cluster.members.remove(conn.id)
+        self._mark_dirty()
+
+    def _on_add_variable(self, _button: Gtk.Button) -> None:
+        """Add a new variable."""
+        dialog = VariableDialog(self, _("Add Variable"))
+        dialog.present()
+
+    def _on_add_script(self, _button: Gtk.Button) -> None:
+        """Add a new script."""
+        dialog = ScriptDialog(self, _("Add Script"))
+        dialog.present()
+
+    def _add_variable_row(self, var: Variable) -> None:
+        """Add a variable row to the list."""
+        row = Adw.ActionRow()
+        row.set_title(var.name)
+        row.set_subtitle(
+            _("{value} | Secret: {secret}").format(
+                value=var.value if not var.secret else _("(hidden)"),
+                secret=_("Yes") if var.secret else _("No"),
+            )
+        )
+
+        edit_btn = Gtk.Button(icon_name="edit-symbolic")
+        edit_btn.set_tooltip_text(_("Edit variable"))
+        edit_btn.connect("clicked", lambda _, v=var: self._on_edit_variable(v))
+        row.add_suffix(edit_btn)
+
+        remove_btn = Gtk.Button(icon_name="list-remove-symbolic")
+        remove_btn.add_css_class("destructive-action")
+        remove_btn.set_tooltip_text(_("Remove variable"))
+        remove_btn.connect("clicked", lambda _, v=var: self._on_remove_variable(v))
+        row.add_suffix(remove_btn)
+
+        self._variables_list.append(row)
+
+    def _on_edit_variable(self, var: Variable) -> None:
+        """Edit a variable."""
+        dialog = VariableDialog(self, _("Edit Variable"), var)
+        dialog.present()
+
+    def _on_remove_variable(self, var: Variable) -> None:
+        """Remove a variable with confirmation."""
+        dialog = Adw.MessageDialog.new(
+            self,
+            _("Remove Variable"),
+            _("Are you sure you want to remove this variable?"),
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("remove", _("Remove"))
+        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+            if response == "remove":
+                self._cluster.variables.remove(var)
+                self._populate_variables()
+                self._mark_dirty()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
+    def _add_script_row(self, script: ClusterScript) -> None:
+        """Add a script row to the list."""
+        row = Adw.ActionRow()
+        row.set_title(script.name)
+        row.set_subtitle(
+            _("{command} | Send on open: {send}").format(
+                command=script.command[:50] + ("…" if len(script.command) > 50 else ""),
+                send=_("Yes") if script.send_on_open else _("No"),
+            )
+        )
+
+        edit_btn = Gtk.Button(icon_name="edit-symbolic")
+        edit_btn.set_tooltip_text(_("Edit script"))
+        edit_btn.connect("clicked", lambda _, s=script: self._on_edit_script(s))
+        row.add_suffix(edit_btn)
+
+        remove_btn = Gtk.Button(icon_name="list-remove-symbolic")
+        remove_btn.add_css_class("destructive-action")
+        remove_btn.set_tooltip_text(_("Remove script"))
+        remove_btn.connect("clicked", lambda _, s=script: self._on_remove_script(s))
+        row.add_suffix(remove_btn)
+
+        self._scripts_list.append(row)
+
+    def _on_edit_script(self, script: ClusterScript) -> None:
+        """Edit a script."""
+        dialog = ScriptDialog(self, _("Edit Script"), script)
+        dialog.present()
+
+    def _on_remove_script(self, script: ClusterScript) -> None:
+        """Remove a script with confirmation."""
+        dialog = Adw.MessageDialog.new(
+            self,
+            _("Remove Script"),
+            _("Are you sure you want to remove this script?"),
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("remove", _("Remove"))
+        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+            if response == "remove":
+                self._cluster.scripts.remove(script)
+                self._populate_scripts()
+                self._mark_dirty()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
+    def _mark_dirty(self) -> None:
+        """Mark the form as dirty."""
+        self._dirty = True
+        self._save_btn.set_sensitive(True)
+
+    def _on_save(self, _button: Gtk.Button) -> None:
+        """Save the cluster."""
+        name = self._name_entry.get_text().strip()
+        if not name:
+            self._show_error(_("Name is required"))
+            return
+
+        # Build the cluster from form data
+        cluster = Cluster(
+            id=self._cluster.id,
+            name=name,
+            variables=list(self._cluster.variables),
+            members=list(self._cluster.members),
+            scripts=list(self._cluster.scripts),
+        )
+
+        if self._on_save_callback:
+            self._on_save_callback(cluster)
+
+        self.close()
+
+    def _show_error(self, message: str) -> None:
+        """Show an error dialog."""
+        dialog = Adw.MessageDialog.new(self, _("Error"), message)
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("ok")
+        dialog.present()
+
+
+class VariableDialog(Adw.Dialog):  # type: ignore[misc]
+    """Dialog for adding/editing a cluster variable."""
+
+    def __init__(
+        self,
+        parent: Gtk.Window,
+        title: str,
+        var: Variable | None = None,
+    ) -> None:
+        super().__init__()
+        self.set_transient_for(parent)
+        self.set_modal(True)
+        self.set_title(title)
+        self.set_default_size(400, 300)
+
+        self._original_var = var
+        self._is_new = var is None
+        self._on_save_callback: Callable[[Variable], None] | None = None
+
+        if var:
+            self._var = Variable(
+                name=var.name,
+                value=var.value,
+                secret=var.secret,
+                description=var.description,
+            )
+        else:
+            self._var = Variable(name="", value="", secret=False, description="")
+
+        self._build_ui()
+        self._populate_form()
+
+    def _build_ui(self) -> None:
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_margin_top(12)
+        content.set_margin_bottom(12)
+        content.set_margin_start(12)
+        content.set_margin_end(12)
+
+        # Name
+        self._name_entry = Adw.EntryRow()
+        self._name_entry.set_title(_("Name"))
+        self._name_entry.set_subtitle(_("Variable name"))
+        content.append(self._name_entry)
+
+        # Value
+        self._value_entry = Adw.EntryRow()
+        self._value_entry.set_title(_("Value"))
+        self._value_entry.set_subtitle(_("Variable value"))
+        content.append(self._value_entry)
+
+        # Secret
+        self._secret_switch = Adw.SwitchRow()
+        self._secret_switch.set_title(_("Secret"))
+        self._secret_switch.set_subtitle(_("Store value in secret store"))
+        content.append(self._secret_switch)
+
+        # Description
+        self._desc_entry = Adw.EntryRow()
+        self._desc_entry.set_title(_("Description"))
+        self._desc_entry.set_subtitle(_("Optional description"))
+        content.append(self._desc_entry)
+
+        # Buttons
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        buttons.set_halign(Gtk.Align.END)
+        buttons.set_margin_top(12)
+
+        cancel_btn = Gtk.Button(label=_("Cancel"))
+        cancel_btn.connect("clicked", lambda _: self.close())
+        buttons.append(cancel_btn)
+
+        self._save_btn = Gtk.Button(label=_("Save"))
+        self._save_btn.add_css_class("suggested-action")
+        self._save_btn.connect("clicked", self._on_save)
+        buttons.append(self._save_btn)
+
+        content.append(buttons)
+
+        self.set_child(content)
+
+    def _populate_form(self) -> None:
+        var = self._var
+        self._name_entry.set_text(var.name)
+        self._value_entry.set_text(var.value)
+        self._secret_switch.set_active(var.secret)
+        self._desc_entry.set_text(var.description)
+
+    def _on_save(self, _button: Gtk.Button) -> None:
+        name = self._name_entry.get_text().strip()
+        if not name:
+            self._show_error(_("Name is required"))
+            return
+
+        value = self._value_entry.get_text()
+        secret = self._secret_switch.get_active()
+        description = self._desc_entry.get_text()
+
+        var = Variable(
+            name=name,
+            value=value,
+            secret=secret,
+            description=description,
+        )
+
+        if self._on_save_callback:
+            self._on_save_callback(var)
+
+        self.close()
+
+    def _show_error(self, message: str) -> None:
+        dialog = Adw.MessageDialog.new(self, _("Error"), message)
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("ok")
+        dialog.present()
+
+
+class ScriptDialog(Adw.Dialog):  # type: ignore[misc]
+    """Dialog for adding/editing a cluster script."""
+
+    def __init__(
+        self,
+        parent: Gtk.Window,
+        title: str,
+        script: ClusterScript | None = None,
+    ) -> None:
+        super().__init__()
+        self.set_transient_for(parent)
+        self.set_modal(True)
+        self.set_title(title)
+        self.set_default_size(500, 300)
+
+        self._original_script = script
+        self._is_new = script is None
+        self._on_save_callback: Callable[[ClusterScript], None] | None = None
+
+        if script:
+            self._script = ClusterScript(
+                name=script.name,
+                command=script.command,
+                send_on_open=script.send_on_open,
+            )
+        else:
+            self._script = ClusterScript(name="", command="", send_on_open=False)
+
+        self._build_ui()
+        self._populate_form()
+
+    def _build_ui(self) -> None:
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_margin_top(12)
+        content.set_margin_bottom(12)
+        content.set_margin_start(12)
+        content.set_margin_end(12)
+
+        # Name
+        self._name_entry = Adw.EntryRow()
+        self._name_entry.set_title(_("Name"))
+        self._name_entry.set_subtitle(_("Script name"))
+        content.append(self._name_entry)
+
+        # Command
+        self._command_entry = Adw.EntryRow()
+        self._command_entry.set_title(_("Command"))
+        self._command_entry.set_subtitle(_("Command to send to cluster members"))
+        content.append(self._command_entry)
+
+        # Send on open
+        self._send_on_open_switch = Adw.SwitchRow()
+        self._send_on_open_switch.set_title(_("Send on Open"))
+        self._send_on_open_switch.set_subtitle(
+            _("Automatically send this script when cluster is opened")
+        )
+        content.append(self._send_on_open_switch)
+
+        # Buttons
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        buttons.set_halign(Gtk.Align.END)
+        buttons.set_margin_top(12)
+
+        cancel_btn = Gtk.Button(label=_("Cancel"))
+        cancel_btn.connect("clicked", lambda _: self.close())
+        buttons.append(cancel_btn)
+
+        self._save_btn = Gtk.Button(label=_("Save"))
+        self._save_btn.add_css_class("suggested-action")
+        self._save_btn.connect("clicked", self._on_save)
+        buttons.append(self._save_btn)
+
+        content.append(buttons)
+
+        self.set_child(content)
+
+    def _populate_form(self) -> None:
+        script = self._script
+        self._name_entry.set_text(script.name)
+        self._command_entry.set_text(script.command)
+        self._send_on_open_switch.set_active(script.send_on_open)
+
+    def _on_save(self, _button: Gtk.Button) -> None:
+        name = self._name_entry.get_text().strip()
+        if not name:
+            self._show_error(_("Name is required"))
+            return
+
+        command = self._command_entry.get_text()
+        if not command:
+            self._show_error(_("Command is required"))
+            return
+
+        send_on_open = self._send_on_open_switch.get_active()
+
+        script = ClusterScript(
+            name=name,
+            command=command,
+            send_on_open=send_on_open,
+        )
+
+        if self._on_save_callback:
+            self._on_save_callback(script)
+
+        self.close()
+
+    def _show_error(self, message: str) -> None:
+        dialog = Adw.MessageDialog.new(self, _("Error"), message)
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("ok")
+        dialog.present()
+
+
+def show_cluster_editor(
+    parent: Gtk.Window,
+    config_store: ConfigStore,
+    clusters: list[Cluster],
+    connections: list[Any],
+    on_save: Callable[[list[Cluster]], None] | None = None,
+) -> None:
+    """Show the Cluster editor dialog."""
+    dialog = ClusterEditor(parent, config_store, clusters, connections, on_save)
+    dialog.present()

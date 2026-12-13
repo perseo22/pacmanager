@@ -32,6 +32,7 @@ from pac_manager.ui.editor.ask_dialog import (  # noqa: E402
     collect_all_ask_prompts,
     show_ask_dialog,
 )
+from pac_manager.ui.editor.cluster_editor import show_cluster_editor  # noqa: E402
 from pac_manager.ui.editor.connection_editor import show_connection_editor  # noqa: E402
 from pac_manager.ui.editor.expect_editor import show_expect_editor  # noqa: E402
 from pac_manager.ui.editor.macro_editor import show_macro_editor  # noqa: E402
@@ -42,7 +43,7 @@ from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
 from pac_manager.ui.tree_view import ConnectionSidebar  # noqa: E402
 
 if TYPE_CHECKING:
-    from pac_manager.core.model import Connection, Entity, ExpectSettings, Group, Macro
+    from pac_manager.core.model import Cluster, Connection, Entity, ExpectSettings, Group, Macro
     from pac_manager.sessions import SessionRecord
     from pac_manager.ui.terminal import TerminalWidget
 
@@ -255,6 +256,25 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         edit_macros_action = self.lookup_action("edit-macros")
         if edit_macros_action:
             edit_macros_action.connect("activate", self._on_edit_macros_action)
+
+        # Open cluster action
+        open_cluster_action = self.lookup_action("open-cluster")
+        if open_cluster_action:
+            open_cluster_action.connect("activate", self._on_open_cluster_action)
+
+        # Assign cluster actions
+        assign_cluster_action = self.lookup_action("assign-cluster")
+        if assign_cluster_action:
+            assign_cluster_action.connect("activate", self._on_assign_cluster_action)
+
+        assign_cluster_multi_action = self.lookup_action("assign-cluster-multi")
+        if assign_cluster_multi_action:
+            assign_cluster_multi_action.connect("activate", self._on_assign_cluster_multi_action)
+
+        # Edit clusters action
+        edit_clusters_action = self.lookup_action("edit-clusters")
+        if edit_clusters_action:
+            edit_clusters_action.connect("activate", self._on_edit_clusters_action)
 
         # New connection (app action)
         new_conn_action = self.lookup_action("new-connection")
@@ -1454,6 +1474,185 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._config_store.save()
         self._refresh_menus()
         self._show_toast(_("Macros saved"))
+
+    def _on_open_cluster_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Handle open cluster action."""
+        if self._config_store is None or param is None:
+            return
+        cluster_id = param.get_string()
+        self._open_cluster(cluster_id)
+
+    def _open_cluster(self, cluster_id: str) -> None:
+        """Open all members of a cluster in tabs."""
+        if self._config_store is None:
+            return
+
+        cluster = None
+        for c in self._config_store.config.clusters:
+            if c.id == cluster_id:
+                cluster = c
+                break
+
+        if cluster is None:
+            self._show_error(_("Cluster not found: {}").format(cluster_id))
+            return
+
+        if not cluster.members:
+            self._show_toast(_("Cluster has no members"))
+            return
+
+        # Get connection entities for each member
+        opened = 0
+        missing = []
+        for conn_id in cluster.members:
+            entity = self._config_store.tree.get(conn_id)
+            if entity and entity.kind == "connection":
+                self._open_connection(entity)  # type: ignore[arg-type]
+                opened += 1
+            else:
+                missing.append(conn_id)
+
+        if missing:
+            self._show_error(
+                _("Cluster opened with {opened} connections; {missing} member(s) not found").format(
+                    opened=opened, missing=len(missing)
+                )
+            )
+        else:
+            self._show_toast(
+                _("Opened cluster '{name}' with {count} connections").format(
+                    name=cluster.name, count=opened
+                )
+            )
+
+    def _on_assign_cluster_action(
+        self, action: Gio.SimpleAction, param: GLib.Variant | None
+    ) -> None:
+        """Handle assign cluster action for single connection."""
+        if self._config_store is None or param is None:
+            return
+        conn_id = param.get_string()
+        self._show_assign_cluster_dialog([conn_id])
+
+    def _on_assign_cluster_multi_action(
+        self, action: Gio.SimpleAction, param: GLib.Variant | None
+    ) -> None:
+        """Handle assign cluster action for multiple connections."""
+        if self._config_store is None:
+            return
+        # Get selected items from sidebar
+        selected = self._sidebar.get_selected_items()
+        if not selected:
+            return
+        self._show_assign_cluster_dialog(selected)
+
+    def _show_assign_cluster_dialog(self, conn_ids: list[str]) -> None:
+        """Show dialog to assign connections to a cluster."""
+        if self._config_store is None:
+            return
+        config_store = self._config_store
+
+        if not config_store.config.clusters:
+            self._show_toast(_("No clusters available. Create one first."))
+            return
+
+        # Build a simple dialog with cluster selection
+        dialog = Adw.MessageDialog.new(
+            self,
+            _("Assign to Cluster"),
+            _("Select a cluster to assign the selected connection(s) to:"),
+        )
+        dialog.add_response("cancel", _("Cancel"))
+
+        # Add cluster selection via a custom widget
+        # For simplicity, use a basic approach - in a real implementation
+        # we'd use a proper list selection dialog
+        combo = Adw.ComboRow()
+        combo.set_title(_("Cluster"))
+        model = Gtk.StringList()
+        for cluster in config_store.config.clusters:
+            model.append(cluster.name)
+        combo.set_model(model)
+        combo.set_selected(0)
+
+        # Use a custom dialog with the combo
+        custom_dialog = Adw.Dialog()
+        custom_dialog.set_transient_for(self)
+        custom_dialog.set_modal(True)
+        custom_dialog.set_title(_("Assign to Cluster"))
+        custom_dialog.set_default_size(400, 200)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_margin_top(12)
+        content.set_margin_bottom(12)
+        content.set_margin_start(12)
+        content.set_margin_end(12)
+
+        content.append(Gtk.Label(label=_("Select a cluster:")))
+        content.append(combo)
+
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        buttons.set_halign(Gtk.Align.END)
+        buttons.set_margin_top(12)
+
+        cancel_btn = Gtk.Button(label=_("Cancel"))
+        cancel_btn.connect("clicked", lambda _: custom_dialog.close())
+        buttons.append(cancel_btn)
+
+        assign_btn = Gtk.Button(label=_("Assign"))
+        assign_btn.add_css_class("suggested-action")
+        buttons.append(assign_btn)
+
+        content.append(buttons)
+        custom_dialog.set_child(content)
+
+        def on_assign(_btn: Gtk.Button) -> None:
+            selected_idx = combo.get_selected()
+            if selected_idx >= 0:
+                cluster = config_store.config.clusters[selected_idx]
+                for conn_id in conn_ids:
+                    if conn_id not in cluster.members:
+                        cluster.members.append(conn_id)
+                config_store.save()
+                self._show_toast(
+                    _("Assigned {count} connection(s) to cluster '{name}'").format(
+                        count=len(conn_ids), name=cluster.name
+                    )
+                )
+            custom_dialog.close()
+
+        assign_btn.connect("clicked", on_assign)
+        custom_dialog.present()
+
+    def _on_edit_clusters_action(
+        self, action: Gio.SimpleAction, param: GLib.Variant | None
+    ) -> None:
+        """Show the cluster editor dialog."""
+        if self._config_store is None:
+            return
+
+        # Get all connection entities for member selection
+        connections = []
+        for entity in self._config_store.tree.entities.values():
+            if entity.kind == "connection":
+                connections.append(entity)
+
+        show_cluster_editor(
+            self,
+            self._config_store,
+            self._config_store.config.clusters,
+            connections,
+            on_save=self._on_clusters_saved,
+        )
+
+    def _on_clusters_saved(self, clusters: list[Cluster]) -> None:
+        """Handle cluster editor save."""
+        if self._config_store is None:
+            return
+        self._config_store.config.clusters = clusters
+        self._config_store.save()
+        self._refresh_menus()
+        self._show_toast(_("Clusters saved"))
 
     def _execute_macro(self, macro_id: str) -> None:
         """Execute a macro on the focused terminal."""

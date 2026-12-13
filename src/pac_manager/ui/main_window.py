@@ -34,7 +34,7 @@ from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
 from pac_manager.ui.tree_view import ConnectionSidebar  # noqa: E402
 
 if TYPE_CHECKING:
-    from pac_manager.core.model import Connection
+    from pac_manager.core.model import Connection, Group
     from pac_manager.sessions import SessionRecord
     from pac_manager.ui.terminal import TerminalWidget
 
@@ -228,7 +228,17 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if quick_connect_action:
             quick_connect_action.connect("activate", self._on_quick_connect)
 
-        # Edit connection
+        # New connection (app action)
+        new_conn_action = self.lookup_action("new-connection")
+        if new_conn_action:
+            new_conn_action.connect("activate", self._on_new_connection_action)
+
+        # New group (app action)
+        new_group_action = self.lookup_action("new-group")
+        if new_group_action:
+            new_group_action.connect("activate", self._on_new_group_action)
+
+        # Edit connection/group
         edit_action = self.lookup_action("edit")
         if edit_action:
             edit_action.connect("activate", self._on_edit_action)
@@ -438,7 +448,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._open_connection(entity)
 
     def _on_edit_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
-        """Handle edit action (F4 on selected connection or context menu)."""
+        """Handle edit action (F4 on selected connection/group or context menu)."""
         config_store = self._config_store
         if not config_store:
             return
@@ -463,10 +473,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if not entity:
             return
 
-        from pac_manager.core.model import Connection
+        from pac_manager.core.model import Connection, Group
 
         if isinstance(entity, Connection):
             self._show_connection_editor(entity)
+        elif isinstance(entity, Group):
+            self._show_group_editor(entity)
 
     def _show_connection_editor(self, connection: Connection) -> None:
         """Show the connection editor dialog for an existing connection."""
@@ -508,6 +520,36 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         show_connection_editor(self, config_store, connection, on_save=on_save)
 
+    def _show_group_editor(self, group: Group) -> None:
+        """Show the group editor dialog for an existing group."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        def on_save(edited_group: Group) -> None:
+            """Handle save callback from editor."""
+            with config_store.transaction():
+                # Update the existing group
+                old_entity = config_store.tree.get(group.id)
+                if old_entity and isinstance(old_entity, Group):
+                    # Update all fields
+                    old_entity.name = group.name
+                    old_entity.parent = group.parent
+                    old_entity.position = group.position
+                    old_entity.description = group.description
+                    old_entity.icon = group.icon
+                    old_entity.color = group.color
+                    old_entity.expanded = group.expanded
+                    old_entity.variables = group.variables
+                    old_entity.defaults = group.defaults
+
+            config_store.save()
+            log.info("Group %s updated", group.name)
+
+        from pac_manager.ui.editor.group_editor import show_group_editor
+
+        show_group_editor(self, config_store, group, on_save=on_save)
+
     def _on_new_connection_action(
         self, action: Gio.SimpleAction, param: GLib.Variant | None
     ) -> None:
@@ -531,6 +573,30 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             log.info("Connection %s created", connection.name)
 
         show_connection_editor(self, config_store, None, group_id, on_save)
+
+    def _on_new_group_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Handle new group action (app.new-group)."""
+        if not self._config_store:
+            return
+        # Get parent group from parameter or use current selection/None
+        group_id = param.get_string() if param else None
+        self._show_new_group_editor(group_id)
+
+    def _show_new_group_editor(self, parent_group_id: str | None = None) -> None:
+        """Show the group editor for a new group."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        def on_save(group: Group) -> None:
+            with config_store.transaction():
+                config_store.add_group(group)
+            config_store.save()
+            log.info("Group %s created", group.name)
+
+        from pac_manager.ui.editor.group_editor import show_group_editor
+
+        show_group_editor(self, config_store, None, parent_group_id, on_save)
 
     def _open_connection(self, connection: Connection) -> None:
         """Open a connection in a new tab with a real session."""

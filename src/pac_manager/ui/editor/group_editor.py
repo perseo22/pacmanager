@@ -1,0 +1,769 @@
+"""Group editor dialog (P5-04).
+
+Provides a dialog for creating and editing group profiles with
+General, Variables, and Defaults pages using Adw.PreferencesWindow.
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from collections.abc import Callable
+from gettext import gettext as _
+from typing import TYPE_CHECKING, Any
+
+import gi
+
+gi.require_version("Adw", "1")
+gi.require_version("Gtk", "4.0")
+
+from gi.repository import Adw, Gtk  # noqa: E402
+
+from pac_manager.core.model import (  # noqa: E402
+    Group,
+    GroupDefaults,
+    TerminalOverrides,
+    Variable,
+)
+
+if TYPE_CHECKING:
+    from pac_manager.core.config import ConfigStore
+
+log = logging.getLogger(__name__)
+
+
+class GroupEditor(Adw.Dialog):  # type: ignore[misc]
+    """Group editor dialog for creating/editing groups."""
+
+    def __init__(
+        self,
+        parent: Gtk.Window,
+        config_store: ConfigStore,
+        group: Group | None = None,
+        parent_group_id: str | None = None,
+        on_save: Callable[[Group], None] | None = None,
+    ) -> None:
+        super().__init__()
+        self.set_transient_for(parent)
+        self.set_modal(True)
+        self.set_title(_("Group Editor"))
+        self.set_default_size(600, 700)
+
+        self._config_store = config_store
+        self._original_group = group
+        self._parent_group_id = parent_group_id or (group.parent if group else None)
+        self._on_save_callback: Callable[[Group], None] | None = on_save
+        self._is_new = group is None
+        self._dirty = False
+
+        # Build the group object being edited
+        if group:
+            self._group = Group(
+                id=group.id,
+                name=group.name,
+                parent=group.parent,
+                position=group.position,
+                description=group.description,
+                icon=group.icon,
+                color=group.color,
+                expanded=group.expanded,
+                variables=list(group.variables),
+                defaults=GroupDefaults(
+                    user=group.defaults.user,
+                    port=group.defaults.port,
+                    terminal=TerminalOverrides(
+                        inherit=group.defaults.terminal.inherit
+                        if group.defaults.terminal
+                        else True,
+                        font=group.defaults.terminal.font if group.defaults.terminal else None,
+                        theme=group.defaults.terminal.theme if group.defaults.terminal else None,
+                        scrollback=group.defaults.terminal.scrollback
+                        if group.defaults.terminal
+                        else None,
+                    )
+                    if group.defaults.terminal
+                    else None,
+                ),
+            )
+        else:
+            # New group
+            self._group = Group(
+                id=uuid.uuid4().hex,
+                name="",
+                parent=self._parent_group_id,
+                expanded=True,
+            )
+
+        self._build_ui()
+
+    def _build_ui(self) -> None:
+        """Build the dialog UI."""
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_margin_top(12)
+        content.set_margin_bottom(12)
+        content.set_margin_start(12)
+        content.set_margin_end(12)
+
+        # Title label
+        if self._is_new:
+            title_text = _("Create New Group")
+        else:
+            title_text = _("Edit Group: {name}").format(name=self._group.name)
+        title = Gtk.Label()
+        title.set_markup(f"<b><big>{title_text}</big></b>")
+        title.set_halign(Gtk.Align.START)
+        content.append(title)
+
+        # Notebook/pages
+        self._prefs_window = Adw.PreferencesWindow()
+        self._prefs_window.set_can_close(False)
+
+        # General page
+        self._build_general_page()
+
+        # Variables page
+        self._build_variables_page()
+
+        # Defaults page
+        self._build_defaults_page()
+
+        # Add pages to window
+        self._prefs_window.add(self._general_page)
+        self._prefs_window.add(self._variables_page)
+        self._prefs_window.add(self._defaults_page)
+
+        content.append(self._prefs_window)
+
+        # Buttons
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        buttons.set_halign(Gtk.Align.END)
+        buttons.set_margin_top(12)
+
+        cancel_btn = Gtk.Button(label=_("Cancel"))
+        cancel_btn.connect("clicked", lambda _: self.close())
+        buttons.append(cancel_btn)
+
+        self._save_btn = Gtk.Button(label=_("Save"))
+        self._save_btn.add_css_class("suggested-action")
+        self._save_btn.connect("clicked", self._on_save)
+        buttons.append(self._save_btn)
+
+        content.append(buttons)
+
+        self.set_child(content)
+
+        # Initialize form with group data
+        self._populate_form()
+
+        # Watch for changes
+        self._connect_signals()
+
+    def _build_general_page(self) -> None:
+        """Build the General page."""
+        self._general_page = Adw.PreferencesPage()
+        self._general_page.set_title(_("General"))
+        self._general_page.set_icon_name("preferences-system-symbolic")
+
+        # Name
+        self._name_row = Adw.EntryRow()
+        self._name_row.set_title(_("Name"))
+        self._name_row.set_placeholder_text(_("e.g., Production Servers"))
+        self._general_page.add(self._name_row)
+
+        # Parent group dropdown
+        self._parent_combo = Adw.ComboRow()
+        self._parent_combo.set_title(_("Parent Group"))
+        self._parent_combo.set_subtitle(_("Select the parent group"))
+        self._parent_model = Gtk.StringList()
+        self._parent_model.append(_("Root"))
+        self._parent_combo.set_model(self._parent_model)
+        self._general_page.add(self._parent_combo)
+
+        # Icon
+        self._icon_entry = Adw.EntryRow()
+        self._icon_entry.set_title(_("Icon"))
+        self._icon_entry.set_placeholder_text(_("e.g., folder-symbolic, server-symbolic"))
+        self._general_page.add(self._icon_entry)
+
+        # Color
+        self._color_entry = Adw.EntryRow()
+        self._color_entry.set_title(_("Color"))
+        self._color_entry.set_placeholder_text(_("CSS color (e.g., #ff0000, red)"))
+        self._general_page.add(self._color_entry)
+
+        # Expanded state
+        self._expanded_switch = Adw.SwitchRow()
+        self._expanded_switch.set_title(_("Expanded by Default"))
+        self._expanded_switch.set_subtitle(_("Show this group expanded when the tree loads"))
+        self._general_page.add(self._expanded_switch)
+
+        # Description
+        self._description_entry = Adw.EntryRow()
+        self._description_entry.set_title(_("Description"))
+        self._description_entry.set_placeholder_text(_("Optional description"))
+        self._general_page.add(self._description_entry)
+
+    def _build_variables_page(self) -> None:
+        """Build the Variables page with add/remove/reorder, secret toggle."""
+        self._variables_page = Adw.PreferencesPage()
+        self._variables_page.set_title(_("Variables"))
+        self._variables_page.set_icon_name("preferences-system-symbolic")
+
+        # Variables list group
+        self._variables_group = Adw.PreferencesGroup()
+        self._variables_group.set_title(_("Group Variables"))
+
+        # Add variable button
+        self._add_var_btn = Gtk.Button(label=_("Add Variable"))
+        self._add_var_btn.add_css_class("suggested-action")
+        self._add_var_btn.connect("clicked", self._on_add_variable)
+        self._variables_group.add(self._add_var_btn)
+
+        # Variables list
+        self._variables_list = Gtk.ListBox()
+        self._variables_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self._variables_group.add(self._variables_list)
+
+        self._variables_page.add(self._variables_group)
+
+        # Inherited variables group (read-only)
+        self._inherited_vars_group = Adw.PreferencesGroup()
+        self._inherited_vars_group.set_title(_("Inherited Variables"))
+        self._inherited_vars_group.set_description(
+            _("Variables inherited from parent groups (read-only)")
+        )
+
+        self._inherited_vars_list = Gtk.ListBox()
+        self._inherited_vars_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        self._inherited_vars_group.add(self._inherited_vars_list)
+
+        self._variables_page.add(self._inherited_vars_group)
+
+    def _build_defaults_page(self) -> None:
+        """Build the Defaults page with inherit tri-state for user, port, terminal."""
+        self._defaults_page = Adw.PreferencesPage()
+        self._defaults_page.set_title(_("Defaults"))
+        self._defaults_page.set_icon_name("preferences-other-symbolic")
+
+        # Default User group
+        user_group = Adw.PreferencesGroup()
+        user_group.set_title(_("Default User"))
+        user_group.set_description(_("Default SSH user for connections in this group"))
+
+        self._default_user_combo = Adw.ComboRow()
+        self._default_user_combo.set_title(_("User Override"))
+        user_model = Gtk.StringList()
+        user_model.append(_("Inherit from parent"))
+        user_model.append(_("No default (use connection setting)"))
+        self._default_user_combo.set_model(user_model)
+        self._default_user_combo.connect("notify::selected", self._on_default_user_changed)
+        user_group.add(self._default_user_combo)
+
+        self._default_user_entry = Adw.EntryRow()
+        self._default_user_entry.set_title(_("Custom User"))
+        self._default_user_entry.set_placeholder_text(_("e.g., ubuntu, admin"))
+        self._default_user_entry.set_sensitive(False)
+        user_group.add(self._default_user_entry)
+
+        self._defaults_page.add(user_group)
+
+        # Default Port group
+        port_group = Adw.PreferencesGroup()
+        port_group.set_title(_("Default Port"))
+        port_group.set_description(_("Default port for connections in this group"))
+
+        self._default_port_combo = Adw.ComboRow()
+        self._default_port_combo.set_title(_("Port Override"))
+        port_model = Gtk.StringList()
+        port_model.append(_("Inherit from parent"))
+        port_model.append(_("No default (use connection setting)"))
+        self._default_port_combo.set_model(port_model)
+        self._default_port_combo.connect("notify::selected", self._on_default_port_changed)
+        port_group.add(self._default_port_combo)
+
+        self._default_port_entry = Adw.EntryRow()
+        self._default_port_entry.set_title(_("Custom Port"))
+        self._default_port_entry.set_placeholder_text(_("e.g., 22, 2222"))
+        self._default_port_entry.set_sensitive(False)
+        port_group.add(self._default_port_entry)
+
+        self._defaults_page.add(port_group)
+
+        # Default Terminal group
+        terminal_group = Adw.PreferencesGroup()
+        terminal_group.set_title(_("Default Terminal"))
+        terminal_group.set_description(_("Default terminal settings for connections in this group"))
+
+        self._default_terminal_combo = Adw.ComboRow()
+        self._default_terminal_combo.set_title(_("Terminal Override"))
+        terminal_model = Gtk.StringList()
+        terminal_model.append(_("Inherit from parent"))
+        terminal_model.append(_("No default (use connection setting)"))
+        self._default_terminal_combo.set_model(terminal_model)
+        self._default_terminal_combo.connect("notify::selected", self._on_default_terminal_changed)
+        terminal_group.add(self._default_terminal_combo)
+
+        # Terminal overrides (when not inheriting)
+        self._terminal_overrides_group = Adw.PreferencesGroup()
+        self._terminal_overrides_group.set_title(_("Terminal Overrides"))
+        self._terminal_overrides_group.set_description(
+            _("These settings are used when a custom terminal override is selected")
+        )
+        self._terminal_overrides_group.set_sensitive(False)
+
+        # Font
+        self._default_terminal_font_entry = Adw.EntryRow()
+        self._default_terminal_font_entry.set_title(_("Font"))
+        self._default_terminal_font_entry.set_placeholder_text(_("e.g., Monospace 11"))
+        self._terminal_overrides_group.add(self._default_terminal_font_entry)
+
+        # Theme
+        self._default_terminal_theme_combo = Adw.ComboRow()
+        self._default_terminal_theme_combo.set_title(_("Theme"))
+        theme_model = Gtk.StringList()
+        themes = [
+            "System",
+            "Tango",
+            "Solarized Light",
+            "Solarized Dark",
+            "Dracula",
+            "Nord",
+            "One Dark",
+        ]
+        for theme in themes:
+            theme_model.append(theme)
+        self._default_terminal_theme_combo.set_model(theme_model)
+        self._terminal_overrides_group.add(self._default_terminal_theme_combo)
+
+        # Scrollback
+        self._default_terminal_scrollback_entry = Adw.EntryRow()
+        self._default_terminal_scrollback_entry.set_title(_("Scrollback"))
+        self._default_terminal_scrollback_entry.set_placeholder_text(_("e.g., 10000"))
+        self._terminal_overrides_group.add(self._default_terminal_scrollback_entry)
+
+        self._defaults_page.add(terminal_group)
+        self._defaults_page.add(self._terminal_overrides_group)
+
+    def _on_default_user_changed(self, _combo: Adw.ComboRow, _param: Any) -> None:
+        """Handle default user combo change."""
+        selected = self._default_user_combo.get_selected()
+        # 0 = inherit, 1 = no default, 2+ = custom (not used here, we use entry)
+        self._default_user_entry.set_sensitive(selected == 1)
+        self._mark_dirty()
+
+    def _on_default_port_changed(self, _combo: Adw.ComboRow, _param: Any) -> None:
+        """Handle default port combo change."""
+        selected = self._default_port_combo.get_selected()
+        self._default_port_entry.set_sensitive(selected == 1)
+        self._mark_dirty()
+
+    def _on_default_terminal_changed(self, _combo: Adw.ComboRow, _param: Any) -> None:
+        """Handle default terminal combo change."""
+        selected = self._default_terminal_combo.get_selected()
+        self._terminal_overrides_group.set_sensitive(selected == 1)
+        self._mark_dirty()
+
+    def _connect_signals(self) -> None:
+        """Connect form change signals for dirty tracking."""
+        # Name
+        self._name_row.connect("notify::text", lambda *_: self._mark_dirty())
+        # Parent
+        self._parent_combo.connect("notify::selected", lambda *_: self._mark_dirty())
+        # Icon
+        self._icon_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        # Color
+        self._color_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        # Expanded
+        self._expanded_switch.connect("notify::active", lambda *_: self._mark_dirty())
+        # Description
+        self._description_entry.connect("notify::text", lambda *_: self._mark_dirty())
+
+        # Defaults
+        self._default_user_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        self._default_port_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        self._default_terminal_font_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        self._default_terminal_theme_combo.connect(
+            "notify::selected", lambda *_: self._mark_dirty()
+        )
+        self._default_terminal_scrollback_entry.connect(
+            "notify::text", lambda *_: self._mark_dirty()
+        )
+
+    def _mark_dirty(self) -> None:
+        """Mark the form as dirty."""
+        self._dirty = True
+        self._save_btn.set_sensitive(True)
+
+    def _populate_form(self) -> None:
+        """Populate form with group data."""
+        group = self._group
+
+        # General
+        self._name_row.set_text(group.name or "")
+
+        # Parent groups - populate from config store
+        self._populate_parent_groups()
+        if group.parent:
+            # Find the parent in the model
+            for _i in range(self._parent_model.get_n_items()):
+                # We'd need to map group IDs to positions - simplified for now
+                pass
+
+        # Icon
+        self._icon_entry.set_text(group.icon or "")
+
+        # Color
+        self._color_entry.set_text(group.color or "")
+
+        # Expanded
+        self._expanded_switch.set_active(group.expanded)
+
+        # Description
+        self._description_entry.set_text(group.description or "")
+
+        # Variables
+        self._populate_variables()
+
+        # Defaults page
+        defaults = group.defaults
+
+        # Default User
+        if defaults.user is not None:
+            self._default_user_combo.set_selected(1)  # Custom
+            self._default_user_entry.set_text(defaults.user)
+            self._default_user_entry.set_sensitive(True)
+        else:
+            self._default_user_combo.set_selected(0)  # Inherit
+            self._default_user_entry.set_text("")
+            self._default_user_entry.set_sensitive(False)
+
+        # Default Port
+        if defaults.port is not None:
+            self._default_port_combo.set_selected(1)  # Custom
+            self._default_port_entry.set_text(str(defaults.port))
+            self._default_port_entry.set_sensitive(True)
+        else:
+            self._default_port_combo.set_selected(0)  # Inherit
+            self._default_port_entry.set_text("")
+            self._default_port_entry.set_sensitive(False)
+
+        # Default Terminal
+        if defaults.terminal is not None:
+            self._default_terminal_combo.set_selected(1)  # Custom
+            self._terminal_overrides_group.set_sensitive(True)
+
+            terminal = defaults.terminal
+            if terminal.font:
+                self._default_terminal_font_entry.set_text(terminal.font)
+            if terminal.theme:
+                themes = [
+                    "System",
+                    "Tango",
+                    "Solarized Light",
+                    "Solarized Dark",
+                    "Dracula",
+                    "Nord",
+                    "One Dark",
+                ]
+                try:
+                    idx = themes.index(terminal.theme)
+                    self._default_terminal_theme_combo.set_selected(idx)
+                except ValueError:
+                    pass
+            if terminal.scrollback is not None:
+                self._default_terminal_scrollback_entry.set_text(str(terminal.scrollback))
+        else:
+            self._default_terminal_combo.set_selected(0)  # Inherit
+            self._terminal_overrides_group.set_sensitive(False)
+
+    def _populate_parent_groups(self) -> None:
+        """Populate parent group combo with available groups."""
+        self._parent_model.remove_all()
+        self._parent_model.append(_("Root"))
+
+        if not self._config_store:
+            return
+
+        from pac_manager.core.model import Group as GroupModel
+
+        groups = [e for e in self._config_store.tree if isinstance(e, GroupModel)]
+        for grp in groups:
+            self._parent_model.append(f"{grp.name} ({grp.id[:8]})")
+
+    def _populate_variables(self) -> None:
+        """Populate variables list from group and inherited variables."""
+        # Clear existing
+        for child in self._variables_list.get_children():
+            self._variables_list.remove(child)
+        for child in self._inherited_vars_list.get_children():
+            self._inherited_vars_list.remove(child)
+
+        # Group variables
+        for var in self._group.variables:
+            self._add_variable_row(var, editable=True)
+
+        # Inherited variables (read-only)
+        if self._config_store and self._group.parent:
+            inherited_vars = self._get_inherited_variables(self._group.parent)
+            for var in inherited_vars:
+                self._add_inherited_variable_row(var)
+
+    def _get_inherited_variables(self, group_id: str) -> list[Variable]:
+        """Get inherited variables from parent groups."""
+        inherited: list[Variable] = []
+        current_id: str | None = group_id
+        while current_id:
+            entity = self._config_store.tree.get(current_id)
+            if entity and entity.kind == "group":
+                for var in entity.variables:  # type: Variable
+                    inherited.append(var)
+                current_id = entity.parent
+            else:
+                break
+        return inherited
+
+    def _add_variable_row(self, var: Variable, editable: bool = True) -> None:
+        """Add a variable row to the variables list."""
+        row = Adw.ActionRow()
+        row.set_title(var.name)
+        if var.secret:
+            row.set_subtitle(_("Secret (stored in secret store)"))
+        else:
+            row.set_subtitle(var.value or "")
+
+        if editable:
+            # Secret toggle
+            secret_switch = Gtk.Switch()
+            secret_switch.set_active(var.secret)
+            secret_switch.connect("notify::active", self._on_variable_secret_toggled, var)
+            row.add_suffix(secret_switch)
+
+            # Edit button
+            edit_btn = Gtk.Button(icon_name="edit-symbolic")
+            edit_btn.connect("clicked", self._on_edit_variable, var)
+            row.add_suffix(edit_btn)
+
+            # Remove button
+            remove_btn = Gtk.Button(icon_name="list-remove-symbolic")
+            remove_btn.add_css_class("destructive-action")
+            remove_btn.connect("clicked", self._on_remove_variable, var)
+            row.add_suffix(remove_btn)
+        else:
+            row.add_css_class("dim-label")
+
+        row.set_activatable(False)
+        self._variables_list.append(row)
+
+    def _add_inherited_variable_row(self, var: Variable) -> None:
+        """Add an inherited (read-only) variable row."""
+        row = Adw.ActionRow()
+        row.set_title(var.name)
+        if var.secret:
+            row.set_subtitle(_("Secret (inherited)"))
+        else:
+            row.set_subtitle(f"{var.value} (inherited)")
+        row.add_css_class("dim-label")
+        row.set_activatable(False)
+        self._inherited_vars_list.append(row)
+
+    def _on_add_variable(self, _button: Gtk.Button) -> None:
+        """Add a new variable."""
+        dialog = Adw.EntryDialog.new(
+            self,
+            _("Add Variable"),
+            _("Enter variable name:"),
+            "",
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.EntryDialog, response: str) -> None:
+            if response == "ok":
+                name = dialog.get_text().strip()
+                if name:
+                    # Check for duplicates in group variables
+                    for var in self._group.variables:
+                        if var.name == name:
+                            self._show_error(_("Variable '{}' already exists").format(name))
+                            return
+                    # Check inherited
+                    if self._group.parent:
+                        inherited = self._get_inherited_variables(self._group.parent)
+                    else:
+                        inherited = []
+                    for var in inherited:
+                        if var.name == name:
+                            self._show_error(
+                                _("Variable '{}' is inherited from parent group").format(name)
+                            )
+                            return
+                    # Add new variable
+                    new_var = Variable(name=name, value="", secret=False, description="")
+                    self._group.variables.append(new_var)
+                    self._add_variable_row(new_var, editable=True)
+                    self._mark_dirty()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
+    def _on_variable_secret_toggled(self, switch: Gtk.Switch, _param: Any, var: Variable) -> None:
+        """Handle secret toggle for a variable."""
+        var.secret = switch.get_active()
+        self._mark_dirty()
+
+    def _on_edit_variable(self, _button: Gtk.Button, var: Variable) -> None:
+        """Edit a variable."""
+        dialog = Adw.EntryDialog.new(
+            self,
+            _("Edit Variable"),
+            _("Enter new value for '{}':").format(var.name),
+            var.value,
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.EntryDialog, response: str) -> None:
+            if response == "ok":
+                new_value = dialog.get_text()
+                var.value = new_value
+                self._populate_variables()  # Refresh to update subtitle
+                self._mark_dirty()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
+    def _on_remove_variable(self, _button: Gtk.Button, var: Variable) -> None:
+        """Remove a variable."""
+        self._group.variables.remove(var)
+        self._populate_variables()
+        self._mark_dirty()
+
+    def _on_save(self, _button: Gtk.Button) -> None:
+        """Handle save button click."""
+        if not self._validate_form():
+            return
+
+        # Collect form data into group object
+        self._collect_form_data()
+
+        # Call save callback
+        if self._on_save_callback:
+            self._on_save_callback(self._group)
+
+        self.close()
+
+    def _validate_form(self) -> bool:
+        """Validate form fields."""
+        name = self._name_row.get_text().strip()
+        if not name:
+            self._show_error(_("Group name is required"))
+            self._prefs_window.set_current_page(self._general_page)
+            self._name_row.grab_focus()
+            return False
+        return True
+
+    def _collect_form_data(self) -> None:
+        """Collect form data into the group object."""
+        # General
+        self._group.name = self._name_row.get_text().strip()
+        self._group.icon = self._icon_entry.get_text().strip() or None
+        self._group.color = self._color_entry.get_text().strip() or None
+        self._group.expanded = self._expanded_switch.get_active()
+        self._group.description = self._description_entry.get_text().strip() or ""
+
+        # Parent group
+        selected = self._parent_combo.get_selected()
+        if selected > 0:
+            # We need to map the selected index to group ID
+            # For now, we'll use the position - this is simplified
+            pass  # TODO: properly map parent group ID
+
+        # Variables - already updated in the list
+
+        # Defaults
+        defaults = self._group.defaults
+
+        # Default User
+        user_selected = self._default_user_combo.get_selected()
+        if user_selected == 1:  # Custom
+            defaults.user = self._default_user_entry.get_text().strip() or None
+        else:
+            defaults.user = None
+
+        # Default Port
+        port_selected = self._default_port_combo.get_selected()
+        if port_selected == 1:  # Custom
+            port_text = self._default_port_entry.get_text().strip()
+            if port_text:
+                try:
+                    defaults.port = int(port_text)
+                except ValueError:
+                    defaults.port = None
+            else:
+                defaults.port = None
+        else:
+            defaults.port = None
+
+        # Default Terminal
+        terminal_selected = self._default_terminal_combo.get_selected()
+        if terminal_selected == 1:  # Custom
+            if defaults.terminal is None:
+                defaults.terminal = TerminalOverrides()
+            terminal = defaults.terminal
+            terminal.inherit = False
+            terminal.font = self._default_terminal_font_entry.get_text().strip() or None
+            theme_idx = self._default_terminal_theme_combo.get_selected()
+            themes = [
+                "System",
+                "Tango",
+                "Solarized Light",
+                "Solarized Dark",
+                "Dracula",
+                "Nord",
+                "One Dark",
+            ]
+            if 0 <= theme_idx < len(themes):
+                terminal.theme = themes[theme_idx]
+            scrollback_text = self._default_terminal_scrollback_entry.get_text().strip()
+            if scrollback_text:
+                try:
+                    terminal.scrollback = int(scrollback_text)
+                except ValueError:
+                    terminal.scrollback = None
+            else:
+                terminal.scrollback = None
+        else:
+            defaults.terminal = None
+
+    def _show_error(self, message: str) -> None:
+        """Show an error dialog."""
+        window = self.get_root()
+        if not isinstance(window, Gtk.Window):
+            return
+        dialog = Adw.MessageDialog.new(window, _("Error"), message)
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("ok")
+        dialog.present()
+
+    def get_group(self) -> Group:
+        """Return the group being edited."""
+        return self._group
+
+
+def show_group_editor(
+    parent: Gtk.Window,
+    config_store: ConfigStore,
+    group: Group | None = None,
+    parent_group_id: str | None = None,
+    on_save: Callable[[Group], None] | None = None,
+) -> None:
+    """Show the group editor dialog."""
+    dialog = GroupEditor(parent, config_store, group, parent_group_id, on_save)
+    dialog.present()

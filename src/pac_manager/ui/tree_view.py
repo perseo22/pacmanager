@@ -26,6 +26,9 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+# MIME type for drag and drop
+DND_MIME_TYPE = "application/x-pac-entity"
+
 
 class TreeItem(GObject.Object):  # type: ignore[misc]
     """A single item in the flattened tree list store."""
@@ -129,8 +132,18 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         self._expanded_groups: set[str] = set()
         self._expand_persist_id: int | None = None
 
+        # Drag and drop state
+        self._drag_source: Gtk.DragSource | None = None
+        self._drop_target: Gtk.DropTarget | None = None
+        self._drag_pos: int = -1
+        self._drag_data: bytes | None = None
+        self._drop_highlight_pos: int = -1
+        self._auto_expand_id: int | None = None
+        self._auto_expand_group_id: str | None = None
+
         self._setup_factory()
         self._setup_model()
+        self._setup_dnd()
         self._populate()
 
         self.set_model(self._selection_model)
@@ -228,6 +241,26 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         """Set up the filter model."""
         # Filter is set later via set_filter_text
         pass
+
+    def _setup_dnd(self) -> None:
+        """Set up drag and drop for the tree view."""
+        # Create drag source
+        self._drag_source = Gtk.DragSource.new()
+        self._drag_source.set_actions(Gdk.DragAction.MOVE)
+        self._drag_source.connect("prepare", self._on_drag_prepare)
+        self._drag_source.connect("drag-begin", self._on_drag_begin)
+        self._drag_source.connect("drag-end", self._on_drag_end)
+
+        # Create drop target
+        content_formats = Gdk.ContentFormats.new_for_gtype(GLib.Bytes)
+        self._drop_target = Gtk.DropTarget.new(content_formats, Gdk.DragAction.MOVE)
+        self._drop_target.connect("drop", self._on_drop)
+        self._drop_target.connect("motion", self._on_drop_motion)
+        self._drop_target.connect("leave", self._on_drop_leave)
+        self.add_controller(self._drop_target)
+
+        # Connect drag source to the list view
+        self.add_controller(self._drag_source)
 
     def _populate(self) -> None:
         """Populate the store with a flattened view of the tree."""
@@ -369,6 +402,206 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         list_item.set_selectable(True)
         list_item.set_activatable(item.is_connection)
 
+    # -- Drag and drop handlers ------------------------------------------
+
+    def _on_drag_prepare(
+        self, _source: Gtk.DragSource, x: float, y: float
+    ) -> Gdk.ContentProvider | None:
+        """Prepare drag data for the selected items."""
+        selected_ids = self._get_selected_entity_ids()
+        if not selected_ids:
+            return None
+
+        # Store the position where drag started
+        pos = self._get_position_at(x, y)
+        self._drag_pos = pos
+
+        # Create content with entity IDs as JSON
+        import json
+
+        data = json.dumps(selected_ids).encode("utf-8")
+        self._drag_data = data
+        bytes_obj = GLib.Bytes.new(data)
+        return Gdk.ContentProvider.new_for_value(bytes_obj)
+
+    def _on_drag_begin(self, _source: Gtk.DragSource, _drag: Gdk.Drag) -> None:
+        """Handle drag begin - highlight selected items."""
+        # Items are already selected, no additional visual needed here
+
+    def _on_drag_end(self, _source: Gtk.DragSource, _drag: Gdk.Drag, delete_data: bool) -> None:
+        """Handle drag end - clean up."""
+        self._drag_pos = -1
+        self._drag_data = None
+        # Clear any drop highlight
+        self._clear_drop_highlight()
+
+    def _on_drop_motion(
+        self, _target: Gtk.DropTarget, x: float, y: float, _actions: Gdk.DragAction
+    ) -> Gdk.DragAction:
+        """Handle drag motion over the tree - show drop indicator."""
+        pos = self._get_position_at(x, y)
+
+        # Handle auto-expand for groups
+        if pos >= 0:
+            item = self._get_item_at(pos)
+            if item and item.is_group and not item.expanded:
+                if self._auto_expand_group_id != item.entity.id:
+                    self._schedule_auto_expand(item.entity.id)
+            else:
+                self._cancel_auto_expand()
+
+        # Determine drop position and action
+        if pos >= 0:
+            item = self._get_item_at(pos)
+            if item:
+                self._drop_highlight_pos = pos
+                self._show_drop_indicator(pos, item)
+                return Gdk.DragAction.MOVE
+
+        self._drop_highlight_pos = -1
+        self._clear_drop_indicator()
+        return Gdk.DragAction.MOVE
+
+    def _on_drop_leave(self, _target: Gtk.DropTarget) -> None:
+        """Handle drag leaving the tree."""
+        self._cancel_auto_expand()
+        self._clear_drop_indicator()
+        self._drop_highlight_pos = -1
+
+    def _on_drop(self, _target: Gtk.DropTarget, value: GLib.Value, x: float, y: float) -> bool:
+        """Handle drop - move entities to new position."""
+        self._cancel_auto_expand()
+        self._clear_drop_indicator()
+
+        if self._drag_data is None:
+            return False
+
+        try:
+            import json
+
+            entity_ids = json.loads(self._drag_data.decode("utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return False
+
+        if not entity_ids:
+            return False
+
+        pos = self._get_position_at(x, y)
+        if pos < 0:
+            return False
+
+        target_item = self._get_item_at(pos)
+        if not target_item:
+            return False
+
+        # Check for cycles - can't move a group into its own descendant
+        if not self._can_move(entity_ids, target_item.entity.id):
+            self._show_toast(_("Cannot move item into its own descendant"))
+            return False
+
+        # Perform the move
+        self._perform_move(entity_ids, target_item.entity.id, pos)
+        return True
+
+    def _schedule_auto_expand(self, group_id: str) -> None:
+        """Schedule auto-expand of a group after hover delay."""
+        self._cancel_auto_expand()
+        self._auto_expand_group_id = group_id
+        self._auto_expand_id = GLib.timeout_add(500, self._do_auto_expand, group_id)
+
+    def _cancel_auto_expand(self) -> None:
+        """Cancel pending auto-expand."""
+        if self._auto_expand_id is not None:
+            GLib.source_remove(self._auto_expand_id)
+            self._auto_expand_id = None
+        self._auto_expand_group_id = None
+
+    def _do_auto_expand(self, group_id: str) -> bool:
+        """Execute auto-expand of a group."""
+        self._auto_expand_id = None
+        self._auto_expand_group_id = None
+
+        # Find the group in the store and expand it
+        for i in range(self._store.get_n_items()):
+            item = self._store.get_item(i)
+            if isinstance(item, TreeItem) and item.is_group and item.entity.id == group_id:
+                if not item.expanded:
+                    item.set_expanded(True)
+                    self._refresh()
+                break
+        return False  # Remove timeout
+
+    def _can_move(self, entity_ids: list[str], target_id: str) -> bool:
+        """Check if move is valid (no cycles)."""
+        for eid in entity_ids:
+            if eid == target_id:
+                return False
+            if self._tree.is_descendant(target_id, eid):
+                return False
+        return True
+
+    def _perform_move(self, entity_ids: list[str], target_id: str, drop_pos: int) -> None:
+        """Move entities to new position relative to target."""
+        if self._config_store is None:
+            return
+
+        target_entity = self._tree.get(target_id)
+        is_group = isinstance(target_entity, Group)
+
+        with self._config_store.transaction():
+            for entity_id in entity_ids:
+                entity = self._tree.get(entity_id)
+                if entity is None:
+                    continue
+
+                if is_group:
+                    # Moving into a group - make it a child
+                    new_parent = target_id
+                    # Position at end of group's children
+                    children = self._tree.children(new_parent)
+                    new_pos = len(children)
+                else:
+                    # Moving relative to another item - get its parent
+                    new_parent = target_entity.parent or ""
+                    # Determine position based on drop position
+                    siblings = self._tree.children(new_parent)
+                    target_idx = next((i for i, s in enumerate(siblings) if s.id == target_id), 0)
+
+                    # Check if we're dropping before or after
+                    # For simplicity, drop after the target
+                    new_pos = target_idx + 1
+
+                # Move the entity
+                try:
+                    self._config_store.move(entity_id, new_parent, new_pos)
+                except Exception as e:
+                    log.warning("Failed to move %s: %s", entity_id, e)
+
+        self._config_store.save()
+        log.info("Moved %d item(s)", len(entity_ids))
+
+    def _show_drop_indicator(self, pos: int, item: TreeItem) -> None:
+        """Show visual drop indicator at position."""
+        # Get the list item widget and add a CSS class for drop indicator
+        # This is a simplified implementation - in a full implementation,
+        # we'd add a separator or highlight the target row
+        pass
+
+    def _clear_drop_indicator(self) -> None:
+        """Clear drop indicator."""
+        pass
+
+    def _show_toast(self, message: str) -> None:
+        """Show a toast message."""
+        window = self.get_root()
+        if not isinstance(window, Gtk.Window):
+            return
+        # Use the main window's toast overlay if available
+        if hasattr(window, "toast_overlay") and window.toast_overlay:
+            toast = Adw.Toast.new(message)
+            toast.set_timeout(3)
+            window.toast_overlay.add_toast(toast)
+
     def _on_key_pressed(
         self, _controller: Gtk.EventControllerKey, keyval: int, keycode: int, state: int
     ) -> bool:
@@ -385,24 +618,48 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         selected = list(selection.get_selection())
         current = selected[-1] if selected else -1
 
+        # Check for Ctrl modifier
+        ctrl_pressed = bool(state & Gdk.ModifierType.CONTROL_MASK)
+        shift_pressed = bool(state & Gdk.ModifierType.SHIFT_MASK)
+
         if keyval == Gdk.KEY_Up:
-            if current > 0:
+            if ctrl_pressed:
+                # Ctrl+Up: Move selected items up (reorder)
+                if current > 0:
+                    self._move_selection_up(current, shift_pressed)
+                return True
+            elif current > 0:
                 selection.unselect_all()
                 selection.select_item(current - 1, True)
             return True
         elif keyval == Gdk.KEY_Down:
-            if current < n_items - 1:
+            if ctrl_pressed:
+                # Ctrl+Down: Move selected items down (reorder)
+                if current < n_items - 1:
+                    self._move_selection_down(current, shift_pressed)
+                return True
+            elif current < n_items - 1:
                 selection.unselect_all()
                 selection.select_item(current + 1, True)
             return True
         elif keyval == Gdk.KEY_Left:
-            if current >= 0:
+            if ctrl_pressed and shift_pressed:
+                # Ctrl+Shift+Left: Move to parent (outdent)
+                if current >= 0:
+                    self._move_to_parent(current)
+                return True
+            elif current >= 0:
                 item = self._get_item_at(current)
                 if item and item.is_group and item.expanded:
                     self._toggle_expand(current)
             return True
         elif keyval == Gdk.KEY_Right:
-            if current >= 0:
+            if ctrl_pressed and shift_pressed:
+                # Ctrl+Shift+Right: Move into previous sibling's group (indent)
+                if current >= 0:
+                    self._move_into_previous_group(current)
+                return True
+            elif current >= 0:
                 item = self._get_item_at(current)
                 if item and item.is_group and not item.expanded:
                     self._toggle_expand(current)
@@ -434,6 +691,109 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             return True
 
         return False
+
+    # -- Keyboard move helpers -------------------------------------------
+
+    def _move_selection_up(self, current: int, shift_pressed: bool) -> None:
+        """Move selected items up one position."""
+        selected_ids = self._get_selected_entity_ids()
+        if not selected_ids:
+            return
+
+        # For multi-selection, we need to handle carefully
+        # For simplicity, move the first selected item up
+        entity_id = selected_ids[0]
+        entity = self._tree.get(entity_id)
+        if not entity:
+            return
+
+        parent_id = entity.parent
+        siblings = self._tree.children(parent_id)
+        idx = next((i for i, s in enumerate(siblings) if s.id == entity_id), -1)
+
+        if idx > 0:
+            # Move up by swapping with previous sibling
+            new_pos = idx - 1
+            if self._config_store:
+                with self._config_store.transaction():
+                    self._config_store.move(entity_id, parent_id, new_pos)
+                self._config_store.save()
+                self._incremental_refresh()
+
+    def _move_selection_down(self, current: int, shift_pressed: bool) -> None:
+        """Move selected items down one position."""
+        selected_ids = self._get_selected_entity_ids()
+        if not selected_ids:
+            return
+
+        entity_id = selected_ids[0]
+        entity = self._tree.get(entity_id)
+        if not entity:
+            return
+
+        parent_id = entity.parent
+        siblings = self._tree.children(parent_id)
+        idx = next((i for i, s in enumerate(siblings) if s.id == entity_id), -1)
+
+        if idx >= 0 and idx < len(siblings) - 1:
+            # Move down by swapping with next sibling
+            new_pos = idx + 1
+            if self._config_store:
+                with self._config_store.transaction():
+                    self._config_store.move(entity_id, parent_id, new_pos)
+                self._config_store.save()
+                self._incremental_refresh()
+
+    def _move_to_parent(self, current: int) -> None:
+        """Move selected item to its grandparent (outdent)."""
+        selected_ids = self._get_selected_entity_ids()
+        if not selected_ids:
+            return
+
+        entity_id = selected_ids[0]
+        entity = self._tree.get(entity_id)
+        if not entity or entity.parent is None:
+            return  # Already at root
+
+        parent = self._tree.get(entity.parent)
+        if parent is None or parent.parent is None:
+            return  # Parent is root, can't outdent further
+
+        grandparent_id = parent.parent
+        # Find position among parent's siblings
+        siblings = self._tree.children(grandparent_id)
+        parent_idx = next((i for i, s in enumerate(siblings) if s.id == entity.parent), -1)
+
+        if parent_idx >= 0:
+            # Insert after the parent
+            new_pos = parent_idx + 1
+            if self._config_store:
+                with self._config_store.transaction():
+                    self._config_store.move(entity_id, grandparent_id, new_pos)
+                self._config_store.save()
+                self._incremental_refresh()
+
+    def _move_into_previous_group(self, current: int) -> None:
+        """Move selected item into the previous sibling group (indent)."""
+        selected_ids = self._get_selected_entity_ids()
+        if not selected_ids:
+            return
+
+        entity_id = selected_ids[0]
+        entity = self._tree.get(entity_id)
+        if not entity or entity.parent is None:
+            return  # At root, can't indent
+
+        parent_id = entity.parent
+        siblings = self._tree.children(parent_id)
+        idx = next((i for i, s in enumerate(siblings) if s.id == entity_id), -1)
+
+        if idx > 0 and isinstance(siblings[idx - 1], Group) and self._config_store:
+            prev_sibling = siblings[idx - 1]
+            with self._config_store.transaction():
+                self._config_store.move(entity_id, prev_sibling.id, 0)
+            self._config_store.save()
+            self._incremental_refresh()
 
     def _get_item_at(self, position: int) -> TreeItem | None:
         """Get the TreeItem at the given position in the filtered model."""

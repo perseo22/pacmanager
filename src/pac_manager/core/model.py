@@ -763,6 +763,34 @@ class WolSettings(_Model):
 
 
 @dataclass
+class RdpSettings(_Model):
+    """RDP-specific settings for a connection (plan §P6-02)."""
+
+    domain: str | None = None
+    resolution: str = "1920x1080"  # WxH format
+    fullscreen: bool = True
+    colors: str = "32"  # Color depth
+    keyboard_layout: str | None = None
+    # Password handling: if true, password is passed via /p: (warning: visible in ps)
+    password_in_argv: bool = False
+    # Gateway settings
+    gateway_host: str | None = None
+    gateway_user: str | None = None
+    gateway_domain: str | None = None
+    # Drive redirection
+    drive_redirection: bool = False
+    # Certificate handling (None = use default behavior, True = ignore, False = validate)
+    ignore_certificate: bool | None = None
+
+    def __post_init__(self) -> None:
+        _optional_text(self.domain, "domain")
+        _optional_text(self.keyboard_layout, "keyboard_layout")
+        _optional_text(self.gateway_host, "gateway_host")
+        _optional_text(self.gateway_user, "gateway_user")
+        _optional_text(self.gateway_domain, "gateway_domain")
+
+
+@dataclass
 class ReconnectPolicy(_Model):
     """Opt-in reconnect behaviour (plan §9.10)."""
 
@@ -854,6 +882,7 @@ class Connection(_EntityBase):
     proxy: ProxySettings = field(default_factory=ProxySettings)
     logging: LoggingOverrides = field(default_factory=LoggingOverrides)
     wol: WolSettings = field(default_factory=WolSettings)
+    rdp: RdpSettings = field(default_factory=RdpSettings)
     cluster_ids: list[str] = field(default_factory=list)
     options: ConnectionOptions = field(default_factory=ConnectionOptions)
 

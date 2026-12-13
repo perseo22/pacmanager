@@ -466,14 +466,26 @@ def test_telnet_without_user_or_port() -> None:
 
 def test_rdp_golden_argv() -> None:
     spec = build_rdp(conn(ConnectionType.RDP, port=3389, user="Administrator"))
-    assert spec.argv == ["xfreerdp", "/v:prod.example.com:3389", "/u:Administrator"]
-    assert spec.notes == ("password is supplied out-of-band, never in argv",)
+    # Enhanced RDP builder includes defaults: resolution, fullscreen, color depth, etc.
+    expected = [
+        "xfreerdp",
+        "/v:prod.example.com:3389",
+        "/u:Administrator",
+        "/size:1920x1080",
+        "/f",
+        "/bpp:32",
+    ]
+    assert spec.argv == expected
+    assert spec.notes == ("password is supplied out-of-band, never in argv by default",)
 
 
 def test_rdp_can_use_wlfreerdp_and_host_only() -> None:
     assert build_rdp(conn(ConnectionType.RDP), binary="wlfreerdp").argv == [
         "wlfreerdp",
         "/v:prod.example.com",
+        "/size:1920x1080",
+        "/f",
+        "/bpp:32",
     ]
 
 

@@ -12,7 +12,7 @@ import logging
 from collections.abc import Callable
 from gettext import gettext as _
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import gi
 
@@ -34,7 +34,7 @@ from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
 from pac_manager.ui.tree_view import ConnectionSidebar  # noqa: E402
 
 if TYPE_CHECKING:
-    from pac_manager.core.model import Connection, Group
+    from pac_manager.core.model import Connection, Entity, Group
     from pac_manager.sessions import SessionRecord
     from pac_manager.ui.terminal import TerminalWidget
 
@@ -242,6 +242,26 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         edit_action = self.lookup_action("edit")
         if edit_action:
             edit_action.connect("activate", self._on_edit_action)
+
+        # Duplicate connection/group
+        duplicate_action = self.lookup_action("duplicate")
+        if duplicate_action:
+            duplicate_action.connect("activate", self._on_duplicate_action)
+
+        # Delete connection/group
+        delete_action = self.lookup_action("delete")
+        if delete_action:
+            delete_action.connect("activate", self._on_delete_action)
+
+        # Rename connection/group
+        rename_action = self.lookup_action("rename")
+        if rename_action:
+            rename_action.connect("activate", self._on_rename_action)
+
+        # Multi-select delete
+        delete_selected_action = self.lookup_action("delete-selected")
+        if delete_selected_action:
+            delete_selected_action.connect("activate", self._on_delete_selected_action)
 
         # Tab actions
         self._connect_tab_actions()
@@ -597,6 +617,352 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         from pac_manager.ui.editor.group_editor import show_group_editor
 
         show_group_editor(self, config_store, None, parent_group_id, on_save)
+
+    # -- CRUD handlers for connections and groups --------------------------
+
+    def _get_selected_entity_id(self) -> str | None:
+        """Get the first selected entity ID from the tree view."""
+        if not self._sidebar or not hasattr(self._sidebar, "tree_view"):
+            return None
+        selected_ids = self._sidebar.tree_view.get_selected_entity_ids()
+        return selected_ids[0] if selected_ids else None
+
+    def _on_duplicate_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Handle duplicate action (win.duplicate)."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        entity_id = param.get_string() if param else self._get_selected_entity_id()
+        if not entity_id:
+            return
+
+        entity = config_store.tree.get(entity_id)
+        if not entity:
+            return
+
+        # Duplicate the entity
+        new_id = config_store.duplicate(entity_id, copy_secrets=False)
+        config_store.save()
+
+        # Show toast with undo option
+        self._show_undo_toast(
+            _("Duplicated {name}").format(name=entity.name),
+            _("Undo"),
+            lambda: self._undo_duplicate(new_id, entity_id),
+        )
+        log.info("Duplicated %s as %s", entity.name, new_id)
+
+    def _undo_duplicate(self, new_id: str, original_id: str) -> None:
+        """Undo a duplicate operation."""
+        config_store = self._config_store
+        if not config_store:
+            return
+        with config_store.transaction():
+            config_store.delete(new_id, recursive=True)
+        config_store.save()
+        log.info("Undo duplicate of %s", new_id)
+
+    def _on_delete_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Handle delete action (win.delete)."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        entity_id = param.get_string() if param else self._get_selected_entity_id()
+        if not entity_id:
+            return
+
+        entity = config_store.tree.get(entity_id)
+        if not entity:
+            return
+
+        # Show confirmation dialog with count
+        self._show_delete_confirmation(entity)
+
+    def _show_delete_confirmation(self, entity: Entity) -> None:
+        """Show delete confirmation dialog with entity details."""
+        from pac_manager.core.model import Connection, Group
+
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        if isinstance(entity, Connection):
+            count = 1
+            name = entity.name
+            has_secrets = any(v.secret for v in entity.variables)
+            has_auth_secret = entity.auth.password_secret or entity.auth.key_passphrase_secret
+        else:
+            # Group - count children
+            children = config_store.tree.flatten(entity.id)
+            count = len(children) + 1  # +1 for the group itself
+            name = entity.name
+            has_secrets = any(
+                v.secret
+                for child in children
+                if isinstance(child, Connection)
+                for v in child.variables
+            )
+            has_auth_secret = any(
+                child.auth.password_secret or child.auth.key_passphrase_secret
+                for child in children
+                if isinstance(child, Connection)
+            )
+
+        dialog = Adw.MessageDialog.new(
+            self,
+            _("Delete {name}?").format(name=name),
+            self._build_delete_message(
+                count, has_secrets, has_auth_secret, isinstance(entity, Group)
+            ),
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("delete", _("Delete"))
+        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+            if response == "delete":
+                self._perform_delete_with_undo(entity)
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
+    def _build_delete_message(
+        self, count: int, has_secrets: bool, has_auth_secret: bool, is_group: bool
+    ) -> str:
+        """Build the delete confirmation message."""
+        if is_group:
+            msg = _("{count} item(s) will be deleted (the group and its children).").format(
+                count=count
+            )
+        else:
+            msg = _("This connection will be deleted.")
+
+        warnings = []
+        if has_secrets:
+            warnings.append(_("Some variables are stored as secrets."))
+        if has_auth_secret:
+            warnings.append(_("Authentication secrets will be removed from the secret store."))
+
+        if warnings:
+            msg += "\n\n" + "\n".join(warnings)
+
+        msg += "\n\n" + _("This action can be undone for 10 seconds.")
+        return msg
+
+    def _perform_delete_with_undo(self, entity: Entity) -> None:
+        """Delete entity and show undo toast."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        entity_id = entity.id
+        entity_name = entity.name
+        parent_id = entity.parent
+        position = entity.position
+
+        # Store entity for undo
+        entity_copy = entity  # Will be deep copied by the closure
+
+        # Perform delete
+        config_store.delete(entity_id, recursive=True)
+        config_store.save()
+
+        log.info("Deleted %s (%s)", entity_name, entity_id)
+
+        # Show toast with undo
+        self._show_undo_toast(
+            _("Deleted {name}").format(name=entity_name),
+            _("Undo"),
+            lambda: self._undo_delete(entity_copy, parent_id, position),
+        )
+
+    def _undo_delete(self, entity: Entity, parent_id: str | None, position: int) -> None:
+        """Undo a delete operation by restoring the entity."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        # Restore the entity
+        with config_store.transaction():
+            if entity.kind == "connection":
+                config_store.add_connection(cast("Connection", entity))
+            else:
+                config_store.add_group(cast("Group", entity))
+            # Restore position
+            if entity.parent != parent_id:
+                config_store.move(entity.id, parent_id, position)
+        config_store.save()
+
+        log.info("Undo delete of %s", entity.name)
+
+    def _on_rename_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Handle rename action (win.rename)."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        entity_id = param.get_string() if param else self._get_selected_entity_id()
+        if not entity_id:
+            return
+
+        entity = config_store.tree.get(entity_id)
+        if not entity:
+            return
+
+        # Show rename dialog
+        dialog = Adw.EntryDialog.new(
+            self,
+            _("Rename"),
+            _("Enter a new name for {name}:").format(name=entity.name),
+            entity.name,
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.EntryDialog, response: str) -> None:
+            if response == "ok":
+                new_name = dialog.get_text().strip()
+                if new_name and new_name != entity.name:
+                    with config_store.transaction():
+                        entity.name = new_name
+                    config_store.save()
+                    log.info("Renamed %s to %s", entity_id, new_name)
+                    self._show_toast(_("Renamed to {name}").format(name=new_name))
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
+    def _on_delete_selected_action(
+        self, action: Gio.SimpleAction, param: GLib.Variant | None
+    ) -> None:
+        """Handle multi-select delete action (win.delete-selected)."""
+        if not self._sidebar or not hasattr(self._sidebar, "tree_view"):
+            return
+
+        selected_ids = self._sidebar.tree_view.get_selected_entity_ids()
+        if not selected_ids:
+            return
+
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        entities = [config_store.tree.get(eid) for eid in selected_ids]
+        entities = [e for e in entities if e is not None]
+
+        if not entities:
+            return
+
+        # Count secrets
+        has_secrets = False
+        has_auth_secret = False
+        for entity in entities:
+            if isinstance(entity, Connection):
+                if any(v.secret for v in entity.variables):
+                    has_secrets = True
+                if entity.auth.password_secret or entity.auth.key_passphrase_secret:
+                    has_auth_secret = True
+            else:
+                children = config_store.tree.flatten(entity.id)
+                for child in children:
+                    if isinstance(child, Connection):
+                        if any(v.secret for v in child.variables):
+                            has_secrets = True
+                        if child.auth.password_secret or child.auth.key_passphrase_secret:
+                            has_auth_secret = True
+
+        count = len(selected_ids)
+        dialog = Adw.MessageDialog.new(
+            self,
+            _("Delete {count} item(s)?").format(count=count),
+            self._build_delete_message(count, has_secrets, has_auth_secret, True),
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("delete", _("Delete"))
+        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+            if response == "delete":
+                self._perform_multi_delete(selected_ids)
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
+    def _perform_multi_delete(self, entity_ids: list[str]) -> None:
+        """Delete multiple entities and show undo toast."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        # Store copies for undo
+        entity_copies = []
+        for eid in entity_ids:
+            entity = config_store.tree.get(eid)
+            if entity:
+                entity_copies.append(entity)
+
+        # Perform delete
+        with config_store.transaction():
+            for eid in entity_ids:
+                try:
+                    config_store.delete(eid, recursive=True)
+                except Exception as e:
+                    log.warning("Failed to delete %s: %s", eid, e)
+        config_store.save()
+
+        log.info("Deleted %d items", len(entity_ids))
+
+        # Show toast with undo
+        self._show_undo_toast(
+            _("Deleted {count} item(s)").format(count=len(entity_ids)),
+            _("Undo"),
+            lambda: self._undo_multi_delete(entity_copies),
+        )
+
+    def _undo_multi_delete(self, entities: list[Entity]) -> None:
+        """Undo a multi-delete operation."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        with config_store.transaction():
+            for entity in entities:
+                if entity.kind == "connection":
+                    config_store.add_connection(cast("Connection", entity))
+                else:
+                    config_store.add_group(cast("Group", entity))
+        config_store.save()
+
+        log.info("Undo multi-delete of %d items", len(entities))
+
+    def _show_undo_toast(
+        self, message: str, action_label: str, callback: Callable[[], None]
+    ) -> None:
+        """Show a toast with an undo action that expires after 10 seconds."""
+        toast = Adw.Toast.new(message)
+        toast.set_timeout(10)  # 10 seconds
+        toast.set_button_label(action_label)
+        toast.connect("button-clicked", lambda _: callback())
+        if hasattr(self, "toast_overlay") and self.toast_overlay:
+            self.toast_overlay.add_toast(toast)
+
+    def _show_toast(self, message: str) -> None:
+        """Show a simple toast message."""
+        toast = Adw.Toast.new(message)
+        toast.set_timeout(3)
+        if hasattr(self, "toast_overlay") and self.toast_overlay:
+            self.toast_overlay.add_toast(toast)
 
     def _open_connection(self, connection: Connection) -> None:
         """Open a connection in a new tab with a real session."""

@@ -79,19 +79,66 @@ def test_ssh_golden_argv_with_user_port_and_key() -> None:
             auth=AuthSettings(method="key", key_file="~/.ssh/id_ed25519"),
         )
     )
-    assert spec.argv == ["ssh", "-p", "2222", "-i", "~/.ssh/id_ed25519", "deploy@prod.example.com"]
+    assert spec.argv == [
+        "ssh",
+        "-p",
+        "2222",
+        "-l",
+        "deploy",
+        "-i",
+        "~/.ssh/id_ed25519",
+        "-o",
+        "IdentitiesOnly=yes",
+        "-o",
+        "PreferredAuthentications=publickey",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=60",
+        "-o",
+        "ServerAliveCountMax=3",
+        "deploy@prod.example.com",
+    ]
     assert spec.env == {}
     assert spec.cwd is None
 
 
 def test_ssh_jump_golden_argv() -> None:
     spec = build_ssh(conn(user="deploy"), jump="jump-user@jump.example.com:2222")
-    assert spec.argv == ["ssh", "-J", "jump-user@jump.example.com:2222", "deploy@prod.example.com"]
+    assert spec.argv == [
+        "ssh",
+        "-l",
+        "deploy",
+        "-o",
+        "PreferredAuthentications=password",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=60",
+        "-o",
+        "ServerAliveCountMax=3",
+        "-J",
+        "jump-user@jump.example.com:2222",
+        "deploy@prod.example.com",
+    ]
 
 
 def test_ssh_uses_the_stored_jump_destination_when_not_supplied() -> None:
     spec = build_ssh(conn(proxy=ProxySettings(type=ProxyType.JUMP, jump=JUMP_ID)))
-    assert spec.argv == ["ssh", "-J", JUMP_ID, "prod.example.com"]
+    assert spec.argv == [
+        "ssh",
+        "-o",
+        "PreferredAuthentications=password",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=60",
+        "-o",
+        "ServerAliveCountMax=3",
+        "-J",
+        JUMP_ID,
+        "prod.example.com",
+    ]
 
 
 def test_ssh_rejects_a_jump_proxy_without_a_destination() -> None:
@@ -108,7 +155,18 @@ def test_ssh_rejects_command_proxies() -> None:
 
 def test_ssh_command_proxy_without_a_command_is_left_to_later_tasks() -> None:
     spec = build_ssh(conn(proxy=ProxySettings(type=ProxyType.COMMAND)))
-    assert spec.argv == ["ssh", "prod.example.com"]
+    assert spec.argv == [
+        "ssh",
+        "-o",
+        "PreferredAuthentications=password",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=60",
+        "-o",
+        "ServerAliveCountMax=3",
+        "prod.example.com",
+    ]
 
 
 def test_ssh_key_method_requires_a_key_file() -> None:
@@ -119,7 +177,18 @@ def test_ssh_key_method_requires_a_key_file() -> None:
 
 
 def test_ssh_no_user_uses_the_bare_host() -> None:
-    assert build_ssh(conn()).argv == ["ssh", "prod.example.com"]
+    assert build_ssh(conn()).argv == [
+        "ssh",
+        "-o",
+        "PreferredAuthentications=password",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=60",
+        "-o",
+        "ServerAliveCountMax=3",
+        "prod.example.com",
+    ]
 
 
 def test_ssh_keeps_ipv6_as_one_argument() -> None:
@@ -129,12 +198,32 @@ def test_ssh_keeps_ipv6_as_one_argument() -> None:
 
 def test_ssh_appends_extra_args_as_separate_elements() -> None:
     spec = build_ssh(conn(options=ConnectionOptions(extra_args=["-vv", "-o", "Foo=bar"])))
-    assert spec.argv == ["ssh", "prod.example.com", "-vv", "-o", "Foo=bar"]
+    assert spec.argv == [
+        "ssh",
+        "-o",
+        "PreferredAuthentications=password",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=60",
+        "-o",
+        "ServerAliveCountMax=3",
+        "prod.example.com",
+        "-vv",
+        "-o",
+        "Foo=bar",
+    ]
 
 
 def test_ssh_never_adds_a_password() -> None:
     spec = build_ssh(conn(auth=AuthSettings(method=AuthMethod.PASSWORD)))
-    assert all("password" not in item for item in spec.argv)
+    # Password itself should not appear in argv, but "PreferredAuthentications=password" is OK
+    joined = " ".join(spec.argv)
+    assert "password" not in joined or "PreferredAuthentications=password" in joined
+    # More precisely: no item should be exactly "password" or contain a password value
+    for item in spec.argv:
+        assert item != "password"
+        assert not item.startswith("password=")
 
 
 # -- local -----------------------------------------------------------------

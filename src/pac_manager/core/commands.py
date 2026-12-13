@@ -113,27 +113,82 @@ def build_ssh(
     jump: str | None = None,
     env: Mapping[str, str] | None = None,
     cwd: str | None = None,
+    batch_mode: bool = False,
+    allocate_tty: bool = False,
 ) -> CommandSpec:
     """Build an OpenSSH invocation.
 
     *jump* is an already-resolved ``[user@]host[:port]`` destination; P4-04
     resolves ``proxy.jump`` ids into that form. A jump proxy without a resolved
     destination is rejected rather than guessed.
+
+    Args:
+        connection: The SSH connection profile.
+        jump: Explicit jump proxy destination (overrides proxy.jump).
+        env: Environment variable overrides.
+        cwd: Working directory for the process.
+        batch_mode: If True, sets -o BatchMode=yes (disables password prompts).
+        allocate_tty: If True, forces pseudo-terminal allocation (-t).
     """
     _require_type(connection, ConnectionType.SSH)
     _host(connection)
     port = _port(connection)
 
+    # Validate key authentication requires key file
     if connection.auth.method == AuthMethod.KEY and not connection.auth.key_file:
         raise CommandError(
             "key authentication requires auth.key_file", path="auth.key_file", code="auth"
         )
 
     argv = ["ssh"]
+
+    # Port
     if port is not None:
         argv.extend(["-p", str(port)])
+
+    # User
+    if connection.user:
+        argv.extend(["-l", connection.user])
+
+    # Key file
     if connection.auth.key_file:
         argv.extend(["-i", connection.auth.key_file])
+        # When a key is specified, use IdentitiesOnly to prevent trying other keys
+        argv.extend(["-o", "IdentitiesOnly=yes"])
+
+    # Auth method specific options
+    method = connection.auth.method
+    if method == AuthMethod.KEY:
+        # Key-based auth: prefer publickey
+        argv.extend(["-o", "PreferredAuthentications=publickey"])
+    elif method == AuthMethod.AGENT:
+        # SSH agent: prefer publickey (uses ssh-agent)
+        argv.extend(["-o", "PreferredAuthentications=publickey"])
+    elif method == AuthMethod.PASSWORD:
+        # Password auth
+        argv.extend(["-o", "PreferredAuthentications=password"])
+    elif method == AuthMethod.ASK:
+        # Ask each time: keyboard-interactive + password
+        argv.extend(["-o", "PreferredAuthentications=keyboard-interactive,password"])
+    elif method == AuthMethod.KEEPASS:
+        # KeepPass: similar to password but gets from keepass
+        argv.extend(["-o", "PreferredAuthentications=password"])
+    else:
+        # Default: prefer publickey then password
+        argv.extend(["-o", "PreferredAuthentications=publickey,password"])
+
+    # Standard SSH options
+    argv.extend(["-o", "ConnectTimeout=10"])
+    argv.extend(["-o", "ServerAliveInterval=60"])
+    argv.extend(["-o", "ServerAliveCountMax=3"])
+
+    if batch_mode:
+        argv.extend(["-o", "BatchMode=yes"])
+
+    if allocate_tty:
+        argv.append("-t")
+
+    # Jump proxy
     if jump is not None:
         argv.extend(["-J", jump])
     elif connection.proxy.type == ProxyType.JUMP:
@@ -149,8 +204,12 @@ def build_ssh(
             code="proxy",
         )
 
+    # Destination
     argv.append(_destination(connection))
+
+    # Extra args
     argv.extend(_extra_args(connection))
+
     return _spec(argv, connection, env=env, cwd=cwd)
 
 

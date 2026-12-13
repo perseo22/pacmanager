@@ -18,7 +18,9 @@ from pathlib import Path
 from typing import Any
 
 from pac_manager.backends.client import SessionClient
-from pac_manager.backends.external import ExternalHandle, launch as launch_external, terminate as terminate_external
+from pac_manager.backends.external import ExternalHandle
+from pac_manager.backends.external import launch as launch_external
+from pac_manager.backends.external import terminate as terminate_external
 from pac_manager.backends.protocol import LogConfig
 from pac_manager.core.commands import build
 from pac_manager.core.errors import CommandError
@@ -604,7 +606,6 @@ class SessionManager:
 
         # Resolve secrets for this connection
         resolved_secrets = self._secret_resolver.resolve_connection_secrets(connection)
-        redact = resolved_secrets.redact_list
 
         # Build expansion context for pre/post commands
         if profile:
@@ -628,17 +629,17 @@ class SessionManager:
         env["TERM"] = "xterm-256color"
         env["LANG"] = "C.UTF-8"
         env["LC_ALL"] = "C.UTF-8"
-        cwd = os.environ.get("HOME", "/tmp")
 
         # Launch external process
         def on_external_exit(code: int | None, signal: int | None) -> None:
+            signal_str = str(signal) if signal is not None else None
             logger.info(
                 "External session %s exited: code=%s, signal=%s",
                 session_id,
                 code,
-                signal,
+                signal_str,
             )
-            self._cleanup_session(session_id, code, signal)
+            self._cleanup_session(session_id, code, signal_str)
 
         try:
             external_handle = launch_external(
@@ -913,6 +914,13 @@ class SessionManager:
         record = self._sessions.get(session_id)
         if not record:
             return False
+
+        if record.is_external:
+            # External sessions don't support logging
+            logger.warning("Toggle logging not supported for external sessions")
+            return False
+
+        assert record.client is not None, "Internal session must have a client"
 
         if record.log_enabled:
             # Disable logging - stop logging in backend

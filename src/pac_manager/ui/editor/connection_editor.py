@@ -25,6 +25,7 @@ from pac_manager.core.model import (  # noqa: E402
     Connection,
     ConnectionOptions,
     ConnectionType,
+    Variable,
 )
 
 if TYPE_CHECKING:
@@ -141,6 +142,14 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Add pages to window
         self._prefs_window.add(self._general_page)
         self._prefs_window.add(self._connection_page)
+
+        # Terminal page
+        self._build_terminal_page()
+        self._prefs_window.add(self._terminal_page)
+
+        # Variables page
+        self._build_variables_page()
+        self._prefs_window.add(self._variables_page)
 
         content.append(self._prefs_window)
 
@@ -370,6 +379,114 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
         self._conn_stack.add_titled(box, "command", "Command")
 
+    def _build_terminal_page(self) -> None:
+        """Build the Terminal page with inherit toggle and overrides."""
+        self._terminal_page = Adw.PreferencesPage()
+        self._terminal_page.set_title(_("Terminal"))
+        self._terminal_page.set_icon_name("utilities-terminal-symbolic")
+
+        # Inherit toggle group
+        inherit_group = Adw.PreferencesGroup()
+        inherit_group.set_title(_("Terminal Appearance"))
+        inherit_group.set_description(
+            _("Configure terminal appearance. When inherit is enabled, global settings are used.")
+        )
+
+        # Inherit toggle
+        self._terminal_inherit_switch = Adw.SwitchRow()
+        self._terminal_inherit_switch.set_title(_("Inherit global terminal settings"))
+        self._terminal_inherit_switch.set_subtitle(
+            _("When enabled, uses global terminal settings; when disabled, uses overrides below")
+        )
+        self._terminal_inherit_switch.connect("notify::active", self._on_terminal_inherit_changed)
+        inherit_group.add(self._terminal_inherit_switch)
+
+        self._terminal_page.add(inherit_group)
+
+        # Overrides group
+        self._terminal_overrides_group = Adw.PreferencesGroup()
+        self._terminal_overrides_group.set_title(_("Overrides"))
+        self._terminal_overrides_group.set_description(
+            _("These settings override global settings when inherit is disabled")
+        )
+
+        # Font
+        self._terminal_font_entry = Adw.EntryRow()
+        self._terminal_font_entry.set_title(_("Font"))
+        self._terminal_font_entry.set_placeholder_text(_("e.g., Monospace 11"))
+        self._terminal_font_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        self._terminal_overrides_group.add(self._terminal_font_entry)
+
+        # Theme
+        self._terminal_theme_combo = Adw.ComboRow()
+        self._terminal_theme_combo.set_title(_("Theme"))
+        theme_model = Gtk.StringList()
+        themes = [
+            "System",
+            "Tango",
+            "Solarized Light",
+            "Solarized Dark",
+            "Dracula",
+            "Nord",
+            "One Dark",
+        ]
+        for theme in themes:
+            theme_model.append(theme)
+        self._terminal_theme_combo.set_model(theme_model)
+        self._terminal_theme_combo.connect("notify::selected", lambda *_: self._mark_dirty())
+        self._terminal_overrides_group.add(self._terminal_theme_combo)
+
+        # Scrollback
+        self._terminal_scrollback_entry = Adw.EntryRow()
+        self._terminal_scrollback_entry.set_title(_("Scrollback"))
+        self._terminal_scrollback_entry.set_placeholder_text(_("e.g., 10000"))
+        self._terminal_scrollback_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        self._terminal_overrides_group.add(self._terminal_scrollback_entry)
+
+        self._terminal_page.add(self._terminal_overrides_group)
+
+    def _on_terminal_inherit_changed(self, _switch: Adw.SwitchRow, _param: Any) -> None:
+        """Handle terminal inherit toggle change."""
+        inherit = self._terminal_inherit_switch.get_active()
+        self._terminal_overrides_group.set_sensitive(not inherit)
+        self._mark_dirty()
+
+    def _build_variables_page(self) -> None:
+        """Build the Variables page with add/remove/reorder, secret toggle."""
+        self._variables_page = Adw.PreferencesPage()
+        self._variables_page.set_title(_("Variables"))
+        self._variables_page.set_icon_name("preferences-system-symbolic")
+
+        # Variables list group
+        self._variables_group = Adw.PreferencesGroup()
+        self._variables_group.set_title(_("Connection Variables"))
+
+        # Add variable button
+        self._add_var_btn = Gtk.Button(label=_("Add Variable"))
+        self._add_var_btn.add_css_class("suggested-action")
+        self._add_var_btn.connect("clicked", self._on_add_variable)
+        self._variables_group.add(self._add_var_btn)
+
+        # Variables list
+        self._variables_list = Gtk.ListBox()
+        self._variables_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self._variables_group.add(self._variables_list)
+
+        self._variables_page.add(self._variables_group)
+
+        # Inherited variables group (read-only)
+        self._inherited_vars_group = Adw.PreferencesGroup()
+        self._inherited_vars_group.set_title(_("Inherited Variables"))
+        self._inherited_vars_group.set_description(
+            _("Variables inherited from parent groups (read-only)")
+        )
+
+        self._inherited_vars_list = Gtk.ListBox()
+        self._inherited_vars_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        self._inherited_vars_group.add(self._inherited_vars_list)
+
+        self._variables_page.add(self._inherited_vars_group)
+
     def _on_type_changed(self, _combo: Adw.ComboRow, _param: Any) -> None:
         """Handle connection type change."""
         self._update_stack_visibility()
@@ -433,6 +550,12 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
         # Command fields
         self._command_entry.connect("notify::text", lambda *_: self._mark_dirty())
+
+        # Terminal fields
+        self._terminal_inherit_switch.connect("notify::active", lambda *_: self._mark_dirty())
+        self._terminal_font_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        self._terminal_theme_combo.connect("notify::selected", lambda *_: self._mark_dirty())
+        self._terminal_scrollback_entry.connect("notify::text", lambda *_: self._mark_dirty())
 
     def _mark_dirty(self) -> None:
         """Mark the form as dirty."""
@@ -502,6 +625,192 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
         # Update stack visibility
         self._update_stack_visibility()
+
+        # Terminal page
+        self._terminal_inherit_switch.set_active(conn.terminal.inherit)
+        self._terminal_font_entry.set_text(conn.terminal.font or "")
+        self._terminal_theme_combo.set_selected(0)  # Default to first theme
+        scrollback = conn.terminal.scrollback
+        self._terminal_scrollback_entry.set_text(str(scrollback) if scrollback else "")
+        self._terminal_overrides_group.set_sensitive(not conn.terminal.inherit)
+
+        # Variables
+        self._populate_variables()
+
+    def _populate_variables(self) -> None:
+        """Populate variables list from connection and inherited variables."""
+        # Clear existing
+        for child in self._variables_list.get_children():
+            self._variables_list.remove(child)
+        for child in self._inherited_vars_list.get_children():
+            self._inherited_vars_list.remove(child)
+
+        # Connection variables
+        for var in self._connection.variables:
+            self._add_variable_row(var, editable=True)
+
+        # Inherited variables (read-only)
+        if self._config_store and self._connection.parent:
+            inherited_vars = self._get_inherited_variables(self._connection.parent)
+            for var in inherited_vars:
+                self._add_inherited_variable_row(var)
+
+    def _get_inherited_variables(self, group_id: str) -> list[Variable]:
+        """Get inherited variables from parent groups."""
+        inherited: list[Variable] = []
+        current_id: str | None = group_id
+        while current_id:
+            entity = self._config_store.tree.get(current_id)
+            if entity and entity.kind == "group":
+                for var in entity.variables:  # type: Variable
+                    inherited.append(var)
+                current_id = entity.parent
+            else:
+                break
+        return inherited
+
+    def _add_variable_row(self, var: Variable, editable: bool = True) -> None:
+        """Add a variable row to the variables list."""
+        row = Adw.ActionRow()
+        row.set_title(var.name)
+        if var.secret:
+            row.set_subtitle(_("Secret (stored in secret store)"))
+        else:
+            row.set_subtitle(var.value or "")
+
+        if editable:
+            # Secret toggle
+            secret_switch = Gtk.Switch()
+            secret_switch.set_active(var.secret)
+            secret_switch.connect("notify::active", self._on_variable_secret_toggled, var)
+            row.add_suffix(secret_switch)
+
+            # Edit button
+            edit_btn = Gtk.Button(icon_name="edit-symbolic")
+            edit_btn.connect("clicked", self._on_edit_variable, var)
+            row.add_suffix(edit_btn)
+
+            # Remove button
+            remove_btn = Gtk.Button(icon_name="list-remove-symbolic")
+            remove_btn.add_css_class("destructive-action")
+            remove_btn.connect("clicked", self._on_remove_variable, var)
+            row.add_suffix(remove_btn)
+        else:
+            row.add_css_class("dim-label")
+
+        row.set_activatable(False)
+        self._variables_list.append(row)
+
+    def _add_inherited_variable_row(self, var: Variable) -> None:
+        """Add an inherited (read-only) variable row."""
+        row = Adw.ActionRow()
+        row.set_title(var.name)
+        if var.secret:
+            row.set_subtitle(_("Secret (inherited)"))
+        else:
+            row.set_subtitle(f"{var.value} (inherited)")
+        row.add_css_class("dim-label")
+        row.set_activatable(False)
+        self._inherited_vars_list.append(row)
+
+    def _on_add_variable(self, _button: Gtk.Button) -> None:
+        """Add a new variable."""
+        dialog = Adw.EntryDialog.new(
+            self,
+            _("Add Variable"),
+            _("Enter variable name:"),
+            "",
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.EntryDialog, response: str) -> None:
+            if response == "ok":
+                name = dialog.get_text().strip()
+                if name:
+                    # Check for duplicates
+                    for var in self._connection.variables:
+                        if var.name == name:
+                            self._show_error(_("Variable '{}' already exists").format(name))
+                            return
+                    # Check inherited
+                    if self._connection.parent:
+                        inherited = self._get_inherited_variables(self._connection.parent)
+                    else:
+                        inherited = []
+                    for var in inherited:
+                        if var.name == name:
+                            self._show_error(
+                                _("Variable '{}' is inherited from parent group").format(name)
+                            )
+                            return
+                    # Add new variable
+                    new_var = Variable(name=name, value="", secret=False)
+                    self._connection.variables.append(new_var)
+                    self._add_variable_row(new_var)
+                    self._mark_dirty()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
+    def _on_edit_variable(self, _button: Gtk.Button, var: Variable) -> None:
+        """Edit an existing variable."""
+        dialog = Adw.EntryDialog.new(
+            self,
+            _("Edit Variable"),
+            _("Enter new value for '{}':").format(var.name),
+            var.value,
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.EntryDialog, response: str) -> None:
+            if response == "ok":
+                value = dialog.get_text().strip()
+                var.value = value
+                self._refresh_variables_list()
+                self._mark_dirty()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
+    def _on_remove_variable(self, _button: Gtk.Button, var: Variable) -> None:
+        """Remove a variable."""
+        dialog = Adw.AlertDialog.new(
+            _("Remove Variable"),
+            _("Are you sure you want to remove variable '{}'?").format(var.name),
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("remove", _("Remove"))
+        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.AlertDialog, response: str) -> None:
+            if response == "remove":
+                self._connection.variables = [v for v in self._connection.variables if v != var]
+                self._refresh_variables_list()
+                self._mark_dirty()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _on_variable_secret_toggled(self, switch: Gtk.Switch, var: Variable) -> None:
+        """Toggle secret status of a variable."""
+        var.secret = switch.get_active()
+        self._refresh_variables_list()
+        self._mark_dirty()
+
+    def _refresh_variables_list(self) -> None:
+        """Refresh the variables list display."""
+        self._populate_variables()
 
     def _populate_parent_groups(self) -> None:
         """Populate parent group dropdown from config store."""
@@ -685,6 +994,16 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                 except ValueError:
                     conn.options.extra_args = [command]
                 conn.host = command
+
+        # Terminal
+        conn.terminal.inherit = self._terminal_inherit_switch.get_active()
+        conn.terminal.font = self._terminal_font_entry.get_text().strip() or None
+        conn.terminal.theme = self._terminal_theme_combo.get_selected()
+        scrollback_text = self._terminal_scrollback_entry.get_text().strip()
+        conn.terminal.scrollback = int(scrollback_text) if scrollback_text else None
+
+        # Variables - already stored in self._connection.variables
+        # No additional collection needed
 
     def _show_error(self, message: str) -> None:
         """Show error dialog."""

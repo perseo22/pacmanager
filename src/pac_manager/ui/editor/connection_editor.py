@@ -195,6 +195,17 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Watch for changes
         self._connect_signals()
 
+        # Handle close request with dirty check
+        self.connect("close-request", self._on_close_request)
+
+    def _on_close_request(self, _dialog: Adw.Dialog) -> bool:
+        """Handle close request - check for unsaved changes."""
+        if self._dirty:
+            # Show discard changes dialog
+            self._show_discard_changes_dialog()
+            return True  # Prevent close, dialog will handle it
+        return False  # Allow close
+
     def _build_general_page(self) -> None:
         """Build the General page."""
         self._general_page = Adw.PreferencesPage()
@@ -918,6 +929,121 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         """Mark the form as dirty."""
         self._dirty = True
         self._save_btn.set_sensitive(True)
+        # Validate form on each change for inline errors
+        self._validate_and_show_errors()
+
+    def _validate_and_show_errors(self) -> None:
+        """Validate form and show/hide inline errors."""
+        self._clear_all_errors()
+        self._validate_form_with_errors()
+
+    def _clear_all_errors(self) -> None:
+        """Clear all inline error messages."""
+        # Clear errors from rows that have error labels
+        for row_attr in [
+            "_name_row",
+            "_host_entry",
+            "_port_entry",
+            "_rdp_host_entry",
+            "_rdp_port_entry",
+            "_vnc_host_entry",
+            "_vnc_port_entry",
+            "_command_entry",
+            "_terminal_font_entry",
+            "_terminal_scrollback_entry",
+            "_wol_mac_entry",
+            "_wol_broadcast_entry",
+            "_wol_port_entry",
+            "_log_dir_entry",
+            "_log_pattern_entry",
+            "_log_rotate_entry",
+        ]:
+            row = getattr(self, row_attr, None)
+            if row and hasattr(row, "set_error"):
+                row.set_error(None)
+                row.set_error("")
+
+    def _validate_form_with_errors(self) -> bool:
+        """Validate form and show inline errors. Returns True if valid."""
+        valid = True
+
+        # Name required
+        name = self._name_row.get_text().strip()
+        if not name:
+            self._name_row.set_error(_("Name is required"))
+            valid = False
+
+        # Type-specific validation
+        selected = self._type_combo.get_selected()
+        conn_types = list(ConnectionType)
+        if selected < len(conn_types):
+            conn_type = conn_types[selected]
+
+            if conn_type in (
+                ConnectionType.SSH,
+                ConnectionType.LOCAL,
+                ConnectionType.TELNET,
+                ConnectionType.MOSH,
+            ):
+                host = self._host_entry.get_text().strip()
+                if not host:
+                    self._host_entry.set_error(_("Host is required for this connection type"))
+                    valid = False
+
+                port_text = self._port_entry.get_text().strip()
+                if port_text:
+                    try:
+                        port = int(port_text)
+                        if not (1 <= port <= 65535):
+                            self._port_entry.set_error(_("Port must be between 1 and 65535"))
+                            valid = False
+                    except ValueError:
+                        self._port_entry.set_error(_("Port must be a number"))
+                        valid = False
+
+            elif conn_type == ConnectionType.RDP:
+                host = self._rdp_host_entry.get_text().strip()
+                if not host:
+                    self._rdp_host_entry.set_error(_("Host is required for RDP"))
+                    valid = False
+
+                port_text = self._rdp_port_entry.get_text().strip()
+                if port_text:
+                    try:
+                        port = int(port_text)
+                        if not (1 <= port <= 65535):
+                            self._rdp_port_entry.set_error(_("Port must be between 1 and 65535"))
+                            valid = False
+                    except ValueError:
+                        self._rdp_port_entry.set_error(_("Port must be a number"))
+                        valid = False
+
+            elif conn_type == ConnectionType.VNC:
+                host = self._vnc_host_entry.get_text().strip()
+                if not host:
+                    self._vnc_host_entry.set_error(_("Host is required for VNC"))
+                    valid = False
+
+                port_text = self._vnc_port_entry.get_text().strip()
+                if port_text:
+                    try:
+                        port = int(port_text)
+                        if not (1 <= port <= 65535):
+                            self._vnc_port_entry.set_error(_("Port must be between 1 and 65535"))
+                            valid = False
+                    except ValueError:
+                        self._vnc_port_entry.set_error(_("Port must be a number"))
+                        valid = False
+
+            elif conn_type == ConnectionType.COMMAND:
+                command = self._command_entry.get_text().strip()
+                if not command:
+                    self._command_entry.set_error(_("Command is required"))
+                    valid = False
+
+        # Update save button sensitivity based on validation
+        self._save_btn.set_sensitive(self._dirty and valid)
+        return valid
 
     def _populate_form(self) -> None:
         """Populate form with connection data."""
@@ -1307,6 +1433,35 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
             # For simplicity, we'll store the group ID as the item data
             # In a real implementation, we'd use a GObject list model
 
+    def _show_discard_changes_dialog(self) -> None:
+        """Show dialog to confirm discarding unsaved changes."""
+        dialog = Adw.MessageDialog.new(
+            self,
+            _("Discard unsaved changes?"),
+            _("You have unsaved changes. Do you want to discard them?"),
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("discard", _("Discard"))
+        dialog.add_response("save", _("Save"))
+        dialog.set_response_appearance("discard", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+            if response == "discard":
+                self._dirty = False
+                self.close()
+            elif response == "save" and self._validate_form():
+                # Try to save
+                self._collect_form_data()
+                if self._on_save_callback:
+                    self._on_save_callback(self._connection)
+                self.close()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
     def _on_save(self, _button: Gtk.Button) -> None:
         """Handle save button click."""
         if not self._validate_form():
@@ -1321,81 +1476,8 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _validate_form(self) -> bool:
         """Validate form data."""
-        # Name required
-        name = self._name_row.get_text().strip()
-        if not name:
-            self._show_error(_("Name is required"))
-            return False
-
-        # Type-specific validation
-        selected = self._type_combo.get_selected()
-        conn_types = list(ConnectionType)
-        if selected < len(conn_types):
-            conn_type = conn_types[selected]
-
-            if conn_type in (
-                ConnectionType.SSH,
-                ConnectionType.LOCAL,
-                ConnectionType.TELNET,
-                ConnectionType.MOSH,
-            ):
-                host = self._host_entry.get_text().strip()
-                if not host:
-                    self._show_error(_("Host is required for this connection type"))
-                    return False
-
-                port_text = self._port_entry.get_text().strip()
-                if port_text:
-                    try:
-                        port = int(port_text)
-                        if not (1 <= port <= 65535):
-                            self._show_error(_("Port must be between 1 and 65535"))
-                            return False
-                    except ValueError:
-                        self._show_error(_("Port must be a number"))
-                        return False
-
-            elif conn_type == ConnectionType.RDP:
-                host = self._rdp_host_entry.get_text().strip()
-                if not host:
-                    self._show_error(_("Host is required for RDP"))
-                    return False
-
-                port_text = self._rdp_port_entry.get_text().strip()
-                if port_text:
-                    try:
-                        port = int(port_text)
-                        if not (1 <= port <= 65535):
-                            self._show_error(_("Port must be between 1 and 65535"))
-                            return False
-                    except ValueError:
-                        self._show_error(_("Port must be a number"))
-                        return False
-
-            elif conn_type == ConnectionType.VNC:
-                host = self._vnc_host_entry.get_text().strip()
-                if not host:
-                    self._show_error(_("Host is required for VNC"))
-                    return False
-
-                port_text = self._vnc_port_entry.get_text().strip()
-                if port_text:
-                    try:
-                        port = int(port_text)
-                        if not (1 <= port <= 65535):
-                            self._show_error(_("Port must be between 1 and 65535"))
-                            return False
-                    except ValueError:
-                        self._show_error(_("Port must be a number"))
-                        return False
-
-            elif conn_type == ConnectionType.COMMAND:
-                command = self._command_entry.get_text().strip()
-                if not command:
-                    self._show_error(_("Command is required"))
-                    return False
-
-        return True
+        # Use the new validation with inline errors
+        return self._validate_form_with_errors()
 
     def _collect_form_data(self) -> None:
         """Collect form data into connection object."""

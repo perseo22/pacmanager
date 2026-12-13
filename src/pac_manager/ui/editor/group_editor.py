@@ -158,6 +158,46 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         # Watch for changes
         self._connect_signals()
 
+        # Handle close request with dirty check
+        self.connect("close-request", self._on_close_request)
+
+    def _on_close_request(self, _dialog: Adw.Dialog) -> bool:
+        """Handle close request - check for unsaved changes."""
+        if self._dirty:
+            # Show discard changes dialog
+            self._show_discard_changes_dialog()
+            return True  # Prevent close, dialog will handle it
+        return False  # Allow close
+
+    def _show_discard_changes_dialog(self) -> None:
+        """Show dialog to confirm discarding unsaved changes."""
+        dialog = Adw.MessageDialog.new(
+            self,
+            _("Discard unsaved changes?"),
+            _("You have unsaved changes. Do you want to discard them?"),
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("discard", _("Discard"))
+        dialog.add_response("save", _("Save"))
+        dialog.set_response_appearance("discard", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+            if response == "discard":
+                self._dirty = False
+                self.close()
+            elif response == "save" and self._validate_form():
+                # Try to save
+                self._collect_form_data()
+                if self._on_save_callback:
+                    self._on_save_callback(self._group)
+                self.close()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
     def _build_general_page(self) -> None:
         """Build the General page."""
         self._general_page = Adw.PreferencesPage()
@@ -393,6 +433,81 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         """Mark the form as dirty."""
         self._dirty = True
         self._save_btn.set_sensitive(True)
+        # Validate form on each change for inline errors
+        self._validate_and_show_errors()
+
+    def _validate_and_show_errors(self) -> None:
+        """Validate form and show/hide inline errors."""
+        self._clear_all_errors()
+        self._validate_form_with_errors()
+
+    def _clear_all_errors(self) -> None:
+        """Clear all inline error messages."""
+        for row_attr in [
+            "_name_row",
+            "_default_user_entry",
+            "_default_port_entry",
+            "_default_terminal_font_entry",
+            "_default_terminal_scrollback_entry",
+        ]:
+            row = getattr(self, row_attr, None)
+            if row and hasattr(row, "set_error"):
+                row.set_error(None)
+                row.set_error("")
+
+    def _validate_form_with_errors(self) -> bool:
+        """Validate form and show inline errors. Returns True if valid."""
+        valid = True
+
+        # Name required
+        name = self._name_row.get_text().strip()
+        if not name:
+            self._name_row.set_error(_("Group name is required"))
+            valid = False
+
+        # Default User validation
+        user_selected = self._default_user_combo.get_selected()
+        if user_selected == 1:  # Custom
+            user_text = self._default_user_entry.get_text().strip()
+            if not user_text:
+                self._default_user_entry.set_error(_("User is required when custom"))
+                valid = False
+
+        # Default Port validation
+        port_selected = self._default_port_combo.get_selected()
+        if port_selected == 1:  # Custom
+            port_text = self._default_port_entry.get_text().strip()
+            if port_text:
+                try:
+                    port = int(port_text)
+                    if not (1 <= port <= 65535):
+                        self._default_port_entry.set_error(_("Port must be between 1 and 65535"))
+                        valid = False
+                except ValueError:
+                    self._default_port_entry.set_error(_("Port must be a number"))
+                    valid = False
+
+        # Default Terminal validation
+        terminal_selected = self._default_terminal_combo.get_selected()
+        if terminal_selected == 1:  # Custom
+            scrollback_text = self._default_terminal_scrollback_entry.get_text().strip()
+            if scrollback_text:
+                try:
+                    scrollback = int(scrollback_text)
+                    if scrollback < 0:
+                        self._default_terminal_scrollback_entry.set_error(
+                            _("Scrollback must be >= 0")
+                        )
+                        valid = False
+                except ValueError:
+                    self._default_terminal_scrollback_entry.set_error(
+                        _("Scrollback must be a number")
+                    )
+                    valid = False
+
+        # Update save button sensitivity based on validation
+        self._save_btn.set_sensitive(self._dirty and valid)
+        return valid
 
     def _populate_form(self) -> None:
         """Populate form with group data."""
@@ -660,13 +775,8 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _validate_form(self) -> bool:
         """Validate form fields."""
-        name = self._name_row.get_text().strip()
-        if not name:
-            self._show_error(_("Group name is required"))
-            self._prefs_window.set_current_page(self._general_page)
-            self._name_row.grab_focus()
-            return False
-        return True
+        # Use the new validation with inline errors
+        return self._validate_form_with_errors()
 
     def _collect_form_data(self) -> None:
         """Collect form data into the group object."""

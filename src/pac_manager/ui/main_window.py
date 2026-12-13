@@ -228,6 +228,16 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if quick_connect_action:
             quick_connect_action.connect("activate", self._on_quick_connect)
 
+        # Open recent connection
+        open_recent_action = self.lookup_action("open-recent")
+        if open_recent_action:
+            open_recent_action.connect("activate", self._on_open_recent)
+
+        # Clear recent connections
+        clear_recent_action = self.lookup_action("clear-recent")
+        if clear_recent_action:
+            clear_recent_action.connect("activate", self._on_clear_recent)
+
         # New connection (app action)
         new_conn_action = self.lookup_action("new-connection")
         if new_conn_action:
@@ -969,6 +979,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if not self._tab_manager or not self._session_manager:
             return
 
+        # Add to recent connections
+        self._add_to_recent(connection.id)
+
         # Create a new tab with a terminal
         host = connection.host or ""
         page = self._tab_manager.new_connection_tab(connection.name, host, connection.user)
@@ -1138,6 +1151,25 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         show_quick_connect_dialog_async(self, self._config_store, self._on_quick_connect_result)
 
+    def _on_open_recent(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Handle open recent connection action."""
+        if self._config_store is None or param is None:
+            return
+        conn_id = param.get_string()
+        entity = self._config_store.tree.get(conn_id)
+        if entity and entity.kind == "connection":
+            self._open_connection(entity)  # type: ignore[arg-type]
+
+    def _on_clear_recent(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Handle clear recent connections action."""
+        if self._config_store is None:
+            return
+        ui = self._config_store.config.settings.ui
+        ui.recent = []
+        self._config_store.save()
+        self._refresh_menus()
+        self._show_toast(_("Recent connections cleared"))
+
     def _on_quick_connect_result(self, result: dict[str, Any] | None) -> None:
         """Handle quick connect dialog result."""
         if result is None:
@@ -1247,6 +1279,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             auth=auth_settings,
         )
 
+        # Add to recent connections
+        self._add_to_recent(connection.id)
+
         # Create a new tab with a terminal
         page = self._tab_manager.new_connection_tab(connection.name, host or "", user)
 
@@ -1324,8 +1359,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _setup_menus(self) -> None:
         """Build and attach menu models."""
+        # Build recent connections list
+        recent = self._get_recent_connections()
+
         # App menu (hamburger) - used by the menu button popover
-        app_menu = menus.build_app_menu()
+        app_menu = menus.build_app_menu(recent=recent)
 
         # Menubar (popover menubar) - pack into header
         menubar = menus.build_menubar()
@@ -1340,6 +1378,41 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if hasattr(application, "set_menubar"):
             menubar_model = menus.build_menubar_model()
             application.set_menubar(menubar_model)
+
+    def _get_recent_connections(self) -> list[tuple[str, str]]:
+        """Get recent connections as list of (id, name) tuples."""
+        if self._config_store is None:
+            return []
+        recent_ids = self._config_store.config.settings.ui.recent
+        recent = []
+        for conn_id in recent_ids:
+            entity = self._config_store.tree.get(conn_id)
+            if entity and entity.kind == "connection":
+                recent.append((conn_id, entity.name))
+        return recent
+
+    def _add_to_recent(self, conn_id: str) -> None:
+        """Add a connection to the recent list (max 10, deduplicated)."""
+        if self._config_store is None:
+            return
+        ui = self._config_store.config.settings.ui
+        recent = list(ui.recent)
+        # Remove if already exists
+        if conn_id in recent:
+            recent.remove(conn_id)
+        # Add to front
+        recent.insert(0, conn_id)
+        # Limit to 10
+        ui.recent = recent[:10]
+        self._config_store.save()
+        # Rebuild menus to reflect changes
+        self._refresh_menus()
+
+    def _refresh_menus(self) -> None:
+        """Rebuild and reattach menu models to reflect recent changes."""
+        recent = self._get_recent_connections()
+        app_menu = menus.build_app_menu(recent=recent)
+        self.menu_button.set_menu_model(app_menu)
 
     def _load_ui_state(self) -> None:
         """Load sidebar width and visibility from config store."""

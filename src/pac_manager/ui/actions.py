@@ -69,6 +69,19 @@ _APP_ACTIONS: tuple[ActionDef, ...] = (
         _("Open a connection without saving a profile"),
         "<Primary>k",
     ),
+    ActionDef(
+        "open-recent",
+        ActionScope.APP,
+        _("Open Recent"),
+        _("Open a recently used connection"),
+        parameter_type="s",
+    ),
+    ActionDef(
+        "clear-recent",
+        ActionScope.APP,
+        _("Clear Recent"),
+        _("Clear the recent connections list"),
+    ),
     ActionDef("import", ActionScope.APP, _("Import…"), _("Import connections from a file")),
     ActionDef("export", ActionScope.APP, _("Export…"), _("Export connections to a file")),
     ActionDef(

@@ -132,6 +132,10 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         self._expanded_groups: set[str] = set()
         self._expand_persist_id: int | None = None
 
+        # Filter state
+        self._filter_text: str = ""
+        self._filter_scope_all: bool = True  # True = all, False = current group only
+
         # Drag and drop state
         self._drag_source: Gtk.DragSource | None = None
         self._drop_target: Gtk.DropTarget | None = None
@@ -384,8 +388,11 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         else:
             icon.set_from_icon_name("folder-symbolic")
 
-        # Update label
-        label.set_label(item.name)
+        # Update label with match highlighting
+        if self._filter_text:
+            label.set_markup(self._highlight_matches(item.name, self._filter_text))
+        else:
+            label.set_label(item.name)
         if item.is_running:
             label.add_css_class("running")
         else:
@@ -590,6 +597,29 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
     def _clear_drop_indicator(self) -> None:
         """Clear drop indicator."""
         pass
+
+    def _highlight_matches(self, text: str, filter_text: str) -> str:
+        """Highlight all occurrences of filter_text in text with Pango markup."""
+        import re
+
+        if not filter_text:
+            return str(GLib.markup_escape_text(text))
+
+        escaped_text = str(GLib.markup_escape_text(text))
+        escaped_filter = re.escape(filter_text)
+
+        # Replace all occurrences with highlighted version
+        # Use case-insensitive matching
+        pattern = re.compile(escaped_filter, re.IGNORECASE)
+
+        def replace_func(m: re.Match[str]) -> str:
+            return (
+                f'<span background="yellow" foreground="black">'
+                f"{GLib.markup_escape_text(m.group())}</span>"
+            )
+
+        highlighted = pattern.sub(replace_func, escaped_text)
+        return highlighted
 
     def _show_toast(self, message: str) -> None:
         """Show a toast message."""
@@ -1011,21 +1041,48 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
 
     def set_filter_text(self, text: str) -> None:
         """Set the filter text for the tree."""
+        self._filter_text = text
         if not text:
             self._filter_model.set_filter(None)
         else:
             filter_text = text.casefold()
 
             def filter_func(item: TreeItem) -> bool:
+                # If filter scope is current group only, check if item is in current group
+                if not self._filter_scope_all:
+                    # Get current group from selection or use root
+                    current_group = self._get_current_filter_group()
+                    if current_group and not self._is_in_group(item, current_group):
+                        return False
+
                 name_match = filter_text in item.name.casefold()
                 host_match = bool(
                     isinstance(item.entity, Connection)
                     and item.entity.host
                     and filter_text in item.entity.host.casefold()
                 )
-                return name_match or host_match
+                # Also match group names
+                group_match = isinstance(item.entity, Group) and filter_text in item.name.casefold()
+                return name_match or host_match or group_match
 
             self._filter_model.set_filter(Gtk.CustomFilter.new(filter_func))
+
+    def _get_current_filter_group(self) -> str | None:
+        """Get the current group for filter scope."""
+        if self._sidebar is not None:
+            # Could get from sidebar state
+            pass
+        return None
+
+    def _is_in_group(self, item: TreeItem, group_id: str) -> bool:
+        """Check if item is in the given group (including the group itself)."""
+        return item.entity.id == group_id or self._tree.is_descendant(item.entity.id, group_id)
+
+    def set_filter_scope_all(self, all_groups: bool) -> None:
+        """Set filter scope to all groups or current group only."""
+        self._filter_scope_all = all_groups
+        if self._filter_text:
+            self.set_filter_text(self._filter_text)
 
     def refresh(self) -> None:
         """Refresh the tree from the model, preserving expansion state."""

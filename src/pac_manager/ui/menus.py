@@ -50,12 +50,14 @@ def build_app_menu(
     *,
     macros: list[tuple[str, str]] | None = None,
     clusters: list[tuple[str, str]] | None = None,
+    recent: list[tuple[str, str]] | None = None,
 ) -> Gio.Menu:
     """Build the application (hamburger) menu per plan §7.2.
 
     Args:
         macros: List of (macro_id, macro_name) for dynamic macro submenu.
         clusters: List of (cluster_id, cluster_name) for dynamic cluster submenu.
+        recent: List of (connection_id, connection_name) for recent connections.
 
     Returns:
         A ``Gio.Menu`` suitable for ``Application.set_app_menu``.
@@ -67,6 +69,15 @@ def build_app_menu(
         _item(_("New Local Shell"), "app.new-local-shell"),
         _item(_("Quick Connect…"), "app.quick-connect"),
     )
+
+    # Recent connections section
+    recent_section = _section()
+    if recent:
+        for conn_id, conn_name in recent:
+            recent_section.append_item(_item(conn_name, "app.open-recent", parameter=conn_id))
+        recent_section.append_item(_item(_("Clear Recent"), "app.clear-recent"))
+    else:
+        recent_section.append_item(_item(_("No recent connections"), "app.no-recent"))
 
     # Import/Export section
     io_section = _section(
@@ -105,7 +116,15 @@ def build_app_menu(
     )
 
     menu = Gio.Menu()
-    _append_sections(menu, file_section, io_section, tools_section, settings_section, help_section)
+    _append_sections(
+        menu,
+        file_section,
+        recent_section,
+        io_section,
+        tools_section,
+        settings_section,
+        help_section,
+    )
     return menu
 
 

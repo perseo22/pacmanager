@@ -146,3 +146,11 @@ class BackendError(PacManagerError):
     def __init__(self, message: str, *, code: str = "backend") -> None:
         self.code = code
         super().__init__(message)
+
+
+class SecretError(PacManagerError):
+    """A secret storage operation failed."""
+
+    def __init__(self, message: str, *, code: str = "secret") -> None:
+        self.code = code
+        super().__init__(message)

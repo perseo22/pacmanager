@@ -100,13 +100,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._sidebar_visible = True
         self._win_actions: dict[str, Gio.SimpleAction] = {}
 
-        # Session manager for running sessions (P3-11)
+        # Session manager for running sessions (P3-11, P4-06)
         max_sessions = config_store.config.settings.behavior.max_sessions if config_store else 200
         self._session_manager = SessionManager(
             max_sessions=max_sessions,
             on_session_started=self._on_session_started,
             on_session_ended=self._on_session_ended,
             on_session_error=self._on_session_error,
+            config_store=config_store,
         )
 
         # Load persisted UI state from config (includes window geometry)

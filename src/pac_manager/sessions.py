@@ -1,4 +1,4 @@
-"""Session manager (P3-11).
+"""Session manager (P3-11, P4-06).
 
 Single owner of running sessions. Registry of session_id -> SessionRecord,
 open/close/close_all, lookup by connection id, signals for UI,
@@ -8,6 +8,7 @@ shutdown integration with app quit, max-sessions guard.
 from __future__ import annotations
 
 import logging
+import os
 import time
 import uuid
 from collections.abc import Callable
@@ -20,6 +21,7 @@ from pac_manager.core.commands import build
 from pac_manager.core.errors import CommandError
 from pac_manager.core.model import Connection, TerminalSettings
 from pac_manager.core.profiles import resolve
+from pac_manager.secrets import SecretResolver, get_secret_store
 
 if __name__ == "__main__":
     import gi
@@ -58,6 +60,8 @@ class SessionManager:
         on_session_started: Callable[[SessionRecord], None] | None = None,
         on_session_ended: Callable[[SessionRecord], None] | None = None,
         on_session_error: Callable[[SessionRecord, str, str], None] | None = None,
+        secret_store: Any = None,
+        config_store: Any = None,
     ) -> None:
         """Initialize the session manager.
 
@@ -66,11 +70,25 @@ class SessionManager:
             on_session_started: Callback when a session is successfully started
             on_session_ended: Callback when a session ends
             on_session_error: Callback when a session error occurs
+            secret_store: SecretStore instance (optional, uses auto-detection if None)
+            config_store: ConfigStore instance for getting secret backend setting
         """
         self._max_sessions = max_sessions
         self._on_session_started = on_session_started
         self._on_session_ended = on_session_ended
         self._on_session_error = on_session_error
+        self._config_store = config_store
+
+        # Initialize secret store
+        if secret_store is not None:
+            self._secret_store = secret_store
+        elif config_store is not None:
+            backend = config_store.config.settings.secrets.backend
+            self._secret_store = get_secret_store(backend)
+        else:
+            self._secret_store = get_secret_store("auto")
+
+        self._secret_resolver = SecretResolver(self._secret_store)
 
         # Registry: session_id -> SessionRecord
         self._sessions: dict[str, SessionRecord] = {}
@@ -115,7 +133,7 @@ class SessionManager:
             connection: The connection profile to open
             terminal_widget: The TerminalWidget to use for this session
             tab_page: The Adw.TabPage to associate with this session
-            config_store: ConfigStore for settings
+            config_store: ConfigStore for settings (optional, uses instance store if not provided)
 
         Returns:
             The SessionRecord if successful, None if max sessions reached
@@ -124,9 +142,11 @@ class SessionManager:
             logger.warning("Max sessions (%d) reached, cannot open new session", self._max_sessions)
             return None
 
-        # Resolve effective profile (variables, terminal settings, etc.)
-        # This will be expanded later when profile resolution is complete
+        # Use instance config_store if not provided
+        if config_store is None:
+            config_store = self._config_store
 
+        # Resolve effective profile (variables, terminal settings, etc.)
         if config_store:
             try:
                 resolve(config_store.config, connection.id)
@@ -185,14 +205,9 @@ class SessionManager:
         client.on_exit = on_exit
         client.on_error = on_error
 
-        # Start the session
-        import os
-
-        env = dict(os.environ)
-        env["TERM"] = "xterm-256color"
-        env["LANG"] = "C.UTF-8"
-        env["LC_ALL"] = "C.UTF-8"
-        cwd = os.environ.get("HOME", "/tmp")
+        # Resolve secrets for this connection
+        resolved_secrets = self._secret_resolver.resolve_connection_secrets(connection)
+        redact = resolved_secrets.redact_list
 
         # Get terminal size from the widget
         terminal = terminal_widget.get_terminal()
@@ -203,10 +218,16 @@ class SessionManager:
         expect_rules = []
         if connection.expect and connection.expect.enabled:
             for rule in connection.expect.rules:
+                # Expand variables in expect/send using resolved secrets
+                send_expanded = rule.send
+                # Note: Full variable expansion with secret values happens in the backend
+                # via the ExpectEngine. We pass the secret values in redact for logging.
+                # The actual substitution of <V:SECRET_NAME> happens when the backend
+                # processes the expect rules.
                 expect_rules.append(
                     {
                         "expect": rule.expect,
-                        "send": rule.send,
+                        "send": send_expanded,
                         "delay_ms": rule.delay_ms,
                         "timeout_ms": rule.timeout_ms,
                         "once": rule.once,
@@ -222,7 +243,19 @@ class SessionManager:
             rotate_size_mb=0,
         )
 
-        redact: list[str] = []  # TODO: collect secret values for redaction
+        # Environment
+        env = dict(os.environ)
+        env["TERM"] = "xterm-256color"
+        env["LANG"] = "C.UTF-8"
+        env["LC_ALL"] = "C.UTF-8"
+        cwd = os.environ.get("HOME", "/tmp")
+
+        # Add SSH_ASKPASS for password authentication if we have a password
+        # This allows SSH to prompt via our backend instead of the terminal
+        if resolved_secrets.password and connection.type.value == "ssh":
+            # We'll use the expect engine to send the password when prompted
+            # SSH_ASKPASS is an alternative but more complex
+            pass
 
         try:
             client.start(

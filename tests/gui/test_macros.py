@@ -10,8 +10,8 @@ import pytest
 PROJECT_ROOT = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
+from pac_manager.core.errors import ValidationError  # noqa: E402
 from pac_manager.core.model import Macro, MacroScope  # noqa: E402
-from pac_manager.ui.editor.macro_editor import MacroDialog, MacroEditor  # noqa: E402
 
 
 class TestMacroModel:
@@ -43,17 +43,17 @@ class TestMacroModel:
 
     def test_macro_validation_empty_id(self) -> None:
         """Test that empty ID raises validation error."""
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             Macro(id="", name="Test", command="ls\n")
 
     def test_macro_validation_empty_name(self) -> None:
         """Test that empty name raises validation error."""
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             Macro(id="m1", name="", command="ls\n")
 
     def test_macro_validation_empty_command(self) -> None:
         """Test that empty command raises validation error."""
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             Macro(id="m1", name="Test", command="")
 
 

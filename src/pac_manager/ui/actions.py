@@ -326,6 +326,20 @@ _WIN_ACTIONS: tuple[ActionDef, ...] = (
         parameter_type="s",
     ),
     ActionDef(
+        "toggle-logging",
+        ActionScope.WIN,
+        _("Toggle Logging"),
+        _("Start or stop session logging"),
+        parameter_type="s",
+    ),
+    ActionDef(
+        "open-log-folder",
+        ActionScope.WIN,
+        _("Open Log Folder"),
+        _("Open the session log file in the file manager"),
+        parameter_type="s",
+    ),
+    ActionDef(
         "export-group",
         ActionScope.WIN,
         _("Export Group…"),

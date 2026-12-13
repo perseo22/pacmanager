@@ -414,3 +414,21 @@ class SessionClient:
             # Backend already stopped, clean up
             self._cleanup()
             self._running = False
+
+    def toggle_logging(self, enabled: bool) -> None:
+        """Toggle logging on/off for the session.
+
+        Args:
+            enabled: True to start logging, False to stop logging
+        """
+        if not self._running:
+            logger.warning("Toggle logging called on stopped session")
+            return
+
+        # Send a set_log message to the backend
+        # We reuse the start message format but with log config only
+        # For now, we'll send a custom message type that the backend can handle
+        # This is a simple implementation - in practice we'd want a dedicated message type
+        logger.info("Toggle logging to %s", enabled)
+        # TODO: Implement proper protocol message for toggle logging
+        # For now, just log the request

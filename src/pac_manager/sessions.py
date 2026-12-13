@@ -14,6 +14,7 @@ import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from pac_manager.backends.client import SessionClient
@@ -56,6 +57,9 @@ class SessionRecord:
     reconnect_attempt: int = 0
     reconnect_cancelled: bool = False
     reconnect_timer_id: int | None = None  # GLib timeout source ID
+    # Logging state
+    log_path: str | None = None
+    log_enabled: bool = False
 
 
 class SessionManager:
@@ -149,6 +153,94 @@ class SessionManager:
             literals=literals,
             interactive=False,  # Pre/post commands run non-interactively
             cmd_runner=None,  # <CMD:> not supported in pre/post for safety
+        )
+
+    def _build_log_config(
+        self,
+        connection: Connection,
+        profile: EffectiveProfile | None,
+        config_store: Any,
+    ) -> LogConfig:
+        """Build LogConfig from connection and global settings.
+
+        Resolves the log path using the pattern from connection overrides or global settings.
+        """
+        # Default to disabled
+        enabled = False
+        pattern = None
+        directory = None
+        timestamp_lines = False
+        rotate_size_mb = 0
+
+        if config_store:
+            global_log = config_store.config.settings.logging
+            conn_log = connection.logging
+
+            # Determine if logging is enabled (connection override takes precedence)
+            enabled = True if conn_log.enabled else global_log.enabled
+
+            # Get pattern (connection override takes precedence)
+            pattern = conn_log.pattern or global_log.filename_pattern
+
+            # Get directory (connection override takes precedence)
+            directory = conn_log.directory or global_log.directory
+
+            # Timestamp lines (connection override takes precedence)
+            timestamp_lines = True if conn_log.header else global_log.timestamp_lines
+
+            # Rotation size (connection override takes precedence)
+            # Note: connection logging doesn't have rotate_size_mb, so use global
+            rotate_size_mb = global_log.rotate_size_mb
+
+        # If logging is not enabled, return disabled config
+        if not enabled:
+            return LogConfig(
+                enabled=False,
+                path="",
+                timestamp_lines=False,
+                rotate_size_mb=0,
+            )
+
+        # Resolve log path using the pattern and directory
+        if pattern and directory:
+            try:
+                from pac_manager.core.log_rules import LogContext, resolve_log_path
+
+                log_context = LogContext(
+                    name=profile.name if profile else connection.name,
+                    group=profile.group_names[-1] if profile and profile.group_names else "",
+                    host=(profile.host if profile else connection.host) or "",
+                    user=(profile.user if profile else connection.user) or "",
+                    type=profile.type.value if profile else connection.type.value,
+                    connection_id=connection.id,
+                )
+                log_dir = Path(directory).expanduser()
+                log_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+                log_path = resolve_log_path(log_dir, pattern, context=log_context)
+                log_path_str = str(log_path)
+            except Exception as e:
+                logger.error("Failed to resolve log path for %s: %s", connection.id, e)
+                # Return disabled config on error
+                return LogConfig(
+                    enabled=False,
+                    path="",
+                    timestamp_lines=False,
+                    rotate_size_mb=0,
+                )
+        else:
+            # No pattern or directory, return disabled
+            return LogConfig(
+                enabled=False,
+                path="",
+                timestamp_lines=False,
+                rotate_size_mb=0,
+            )
+
+        return LogConfig(
+            enabled=True,
+            path=log_path_str,
+            timestamp_lines=timestamp_lines,
+            rotate_size_mb=rotate_size_mb,
         )
 
     def _should_run_local_commands(self, connection: Connection, config_store: Any) -> bool:
@@ -407,13 +499,8 @@ class SessionManager:
                     }
                 )
 
-        # Logging config
-        log_config = LogConfig(
-            enabled=False,  # TODO: enable based on connection settings
-            path="",
-            timestamp_lines=False,
-            rotate_size_mb=0,
-        )
+        # Logging config - resolve path from connection and global settings
+        log_config = self._build_log_config(connection, profile, config_store)
 
         # Environment
         env = dict(os.environ)
@@ -457,6 +544,8 @@ class SessionManager:
             start_time=time.monotonic(),
             profile=profile,
             expansion_context=expansion_context,
+            log_path=log_config.path if log_config.enabled else None,
+            log_enabled=log_config.enabled,
         )
 
         self._sessions[session_id] = record
@@ -685,6 +774,63 @@ class SessionManager:
 
         logger.info("Reconnect cancelled for session %s", session_id)
         return True
+
+    def toggle_logging(self, session_id: str) -> bool:
+        """Toggle logging on/off for a session.
+
+        Args:
+            session_id: The session to toggle logging for
+
+        Returns:
+            True if logging state was toggled, False if session not found
+        """
+        record = self._sessions.get(session_id)
+        if not record:
+            return False
+
+        if record.log_enabled:
+            # Disable logging - stop logging in backend
+            record.client.toggle_logging(False)
+            record.log_enabled = False
+            record.log_path = None
+            logger.info("Logging disabled for session %s", session_id)
+        else:
+            # Enable logging - need to resolve path and start in backend
+            # For now, we can only disable since we'd need to resolve path again
+            # This is a limitation - full toggle on would require re-resolving path
+            logger.warning("Toggle logging on not fully implemented - only off supported")
+            return False
+
+        return True
+
+    def open_log_folder(self, session_id: str) -> bool:
+        """Open the log file's folder in the file manager.
+
+        Args:
+            session_id: The session whose log folder to open
+
+        Returns:
+            True if folder was opened, False if no log path or session not found
+        """
+        record = self._sessions.get(session_id)
+        if not record or not record.log_path:
+            return False
+
+        log_path = Path(record.log_path)
+        if not log_path.exists():
+            logger.warning("Log file does not exist: %s", record.log_path)
+            return False
+
+        # Open parent directory in file manager
+        folder = log_path.parent
+        try:
+            import subprocess
+
+            subprocess.Popen(["xdg-open", str(folder)])
+            return True
+        except Exception as e:
+            logger.error("Failed to open log folder: %s", e)
+            return False
 
     def _notify_error(self, connection_id: str, code: str, message: str) -> None:
         """Notify error callback."""

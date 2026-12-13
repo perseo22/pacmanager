@@ -16,8 +16,9 @@ from __future__ import annotations
 import copy
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
+from pac_manager.core.config import ConfigStore
 from pac_manager.core.errors import CommandError
 from pac_manager.core.model import (
     AuthMethod,
@@ -107,6 +108,82 @@ def _spec(
     return CommandSpec(argv=argv, env=_env(connection, env), cwd=cwd, notes=tuple(notes))
 
 
+def _resolve_jump_chain(
+    jump_id: str,
+    config_store: ConfigStore | None,
+    visited: set[str] | None = None,
+    depth: int = 0,
+) -> str:
+    """Resolve a jump chain to a ``user@host:port`` string for SSH ``-J``.
+
+    Args:
+        jump_id: The connection ID of the jump host.
+        config_store: ConfigStore to resolve connection IDs.
+        visited: Set of visited connection IDs for cycle detection.
+        depth: Current recursion depth (max 3).
+
+    Returns:
+        A string in the format ``user@host:port`` suitable for SSH ``-J``.
+
+    Raises:
+        CommandError: If cycle detected, max depth exceeded, or connection not found.
+    """
+    if depth > 3:
+        raise CommandError("jump chain exceeds maximum depth of 3", path="proxy.jump", code="proxy")
+
+    if visited is None:
+        visited = set()
+
+    if jump_id in visited:
+        raise CommandError("cycle detected in jump chain", path="proxy.jump", code="proxy")
+
+    if config_store is None:
+        raise CommandError(
+            "config_store required to resolve jump proxy", path="proxy.jump", code="proxy"
+        )
+
+    # Mark as visited
+    visited.add(jump_id)
+
+    # Resolve the jump connection
+    jump_conn = config_store.tree.get(jump_id)
+    if jump_conn is None:
+        raise CommandError(f"jump connection not found: {jump_id}", path="proxy.jump", code="proxy")
+
+    # Validate it's a connection (not a group)
+    if jump_conn.kind != "connection":
+        raise CommandError(
+            f"jump target must be a connection, not a group: {jump_id}",
+            path="proxy.jump",
+            code="proxy",
+        )
+
+    # Type narrowing: we know it's a Connection now
+    jump_conn_typed = cast(Connection, jump_conn)
+    proxy = jump_conn_typed.proxy
+    if proxy.type == ProxyType.JUMP and proxy.jump:
+        # Recursively resolve the nested jump
+        nested_jump = _resolve_jump_chain(proxy.jump, config_store, visited, depth + 1)
+        # Build the jump destination for this level
+        host = _host(jump_conn_typed)
+        port = _port(jump_conn_typed)
+        user = jump_conn_typed.user
+        jump_part = f"{user}@{host}" if user else host
+        if port is not None:
+            jump_part = f"{jump_part}:{port}"
+        # Chain the jumps: outer jump, then inner jump
+        return f"{jump_part},{nested_jump}"
+
+    # Base case: this jump connection doesn't have a nested jump
+    host = _host(jump_conn_typed)
+    port = _port(jump_conn_typed)
+    user = jump_conn_typed.user
+    jump_part = f"{user}@{host}" if user else host
+    if port is not None:
+        jump_part = f"{jump_part}:{port}"
+    return jump_part
+
+
 def build_ssh(
     connection: Connection,
     *,
@@ -115,6 +192,7 @@ def build_ssh(
     cwd: str | None = None,
     batch_mode: bool = False,
     allocate_tty: bool = False,
+    config_store: ConfigStore | None = None,
 ) -> CommandSpec:
     """Build an OpenSSH invocation.
 
@@ -129,6 +207,7 @@ def build_ssh(
         cwd: Working directory for the process.
         batch_mode: If True, sets -o BatchMode=yes (disables password prompts).
         allocate_tty: If True, forces pseudo-terminal allocation (-t).
+        config_store: Optional ConfigStore to resolve jump proxy connections.
     """
     _require_type(connection, ConnectionType.SSH)
     _host(connection)
@@ -196,7 +275,9 @@ def build_ssh(
             raise CommandError(
                 "jump proxy requires a resolved destination", path="proxy.jump", code="proxy"
             )
-        argv.extend(["-J", connection.proxy.jump])
+        # Resolve the jump chain (max depth 3, with cycle detection)
+        jump_dest = _resolve_jump_chain(connection.proxy.jump, config_store)
+        argv.extend(["-J", jump_dest])
     elif connection.proxy.type == ProxyType.COMMAND and connection.proxy.command:
         raise CommandError(
             "command proxies are not supported by build_ssh yet",
@@ -328,10 +409,11 @@ def build(
     jump: str | None = None,
     env: Mapping[str, str] | None = None,
     cwd: str | None = None,
+    config_store: ConfigStore | None = None,
 ) -> CommandSpec:
     """Dispatch to the builder for *connection.type*."""
     if connection.type == ConnectionType.SSH:
-        return build_ssh(connection, jump=jump, env=env, cwd=cwd)
+        return build_ssh(connection, jump=jump, env=env, cwd=cwd, config_store=config_store)
     if connection.type == ConnectionType.LOCAL:
         return build_local(connection, settings=settings, env=env, cwd=cwd)
     if connection.type == ConnectionType.MOSH:

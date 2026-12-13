@@ -138,7 +138,7 @@ class SessionManager:
         # Build command line
         settings = config_store.config.settings if config_store else None
         try:
-            command_spec = build(connection, settings=settings)
+            command_spec = build(connection, settings=settings, config_store=config_store)
         except CommandError as e:
             logger.error("Failed to build command for %s: %s", connection.id, e)
             self._notify_error(connection.id, "command_error", str(e))

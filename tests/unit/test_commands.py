@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -17,6 +18,7 @@ from pac_manager.core.commands import (
     build_telnet,
     build_vnc,
 )
+from pac_manager.core.config import ConfigStore
 from pac_manager.core.errors import CommandError
 from pac_manager.core.model import (
     AuthMethod,
@@ -38,6 +40,50 @@ def uid(value: int) -> str:
 
 HOST = "prod.example.com"
 JUMP_ID = uid(50)
+
+
+def jump_conn(
+    host: str = "jump.example.com",
+    port: int | None = 22,
+    user: str | None = "jumpuser",
+) -> Connection:
+    """Create a jump connection for testing."""
+    return Connection(
+        id=JUMP_ID,
+        name="Jump Host",
+        type=ConnectionType.SSH,
+        host=host,
+        port=port,
+        user=user,
+        auth=AuthSettings(),
+        proxy=ProxySettings(),
+        options=ConnectionOptions(),
+        commands=CommandSettings(),
+    )
+
+
+def config_store_with_jump() -> ConfigStore:
+    """Create a ConfigStore with a jump connection for testing."""
+    import tempfile
+
+    import yaml
+
+    from pac_manager.core.schema import default_document
+
+    doc = default_document()
+    doc["connections"].append(jump_conn().to_dict())
+
+    # Create temp file in current directory to avoid permission issues with /tmp
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".yml", delete=False, dir=".") as f:
+        yaml.safe_dump(doc, f)
+        temp_path = f.name
+
+    try:
+        store = ConfigStore(Path(temp_path))
+        store.load()  # Explicitly load the config
+        return store
+    finally:
+        Path(temp_path).unlink(missing_ok=True)
 
 
 def conn(
@@ -124,7 +170,10 @@ def test_ssh_jump_golden_argv() -> None:
 
 
 def test_ssh_uses_the_stored_jump_destination_when_not_supplied() -> None:
-    spec = build_ssh(conn(proxy=ProxySettings(type=ProxyType.JUMP, jump=JUMP_ID)))
+    spec = build_ssh(
+        conn(proxy=ProxySettings(type=ProxyType.JUMP, jump=JUMP_ID)),
+        config_store=config_store_with_jump(),
+    )
     assert spec.argv == [
         "ssh",
         "-o",
@@ -136,7 +185,7 @@ def test_ssh_uses_the_stored_jump_destination_when_not_supplied() -> None:
         "-o",
         "ServerAliveCountMax=3",
         "-J",
-        JUMP_ID,
+        "jumpuser@jump.example.com:22",
         "prod.example.com",
     ]
 
@@ -167,6 +216,141 @@ def test_ssh_command_proxy_without_a_command_is_left_to_later_tasks() -> None:
         "ServerAliveCountMax=3",
         "prod.example.com",
     ]
+
+
+def test_ssh_chained_jump_two_hops() -> None:
+    """Test chained jump with two hops (jump1 -> jump2 -> target)."""
+    JUMP2_ID = uid(51)
+    jump2_conn = Connection(
+        id=JUMP2_ID,
+        name="Jump Host 2",
+        type=ConnectionType.SSH,
+        host="jump2.example.com",
+        port=2222,
+        user="jumpuser2",
+        auth=AuthSettings(),
+        proxy=ProxySettings(),
+        options=ConnectionOptions(),
+        commands=CommandSettings(),
+    )
+    jump1_conn = Connection(
+        id=JUMP_ID,
+        name="Jump Host 1",
+        type=ConnectionType.SSH,
+        host="jump1.example.com",
+        port=22,
+        user="jumpuser1",
+        auth=AuthSettings(),
+        proxy=ProxySettings(type=ProxyType.JUMP, jump=JUMP2_ID),
+        options=ConnectionOptions(),
+        commands=CommandSettings(),
+    )
+    # The target connection should reference jump1 as its proxy
+    target_conn = conn(proxy=ProxySettings(type=ProxyType.JUMP, jump=JUMP_ID))
+
+    def config_store_with_chained_jumps() -> ConfigStore:
+        import tempfile
+
+        import yaml
+
+        from pac_manager.core.schema import default_document
+
+        doc = default_document()
+        doc["connections"].append(jump2_conn.to_dict())
+        doc["connections"].append(jump1_conn.to_dict())
+
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yml", delete=False, dir=".") as f:
+            yaml.safe_dump(doc, f)
+            temp_path = f.name
+
+        try:
+            store = ConfigStore(Path(temp_path))
+            store.load()
+            return store
+        finally:
+            Path(temp_path).unlink(missing_ok=True)
+
+    spec = build_ssh(
+        target_conn,
+        config_store=config_store_with_chained_jumps(),
+    )
+    # Should chain the jumps: jumpuser1@jump1.example.com:22,jumpuser2@jump2.example.com:2222
+    assert spec.argv == [
+        "ssh",
+        "-o",
+        "PreferredAuthentications=password",
+        "-o",
+        "ConnectTimeout=10",
+        "-o",
+        "ServerAliveInterval=60",
+        "-o",
+        "ServerAliveCountMax=3",
+        "-J",
+        "jumpuser1@jump1.example.com:22,jumpuser2@jump2.example.com:2222",
+        "prod.example.com",
+    ]
+
+
+def test_ssh_jump_cycle_detection() -> None:
+    """Test that cycles in jump chain are detected."""
+    # Create a cycle: A -> B -> A
+    CYCLE_A_ID = uid(60)
+    CYCLE_B_ID = uid(61)
+
+    cycle_b = Connection(
+        id=CYCLE_B_ID,
+        name="Cycle B",
+        type=ConnectionType.SSH,
+        host="cycle-b.example.com",
+        port=22,
+        user="user",
+        auth=AuthSettings(),
+        proxy=ProxySettings(type=ProxyType.JUMP, jump=CYCLE_A_ID),
+        options=ConnectionOptions(),
+        commands=CommandSettings(),
+    )
+    cycle_a = Connection(
+        id=CYCLE_A_ID,
+        name="Cycle A",
+        type=ConnectionType.SSH,
+        host="cycle-a.example.com",
+        port=22,
+        user="user",
+        auth=AuthSettings(),
+        proxy=ProxySettings(type=ProxyType.JUMP, jump=CYCLE_B_ID),
+        options=ConnectionOptions(),
+        commands=CommandSettings(),
+    )
+
+    def config_store_with_cycle() -> ConfigStore:
+        import tempfile
+
+        import yaml
+
+        from pac_manager.core.schema import default_document
+
+        doc = default_document()
+        doc["connections"].append(cycle_a.to_dict())
+        doc["connections"].append(cycle_b.to_dict())
+
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yml", delete=False, dir=".") as f:
+            yaml.safe_dump(doc, f)
+            temp_path = f.name
+
+        try:
+            store = ConfigStore(Path(temp_path))
+            store.load()
+            return store
+        finally:
+            Path(temp_path).unlink(missing_ok=True)
+
+    with pytest.raises(CommandError) as caught:
+        build_ssh(
+            conn(proxy=ProxySettings(type=ProxyType.JUMP, jump=CYCLE_A_ID)),
+            config_store=config_store_with_cycle(),
+        )
+    assert caught.value.code == "proxy"
+    assert "cycle" in str(caught.value).lower()
 
 
 def test_ssh_key_method_requires_a_key_file() -> None:

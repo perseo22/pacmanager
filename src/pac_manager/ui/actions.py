@@ -183,6 +183,13 @@ _WIN_ACTIONS: tuple[ActionDef, ...] = (
         parameter_type="s",
     ),
     ActionDef(
+        "edit-expect",
+        ActionScope.WIN,
+        _("Edit Expect Rules…"),
+        _("Edit Expect automation rules for the selected connection"),
+        parameter_type="s",
+    ),
+    ActionDef(
         "duplicate",
         ActionScope.WIN,
         _("Duplicate"),

@@ -257,6 +257,9 @@ def build_tree_context_menu(
         if is_connection:
             menu.append_item(_item(_("Connect"), "win.connect", parameter=selected_ids[0]))
         menu.append_item(_item(_("Edit…"), "win.edit", parameter=selected_ids[0]))
+        menu.append_item(
+            _item(_("Edit Expect Rules…"), "win.edit-expect", parameter=selected_ids[0])
+        )
         menu.append_item(_item(_("Duplicate"), "win.duplicate", parameter=selected_ids[0]))
         menu.append_item(_item(_("Rename"), "win.rename", parameter=selected_ids[0]))
         menu.append_item(_item(_("Delete"), "win.delete", parameter=selected_ids[0]))

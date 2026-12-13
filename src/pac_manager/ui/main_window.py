@@ -32,6 +32,7 @@ from pac_manager.ui.editor.ask_dialog import (  # noqa: E402
     show_ask_dialog,
 )
 from pac_manager.ui.editor.connection_editor import show_connection_editor  # noqa: E402
+from pac_manager.ui.editor.expect_editor import show_expect_editor  # noqa: E402
 from pac_manager.ui.feedback import FeedbackManager  # noqa: E402
 from pac_manager.ui.preferences import PreferencesWindow  # noqa: E402
 from pac_manager.ui.quick_connect import show_quick_connect_dialog_async  # noqa: E402
@@ -39,7 +40,7 @@ from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
 from pac_manager.ui.tree_view import ConnectionSidebar  # noqa: E402
 
 if TYPE_CHECKING:
-    from pac_manager.core.model import Connection, Entity, Group
+    from pac_manager.core.model import Connection, Entity, ExpectSettings, Group
     from pac_manager.sessions import SessionRecord
     from pac_manager.ui.terminal import TerminalWidget
 
@@ -257,6 +258,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         edit_action = self.lookup_action("edit")
         if edit_action:
             edit_action.connect("activate", self._on_edit_action)
+
+        # Edit Expect rules
+        edit_expect_action = self.lookup_action("edit-expect")
+        if edit_expect_action:
+            edit_expect_action.connect("activate", self._on_edit_expect_action)
 
         # Duplicate connection/group
         duplicate_action = self.lookup_action("duplicate")
@@ -528,6 +534,56 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._show_connection_editor(entity)
         elif isinstance(entity, Group):
             self._show_group_editor(entity)
+
+    def _on_edit_expect_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Handle edit expect rules action for a connection."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        # Get entity ID from parameter or selection
+        entity_id = None
+        if param:
+            entity_id = param.get_string()
+        else:
+            # Fall back to selection
+            if not self._sidebar or not hasattr(self._sidebar, "tree_view"):
+                return
+            selected_ids = self._sidebar.tree_view.get_selected_entity_ids()
+            if not selected_ids:
+                return
+            entity_id = selected_ids[0]
+
+        if not entity_id:
+            return
+
+        entity = config_store.tree.get(entity_id)
+        if not entity:
+            return
+
+        from pac_manager.core.model import Connection
+
+        if isinstance(entity, Connection):
+            self._show_expect_editor(entity)
+
+    def _show_expect_editor(self, connection: Connection) -> None:
+        """Show the Expect rules editor dialog for a connection."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        def on_save(expect_settings: ExpectSettings) -> None:
+            """Handle save callback from editor."""
+            with config_store.transaction():
+                # Update the connection's expect settings
+                old_entity = config_store.tree.get(connection.id)
+                if old_entity and isinstance(old_entity, Connection):
+                    old_entity.expect = expect_settings
+
+            config_store.save()
+            log.info("Expect settings updated for %s", connection.name)
+
+        show_expect_editor(self, config_store, connection.expect, on_save=on_save)
 
     def _show_connection_editor(self, connection: Connection) -> None:
         """Show the connection editor dialog for an existing connection."""

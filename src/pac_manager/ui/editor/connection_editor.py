@@ -25,6 +25,8 @@ from pac_manager.core.model import (  # noqa: E402
     Connection,
     ConnectionOptions,
     ConnectionType,
+    OpenIn,
+    ProxyType,
     Variable,
 )
 
@@ -150,6 +152,22 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Variables page
         self._build_variables_page()
         self._prefs_window.add(self._variables_page)
+
+        # Automation page
+        self._build_automation_page()
+        self._prefs_window.add(self._automation_page)
+
+        # Network page
+        self._build_network_page()
+        self._prefs_window.add(self._network_page)
+
+        # Logging page
+        self._build_logging_page()
+        self._prefs_window.add(self._logging_page)
+
+        # Advanced page
+        self._build_advanced_page()
+        self._prefs_window.add(self._advanced_page)
 
         content.append(self._prefs_window)
 
@@ -487,6 +505,314 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
         self._variables_page.add(self._inherited_vars_group)
 
+    def _build_automation_page(self) -> None:
+        """Build the Automation page with Expect rules, pre/post commands, and proxy."""
+        self._automation_page = Adw.PreferencesPage()
+        self._automation_page.set_title(_("Automation"))
+        self._automation_page.set_icon_name("preferences-system-symbolic")
+
+        # Expect rules group
+        expect_group = Adw.PreferencesGroup()
+        expect_group.set_title(_("Expect Rules"))
+        expect_group.set_description(_("Automate responses to prompts during connection"))
+
+        self._expect_enabled_switch = Adw.SwitchRow()
+        self._expect_enabled_switch.set_title(_("Enable Expect Rules"))
+        self._expect_enabled_switch.set_subtitle(
+            _("Automatically respond to prompts during connection")
+        )
+        self._expect_enabled_switch.connect("notify::active", self._on_expect_enabled_changed)
+        expect_group.add(self._expect_enabled_switch)
+
+        # Expect rules list
+        self._expect_rules_list = Gtk.ListBox()
+        self._expect_rules_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        expect_group.add(self._expect_rules_list)
+
+        # Expect rules buttons
+        expect_buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        expect_buttons.set_margin_top(6)
+        expect_buttons.set_halign(Gtk.Align.END)
+
+        self._add_expect_btn = Gtk.Button(label=_("Add Rule"))
+        self._add_expect_btn.add_css_class("suggested-action")
+        self._add_expect_btn.connect("clicked", self._on_add_expect_rule)
+        expect_buttons.append(self._add_expect_btn)
+
+        self._edit_expect_btn = Gtk.Button(label=_("Edit"))
+        self._edit_expect_btn.connect("clicked", self._on_edit_expect_rule)
+        expect_buttons.append(self._edit_expect_btn)
+
+        self._remove_expect_btn = Gtk.Button(label=_("Remove"))
+        self._remove_expect_btn.add_css_class("destructive-action")
+        self._remove_expect_btn.connect("clicked", self._on_remove_expect_rule)
+        expect_buttons.append(self._remove_expect_btn)
+
+        expect_group.add(expect_buttons)
+        self._automation_page.add(expect_group)
+
+        # Pre/Post commands group
+        cmd_group = Adw.PreferencesGroup()
+        cmd_group.set_title(_("Pre/Post Commands"))
+        cmd_group.set_description(_("Local commands to run before connect and after disconnect"))
+
+        # Pre-commands
+        self._pre_commands_list = Gtk.ListBox()
+        self._pre_commands_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        cmd_group.add(Adw.PreferencesRow(title=_("Pre-commands"), child=self._pre_commands_list))
+
+        pre_btns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        pre_btns.set_halign(Gtk.Align.END)
+        pre_btns.set_margin_top(6)
+        self._add_pre_cmd_btn = Gtk.Button(label=_("Add"))
+        self._add_pre_cmd_btn.connect("clicked", self._on_add_pre_command)
+        pre_btns.append(self._add_pre_cmd_btn)
+        self._edit_pre_cmd_btn = Gtk.Button(label=_("Edit"))
+        self._edit_pre_cmd_btn.connect("clicked", self._on_edit_pre_command)
+        pre_btns.append(self._edit_pre_cmd_btn)
+        self._remove_pre_cmd_btn = Gtk.Button(label=_("Remove"))
+        self._remove_pre_cmd_btn.add_css_class("destructive-action")
+        self._remove_pre_cmd_btn.connect("clicked", self._on_remove_pre_command)
+        pre_btns.append(self._remove_pre_cmd_btn)
+        cmd_group.add(pre_btns)
+
+        # Post-commands
+        self._post_commands_list = Gtk.ListBox()
+        self._post_commands_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        cmd_group.add(Adw.PreferencesRow(title=_("Post-commands"), child=self._post_commands_list))
+
+        post_btns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        post_btns.set_halign(Gtk.Align.END)
+        post_btns.set_margin_top(6)
+        self._add_post_cmd_btn = Gtk.Button(label=_("Add"))
+        self._add_post_cmd_btn.connect("clicked", self._on_add_post_command)
+        post_btns.append(self._add_post_cmd_btn)
+        self._edit_post_cmd_btn = Gtk.Button(label=_("Edit"))
+        self._edit_post_cmd_btn.connect("clicked", self._on_edit_post_command)
+        post_btns.append(self._edit_post_cmd_btn)
+        self._remove_post_cmd_btn = Gtk.Button(label=_("Remove"))
+        self._remove_post_cmd_btn.add_css_class("destructive-action")
+        self._remove_post_cmd_btn.connect("clicked", self._on_remove_post_command)
+        post_btns.append(self._remove_post_cmd_btn)
+        cmd_group.add(post_btns)
+
+        self._automation_page.add(cmd_group)
+
+        # Proxy/Jump group
+        proxy_group = Adw.PreferencesGroup()
+        proxy_group.set_title(_("Proxy / Jump"))
+        proxy_group.set_description(_("Configure jump hosts or command proxies"))
+
+        self._proxy_type_combo = Adw.ComboRow()
+        self._proxy_type_combo.set_title(_("Proxy Type"))
+        proxy_model = Gtk.StringList()
+        for ptype in ProxyType:
+            proxy_model.append(ptype.value.capitalize())
+        self._proxy_type_combo.set_model(proxy_model)
+        self._proxy_type_combo.connect("notify::selected", self._on_proxy_type_changed)
+        proxy_group.add(self._proxy_type_combo)
+
+        # Jump host combo
+        self._jump_combo = Adw.ComboRow()
+        self._jump_combo.set_title(_("Jump Host"))
+        self._jump_combo.set_subtitle(_("Select an SSH connection to use as jump host"))
+        self._jump_model = Gtk.StringList()
+        self._jump_combo.set_model(self._jump_model)
+        proxy_group.add(self._jump_combo)
+
+        # Proxy command entry
+        self._proxy_command_entry = Adw.EntryRow()
+        self._proxy_command_entry.set_title(_("Proxy Command"))
+        self._proxy_command_entry.set_placeholder_text(_("e.g., nc -X connect %h %p"))
+        proxy_group.add(self._proxy_command_entry)
+
+        self._automation_page.add(proxy_group)
+
+    def _build_network_page(self) -> None:
+        """Build the Network page with WOL settings."""
+        self._network_page = Adw.PreferencesPage()
+        self._network_page.set_title(_("Network"))
+        self._network_page.set_icon_name("network-wired-symbolic")
+
+        # WOL group
+        wol_group = Adw.PreferencesGroup()
+        wol_group.set_title(_("Wake-on-LAN"))
+        wol_group.set_description(_("Send a magic packet to wake the host before connecting"))
+
+        self._wol_enabled_switch = Adw.SwitchRow()
+        self._wol_enabled_switch.set_title(_("Enable Wake-on-LAN"))
+        self._wol_enabled_switch.set_subtitle(_("Send magic packet before connecting"))
+        wol_group.add(self._wol_enabled_switch)
+
+        # MAC address
+        self._wol_mac_entry = Adw.EntryRow()
+        self._wol_mac_entry.set_title(_("MAC Address"))
+        self._wol_mac_entry.set_placeholder_text(_("e.g., aa:bb:cc:dd:ee:ff"))
+        wol_group.add(self._wol_mac_entry)
+
+        # Broadcast address
+        self._wol_broadcast_entry = Adw.EntryRow()
+        self._wol_broadcast_entry.set_title(_("Broadcast Address"))
+        self._wol_broadcast_entry.set_placeholder_text(_("255.255.255.255"))
+        self._wol_broadcast_entry.set_text("255.255.255.255")
+        wol_group.add(self._wol_broadcast_entry)
+
+        # Port
+        self._wol_port_entry = Adw.EntryRow()
+        self._wol_port_entry.set_title(_("Port"))
+        self._wol_port_entry.set_placeholder_text(_("9"))
+        self._wol_port_entry.set_text("9")
+        wol_group.add(self._wol_port_entry)
+
+        self._network_page.add(wol_group)
+
+    def _build_logging_page(self) -> None:
+        """Build the Logging page with log path preview."""
+        self._logging_page = Adw.PreferencesPage()
+        self._logging_page.set_title(_("Logging"))
+        self._logging_page.set_icon_name("document-save-symbolic")
+
+        # Logging group
+        log_group = Adw.PreferencesGroup()
+        log_group.set_title(_("Session Logging"))
+        log_group.set_description(_("Configure session log file output"))
+
+        self._log_enabled_switch = Adw.SwitchRow()
+        self._log_enabled_switch.set_title(_("Enable Session Logging"))
+        self._log_enabled_switch.set_subtitle(_("Write session output to log file"))
+        self._log_enabled_switch.connect("notify::active", self._on_log_enabled_changed)
+        log_group.add(self._log_enabled_switch)
+
+        # Log directory
+        self._log_dir_entry = Adw.EntryRow()
+        self._log_dir_entry.set_title(_("Log Directory"))
+        self._log_dir_entry.set_placeholder_text(_("e.g., ~/.local/state/pac-manager/logs"))
+        log_group.add(self._log_dir_entry)
+
+        # Filename pattern
+        self._log_pattern_entry = Adw.EntryRow()
+        self._log_pattern_entry.set_title(_("Filename Pattern"))
+        self._log_pattern_entry.set_placeholder_text(_("%n_%Y%m%d_%H%M%S.log"))
+        log_group.add(self._log_pattern_entry)
+
+        # Live preview
+        self._log_preview_row = Adw.ActionRow()
+        self._log_preview_row.set_title(_("Log Path Preview"))
+        self._log_preview_row.set_subtitle(_("Preview will appear here"))
+        log_group.add(self._log_preview_row)
+
+        # Timestamp lines
+        self._log_timestamp_switch = Adw.SwitchRow()
+        self._log_timestamp_switch.set_title(_("Timestamp Each Line"))
+        self._log_timestamp_switch.set_subtitle(_("Prefix each line with timestamp"))
+        log_group.add(self._log_timestamp_switch)
+
+        # Rotation
+        self._log_rotate_entry = Adw.EntryRow()
+        self._log_rotate_entry.set_title(_("Rotate Size (MB)"))
+        self._log_rotate_entry.set_placeholder_text(_("0 = no rotation"))
+        self._log_rotate_entry.set_text("0")
+        log_group.add(self._log_rotate_entry)
+
+        self._logging_page.add(log_group)
+
+        # Connect signals for live preview
+        self._log_pattern_entry.connect("notify::text", self._update_log_preview)
+        self._log_dir_entry.connect("notify::text", self._update_log_preview)
+
+    def _build_advanced_page(self) -> None:
+        """Build the Advanced page with extra args, env, open-in, etc."""
+        self._advanced_page = Adw.PreferencesPage()
+        self._advanced_page.set_title(_("Advanced"))
+        self._advanced_page.set_icon_name("preferences-other-symbolic")
+
+        # Extra arguments group
+        extra_group = Adw.PreferencesGroup()
+        extra_group.set_title(_("Extra Arguments"))
+        extra_group.set_description(_("Additional arguments passed to the connection command"))
+
+        self._extra_args_list = Gtk.ListBox()
+        self._extra_args_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        extra_group.add(Adw.PreferencesRow(title=_("Extra Arguments"), child=self._extra_args_list))
+
+        extra_btns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        extra_btns.set_halign(Gtk.Align.END)
+        extra_btns.set_margin_top(6)
+        self._add_extra_arg_btn = Gtk.Button(label=_("Add"))
+        self._add_extra_arg_btn.connect("clicked", self._on_add_extra_arg)
+        extra_btns.append(self._add_extra_arg_btn)
+        self._edit_extra_arg_btn = Gtk.Button(label=_("Edit"))
+        self._edit_extra_arg_btn.connect("clicked", self._on_edit_extra_arg)
+        extra_btns.append(self._edit_extra_arg_btn)
+        self._remove_extra_arg_btn = Gtk.Button(label=_("Remove"))
+        self._remove_extra_arg_btn.add_css_class("destructive-action")
+        self._remove_extra_arg_btn.connect("clicked", self._on_remove_extra_arg)
+        extra_btns.append(self._remove_extra_arg_btn)
+        extra_group.add(extra_btns)
+
+        self._advanced_page.add(extra_group)
+
+        # Environment group
+        env_group = Adw.PreferencesGroup()
+        env_group.set_title(_("Environment Variables"))
+        env_group.set_description(_("Additional environment variables for the connection"))
+
+        self._env_list = Gtk.ListBox()
+        self._env_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        env_group.add(Adw.PreferencesRow(title=_("Environment Variables"), child=self._env_list))
+
+        env_btns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        env_btns.set_halign(Gtk.Align.END)
+        env_btns.set_margin_top(6)
+        self._add_env_btn = Gtk.Button(label=_("Add"))
+        self._add_env_btn.connect("clicked", self._on_add_env)
+        env_btns.append(self._add_env_btn)
+        self._edit_env_btn = Gtk.Button(label=_("Edit"))
+        self._edit_env_btn.connect("clicked", self._on_edit_env)
+        env_btns.append(self._edit_env_btn)
+        self._remove_env_btn = Gtk.Button(label=_("Remove"))
+        self._remove_env_btn.add_css_class("destructive-action")
+        self._remove_env_btn.connect("clicked", self._on_remove_env)
+        env_btns.append(self._remove_env_btn)
+        env_group.add(env_btns)
+
+        self._advanced_page.add(env_group)
+
+        # Open in group
+        open_group = Adw.PreferencesGroup()
+        open_group.set_title(_("Open In"))
+
+        self._open_in_combo = Adw.ComboRow()
+        self._open_in_combo.set_title(_("Open In"))
+        self._open_in_combo.set_subtitle(_("Where to open the session"))
+        open_model = Gtk.StringList()
+        for opt in OpenIn:
+            open_model.append(opt.value.capitalize())
+        self._open_in_combo.set_model(open_model)
+        open_group.add(self._open_in_combo)
+
+        # Ask before close
+        self._ask_before_close_switch = Adw.SwitchRow()
+        self._ask_before_close_switch.set_title(_("Ask Before Close"))
+        self._ask_before_close_switch.set_subtitle(
+            _("Confirm before closing tab with active session")
+        )
+        open_group.add(self._ask_before_close_switch)
+
+        # Allow local commands
+        self._allow_local_cmds_switch = Adw.SwitchRow()
+        self._allow_local_cmds_switch.set_title(_("Allow Local Commands"))
+        self._allow_local_cmds_switch.set_subtitle(_("Allow pre/post commands to run"))
+        open_group.add(self._allow_local_cmds_switch)
+
+        # Preflight ping
+        self._preflight_ping_switch = Adw.SwitchRow()
+        self._preflight_ping_switch.set_title(_("Preflight Ping"))
+        self._preflight_ping_switch.set_subtitle(_("Ping host before connecting"))
+        open_group.add(self._preflight_ping_switch)
+
+        self._advanced_page.add(open_group)
+
     def _on_type_changed(self, _combo: Adw.ComboRow, _param: Any) -> None:
         """Handle connection type change."""
         self._update_stack_visibility()
@@ -556,6 +882,37 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         self._terminal_font_entry.connect("notify::text", lambda *_: self._mark_dirty())
         self._terminal_theme_combo.connect("notify::selected", lambda *_: self._mark_dirty())
         self._terminal_scrollback_entry.connect("notify::text", lambda *_: self._mark_dirty())
+
+        # Automation fields
+        self._expect_enabled_switch.connect("notify::active", lambda *_: self._mark_dirty())
+        self._add_expect_btn.connect("clicked", lambda *_: self._mark_dirty())
+        self._remove_expect_btn.connect("clicked", lambda *_: self._mark_dirty())
+        self._add_pre_cmd_btn.connect("clicked", lambda *_: self._mark_dirty())
+        self._remove_pre_cmd_btn.connect("clicked", lambda *_: self._mark_dirty())
+        self._add_post_cmd_btn.connect("clicked", lambda *_: self._mark_dirty())
+        self._remove_post_cmd_btn.connect("clicked", lambda *_: self._mark_dirty())
+        self._proxy_type_combo.connect("notify::selected", lambda *_: self._mark_dirty())
+        self._jump_combo.connect("notify::selected", lambda *_: self._mark_dirty())
+        self._proxy_command_entry.connect("notify::text", lambda *_: self._mark_dirty())
+
+        # Network fields
+        self._wol_enabled_switch.connect("notify::active", lambda *_: self._mark_dirty())
+        self._wol_mac_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        self._wol_broadcast_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        self._wol_port_entry.connect("notify::text", lambda *_: self._mark_dirty())
+
+        # Logging fields
+        self._log_enabled_switch.connect("notify::active", lambda *_: self._mark_dirty())
+        self._log_dir_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        self._log_pattern_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        self._log_timestamp_switch.connect("notify::active", lambda *_: self._mark_dirty())
+        self._log_rotate_entry.connect("notify::text", lambda *_: self._mark_dirty())
+
+        # Advanced fields
+        self._open_in_combo.connect("notify::selected", lambda *_: self._mark_dirty())
+        self._ask_before_close_switch.connect("notify::active", lambda *_: self._mark_dirty())
+        self._allow_local_cmds_switch.connect("notify::active", lambda *_: self._mark_dirty())
+        self._preflight_ping_switch.connect("notify::active", lambda *_: self._mark_dirty())
 
     def _mark_dirty(self) -> None:
         """Mark the form as dirty."""
@@ -636,6 +993,127 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
         # Variables
         self._populate_variables()
+
+        # Automation page
+        self._expect_enabled_switch.set_active(conn.expect.enabled)
+        self._populate_expect_rules()
+
+        # Pre-commands
+        self._populate_pre_commands()
+
+        # Post-commands
+        self._populate_post_commands()
+
+        # Proxy
+        self._proxy_type_combo.set_selected(list(ProxyType).index(conn.proxy.type))
+        self._populate_jump_combo()
+        if conn.proxy.jump:
+            # Find and select the jump host
+            for i in range(self._jump_model.get_n_items()):
+                if self._jump_model.get_string(i) == conn.proxy.jump:
+                    self._jump_combo.set_selected(i)
+                    break
+        self._proxy_command_entry.set_text(conn.proxy.command or "")
+
+        # Network page
+        self._wol_enabled_switch.set_active(conn.wol.enabled)
+        self._wol_mac_entry.set_text(conn.wol.mac or "")
+        self._wol_broadcast_entry.set_text(conn.wol.broadcast)
+        self._wol_port_entry.set_text(str(conn.wol.port))
+
+        # Logging page
+        self._log_enabled_switch.set_active(conn.logging.enabled)
+        self._log_dir_entry.set_text(conn.logging.directory or "")
+        self._log_pattern_entry.set_text(conn.logging.pattern or "")
+        self._log_timestamp_switch.set_active(conn.logging.header)
+        # rotate_size_mb is in global settings, not per-connection
+        if self._config_store:
+            self._log_rotate_entry.set_text(
+                str(self._config_store.config.settings.logging.rotate_size_mb)
+            )
+        else:
+            self._log_rotate_entry.set_text("0")
+
+        # Advanced page
+        self._populate_extra_args()
+        self._populate_env_vars()
+        self._open_in_combo.set_selected(list(OpenIn).index(conn.options.open_in))
+        self._ask_before_close_switch.set_active(conn.options.ask_before_close)
+        self._allow_local_cmds_switch.set_active(conn.options.allow_local_commands)
+        self._preflight_ping_switch.set_active(conn.options.preflight_ping)
+
+    def _populate_expect_rules(self) -> None:
+        """Populate expect rules list."""
+        for child in self._expect_rules_list.get_children():
+            self._expect_rules_list.remove(child)
+
+        if self._connection.expect and self._connection.expect.rules:
+            for i, rule in enumerate(self._connection.expect.rules):
+                self._add_expect_rule_row(rule, i)
+
+    def _populate_pre_commands(self) -> None:
+        """Populate pre-commands list."""
+        for child in self._pre_commands_list.get_children():
+            self._pre_commands_list.remove(child)
+
+        for cmd in self._connection.commands.pre:
+            self._add_pre_command_row(cmd)
+
+    def _populate_post_commands(self) -> None:
+        """Populate post-commands list."""
+        for child in self._post_commands_list.get_children():
+            self._post_commands_list.remove(child)
+
+        for cmd in self._connection.commands.post:
+            self._add_post_command_row(cmd)
+
+    def _populate_extra_args(self) -> None:
+        """Populate extra args list."""
+        for child in self._extra_args_list.get_children():
+            self._extra_args_list.remove(child)
+
+        for arg in self._connection.options.extra_args:
+            self._add_extra_arg_row(arg)
+
+    def _populate_env_vars(self) -> None:
+        """Populate environment variables list."""
+        for child in self._env_list.get_children():
+            self._env_list.remove(child)
+
+        for key, value in self._connection.options.env.items():
+            self._add_env_var_row(key, value)
+
+    def _populate_jump_combo(self) -> None:
+        """Populate jump host combo with available SSH connections."""
+        self._jump_model.remove_all()
+        if not self._config_store:
+            return
+
+        from pac_manager.core.model import Connection
+
+        ssh_connections = [
+            e
+            for e in self._config_store.tree
+            if isinstance(e, Connection) and e.type == ConnectionType.SSH
+        ]
+        for conn in ssh_connections:
+            self._jump_model.append(f"{conn.name} ({conn.host})")
+
+    def _on_proxy_type_changed(self, _combo: Adw.ComboRow, _param: Any) -> None:
+        """Handle proxy type change."""
+        self._mark_dirty()
+
+    def _on_log_enabled_changed(self, _switch: Adw.SwitchRow, _param: Any) -> None:
+        """Handle log enabled toggle."""
+        self._mark_dirty()
+
+    def _update_log_preview(self, *_args: Any) -> None:
+        """Update log path preview."""
+        pattern = self._log_pattern_entry.get_text() or "%n_%Y%m%d_%H%M%S.log"
+        directory = self._log_dir_entry.get_text() or "~/.local/state/pac-manager/logs"
+        # Simple preview without full resolution
+        preview = f"{directory}/{pattern}"
+        self._log_preview_row.set_subtitle(preview)
 
     def _populate_variables(self) -> None:
         """Populate variables list from connection and inherited variables."""
@@ -1001,6 +1479,69 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         conn.terminal.theme = self._terminal_theme_combo.get_selected()
         scrollback_text = self._terminal_scrollback_entry.get_text().strip()
         conn.terminal.scrollback = int(scrollback_text) if scrollback_text else None
+
+        # Automation
+        conn.expect.enabled = self._expect_enabled_switch.get_active()
+        # Expect rules are already in self._connection.expect.rules
+
+        # Pre-commands
+        conn.commands.pre = [
+            self._pre_commands_list.get_row_at_index(i).get_title()
+            for i in range(self._pre_commands_list.get_n_items())
+        ]
+
+        # Post-commands
+        conn.commands.post = [
+            self._post_commands_list.get_row_at_index(i).get_title()
+            for i in range(self._post_commands_list.get_n_items())
+        ]
+
+        # Proxy
+        conn.proxy.type = list(ProxyType)[self._proxy_type_combo.get_selected()]
+        if self._jump_combo.get_selected() >= 0:
+            jump_text = self._jump_model.get_string(self._jump_combo.get_selected())
+            # Extract connection ID from "Name (host)" format
+            import re
+
+            match = re.search(r"\(([^)]+)\)$", jump_text)
+            if match:
+                conn.proxy.jump = match.group(1)
+        conn.proxy.command = self._proxy_command_entry.get_text().strip() or None
+
+        # Network
+        conn.wol.enabled = self._wol_enabled_switch.get_active()
+        conn.wol.mac = self._wol_mac_entry.get_text().strip() or None
+        conn.wol.broadcast = self._wol_broadcast_entry.get_text().strip() or "255.255.255.255"
+        wol_port = self._wol_port_entry.get_text().strip()
+        conn.wol.port = int(wol_port) if wol_port else 9
+
+        # Logging
+        conn.logging.enabled = self._log_enabled_switch.get_active()
+        conn.logging.directory = self._log_dir_entry.get_text().strip() or None
+        conn.logging.pattern = self._log_pattern_entry.get_text().strip() or None
+        conn.logging.header = self._log_timestamp_switch.get_active()
+        # rotate_size_mb is a global setting
+        log_rotate = self._log_rotate_entry.get_text().strip()
+        if self._config_store:
+            self._config_store.config.settings.logging.rotate_size_mb = (
+                int(log_rotate) if log_rotate else 0
+            )
+
+        # Advanced
+        conn.options.extra_args = [
+            self._extra_args_list.get_row_at_index(i).get_title()
+            for i in range(self._extra_args_list.get_n_items())
+        ]
+        conn.options.env = {
+            self._env_list.get_row_at_index(i).get_title(): self._env_list.get_row_at_index(
+                i
+            ).get_subtitle()
+            for i in range(self._env_list.get_n_items())
+        }
+        conn.options.open_in = list(OpenIn)[self._open_in_combo.get_selected()]
+        conn.options.ask_before_close = self._ask_before_close_switch.get_active()
+        conn.options.allow_local_commands = self._allow_local_cmds_switch.get_active()
+        conn.options.preflight_ping = self._preflight_ping_switch.get_active()
 
         # Variables - already stored in self._connection.variables
         # No additional collection needed

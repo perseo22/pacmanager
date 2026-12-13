@@ -18,10 +18,11 @@ from pathlib import Path
 from typing import Any
 
 from pac_manager.backends.client import SessionClient
+from pac_manager.backends.external import ExternalHandle, launch as launch_external, terminate as terminate_external
 from pac_manager.backends.protocol import LogConfig
 from pac_manager.core.commands import build
 from pac_manager.core.errors import CommandError
-from pac_manager.core.model import Connection, TerminalSettings
+from pac_manager.core.model import Connection, ConnectionType, TerminalSettings
 from pac_manager.core.profiles import EffectiveProfile, resolve
 from pac_manager.core.variables import ExpansionContext
 from pac_manager.secrets import SecretResolver, get_secret_store
@@ -46,7 +47,7 @@ class SessionRecord:
     session_id: str
     connection_id: str
     connection: Connection
-    client: SessionClient
+    client: SessionClient | None = None  # None for external clients
     tab_page: Any = None  # Adw.TabPage
     terminal_widget: Any = None  # TerminalWidget
     start_time: float = 0.0  # time.monotonic()
@@ -60,6 +61,9 @@ class SessionRecord:
     # Logging state
     log_path: str | None = None
     log_enabled: bool = False
+    # External process tracking
+    external_handle: ExternalHandle | None = None
+    is_external: bool = False
 
 
 class SessionManager:
@@ -426,7 +430,21 @@ class SessionManager:
             self._notify_error(connection.id, "command_error", str(e))
             return None
 
-        # Create terminal widget if not provided
+        # Check if this is an external client (RDP/VNC)
+        is_external = connection.type in (ConnectionType.RDP, ConnectionType.VNC)
+
+        if is_external:
+            # Handle external client (RDP/VNC) - use external process launcher
+            return self._open_external_connection(
+                connection=connection,
+                command_spec=command_spec,
+                profile=profile,
+                config_store=config_store,
+                tab_page=tab_page,
+                ask_values=ask_values,
+            )
+
+        # Create terminal widget if not provided (for PTY-based sessions)
         if terminal_widget is None:
             from pac_manager.ui.terminal import TerminalWidget
 
@@ -572,6 +590,94 @@ class SessionManager:
         logger.info("Opened session %s for connection %s", session_id, connection.id)
         return record
 
+    def _open_external_connection(
+        self,
+        connection: Connection,
+        command_spec: Any,
+        profile: Any,
+        config_store: Any,
+        tab_page: Any,
+        ask_values: dict[str, str] | None = None,
+    ) -> SessionRecord | None:
+        """Open an external connection (RDP/VNC) using the external process launcher."""
+        session_id = uuid.uuid4().hex[:12]
+
+        # Resolve secrets for this connection
+        resolved_secrets = self._secret_resolver.resolve_connection_secrets(connection)
+        redact = resolved_secrets.redact_list
+
+        # Build expansion context for pre/post commands
+        if profile:
+            expansion_context = self._build_expansion_context(
+                profile, connection, resolved_secrets, ask_values
+            )
+        else:
+            expansion_context = ExpansionContext()
+
+        # Run pre-commands BEFORE starting the session
+        if profile:
+            try:
+                self._run_pre_commands(connection, profile, expansion_context, config_store)
+            except CommandError as e:
+                logger.error("Pre-commands failed for %s: %s", connection.id, e)
+                self._notify_error(connection.id, "pre_command_failed", str(e))
+                return None
+
+        # Build environment
+        env = dict(os.environ)
+        env["TERM"] = "xterm-256color"
+        env["LANG"] = "C.UTF-8"
+        env["LC_ALL"] = "C.UTF-8"
+        cwd = os.environ.get("HOME", "/tmp")
+
+        # Launch external process
+        def on_external_exit(code: int | None, signal: int | None) -> None:
+            logger.info(
+                "External session %s exited: code=%s, signal=%s",
+                session_id,
+                code,
+                signal,
+            )
+            self._cleanup_session(session_id, code, signal)
+
+        try:
+            external_handle = launch_external(
+                argv=command_spec.argv,
+                env=command_spec.env,
+                cwd=command_spec.cwd,
+                on_exit=on_external_exit,
+            )
+        except Exception as e:
+            logger.exception("Failed to launch external process for %s: %s", connection.id, e)
+            self._notify_error(connection.id, "start_failed", str(e))
+            return None
+
+        # Create session record for external connection
+        record = SessionRecord(
+            session_id=session_id,
+            connection_id=connection.id,
+            connection=connection,
+            client=None,  # No SessionClient for external connections
+            tab_page=tab_page,
+            terminal_widget=None,  # No terminal widget for external clients
+            start_time=time.monotonic(),
+            profile=profile,
+            expansion_context=expansion_context,
+            log_path=None,  # External clients don't use session logging
+            log_enabled=False,
+            external_handle=external_handle,
+            is_external=True,
+        )
+
+        self._sessions[session_id] = record
+
+        # Notify
+        if self._on_session_started:
+            self._on_session_started(record)
+
+        logger.info("Opened external session %s for connection %s", session_id, connection.id)
+        return record
+
     def close_session(self, session_id: str, grace_ms: int = 2000) -> bool:
         """Close a session gracefully.
 
@@ -589,7 +695,12 @@ class SessionManager:
         # Cancel any pending reconnect - user explicitly closed
         self.cancel_reconnect(session_id)
 
-        record.client.stop(grace_ms=grace_ms)
+        if record.is_external and record.external_handle:
+            # External process - use external terminate
+            terminate_external(record.external_handle, grace_ms)
+        elif record.client:
+            # PTY-based session
+            record.client.stop(grace_ms=grace_ms)
         return True
 
     def close_all_sessions(self, grace_ms: int = 2000) -> None:

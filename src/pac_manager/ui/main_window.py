@@ -26,6 +26,7 @@ from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.sessions import SessionManager  # noqa: E402
 from pac_manager.ui import actions, menus  # noqa: E402
 from pac_manager.ui.dialogs import DiagnosticsDialog, ShortcutsWindow, show_about_dialog  # noqa: E402
+from pac_manager.ui.editor.connection_editor import show_connection_editor  # noqa: E402
 from pac_manager.ui.feedback import FeedbackManager  # noqa: E402
 from pac_manager.ui.preferences import PreferencesWindow  # noqa: E402
 from pac_manager.ui.quick_connect import show_quick_connect_dialog_async  # noqa: E402
@@ -226,6 +227,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         quick_connect_action = self.lookup_action("quick-connect")
         if quick_connect_action:
             quick_connect_action.connect("activate", self._on_quick_connect)
+
+        # Edit connection
+        edit_action = self.lookup_action("edit")
+        if edit_action:
+            edit_action.connect("activate", self._on_edit_action)
 
         # Tab actions
         self._connect_tab_actions()
@@ -430,6 +436,101 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         if isinstance(entity, Connection):
             self._open_connection(entity)
+
+    def _on_edit_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Handle edit action (F4 on selected connection or context menu)."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        # Get entity ID from parameter or selection
+        entity_id = None
+        if param:
+            entity_id = param.get_string()
+        else:
+            # Fall back to selection
+            if not self._sidebar or not hasattr(self._sidebar, "tree_view"):
+                return
+            selected_ids = self._sidebar.tree_view.get_selected_entity_ids()
+            if not selected_ids:
+                return
+            entity_id = selected_ids[0]
+
+        if not entity_id:
+            return
+
+        entity = config_store.tree.get(entity_id)
+        if not entity:
+            return
+
+        from pac_manager.core.model import Connection
+
+        if isinstance(entity, Connection):
+            self._show_connection_editor(entity)
+
+    def _show_connection_editor(self, connection: Connection) -> None:
+        """Show the connection editor dialog for an existing connection."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        def on_save(edited_connection: Connection) -> None:
+            """Handle save callback from editor."""
+            with config_store.transaction():
+                # Update the existing connection
+                # Find and replace in tree
+                old_entity = config_store.tree.get(connection.id)
+                if old_entity and isinstance(old_entity, Connection):
+                    # Update all fields
+                    old_entity.name = connection.name
+                    old_entity.parent = connection.parent
+                    old_entity.position = connection.position
+                    old_entity.description = connection.description
+                    old_entity.icon = connection.icon
+                    old_entity.color = connection.color
+                    old_entity.type = connection.type
+                    old_entity.host = connection.host
+                    old_entity.port = connection.port
+                    old_entity.user = connection.user
+                    old_entity.auth = connection.auth
+                    old_entity.terminal = connection.terminal
+                    old_entity.expect = connection.expect
+                    old_entity.commands = connection.commands
+                    old_entity.proxy = connection.proxy
+                    old_entity.logging = connection.logging
+                    old_entity.wol = connection.wol
+                    old_entity.cluster_ids = connection.cluster_ids
+                    old_entity.options = connection.options
+                    # Variables are handled separately if needed
+
+            config_store.save()
+            log.info("Connection %s updated", connection.name)
+
+        show_connection_editor(self, config_store, connection, on_save=on_save)
+
+    def _on_new_connection_action(
+        self, action: Gio.SimpleAction, param: GLib.Variant | None
+    ) -> None:
+        """Handle new connection action."""
+        if not self._config_store:
+            return
+        # Get parent group from parameter or use None
+        group_id = param.get_string() if param else None
+        self._show_new_connection_editor(group_id)
+
+    def _show_new_connection_editor(self, group_id: str | None = None) -> None:
+        """Show the connection editor for a new connection."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        def on_save(connection: Connection) -> None:
+            with config_store.transaction():
+                config_store.add_connection(connection)
+            config_store.save()
+            log.info("Connection %s created", connection.name)
+
+        show_connection_editor(self, config_store, None, group_id, on_save)
 
     def _open_connection(self, connection: Connection) -> None:
         """Open a connection in a new tab with a real session."""

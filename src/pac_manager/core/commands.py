@@ -29,6 +29,7 @@ from pac_manager.core.model import (
     ProxyType,
     Settings,
 )
+from pac_manager.util.session_type import is_wayland
 
 
 @dataclass(frozen=True)
@@ -352,9 +353,7 @@ def build_telnet(connection: Connection, *, env: Mapping[str, str] | None = None
 def _detect_rdp_binary() -> str:
     """Detect available RDP client binary, preferring wlfreerdp on Wayland."""
 
-    session_type = os.environ.get("XDG_SESSION_TYPE", "").lower()
-
-    if session_type == "wayland":
+    if is_wayland():
         # On Wayland, prefer wlfreerdp
         for binary in ("wlfreerdp", "xfreerdp"):
             if _binary_exists(binary):

@@ -1,1 +1,1 @@
-"""Connection, group, cluster, variable, Expect, and macro editors."""
+"""Connection, group, cluster, variable, Expect, macro, and ASK editors."""

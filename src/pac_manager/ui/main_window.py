@@ -26,6 +26,11 @@ from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.sessions import SessionManager  # noqa: E402
 from pac_manager.ui import actions, menus  # noqa: E402
 from pac_manager.ui.dialogs import DiagnosticsDialog, ShortcutsWindow, show_about_dialog  # noqa: E402
+from pac_manager.ui.editor.ask_dialog import (  # noqa: E402
+    AskPrompt,
+    collect_all_ask_prompts,
+    show_ask_dialog,
+)
 from pac_manager.ui.editor.connection_editor import show_connection_editor  # noqa: E402
 from pac_manager.ui.feedback import FeedbackManager  # noqa: E402
 from pac_manager.ui.preferences import PreferencesWindow  # noqa: E402
@@ -1134,6 +1139,35 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if not self._tab_manager or not self._session_manager:
             return
 
+        # Collect ASK prompts before creating tab
+        ask_prompts = collect_all_ask_prompts(connection)
+        if ask_prompts:
+            # Show ASK dialog and wait for user response
+            self._show_ask_dialog_and_connect(connection, ask_prompts)
+            return
+
+        self._open_connection_impl(connection)
+
+    def _show_ask_dialog_and_connect(
+        self, connection: Connection, prompts: list[AskPrompt]
+    ) -> None:
+        """Show ASK dialog and proceed with connection on submit."""
+
+        def on_submit(values: dict[str, str]) -> None:
+            self._open_connection_impl(connection, ask_values=values)
+
+        def on_cancel() -> None:
+            self._show_toast(_("Connection cancelled"))
+
+        show_ask_dialog(self, prompts, on_submit=on_submit, on_cancel=on_cancel)
+
+    def _open_connection_impl(
+        self, connection: Connection, ask_values: dict[str, str] | None = None
+    ) -> None:
+        """Open a connection in a new tab with a real session (internal implementation)."""
+        if not self._tab_manager or not self._session_manager:
+            return
+
         # Add to recent connections
         self._add_to_recent(connection.id)
 
@@ -1148,12 +1182,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         terminal_widget = controller.focused_leaf.terminal
 
-        # Open the session
+        # Open the session with ASK values
         record = self._session_manager.open_connection(
             connection,
             terminal_widget=terminal_widget,
             tab_page=page,
             config_store=self._config_store,
+            ask_values=ask_values,
         )
 
         if not record:
@@ -1434,11 +1469,35 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             auth=auth_settings,
         )
 
+        # Collect ASK prompts
+        ask_prompts = collect_all_ask_prompts(connection)
+        if ask_prompts:
+            # Show ASK dialog and proceed with connection on submit
+            def on_submit(values: dict[str, str]) -> None:
+                self._open_connection_dict_impl(connection, ask_values=values)
+
+            def on_cancel() -> None:
+                self._show_toast(_("Connection cancelled"))
+
+            show_ask_dialog(self, ask_prompts, on_submit=on_submit, on_cancel=on_cancel)
+            return
+
+        self._open_connection_dict_impl(connection)
+
+    def _open_connection_dict_impl(
+        self, connection: Connection, ask_values: dict[str, str] | None = None
+    ) -> None:
+        """Open a connection from a dictionary (internal implementation)."""
+        if not self._tab_manager or not self._session_manager:
+            return
+
         # Add to recent connections
         self._add_to_recent(connection.id)
 
         # Create a new tab with a terminal
-        page = self._tab_manager.new_connection_tab(connection.name, host or "", user)
+        page = self._tab_manager.new_connection_tab(
+            connection.name, connection.host or "", connection.user
+        )
 
         # Get the terminal widget for this tab
         controller = self._tab_manager.get_pane_controller(page)
@@ -1447,12 +1506,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         terminal_widget = controller.focused_leaf.terminal
 
-        # Open the session
+        # Open the session with ASK values
         record = self._session_manager.open_connection(
             connection,
             terminal_widget=terminal_widget,
             tab_page=page,
             config_store=self._config_store,
+            ask_values=ask_values,
         )
 
         if not record:

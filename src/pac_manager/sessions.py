@@ -116,6 +116,7 @@ class SessionManager:
         profile: EffectiveProfile,
         connection: Connection,
         resolved_secrets: Any,
+        ask_values: dict[str, str] | None = None,
     ) -> ExpansionContext:
         """Build an ExpansionContext from the effective profile and secrets."""
         # Build variables dict from profile (includes connection, group, cluster, global)
@@ -146,6 +147,15 @@ class SessionManager:
         if hasattr(resolved_secrets, "key_passphrase") and resolved_secrets.key_passphrase:
             variables["KEY_PASSPHRASE"] = resolved_secrets.key_passphrase
 
+        # Create ask callback if we have cached values
+        ask_callback = None
+        if ask_values:
+
+            def ask_callback(prompt: str) -> str:
+                # Normalize prompt to lookup key
+                key = prompt.strip().lower().replace(" ", "_")
+                return ask_values.get(key, "")
+
         return ExpansionContext(
             variables=variables,
             globals=globals_dict,
@@ -153,6 +163,7 @@ class SessionManager:
             literals=literals,
             interactive=False,  # Pre/post commands run non-interactively
             cmd_runner=None,  # <CMD:> not supported in pre/post for safety
+            ask=ask_callback,
         )
 
     def _build_log_config(
@@ -374,6 +385,7 @@ class SessionManager:
         terminal_widget: Any = None,
         tab_page: Any = None,
         config_store: Any = None,
+        ask_values: dict[str, str] | None = None,
     ) -> SessionRecord | None:
         """Open a new session for the given connection.
 
@@ -382,6 +394,7 @@ class SessionManager:
             terminal_widget: The TerminalWidget to use for this session
             tab_page: The Adw.TabPage to associate with this session
             config_store: ConfigStore for settings (optional, uses instance store if not provided)
+            ask_values: Pre-collected ASK prompt values (key -> value)
 
         Returns:
             The SessionRecord if successful, None if max sessions reached
@@ -460,7 +473,9 @@ class SessionManager:
 
         # Build expansion context for pre/post commands
         if profile:
-            expansion_context = self._build_expansion_context(profile, connection, resolved_secrets)
+            expansion_context = self._build_expansion_context(
+                profile, connection, resolved_secrets, ask_values
+            )
         else:
             expansion_context = ExpansionContext()
 

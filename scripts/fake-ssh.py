@@ -37,6 +37,8 @@ def main() -> int:
             "exit-after",
             "wait-exit",
             "prompt-password",
+            "host-key-first-connect",
+            "host-key-changed",
             "missing-binary",
             "log-capture",
         ],
@@ -116,6 +118,10 @@ def main() -> int:
         return mode_wait_exit()
     elif args.mode == "prompt-password":
         return mode_prompt_password(prompt, password_prompt)
+    elif args.mode == "host-key-first-connect":
+        return mode_host_key_first_connect()
+    elif args.mode == "host-key-changed":
+        return mode_host_key_changed()
     elif args.mode == "missing-binary":
         return mode_missing_binary()
     elif args.mode == "log-capture":
@@ -448,6 +454,100 @@ def mode_prompt_password(prompt: str, password_prompt: str) -> int:
         pass
 
     return 0
+
+
+def mode_host_key_first_connect() -> int:
+    """Simulate SSH first-connect host key verification prompt."""
+    sys.stdout.write("SSH-2.0-FakeSSH (host-key-first-connect)\r\n")
+    sys.stdout.flush()
+
+    time.sleep(0.5)
+
+    # Output the authenticity warning
+    sys.stdout.write(
+        "The authenticity of host 'fake-host (192.168.1.100)' can't be established.\r\n"
+        "ED25519 key fingerprint is SHA256:abcdef1234567890abcdef1234567890abcdef12.\r\n"
+        "This key is not known by any other names.\r\n"
+        "Are you sure you want to continue connecting (yes/no/[fingerprint])? "
+    )
+    sys.stdout.flush()
+
+    # Wait for user response
+    try:
+        response = sys.stdin.readline().strip().lower()
+        if response in ("yes", "y"):
+            sys.stdout.write(
+                "\r\nWarning: Permanently added 'fake-host' "
+                "(ED25519) to the list of known hosts.\r\n"
+            )
+            sys.stdout.flush()
+            # Simulate successful login
+            sys.stdout.write(
+                "\r\nWelcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-1008-azure x86_64)\r\n"
+            )
+            sys.stdout.write("\r\n")
+            sys.stdout.write("user@host:~$ ")
+            sys.stdout.flush()
+        elif response in ("no", "n"):
+            sys.stdout.write("\r\nHost key verification failed.\r\n")
+            sys.stdout.flush()
+            return 1
+        else:
+            sys.stdout.write("\r\nPlease type 'yes' or 'no'.\r\n")
+            sys.stdout.flush()
+            return 1
+    except (OSError, KeyboardInterrupt):
+        return 1
+
+    # Keep running, echo input
+    try:
+        while True:
+            data = os.read(0, 1024)
+            if not data:
+                break
+            if data.strip() == b"exit":
+                sys.stdout.write("\r\nlogout\r\n")
+                sys.stdout.flush()
+                break
+            os.write(1, data)
+    except (OSError, KeyboardInterrupt):
+        pass
+
+    return 0
+
+
+def mode_host_key_changed() -> int:
+    """Simulate SSH changed host key warning (man-in-the-middle detection)."""
+    sys.stdout.write("SSH-2.0-FakeSSH (host-key-changed)\r\n")
+    sys.stdout.flush()
+
+    time.sleep(0.5)
+
+    # Output the changed key warning (the famous "REMOTE HOST IDENTIFICATION HAS CHANGED" message)
+    sys.stdout.write(
+        "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\r\n"
+        "@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\r\n"
+        "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\r\n"
+        "IT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!\r\n"
+        "Someone could be eavesdropping on you right now (man-in-the-middle attack)!\r\n"
+        "It is also possible that a host key has just been changed.\r\n"
+        "The fingerprint for the ED25519 key sent by the remote host is\r\n"
+        "SHA256:newhash1234567890newhash1234567890newhash12345678.\r\n"
+        "Please contact your system administrator.\r\n"
+        "Add correct host key in ~/.ssh/known_hosts to get rid of this message.\r\n"
+        "Offending ECDSA key in ~/.ssh/known_hosts:1\r\n"
+        "  remove with:\r\n"
+        '  ssh-keygen -f "~/.ssh/known_hosts" -R "fake-host"\r\n'
+        "Host key for fake-host has changed and you have requested strict checking.\r\n"
+        "Host key verification failed.\r\n"
+    )
+    sys.stdout.flush()
+
+    # For changed key, we DO NOT auto-accept. The test should verify
+    # that the UI shows a prominent warning and requires explicit action.
+    # The backend should detect this and show a warning banner.
+    # For now, we just exit with failure to simulate the connection being dropped.
+    return 1
 
 
 def mode_signal() -> int:

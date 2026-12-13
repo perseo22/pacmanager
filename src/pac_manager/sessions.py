@@ -190,6 +190,8 @@ class SessionManager:
 
         env = dict(os.environ)
         env["TERM"] = "xterm-256color"
+        env["LANG"] = "C.UTF-8"
+        env["LC_ALL"] = "C.UTF-8"
         cwd = os.environ.get("HOME", "/tmp")
 
         # Get terminal size from the widget

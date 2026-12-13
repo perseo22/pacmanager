@@ -791,6 +791,28 @@ class RdpSettings(_Model):
 
 
 @dataclass
+class VncSettings(_Model):
+    """VNC-specific settings for a connection (plan §P6-03)."""
+
+    view_only: bool = False
+    fullscreen: bool = True
+    quality: int = 6  # Quality level 0-9
+    # Password handling
+    password_in_argv: bool = False
+    # Encoding preference
+    encoding: str | None = None  # e.g., "tight", "zrle", "hextile"
+    # Compression level
+    compress_level: int = 6  # 0-9
+    # Shared/Exclusive
+    shared: bool = True
+
+    def __post_init__(self) -> None:
+        _int_in_range(self.quality, "quality", 0, 9)
+        _int_in_range(self.compress_level, "compress_level", 0, 9)
+        _optional_text(self.encoding, "encoding")
+
+
+@dataclass
 class ReconnectPolicy(_Model):
     """Opt-in reconnect behaviour (plan §9.10)."""
 
@@ -883,6 +905,7 @@ class Connection(_EntityBase):
     logging: LoggingOverrides = field(default_factory=LoggingOverrides)
     wol: WolSettings = field(default_factory=WolSettings)
     rdp: RdpSettings = field(default_factory=RdpSettings)
+    vnc: VncSettings = field(default_factory=VncSettings)
     cluster_ids: list[str] = field(default_factory=list)
     options: ConnectionOptions = field(default_factory=ConnectionOptions)
 

@@ -490,14 +490,33 @@ def test_rdp_can_use_wlfreerdp_and_host_only() -> None:
 
 
 def test_vnc_golden_argv_uses_an_explicit_port() -> None:
-    assert build_vnc(conn(ConnectionType.VNC, port=5901)).argv == [
+    spec = build_vnc(conn(ConnectionType.VNC, port=5901))
+    # Enhanced VNC builder includes defaults: fullscreen, quality level 6, compress level 6, shared
+    assert spec.argv == [
         "vncviewer",
-        "prod.example.com::5901",
+        "prod.example.com:1",
+        "-FullScreen",
+        "-QualityLevel",
+        "6",
+        "-CompressLevel",
+        "6",
+        "-Shared",
     ]
+    assert spec.notes == ("password is supplied out-of-band, never in argv by default",)
 
 
 def test_vnc_without_a_port_uses_the_host() -> None:
-    assert build_vnc(conn(ConnectionType.VNC)).argv == ["vncviewer", "prod.example.com"]
+    spec = build_vnc(conn(ConnectionType.VNC))
+    assert spec.argv == [
+        "vncviewer",
+        "prod.example.com",
+        "-FullScreen",
+        "-QualityLevel",
+        "6",
+        "-CompressLevel",
+        "6",
+        "-Shared",
+    ]
 
 
 # -- custom ----------------------------------------------------------------

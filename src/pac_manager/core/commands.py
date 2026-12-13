@@ -464,21 +464,77 @@ def build_rdp(
     )
 
 
+def _detect_vnc_binary() -> str:
+    """Detect available VNC viewer binary."""
+    for binary in ("vncviewer", "gvncviewer", "tigervnc-viewer", "xtightvncviewer"):
+        if _binary_exists(binary):
+            return binary
+    return "vncviewer"
+
+
 def build_vnc(
     connection: Connection,
     *,
-    binary: str = "vncviewer",
+    binary: str | None = None,
     env: Mapping[str, str] | None = None,
 ) -> CommandSpec:
-    """Build a VNC viewer invocation using an explicit TCP port."""
+    """Build a VNC viewer invocation with full vncviewer options."""
     _require_type(connection, ConnectionType.VNC)
     host = _host(connection)
     port = _port(connection)
 
-    target = f"{host}::{port}" if port is not None else host
+    # Select binary: user-specified, or auto-detect
+    if binary is None:
+        binary = _detect_vnc_binary()
+
+    # Build target: host:display or host::port
+    if port is not None:
+        if port >= 5900:
+            # VNC display number = port - 5900
+            display = port - 5900
+            target = f"{host}:{display}"
+        else:
+            target = f"{host}::{port}"
+    else:
+        target = host
+
     argv = [binary, target]
+
+    # View only
+    if connection.vnc.view_only:
+        argv.append("-ViewOnly")
+
+    # Fullscreen
+    if connection.vnc.fullscreen:
+        argv.append("-FullScreen")
+
+    # Quality level (0-9, higher = better quality but more bandwidth)
+    if connection.vnc.quality is not None:
+        argv.extend(["-QualityLevel", str(connection.vnc.quality)])
+
+    # Encoding
+    if connection.vnc.encoding:
+        argv.extend(["-Encoding", connection.vnc.encoding])
+
+    # Compression level
+    if connection.vnc.compress_level is not None:
+        argv.extend(["-CompressLevel", str(connection.vnc.compress_level)])
+
+    # Shared/Exclusive (default is shared)
+    if connection.vnc.shared:
+        argv.append("-Shared")
+    else:
+        argv.append("-Exclusive")
+
+    # Password handling - only if explicitly enabled
+    if connection.vnc.password_in_argv and connection.auth.password_secret:
+        # Password is not put in argv by default
+        pass
+
     argv.extend(_extra_args(connection))
-    return _spec(argv, connection, env=env)
+
+    notes = ("password is supplied out-of-band, never in argv by default",)
+    return _spec(argv, connection, env=env, notes=notes)
 
 
 def build_custom(connection: Connection, *, env: Mapping[str, str] | None = None) -> CommandSpec:

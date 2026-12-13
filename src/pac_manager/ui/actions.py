@@ -145,6 +145,12 @@ _APP_ACTIONS: tuple[ActionDef, ...] = (
         parameter_type="s",
     ),
     ActionDef(
+        "edit-macros",
+        ActionScope.APP,
+        _("Edit Macros…"),
+        _("Edit the list of macros"),
+    ),
+    ActionDef(
         "toggle-sidebar",
         ActionScope.APP,
         _("Toggle Sidebar"),

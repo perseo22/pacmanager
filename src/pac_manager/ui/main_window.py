@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import os
 from collections.abc import Callable
 from gettext import gettext as _
 from pathlib import Path
@@ -33,6 +34,7 @@ from pac_manager.ui.editor.ask_dialog import (  # noqa: E402
 )
 from pac_manager.ui.editor.connection_editor import show_connection_editor  # noqa: E402
 from pac_manager.ui.editor.expect_editor import show_expect_editor  # noqa: E402
+from pac_manager.ui.editor.macro_editor import show_macro_editor  # noqa: E402
 from pac_manager.ui.feedback import FeedbackManager  # noqa: E402
 from pac_manager.ui.preferences import PreferencesWindow  # noqa: E402
 from pac_manager.ui.quick_connect import show_quick_connect_dialog_async  # noqa: E402
@@ -40,7 +42,7 @@ from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
 from pac_manager.ui.tree_view import ConnectionSidebar  # noqa: E402
 
 if TYPE_CHECKING:
-    from pac_manager.core.model import Connection, Entity, ExpectSettings, Group
+    from pac_manager.core.model import Connection, Entity, ExpectSettings, Group, Macro
     from pac_manager.sessions import SessionRecord
     from pac_manager.ui.terminal import TerminalWidget
 
@@ -243,6 +245,16 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         clear_recent_action = self.lookup_action("clear-recent")
         if clear_recent_action:
             clear_recent_action.connect("activate", self._on_clear_recent)
+
+        # Macro action
+        macro_action = self.lookup_action("macro")
+        if macro_action:
+            macro_action.connect("activate", self._on_macro_action)
+
+        # Edit macros action
+        edit_macros_action = self.lookup_action("edit-macros")
+        if edit_macros_action:
+            edit_macros_action.connect("activate", self._on_edit_macros_action)
 
         # New connection (app action)
         new_conn_action = self.lookup_action("new-connection")
@@ -1416,6 +1428,123 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._refresh_menus()
         self._show_toast(_("Recent connections cleared"))
 
+    def _on_macro_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Handle macro execution action."""
+        if self._config_store is None or param is None:
+            return
+        macro_id = param.get_string()
+        self._execute_macro(macro_id)
+
+    def _on_edit_macros_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Show the macro editor dialog."""
+        if self._config_store is None:
+            return
+        show_macro_editor(
+            self,
+            self._config_store,
+            self._config_store.config.macros,
+            on_save=self._on_macros_saved,
+        )
+
+    def _on_macros_saved(self, macros: list[Macro]) -> None:
+        """Handle macro editor save."""
+        if self._config_store is None:
+            return
+        self._config_store.config.macros = macros
+        self._config_store.save()
+        self._refresh_menus()
+        self._show_toast(_("Macros saved"))
+
+    def _execute_macro(self, macro_id: str) -> None:
+        """Execute a macro on the focused terminal."""
+        if self._config_store is None:
+            return
+
+        # Find the macro
+        macro = None
+        for m in self._config_store.config.macros:
+            if m.id == macro_id:
+                macro = m
+                break
+
+        if macro is None:
+            self._show_error(_("Macro not found: {}").format(macro_id))
+            return
+
+        # Get focused terminal
+        terminal = self._tab_manager.get_focused_terminal() if self._tab_manager else None
+        if terminal is None:
+            self._show_toast(_("No terminal focused to run macro"))
+            return
+
+        # Expand variables in the macro command
+        from pac_manager.core.variables import ExpansionContext, expand
+
+        # Build expansion context similar to session connection
+        variables: dict[str, str] = {}
+        globals_dict: dict[str, str] = {}
+        if self._config_store:
+            for var in self._config_store.config.global_variables:
+                globals_dict[var.name] = var.value
+
+        environ = dict(os.environ)
+        literals = {
+            "UUID": "",
+            "TITLE": _("Macro"),
+            "HOST": "",
+            "USER": "",
+            "TYPE": "macro",
+        }
+
+        ctx = ExpansionContext(
+            variables=variables,
+            globals=globals_dict,
+            environ=environ,
+            literals=literals,
+            interactive=True,
+            cmd_runner=None,
+        )
+
+        expanded_command = expand(macro.command, ctx)
+
+        # Show confirmation dialog if required
+        if macro.confirm:
+            self._confirm_macro_execution(macro, expanded_command, terminal)
+        else:
+            self._send_macro_to_terminal(terminal, expanded_command)
+
+    def _confirm_macro_execution(self, macro: Macro, expanded_command: str, terminal: Any) -> None:
+        """Show confirmation dialog before executing macro."""
+        dialog = Adw.MessageDialog.new(
+            self,
+            _("Run Macro"),
+            _(
+                "Are you sure you want to run macro '{name}'?\n\nExpanded command:\n{command}"
+            ).format(name=macro.name, command=expanded_command),
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("run", _("Run"))
+        dialog.set_response_appearance("run", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+            if response == "run":
+                self._send_macro_to_terminal(terminal, expanded_command)
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
+    def _send_macro_to_terminal(self, terminal: Any, command: str) -> None:
+        """Send the expanded macro command to the terminal."""
+        if terminal:
+            # Ensure command ends with newline
+            if not command.endswith("\n"):
+                command += "\n"
+            terminal.get_terminal().feed_child(command.encode("utf-8"), -1)
+            self._show_toast(_("Macro executed: {}").format(command.strip()))
+
     def _on_quick_connect_result(self, result: dict[str, Any] | None) -> None:
         """Handle quick connect dialog result."""
         if result is None:
@@ -1632,12 +1761,20 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         """Build and attach menu models."""
         # Build recent connections list
         recent = self._get_recent_connections()
+        macros = (
+            [(m.id, m.name) for m in self._config_store.config.macros] if self._config_store else []
+        )
+        clusters = (
+            [(c.id, c.name) for c in self._config_store.config.clusters]
+            if self._config_store
+            else []
+        )
 
         # App menu (hamburger) - used by the menu button popover
-        app_menu = menus.build_app_menu(recent=recent)
+        app_menu = menus.build_app_menu(recent=recent, macros=macros, clusters=clusters)
 
         # Menubar (popover menubar) - pack into header
-        menubar = menus.build_menubar()
+        menubar = menus.build_menubar(macros=macros, clusters=clusters)
         self.header_bar.pack_start(menubar)
         menubar.set_hexpand(True)
 
@@ -1647,7 +1784,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # Also set as application menubar for traditional menubar support
         application = self.get_application()
         if hasattr(application, "set_menubar"):
-            menubar_model = menus.build_menubar_model()
+            menubar_model = menus.build_menubar_model(macros=macros, clusters=clusters)
             application.set_menubar(menubar_model)
 
     def _get_recent_connections(self) -> list[tuple[str, str]]:
@@ -1681,9 +1818,18 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _refresh_menus(self) -> None:
         """Rebuild and reattach menu models to reflect recent changes."""
+        if self._config_store is None:
+            return
         recent = self._get_recent_connections()
-        app_menu = menus.build_app_menu(recent=recent)
+        macros = [(m.id, m.name) for m in self._config_store.config.macros]
+        clusters = [(c.id, c.name) for c in self._config_store.config.clusters]
+        app_menu = menus.build_app_menu(recent=recent, macros=macros, clusters=clusters)
         self.menu_button.set_menu_model(app_menu)
+        # Also update the menubar
+        menubar_model = menus.build_menubar_model(macros=macros, clusters=clusters)
+        app = self.get_application()
+        if app:
+            app.set_menubar(menubar_model)
 
     def _load_ui_state(self) -> None:
         """Load sidebar width and visibility from config store."""

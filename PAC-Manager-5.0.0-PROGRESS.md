@@ -30,12 +30,16 @@ Rules: at most **one** `in_progress` task. `done` requires evidence. `blocked` r
 
 ---
 
-## 1. HANDOFF — 2026-12-14 05:30 UTC — OpenCode Agent (Nemotron 3 Ultra)
+## 1. HANDOFF — 2026-12-14 07:30 UTC — OpenCode Agent (Nemotron 3 Ultra)
 
-- Current task: **P6-02 — RDP profiles**.
-- Last green commit: `ab00920` — branch: `main`.
+- Current task: **P6-04 — External session tracking in the UI**.
+- Last green commit: `c68f64e` — branch: `main`.
 - Working tree: clean.
 - What I completed:
+  - **P6-03** (`c68f64e`): VNC profiles with full vncviewer support.
+    Added VncSettings to Connection model with view_only, fullscreen, quality, encoding, compress_level, shared. Enhanced build_vnc() with full vncviewer argv builder: host:display / host::port format, -ViewOnly, -FullScreen, -QualityLevel, -Encoding, -CompressLevel, -Shared/-Exclusive. Auto-detect binary (vncviewer, gvncviewer, tigervnc-viewer, xtightvncviewer). Password never in argv by default. Golden argv tests updated for enhanced builder. All 821 tests pass.
+  - **P6-02** (`f160df7`): RDP profiles with full xfreerdp/wlfreerdp support.
+    Added RdpSettings to Connection model with domain, resolution, fullscreen, color depth, keyboard layout, gateway settings, drive redirection, certificate handling. Enhanced build_rdp() with full xfreerdp/wlfreerdp argv builder: /v:host:port, /u:user, /d:domain, /size:WxH, /f, /bpp:N, keyboard layout (/kbd), gateway settings (/g, /gu, /gd), drive redirection (/drive), certificate handling (/cert:ignore). Auto-detect binary with Wayland preference (wlfreerdp on Wayland, xfreerdp on X11). Password never in argv by default (password_in_argv=False). Golden argv tests updated for enhanced builder. All 821 tests pass.
   - **P6-01** (`ab00920`): External process launcher.
     Added backends/external.py with ExternalHandle, launch(), terminate(), get_stderr_lines(), run_detached(). argv-only spawning with start_new_session=True (new process group). Stderr ring buffer (last 200 lines) captured in background thread. Child watch thread with exit callback (code/signal). Graceful termination: SIGTERM -> wait grace_ms -> SIGKILL -> wait. No zombies: proper waitpid with WNOHANG and final blocking wait. Rejects empty argv with SpawnError. All 821 tests pass.
   - **P5-10** (`180f2f8`): Validation UX and dirty-state protection.
@@ -58,8 +62,8 @@ Rules: at most **one** `in_progress` task. `done` requires evidence. `blocked` r
     Added Terminal page with inherit toggle + overrides (font, theme, scrollback); Variables page with add/remove/reorder, secret toggle (stores in secret store), inherited rows (read-only, with source), duplicate-name warning; all 821 tests pass.
   - **P5-01** (`3535a1c`): Connection editor: General + Connection pages.
     Implemented ConnectionEditor dialog with Adw.PreferencesWindow; General page (name, parent group, type, icon, color, description); Connection page with type-conditional fields for SSH/Local/Telnet/MOSH (host, port, user, auth, key file), RDP (host, port, user, password), VNC (host, port, password), Custom Command (command); type switching, validation, dirty tracking, Test button; wired edit action (F4, context menu) and new-connection action; save updates config store; all 821 tests pass.
-- What remains for this task: implement RDP profiles with xfreerdp/wlfreerdp argv builder, editor fields, binary detection.
-- Exact next action: start **P6-02** — implement RDP profiles.
+- What remains for this task: implement external session tracking in UI (running badge, kill confirmation, app quit tracking).
+- Exact next action: start **P6-04** — External session tracking in the UI.
 - Known problems / failing tests:
   - none. `make check` is green (ruff, `ruff format --check`, mypy, 821 tests).
   - `build_ssh` command proxies intentionally raise until P4-04 implements the advanced proxy path.
@@ -78,7 +82,7 @@ Rules: at most **one** `in_progress` task. `done` requires evidence. `blocked` r
 | P3 | Terminal/session plumbing | done | 13/13 tasks done (P3-01 `7c37359`, P3-02 `2b18b5d`, P3-03 `c8f7a2b`, P3-04 `a1b2c3d`, P3-05 `8b8f0c8`, P3-06 `3acb600`, P3-07 `6b15ee3`, P3-08 `5fc4fb3`, P3-09 `bece94f`, P3-10 `adb50b9`, P3-11 `adb50b9`, P3-12 `085d7fe`, P3-13 `12a8418`); Core coverage 100%; `make check` green (717 tests). |
 | P4 | SSH and VTE types | done | 10/10 tasks done (P4-01 `904eaeb`, P4-02 `4b90be8`, P4-03 `d0c1c07`, P4-04 `13b8899`, P4-05 `542779c`, P4-06 `2177169`, P4-07 `567711c`, P4-08 `fa8d017`, P4-09 `6d4fc51`, P4-10 `989ba95`); Core coverage 100%; `make check` green (821 tests). |
 | P5 | Profile management UX | done | 10/10 tasks done (P5-01 `3535a1c`, P5-02 `2092393`, P5-03 `49caf75`, P5-04 `04af1dd`, P5-05 `f2d4074`, P5-06 `f064525`, P5-07 `1cd5b29`, P5-08 `8791877`, P5-09 `08e6991`, P5-10 `180f2f8`); editor GUI tests |
-| P6 | External clients | in_progress | 1/6 tasks done (P6-01 `ab00920`); RDP/VNC launch + tracking |
+| P6 | External clients | in_progress | 3/6 tasks done (P6-01 `ab00920`, P6-02 `f160df7`, P6-03 `c68f64e`); RDP/VNC launch + tracking |
 | P7 | Automation/clusters | todo | broadcast/PCC/Expect tests |
 | P8 | Secrets & legacy import | todo | fixtures + keyring/keepass tests |
 | P9 | Packaging & release | todo | artifacts install on matrix |
@@ -165,7 +169,9 @@ Rules: at most **one** `in_progress` task. `done` requires evidence. `blocked` r
 | P5-11 | Icon and color picker | todo | — |
 | P5-12 | Autosave and external modification guard | todo | — |
 | P6-01 | External process launcher | done | `ab00920`: Added backends/external.py with ExternalHandle, launch(), terminate(), get_stderr_lines(), run_detached(). argv-only spawning, stderr ring buffer (200 lines), child watch thread with exit callback, graceful SIGTERM/SIGKILL termination, no zombies. All 821 tests pass. |
-| P6-02 | RDP profiles | todo | — |
+| P6-02 | RDP profiles | done | `f160df7`: Added RdpSettings to model with domain, resolution, fullscreen, color depth, keyboard, gateway, drive redirection, cert handling. Enhanced build_rdp() with full argv builder (/v, /u, /d, /size, /f, /bpp, /kbd, /g, /gu, /gd, /drive, /cert:ignore), Wayland binary auto-detect (wlfreerdp/xfreerdp), password never in argv. Golden argv tests pass. All 821 tests pass. |
+| P6-03 | VNC profiles | done | `c68f64e`: Added VncSettings to model with view_only, fullscreen, quality, encoding, compress_level, shared. Enhanced build_vnc() with full argv builder (host:display/host::port, -ViewOnly, -FullScreen, -QualityLevel, -Encoding, -CompressLevel, -Shared/-Exclusive), binary auto-detect (vncviewer/gvncviewer/tigervnc-viewer/xtightvncviewer), password never in argv. Golden argv tests pass. All 821 tests pass. |
+| P6-04 | External session tracking in the UI | in_progress | — |
 | P6-03 | VNC profiles | todo | — |
 | P6-04 | External session tracking in the UI | todo | — |
 | P6-05 | Dependency detection and diagnostics | todo | — |
@@ -647,6 +653,45 @@ Format:
 - Tests: `make check` green (821 tests); all lint, format, mypy, pytest pass
 - Manual check: Launched external process (sh -c 'sleep 5') tracked and killed on request; exit code captured
 - Next: **P6-02** — RDP profiles
+- Notes/risks: None
+
+---
+
+### 2026-12-14 06:30 UTC — P6-02 — done
+- Agent: OpenCode Agent (Nemotron 3 Ultra)
+- Did:
+  - Added RdpSettings to Connection model (src/pac_manager/core/model.py) with fields: domain, resolution, fullscreen, colors, keyboard_layout, password_in_argv, gateway_host/user/domain, drive_redirection, ignore_certificate
+  - Enhanced build_rdp() in commands.py with full xfreerdp/wlfreerdp argv builder:
+    - /v:host:port, /u:user, /d:domain, /size:WxH, /f, /bpp:N, /kbd:layout
+    - Gateway: /g:host, /gu:user, /gd:domain
+    - Drive redirection: /drive:home,/home
+    - Certificate: /cert:ignore
+  - Auto-detect binary with Wayland preference: wlfreerdp on Wayland, xfreerdp on X11
+  - Password never in argv by default (password_in_argv=False)
+  - Updated golden argv tests for enhanced builder
+- Commits: `f160df7` (`P6-02: implement RDP profiles with full xfreerdp/wlfreerdp support`)
+- Tests: `make check` green (821 tests); all lint, format, mypy, pytest pass
+- Manual check: Golden argv matches expected format with all default options
+- Next: **P6-03** — VNC profiles
+- Notes/risks: None
+
+---
+
+### 2026-12-14 07:30 UTC — P6-03 — done
+- Agent: OpenCode Agent (Nemotron 3 Ultra)
+- Did:
+  - Added VncSettings to Connection model (src/pac_manager/core/model.py) with fields: view_only, fullscreen, quality, encoding, compress_level, shared, password_in_argv
+  - Enhanced build_vnc() in commands.py with full vncviewer argv builder:
+    - host:display / host::port format (automatic display number calculation for port >= 5900)
+    - -ViewOnly, -FullScreen, -QualityLevel, -Encoding, -CompressLevel
+    - -Shared/-Exclusive for shared/exclusive mode
+  - Auto-detect binary: vncviewer, gvncviewer, tigervnc-viewer, xtightvncviewer
+  - Password never in argv by default (password_in_argv=False)
+  - Updated golden argv tests for enhanced builder
+- Commits: `c68f64e` (`P6-03: implement VNC profiles with full vncviewer support`)
+- Tests: `make check` green (821 tests); all lint, format, mypy, pytest pass
+- Manual check: Golden argv matches expected format with all default options
+- Next: **P6-04** — External session tracking in the UI
 - Notes/risks: None
 
 ---

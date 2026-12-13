@@ -7,6 +7,7 @@ Supports SSH, Local Shell, RDP, VNC, Telnet, MOSH, and Custom Command.
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Callable
 from gettext import gettext as _
 from typing import TYPE_CHECKING, Any
@@ -19,6 +20,10 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, GObject, Gtk  # noqa: E402
 
 from pac_manager.core.model import AuthMethod, ConnectionType  # noqa: E402
+from pac_manager.util.test_connection import (  # noqa: E402
+    ConnectionTester,
+    TestResult,
+)
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -112,6 +117,10 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         cancel_btn.connect("clicked", lambda _: self.close())
         buttons.append(cancel_btn)
 
+        test_btn = Gtk.Button(label=_("Test"))
+        test_btn.connect("clicked", self._on_test)
+        buttons.append(test_btn)
+
         connect_btn = Gtk.Button(label=_("Connect"))
         connect_btn.add_css_class("suggested-action")
         connect_btn.connect("clicked", self._on_connect)
@@ -120,6 +129,10 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         content.append(buttons)
 
         self.set_child(content)
+
+        # Test state
+        self._test_in_progress = False
+        self._test_tester: ConnectionTester | None = None
 
     def _build_ssh_fields(self) -> None:
         """Build fields for SSH/Local/MOSH/Telnet connections."""
@@ -370,6 +383,172 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
 
         self._result = result
         self.close()
+
+    def _on_test(self, _button: Gtk.Button) -> None:
+        """Handle test button click - test the connection asynchronously."""
+        if self._test_in_progress:
+            return
+
+        # Build connection dict from current form state
+        selected = self._type_combo.get_selected()
+        conn_types = list(ConnectionType)
+
+        if selected >= len(conn_types):
+            return
+
+        conn_type = conn_types[selected]
+
+        # Build connection kwargs based on type
+        kwargs: dict[str, Any] = {}
+
+        if conn_type in (
+            ConnectionType.SSH,
+            ConnectionType.LOCAL,
+            ConnectionType.TELNET,
+            ConnectionType.MOSH,
+        ):
+            host = self._host_entry.get_text().strip()
+            if not host:
+                self._show_error(_("Host is required"))
+                return
+            kwargs["host"] = host
+
+            port_text = self._port_entry.get_text().strip()
+            if port_text:
+                try:
+                    kwargs["port"] = int(port_text)
+                except ValueError:
+                    self._show_error(_("Port must be a number"))
+                    return
+
+            user = self._user_entry.get_text().strip()
+            if user:
+                kwargs["user"] = user
+
+            auth_method = list(AuthMethod)[self._auth_combo.get_selected()]
+            kwargs["auth_method"] = auth_method.value
+
+            if auth_method == AuthMethod.KEY:
+                key_file = self._key_file_entry.get_text().strip()
+                if key_file:
+                    kwargs["key_file"] = key_file
+
+        elif conn_type == ConnectionType.RDP:
+            host = self._rdp_host_entry.get_text().strip()
+            if not host:
+                self._show_error(_("Host is required"))
+                return
+            kwargs["host"] = host
+
+            port_text = self._rdp_port_entry.get_text().strip()
+            if port_text:
+                try:
+                    kwargs["port"] = int(port_text)
+                except ValueError:
+                    self._show_error(_("Port must be a number"))
+                    return
+
+            user = self._rdp_user_entry.get_text().strip()
+            if user:
+                kwargs["user"] = user
+
+            password = self._rdp_password_entry.get_text()
+            if password:
+                kwargs["password"] = password
+
+        elif conn_type == ConnectionType.VNC:
+            host = self._vnc_host_entry.get_text().strip()
+            if not host:
+                self._show_error(_("Host is required"))
+                return
+            kwargs["host"] = host
+
+            port_text = self._vnc_port_entry.get_text().strip()
+            if port_text:
+                try:
+                    kwargs["port"] = int(port_text)
+                except ValueError:
+                    self._show_error(_("Port must be a number"))
+                    return
+
+            password = self._vnc_password_entry.get_text()
+            if password:
+                kwargs["password"] = password
+
+        elif conn_type == ConnectionType.COMMAND:
+            command = self._command_entry.get_text().strip()
+            if not command:
+                self._show_error(_("Command is required"))
+                return
+            kwargs["command"] = command
+
+        # Start async test
+        self._test_in_progress = True
+        self._test_tester = ConnectionTester(timeout=10.0)
+
+        # Disable test button during test
+        test_btn = _button
+        test_btn.set_sensitive(False)
+        test_btn.set_label(_("Testing..."))
+
+        # Run test in background thread
+        def run_test() -> None:
+            tester = self._test_tester
+            if tester is None:
+                return
+            try:
+                result = tester.test_connection(conn_type, **kwargs)
+                # Update UI on main thread
+                GObject.idle_add(self._on_test_complete, result)
+            except Exception as e:
+                log.exception("Error in test thread")
+                GObject.idle_add(self._on_test_error, str(e))
+
+        thread = threading.Thread(target=run_test, daemon=True)
+        thread.start()
+
+    def _on_test_complete(self, result: TestResult) -> None:
+        """Handle test completion on main thread."""
+        self._test_in_progress = False
+        self._test_tester = None
+
+        # Re-enable test button
+        for child in self.get_child().get_last_child().get_children():
+            if isinstance(child, Gtk.Box):
+                for btn in child.get_children():
+                    if isinstance(btn, Gtk.Button) and btn.get_label() in ("Test", _("Testing...")):
+                        btn.set_sensitive(True)
+                        btn.set_label(_("Test"))
+                        break
+
+        if result.success:
+            self._show_info(_("Test Successful"), result.message)
+        else:
+            self._show_error(result.message)
+
+    def _on_test_error(self, error_msg: str) -> None:
+        """Handle test error on main thread."""
+        self._test_in_progress = False
+        self._test_tester = None
+
+        # Re-enable test button
+        for child in self.get_child().get_last_child().get_children():
+            if isinstance(child, Gtk.Box):
+                for btn in child.get_children():
+                    if isinstance(btn, Gtk.Button) and btn.get_label() in ("Test", _("Testing...")):
+                        btn.set_sensitive(True)
+                        btn.set_label(_("Test"))
+                        break
+
+        self._show_error(f"Test error: {error_msg}")
+
+    def _show_info(self, title: str, message: str) -> None:
+        """Show info message."""
+        dialog = Adw.AlertDialog.new(title, message)
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("ok")
+        dialog.present(self)
 
     def _show_error(self, message: str) -> None:
         """Show error message."""

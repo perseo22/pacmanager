@@ -319,6 +319,13 @@ _WIN_ACTIONS: tuple[ActionDef, ...] = (
         _("Reconnect the focused session"),
     ),
     ActionDef(
+        "test-connection",
+        ActionScope.WIN,
+        _("Test Connection"),
+        _("Test the selected connection"),
+        parameter_type="s",
+    ),
+    ActionDef(
         "export-group",
         ActionScope.WIN,
         _("Export Group…"),

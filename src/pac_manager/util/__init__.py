@@ -14,12 +14,24 @@ from pac_manager.util.subprocess import (
     run_local_command,
     run_local_commands,
 )
+from pac_manager.util.test_connection import (
+    ConnectionTester,
+    TestCancelled,
+    TestError,
+    TestResult,
+    run_connection_test,
+)
 
 __all__ = [
+    "ConnectionTester",
     "LocalCommandError",
     "LocalCommandResult",
+    "TestCancelled",
+    "TestError",
+    "TestResult",
     "ensure_dir",
     "env_path",
+    "run_connection_test",
     "run_local_command",
     "run_local_commands",
     "xdg_cache_home",

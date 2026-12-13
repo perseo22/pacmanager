@@ -7,6 +7,7 @@ shutdown integration with app quit, max-sessions guard.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import time
@@ -51,6 +52,10 @@ class SessionRecord:
     # For post-commands: store the effective profile and expansion context
     profile: EffectiveProfile | None = None
     expansion_context: ExpansionContext | None = None
+    # Reconnect state
+    reconnect_attempt: int = 0
+    reconnect_cancelled: bool = False
+    reconnect_timer_id: int | None = None  # GLib timeout source ID
 
 
 class SessionManager:
@@ -65,6 +70,7 @@ class SessionManager:
         on_session_started: Callable[[SessionRecord], None] | None = None,
         on_session_ended: Callable[[SessionRecord], None] | None = None,
         on_session_error: Callable[[SessionRecord, str, str], None] | None = None,
+        on_reconnect: Callable[[SessionRecord, int, int], None] | None = None,
         secret_store: Any = None,
         config_store: Any = None,
     ) -> None:
@@ -75,6 +81,8 @@ class SessionManager:
             on_session_started: Callback when a session is successfully started
             on_session_ended: Callback when a session ends
             on_session_error: Callback when a session error occurs
+            on_reconnect: Callback when a reconnect attempt occurs
+                (record, attempt, max_attempts)
             secret_store: SecretStore instance (optional, uses auto-detection if None)
             config_store: ConfigStore instance for getting secret backend setting
         """
@@ -82,6 +90,7 @@ class SessionManager:
         self._on_session_started = on_session_started
         self._on_session_ended = on_session_ended
         self._on_session_error = on_session_error
+        self._on_reconnect = on_reconnect
         self._config_store = config_store
 
         # Initialize secret store
@@ -473,6 +482,9 @@ class SessionManager:
         if not record:
             return False
 
+        # Cancel any pending reconnect - user explicitly closed
+        self.cancel_reconnect(session_id)
+
         record.client.stop(grace_ms=grace_ms)
         return True
 
@@ -500,9 +512,179 @@ class SessionManager:
                 # Log but don't propagate - session is already ending
                 logger.exception("Error running post-commands for %s", record.connection_id)
 
-        # Notify
+        # Check if we should attempt reconnect
+        if self._should_reconnect(record, code, signal):
+            self._schedule_reconnect(record)
+        else:
+            # No reconnect - notify session ended
+            if self._on_session_ended:
+                self._on_session_ended(record)
+
+    def _should_reconnect(
+        self,
+        record: SessionRecord,
+        exit_code: int | None,
+        signal: str | None,
+    ) -> bool:
+        """Check if the session should be reconnected."""
+        reconnect = record.connection.options.reconnect
+        if not reconnect.enabled:
+            return False
+
+        # Don't reconnect if cancelled (user closed the tab)
+        if record.reconnect_cancelled:
+            return False
+
+        # Check max attempts
+        if record.reconnect_attempt >= reconnect.max_attempts:
+            logger.info(
+                "Max reconnect attempts (%d) reached for %s, giving up",
+                reconnect.max_attempts,
+                record.connection_id,
+            )
+            # Show toast notification
+            self._notify_reconnect_gave_up(record)
+            return False
+
+        # Check if exit code matches only_on_exit_codes (if configured)
+        if reconnect.only_on_exit_codes and (
+            exit_code is None or exit_code not in reconnect.only_on_exit_codes
+        ):
+            logger.info(
+                "Exit code %s not in allowed reconnect codes %s for %s",
+                exit_code,
+                reconnect.only_on_exit_codes,
+                record.connection_id,
+            )
+            return False
+
+        # Don't reconnect on user-initiated close (signal = "close" or similar)
+        return signal != "close"
+
+    def _notify_reconnect_gave_up(self, record: SessionRecord) -> None:
+        """Show a toast notification when reconnect gives up."""
+        # This will be called by the UI via a callback
         if self._on_session_ended:
-            self._on_session_ended(record)
+            # Use the error callback to show a toast
+            self._notify_error(
+                record.connection_id,
+                "reconnect_failed",
+                f"Reconnect failed after {record.reconnect_attempt} attempts",
+            )
+
+    def _schedule_reconnect(self, record: SessionRecord) -> None:
+        """Schedule a reconnect attempt with backoff."""
+        reconnect = record.connection.options.reconnect
+        backoff_ms = reconnect.backoff_ms
+
+        # Increment attempt counter
+        record.reconnect_attempt += 1
+        attempt = record.reconnect_attempt
+
+        logger.info(
+            "Scheduling reconnect attempt %d/%d for %s in %dms",
+            attempt,
+            reconnect.max_attempts,
+            record.connection_id,
+            backoff_ms,
+        )
+
+        # Notify reconnect callback
+        if self._on_reconnect:
+            self._on_reconnect(record, attempt, reconnect.max_attempts)
+
+        # Update tab subtitle to show reconnect attempt
+        if record.tab_page:
+            with contextlib.suppress(Exception):
+                record.tab_page.set_tooltip_text(
+                    f"Reconnecting... (attempt {attempt}/{reconnect.max_attempts})"
+                )
+
+        # Schedule reconnect using GLib timeout
+        if GLib:
+            record.reconnect_timer_id = GLib.timeout_add(
+                backoff_ms, self._execute_reconnect, record.session_id
+            )
+        else:
+            # Fallback for non-GTK contexts (tests)
+            import threading
+
+            def delayed_reconnect() -> None:
+                self._execute_reconnect(record.session_id)
+
+            timer = threading.Timer(backoff_ms / 1000.0, delayed_reconnect)
+            timer.start()
+            record.reconnect_timer_id = id(timer)
+
+    def _execute_reconnect(self, session_id: str) -> bool:
+        """Execute a reconnect attempt. Returns False to not repeat the timer."""
+        record = self._sessions.get(session_id)
+        if not record:
+            return False
+
+        # Clear the timer ID
+        record.reconnect_timer_id = None
+
+        # Check if cancelled
+        if record.reconnect_cancelled:
+            logger.info("Reconnect cancelled for %s", record.connection_id)
+            if self._on_session_ended:
+                self._on_session_ended(record)
+            return False
+
+        logger.info(
+            "Executing reconnect attempt %d for %s",
+            record.reconnect_attempt,
+            record.connection_id,
+        )
+
+        # Try to open a new session for the same connection
+        new_record = self.open_connection(
+            record.connection,
+            tab_page=record.tab_page,
+            terminal_widget=record.terminal_widget,
+            config_store=self._config_store,
+        )
+
+        if new_record:
+            # Transfer reconnect state to new record
+            new_record.reconnect_attempt = record.reconnect_attempt
+            new_record.reconnect_cancelled = record.reconnect_cancelled
+
+            # Update tab subtitle
+            if new_record.tab_page:
+                try:
+                    reconnect = record.connection.options.reconnect
+                    new_record.tab_page.set_tooltip_text(
+                        f"Reconnected (attempt {record.reconnect_attempt}/{reconnect.max_attempts})"
+                    )
+                except Exception:
+                    pass
+        else:
+            # Reconnect failed - will trigger _cleanup_session which may schedule another attempt
+            pass
+
+        return False  # Don't repeat the timer
+
+    def cancel_reconnect(self, session_id: str) -> bool:
+        """Cancel any pending reconnect for a session.
+
+        Call this when the user explicitly closes a tab.
+        """
+        record = self._sessions.get(session_id)
+        if not record:
+            return False
+
+        record.reconnect_cancelled = True
+
+        # Cancel the timer if scheduled
+        if record.reconnect_timer_id and GLib:
+            with contextlib.suppress(Exception):
+                GLib.source_remove(record.reconnect_timer_id)
+            record.reconnect_timer_id = None
+
+        logger.info("Reconnect cancelled for session %s", session_id)
+        return True
 
     def _notify_error(self, connection_id: str, code: str, message: str) -> None:
         """Notify error callback."""

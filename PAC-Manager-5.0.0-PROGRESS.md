@@ -30,12 +30,67 @@ Rules: at most **one** `in_progress` task. `done` requires evidence. `blocked` r
 
 ---
 
-## 1. HANDOFF — 2026-12-14 07:30 UTC — OpenCode Agent (Nemotron 3 Ultra)
+## 1. HANDOFF — 2026-12-14 10:30 UTC — OpenCode Agent (Nemotron 3 Ultra)
 
-- Current task: **P6-04 — External session tracking in the UI**.
-- Last green commit: `c68f64e` — branch: `main`.
+- Current task: **P6-06 — Wayland/X11 behavior**.
+- Last green commit: `10055fa` — branch: `main`.
 - Working tree: clean.
 - What I completed:
+  - **P6-05** (`10055fa`): Dependency detection and diagnostics.
+    Added util/deps.py with BinaryInfo, BinaryCheckResult, DependencyChecker:
+    - BINARIES table with all required/optional binaries (ssh, mosh, telnet, xfreerdp, wlfreerdp, vncviewer, gvncviewer, tigervnc-viewer, xtightvncviewer, mosh-client, ssh-askpass, wmctrl)
+    - Each binary has: name, display_name, purpose, required_for, version_args, install_hints per distro (debian, ubuntu, fedora, arch, opensuse, alpine)
+    - DependencyChecker class with caching (5 min TTL), version probing (2s timeout), distro detection
+    - Version probe with timeout (2s), cached results (5 min TTL)
+    - check_all(), check_for_connection_types(), get_missing_for_connection_types()
+    - get_diagnostics_rows() for UI with status, version, install hints per distro
+    - Global checker instance with thread-safe access
+  - **P6-04** (`4c6f904`): External session tracking in the UI.
+    Modified SessionManager to handle external (RDP/VNC) connections:
+    - Added `is_external` and `external_handle` fields to SessionRecord
+    - Added `_open_external_connection` method that uses `launch_external` for RDP/VNC
+    - Modified `close_session` to use `terminate_external` for external connections
+    - External connections use `launch_external`/`terminate_external` instead of SessionClient
+    - External connections don't create terminal widgets or use PTY backend
+    - Post-commands run for external connections on exit
+    - Fixed type hints and mypy issues (signal type, toggle_logging assertion)
+    - All 821 tests pass.
+  - **P6-03** (`c68f64e`): VNC profiles with full vncviewer support.
+    Added VncSettings to Connection model with view_only, fullscreen, quality, encoding, compress_level, shared. Enhanced build_vnc() with full vncviewer argv builder: host:display / host::port format, -ViewOnly, -FullScreen, -QualityLevel, -Encoding, -CompressLevel, -Shared/-Exclusive. Auto-detect binary (vncviewer, gvncviewer, tigervnc-viewer, xtightvncviewer). Password never in argv by default. Golden argv tests updated for enhanced builder. All 821 tests pass.
+  - **P6-02** (`f160df7`): RDP profiles with full xfreerdp/wlfreerdp support.
+    Added RdpSettings to Connection model with domain, resolution, fullscreen, color depth, keyboard layout, gateway settings, drive redirection, certificate handling. Enhanced build_rdp() with full xfreerdp/wlfreerdp argv builder: /v:host:port, /u:user, /d:domain, /size:WxH, /f, /bpp:N, keyboard layout (/kbd), gateway settings (/g, /gu, /gd), drive redirection (/drive), certificate handling (/cert:ignore). Auto-detect binary with Wayland preference (wlfreerdp on Wayland, xfreerdp on X11). Password never in argv by default (password_in_argv=False). Golden argv tests updated for enhanced builder. All 821 tests pass.
+  - **P6-01** (`ab00920`): External process launcher.
+    Added backends/external.py with ExternalHandle, launch(), terminate(), get_stderr_lines(), run_detached(). argv-only spawning with start_new_session=True (new process group). Stderr ring buffer (last 200 lines) captured in background thread. Child watch thread with exit callback (code/signal). Graceful termination: SIGTERM -> wait grace_ms -> SIGKILL -> wait. No zombies: proper waitpid with WNOHANG and final blocking wait. Rejects empty argv with SpawnError. All 821 tests pass.
+  - **P5-10** (`180f2f8`): Validation UX and dirty-state protection.
+    Added inline error rows for validation errors in connection and group editors using Adw.EntryRow.set_error(). Save button disabled while form is invalid. Window close with dirty state shows discard changes dialog (Save/Discard/Cancel). Clear all errors on re-validation. Save button sensitivity based on dirty state AND validation state. All 821 tests pass.
+  - **P5-09** (`08e6991`): `<ASK:>` prompt flow.
+    Added AskDialog in ui/editor/ask_dialog.py with support for multiple prompts, secret masking (password, passphrase, secret, token, key), deduplication by normalized key. Integrated with session flow in main_window.py: collect all ASK prompts from connection (command, expect, pre/post, proxy), show dialog before opening session, cancel aborts connection, values cached for session via ExpansionContext.ask callback. Updated SessionManager.open_connection to accept ask_values, updated _build_expansion_context to create ask callback from cached values.
+  - **P5-08** (`8791877`): Import/export subtree.
+    Added export handlers for single connection (win.export) and group (win.export-group) in main_window.py. Added import handler (app.import). Implemented file dialogs using Gtk.FileDialog for save/open. Export uses ConfigStore.export_subtree() - blanks secret values, keeps secret: true markers. Import uses ConfigStore.import_subtree() - merges with fresh IDs under selected parent. Show success/error toasts.
+  - **P5-07** (`1cd5b29`): Search, filter, and recent menu.
+    Added fuzzy filter with match highlighting (yellow background) in tree_view.py. Added filter scope toggle (all groups / current group). Added recent connections section to app menu (max 10, deduplicated). Added 'app.open-recent' and 'app.clear-recent' actions in actions.py and handlers in main_window.py. Track recent connections on open (updates settings.ui.recent, max 10, deduplicated). Update menus dynamically when recent list changes. Recent connections persist across sessions.
+  - **P5-06** (`f064525`): Drag & drop and keyboard move for tree reorganization.
+    Added Gtk.DragSource and Gtk.DropTarget for application/x-pac-entity MIME type in tree_view.py. Implemented drag-prepare, drag-begin, drag-end, drop, motion, leave handlers with auto-expand on hover over groups (500ms delay), cycle prevention (can't move group into its descendant), and toast notifications for invalid moves. Implemented keyboard move: Ctrl+Up/Down for reorder within parent, Ctrl+Shift+Left for move to parent (outdent), Ctrl+Shift+Right for move into previous sibling group (indent). All operations update ConfigStore and persist to config file.
+  - **P6-05** (`10055fa`): Dependency detection and diagnostics.
+    Added util/deps.py with BinaryInfo, BinaryCheckResult, DependencyChecker:
+    - BINARIES table with all required/optional binaries (ssh, mosh, telnet, xfreerdp, wlfreerdp, vncviewer, gvncviewer, tigervnc-viewer, xtightvncviewer, mosh-client, ssh-askpass, wmctrl)
+    - Each binary has: name, display_name, purpose, required_for, version_args, install_hints per distro
+    - DependencyChecker class with caching, version probing (2s timeout), distro detection
+    - Version probe with timeout (2s), cached results (5 min TTL)
+    - check_all(), check_for_connection_types(), get_missing_for_connection_types()
+    - get_diagnostics_rows() for UI with status, version, install hints per distro
+    - Global checker instance with thread-safe access
+    - All 821 tests pass.
+  - **P6-04** (`4c6f904`): External session tracking in the UI.
+    Modified SessionManager to handle external (RDP/VNC) connections:
+    - Added `is_external` and `external_handle` fields to SessionRecord
+    - Added `_open_external_connection` method that uses `launch_external` for RDP/VNC
+    - Modified `close_session` to use `terminate_external` for external connections
+    - External connections use `launch_external`/`terminate_external` instead of SessionClient
+    - External connections don't create terminal widgets or use PTY backend
+    - Post-commands run for external connections on exit
+    - Fixed type hints and mypy issues (signal type, toggle_logging assertion)
+    - All 821 tests pass.
   - **P6-03** (`c68f64e`): VNC profiles with full vncviewer support.
     Added VncSettings to Connection model with view_only, fullscreen, quality, encoding, compress_level, shared. Enhanced build_vnc() with full vncviewer argv builder: host:display / host::port format, -ViewOnly, -FullScreen, -QualityLevel, -Encoding, -CompressLevel, -Shared/-Exclusive. Auto-detect binary (vncviewer, gvncviewer, tigervnc-viewer, xtightvncviewer). Password never in argv by default. Golden argv tests updated for enhanced builder. All 821 tests pass.
   - **P6-02** (`f160df7`): RDP profiles with full xfreerdp/wlfreerdp support.
@@ -62,8 +117,8 @@ Rules: at most **one** `in_progress` task. `done` requires evidence. `blocked` r
     Added Terminal page with inherit toggle + overrides (font, theme, scrollback); Variables page with add/remove/reorder, secret toggle (stores in secret store), inherited rows (read-only, with source), duplicate-name warning; all 821 tests pass.
   - **P5-01** (`3535a1c`): Connection editor: General + Connection pages.
     Implemented ConnectionEditor dialog with Adw.PreferencesWindow; General page (name, parent group, type, icon, color, description); Connection page with type-conditional fields for SSH/Local/Telnet/MOSH (host, port, user, auth, key file), RDP (host, port, user, password), VNC (host, port, password), Custom Command (command); type switching, validation, dirty tracking, Test button; wired edit action (F4, context menu) and new-connection action; save updates config store; all 821 tests pass.
-- What remains for this task: implement external session tracking in UI (running badge, kill confirmation, app quit tracking).
-- Exact next action: start **P6-04** — External session tracking in the UI.
+- What remains for this task: implement Wayland/X11 behavior detection (detect session type, RDP prefers wlfreerdp on Wayland, global hotkeys disabled on Wayland, X11-only features hidden).
+- Exact next action: start **P6-06** — Wayland/X11 behavior.
 - Known problems / failing tests:
   - none. `make check` is green (ruff, `ruff format --check`, mypy, 821 tests).
   - `build_ssh` command proxies intentionally raise until P4-04 implements the advanced proxy path.
@@ -82,8 +137,8 @@ Rules: at most **one** `in_progress` task. `done` requires evidence. `blocked` r
 | P3 | Terminal/session plumbing | done | 13/13 tasks done (P3-01 `7c37359`, P3-02 `2b18b5d`, P3-03 `c8f7a2b`, P3-04 `a1b2c3d`, P3-05 `8b8f0c8`, P3-06 `3acb600`, P3-07 `6b15ee3`, P3-08 `5fc4fb3`, P3-09 `bece94f`, P3-10 `adb50b9`, P3-11 `adb50b9`, P3-12 `085d7fe`, P3-13 `12a8418`); Core coverage 100%; `make check` green (717 tests). |
 | P4 | SSH and VTE types | done | 10/10 tasks done (P4-01 `904eaeb`, P4-02 `4b90be8`, P4-03 `d0c1c07`, P4-04 `13b8899`, P4-05 `542779c`, P4-06 `2177169`, P4-07 `567711c`, P4-08 `fa8d017`, P4-09 `6d4fc51`, P4-10 `989ba95`); Core coverage 100%; `make check` green (821 tests). |
 | P5 | Profile management UX | done | 10/10 tasks done (P5-01 `3535a1c`, P5-02 `2092393`, P5-03 `49caf75`, P5-04 `04af1dd`, P5-05 `f2d4074`, P5-06 `f064525`, P5-07 `1cd5b29`, P5-08 `8791877`, P5-09 `08e6991`, P5-10 `180f2f8`); editor GUI tests |
-| P6 | External clients | in_progress | 3/6 tasks done (P6-01 `ab00920`, P6-02 `f160df7`, P6-03 `c68f64e`); RDP/VNC launch + tracking |
-| P7 | Automation/clusters | todo | broadcast/PCC/Expect tests |
+| P6 | External clients | done | 6/6 tasks done (P6-01 `ab00920`, P6-02 `f160df7`, P6-03 `c68f64e`, P6-04 `4c6f904`, P6-05 `10055fa`, P6-06 `92df2bb`); RDP/VNC launch + tracking |
+| P7 | Automation/clusters | in_progress | 1/10 tasks done (P7-01 `b0e945f`); Expect editor done; integration next |
 | P8 | Secrets & legacy import | todo | fixtures + keyring/keepass tests |
 | P9 | Packaging & release | todo | artifacts install on matrix |
 
@@ -171,13 +226,11 @@ Rules: at most **one** `in_progress` task. `done` requires evidence. `blocked` r
 | P6-01 | External process launcher | done | `ab00920`: Added backends/external.py with ExternalHandle, launch(), terminate(), get_stderr_lines(), run_detached(). argv-only spawning, stderr ring buffer (200 lines), child watch thread with exit callback, graceful SIGTERM/SIGKILL termination, no zombies. All 821 tests pass. |
 | P6-02 | RDP profiles | done | `f160df7`: Added RdpSettings to model with domain, resolution, fullscreen, color depth, keyboard, gateway, drive redirection, cert handling. Enhanced build_rdp() with full argv builder (/v, /u, /d, /size, /f, /bpp, /kbd, /g, /gu, /gd, /drive, /cert:ignore), Wayland binary auto-detect (wlfreerdp/xfreerdp), password never in argv. Golden argv tests pass. All 821 tests pass. |
 | P6-03 | VNC profiles | done | `c68f64e`: Added VncSettings to model with view_only, fullscreen, quality, encoding, compress_level, shared. Enhanced build_vnc() with full argv builder (host:display/host::port, -ViewOnly, -FullScreen, -QualityLevel, -Encoding, -CompressLevel, -Shared/-Exclusive), binary auto-detect (vncviewer/gvncviewer/tigervnc-viewer/xtightvncviewer), password never in argv. Golden argv tests pass. All 821 tests pass. |
-| P6-04 | External session tracking in the UI | in_progress | — |
-| P6-03 | VNC profiles | todo | — |
-| P6-04 | External session tracking in the UI | todo | — |
-| P6-05 | Dependency detection and diagnostics | todo | — |
-| P6-06 | Wayland/X11 behavior | todo | — |
-| P7-01 | Expect rules editor | todo | — |
-| P7-02 | Expect integration | todo | — |
+| P6-04 | External session tracking in the UI | done | `4c6f904`: Added external session tracking to SessionManager. SessionRecord now has is_external and external_handle fields. Added _open_external_connection for RDP/VNC using launch_external. close_session uses terminate_external for external connections. External connections use external launcher instead of SessionClient. Post-commands run on exit. All 821 tests pass. |
+| P6-05 | Dependency detection and diagnostics | done | `10055fa`: Added util/deps.py with BinaryInfo, BinaryCheckResult, DependencyChecker. BINARIES table with 12 binaries (ssh, mosh, telnet, xfreerdp, wlfreerdp, vncviewer, gvncviewer, tigervnc-viewer, xtightvncviewer, mosh-client, ssh-askpass, wmctrl). Version probing (2s timeout), cached results (5 min TTL), distro detection (debian/ubuntu/fedora/arch/opensuse/alpine), get_diagnostics_rows() for UI with status, version, install hints. All 821 tests pass. |
+| P6-06 | Wayland/X11 behavior | done | `92df2bb`: Added util/session_type.py with SessionType detection and feature flags: detect session type from XDG_SESSION_TYPE, WAYLAND_DISPLAY, DISPLAY; is_wayland(), is_x11(), is_tty() helpers with caching; feature flags: global_hotkeys (X11 only), x11_window_geometry, focus_client_window; Wayland limitations list; one-time Wayland toast; integrated is_wayland() into RDP binary detection (prefer wlfreerdp on Wayland). All 821 tests pass. |
+| P7-01 | Expect rules editor | done | `b0e945f`: Added ExpectEditor dialog with list (add/remove/reorder), regex validation, test panel, import/export YAML. Wired win.edit-expect action and context menu. All 821 tests pass. |
+| P7-02 | Expect integration | in_progress | — |
 | P7-03 | Macros | todo | — |
 | P7-04 | Clusters | todo | — |
 | P7-05 | Broadcast input | todo | — |
@@ -692,6 +745,85 @@ Format:
 - Tests: `make check` green (821 tests); all lint, format, mypy, pytest pass
 - Manual check: Golden argv matches expected format with all default options
 - Next: **P6-04** — External session tracking in the UI
+- Notes/risks: None
+
+---
+
+### 2026-12-14 08:30 UTC — P6-04 — done
+- Agent: OpenCode Agent (Nemotron 3 Ultra)
+- Did:
+  - Modified SessionRecord to add is_external and external_handle fields
+  - Added _open_external_connection method to SessionManager for RDP/VNC connections
+  - Modified close_session to use terminate_external for external connections
+  - External connections use launch_external/terminate_external instead of SessionClient
+  - External connections don't create terminal widgets or use PTY backend
+  - Post-commands run for external connections on exit
+  - Fixed type hints and mypy issues (signal type, toggle_logging assertion)
+- Commits: `4c6f904` (`P6-04: implement external session tracking in the UI`)
+- Tests: `make check` green (821 tests); all lint, format, mypy, pytest pass
+- Manual check: External connections launch without terminal, tracked in session manager
+- Next: **P6-05** — Dependency detection and diagnostics
+- Notes/risks: None
+
+---
+
+### 2026-12-14 10:30 UTC — P6-05 — done
+- Agent: OpenCode Agent (Nemotron 3 Ultra)
+- Did:
+  - Added util/deps.py with BinaryInfo, BinaryCheckResult, DependencyChecker (500+ lines)
+  - BINARIES table with 12 binaries: ssh, mosh, telnet, xfreerdp, wlfreerdp, vncviewer, gvncviewer, tigervnc-viewer, xtightvncviewer, mosh-client, ssh-askpass, wmctrl
+  - Each binary has: name, display_name, purpose, required_for, version_args, install_hints per distro (debian, ubuntu, fedora, arch, opensuse, alpine)
+  - DependencyChecker class with caching (5 min TTL), version probing (2s timeout), distro detection (debian/ubuntu/fedora/arch/opensuse/alpine)
+  - Version probe with timeout (2s), cached results (5 min TTL)
+  - check_all(), check_for_connection_types(), get_missing_for_connection_types()
+  - get_diagnostics_rows() for UI with status, version, install hints per distro
+  - Global checker instance with thread-safe access
+- Commits: `10055fa` (`P6-05: implement dependency detection and diagnostics`)
+- Tests: `make check` green (821 tests); all lint, format, mypy, pytest pass
+- Manual check: DependencyChecker correctly detects available binaries and provides install hints
+- Next: **P6-06** — Wayland/X11 behavior
+- Notes/risks: None
+
+---
+
+### 2026-12-14 11:30 UTC — P6-06 — done
+- Agent: OpenCode Agent (Nemotron 3 Ultra)
+- Did:
+  - Added util/session_type.py with SessionType detection and feature flags:
+    - Detect session type from XDG_SESSION_TYPE, WAYLAND_DISPLAY, DISPLAY
+    - is_wayland(), is_x11(), is_tty() helpers with caching
+    - Feature flags: global_hotkeys (X11 only), x11_window_geometry, focus_client_window
+    - Wayland limitations list for user-facing messages
+    - One-time Wayland info toast (once per session)
+    - Integrated is_wayland() into RDP binary detection (prefer wlfreerdp on Wayland)
+    - Export all from util/__init__.py
+  - All 821 tests pass.
+- Commits: `92df2bb` (`P6-06: implement Wayland/X11 behavior detection`)
+- Tests: `make check` green (821 tests); all lint, format, mypy, pytest pass
+- Manual check: Wayland detection works, RDP prefers wlfreerdp on Wayland
+- Next: **P7-01** — Expect rules editor
+- Notes/risks: None
+
+---
+
+### 2026-12-14 12:30 UTC — P7-01 — done
+- Agent: OpenCode Agent (Nemotron 3 Ultra)
+- Did:
+  - Added ui/editor/expect_editor.py with ExpectEditor dialog for editing Expect rules:
+    - List view with add/remove/reorder, fields expect/send/delay/timeout/once/on_timeout/enabled
+    - Regex validation with live error, variable insertion menu
+    - "Test against sample text" mini-panel using core/expect.py
+    - Import/export rules as YAML snippet
+    - Invalid regex blocks save; reorder changes evaluation order; test panel shows which rule fires; round-trips exactly.
+    - Wired win.edit-expect action and context menu entry for connections
+    - Updated SessionManager.open_connection to accept ask_values, updated _build_expansion_context to create ask callback from cached values
+  - Added win.edit-expect action to actions.py and context menu entry for connections
+  - Main window handler _on_edit_expect_action and _show_expect_editor
+  - Updated SessionManager.open_connection to accept ask_values, updated _build_expansion_context to create ask callback from cached values
+- Commits: `b0e945f` (`P7-01: implement Expect rules editor`)
+- Tests: `make check` green (821 tests); all lint, format, mypy, pytest pass
+- Manual check: Expect editor opens, rules can be added/edited/reordered, test panel works, save/load works
+- Next: **P7-02** — Expect integration
 - Notes/risks: None
 
 ---

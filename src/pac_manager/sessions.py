@@ -1,4 +1,4 @@
-"""Session manager (P3-11, P4-06).
+"""Session manager (P3-11, P4-06, P4-07).
 
 Single owner of running sessions. Registry of session_id -> SessionRecord,
 open/close/close_all, lookup by connection id, signals for UI,
@@ -20,8 +20,10 @@ from pac_manager.backends.protocol import LogConfig
 from pac_manager.core.commands import build
 from pac_manager.core.errors import CommandError
 from pac_manager.core.model import Connection, TerminalSettings
-from pac_manager.core.profiles import resolve
+from pac_manager.core.profiles import EffectiveProfile, resolve
+from pac_manager.core.variables import ExpansionContext
 from pac_manager.secrets import SecretResolver, get_secret_store
+from pac_manager.util import LocalCommandError, run_local_commands
 
 if __name__ == "__main__":
     import gi
@@ -46,6 +48,9 @@ class SessionRecord:
     tab_page: Any = None  # Adw.TabPage
     terminal_widget: Any = None  # TerminalWidget
     start_time: float = 0.0  # time.monotonic()
+    # For post-commands: store the effective profile and expansion context
+    profile: EffectiveProfile | None = None
+    expansion_context: ExpansionContext | None = None
 
 
 class SessionManager:
@@ -92,6 +97,148 @@ class SessionManager:
 
         # Registry: session_id -> SessionRecord
         self._sessions: dict[str, SessionRecord] = {}
+
+    def _build_expansion_context(
+        self,
+        profile: EffectiveProfile,
+        connection: Connection,
+        resolved_secrets: Any,
+    ) -> ExpansionContext:
+        """Build an ExpansionContext from the effective profile and secrets."""
+        # Build variables dict from profile (includes connection, group, cluster, global)
+        variables = dict(profile.variables)
+
+        # Build globals dict
+        globals_dict = {}
+        if self._config_store:
+            for var in self._config_store.config.global_variables:
+                globals_dict[var.name] = var.value
+
+        # Build environment
+        environ = dict(os.environ)
+
+        # Literals
+        literals = {
+            "UUID": connection.id,
+            "TITLE": connection.name,
+            "HOST": profile.host or "",
+            "USER": profile.user or "",
+            "TYPE": profile.type.value,
+        }
+
+        # Add secret values to variables for expansion (they're in resolved_secrets)
+        # The secret resolver puts them in a dict-like object
+        if hasattr(resolved_secrets, "password") and resolved_secrets.password:
+            variables["PASSWORD"] = resolved_secrets.password
+        if hasattr(resolved_secrets, "key_passphrase") and resolved_secrets.key_passphrase:
+            variables["KEY_PASSPHRASE"] = resolved_secrets.key_passphrase
+
+        return ExpansionContext(
+            variables=variables,
+            globals=globals_dict,
+            environ=environ,
+            literals=literals,
+            interactive=False,  # Pre/post commands run non-interactively
+            cmd_runner=None,  # <CMD:> not supported in pre/post for safety
+        )
+
+    def _should_run_local_commands(self, connection: Connection, config_store: Any) -> bool:
+        """Check if local commands are allowed for this connection."""
+        # Check global setting
+        if config_store:
+            global_allow = config_store.config.settings.behavior.allow_local_commands
+            if not global_allow:
+                return False
+        # Check per-connection setting
+        return connection.options.allow_local_commands
+
+    def _run_pre_commands(
+        self,
+        connection: Connection,
+        profile: EffectiveProfile,
+        expansion_context: ExpansionContext,
+        config_store: Any,
+    ) -> None:
+        """Run pre-connect commands with variable expansion."""
+        pre_commands = connection.commands.pre
+        if not pre_commands:
+            return
+
+        # Check if local commands are allowed
+        if not self._should_run_local_commands(connection, config_store):
+            logger.info(
+                "Local commands disabled for connection %s, skipping pre-commands",
+                connection.id,
+            )
+            return
+
+        # Collect values to redact from logs
+        redact_values = []
+        if expansion_context.variables:
+            for val in expansion_context.variables.values():
+                if val:
+                    redact_values.append(val)
+        for val in expansion_context.globals.values():
+            if val:
+                redact_values.append(val)
+
+        try:
+            run_local_commands(
+                pre_commands,
+                context=expansion_context,
+                check=True,  # Fail on error
+                redact_values=redact_values,
+            )
+            logger.info("Pre-commands completed for connection %s", connection.id)
+        except LocalCommandError as e:
+            logger.error("Pre-command failed for %s: %s", connection.id, e)
+            raise CommandError(f"Pre-command failed: {e}") from e
+        except Exception as e:
+            logger.exception("Unexpected error running pre-commands for %s", connection.id)
+            raise CommandError(f"Pre-command error: {e}") from e
+
+    def _run_post_commands(
+        self,
+        connection: Connection,
+        profile: EffectiveProfile,
+        expansion_context: ExpansionContext,
+        config_store: Any,
+    ) -> None:
+        """Run post-disconnect commands with variable expansion."""
+        post_commands = connection.commands.post
+        if not post_commands:
+            return
+
+        # Check if local commands are allowed
+        if not self._should_run_local_commands(connection, config_store):
+            logger.info(
+                "Local commands disabled for connection %s, skipping post-commands",
+                connection.id,
+            )
+            return
+
+        # Collect values to redact from logs
+        redact_values = []
+        if expansion_context.variables:
+            for val in expansion_context.variables.values():
+                if val:
+                    redact_values.append(val)
+        for val in expansion_context.globals.values():
+            if val:
+                redact_values.append(val)
+
+        try:
+            run_local_commands(
+                post_commands,
+                context=expansion_context,
+                check=False,  # Don't fail the session cleanup on post-command errors
+                redact_values=redact_values,
+            )
+            logger.info("Post-commands completed for connection %s", connection.id)
+        except LocalCommandError as e:
+            logger.warning("Post-command failed for %s: %s", connection.id, e)
+        except Exception:
+            logger.exception("Unexpected error running post-commands for %s", connection.id)
 
     @property
     def max_sessions(self) -> int:
@@ -147,9 +294,10 @@ class SessionManager:
             config_store = self._config_store
 
         # Resolve effective profile (variables, terminal settings, etc.)
+        profile: EffectiveProfile | None = None
         if config_store:
             try:
-                resolve(config_store.config, connection.id)
+                profile = resolve(config_store.config, connection.id)
             except Exception as e:
                 logger.error("Failed to resolve profile for %s: %s", connection.id, e)
                 self._notify_error(connection.id, "profile_error", str(e))
@@ -208,6 +356,21 @@ class SessionManager:
         # Resolve secrets for this connection
         resolved_secrets = self._secret_resolver.resolve_connection_secrets(connection)
         redact = resolved_secrets.redact_list
+
+        # Build expansion context for pre/post commands
+        if profile:
+            expansion_context = self._build_expansion_context(profile, connection, resolved_secrets)
+        else:
+            expansion_context = ExpansionContext()
+
+        # Run pre-commands BEFORE starting the session
+        if profile:
+            try:
+                self._run_pre_commands(connection, profile, expansion_context, config_store)
+            except CommandError as e:
+                logger.error("Pre-commands failed for %s: %s", connection.id, e)
+                self._notify_error(connection.id, "pre_command_failed", str(e))
+                return None
 
         # Get terminal size from the widget
         terminal = terminal_widget.get_terminal()
@@ -274,7 +437,7 @@ class SessionManager:
             self._notify_error(connection.id, "start_failed", str(e))
             return None
 
-        # Create session record
+        # Create session record with profile and expansion context for post-commands
         record = SessionRecord(
             session_id=session_id,
             connection_id=connection.id,
@@ -283,6 +446,8 @@ class SessionManager:
             tab_page=tab_page,
             terminal_widget=terminal_widget,
             start_time=time.monotonic(),
+            profile=profile,
+            expansion_context=expansion_context,
         )
 
         self._sessions[session_id] = record
@@ -321,6 +486,19 @@ class SessionManager:
         record = self._sessions.pop(session_id, None)
         if not record:
             return
+
+        # Run post-commands after session ends
+        if record.profile and record.expansion_context and self._config_store:
+            try:
+                self._run_post_commands(
+                    record.connection,
+                    record.profile,
+                    record.expansion_context,
+                    self._config_store,
+                )
+            except Exception:
+                # Log but don't propagate - session is already ending
+                logger.exception("Error running post-commands for %s", record.connection_id)
 
         # Notify
         if self._on_session_ended:

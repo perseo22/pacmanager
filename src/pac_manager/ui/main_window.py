@@ -273,6 +273,20 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if delete_selected_action:
             delete_selected_action.connect("activate", self._on_delete_selected_action)
 
+        # Export connection/group
+        export_action = self.lookup_action("export")
+        if export_action:
+            export_action.connect("activate", self._on_export_action)
+
+        export_group_action = self.lookup_action("export-group")
+        if export_group_action:
+            export_group_action.connect("activate", self._on_export_group_action)
+
+        # Import
+        import_action = self.lookup_action("import")
+        if import_action:
+            import_action.connect("activate", self._on_import_action)
+
         # Tab actions
         self._connect_tab_actions()
 
@@ -955,6 +969,147 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         config_store.save()
 
         log.info("Undo multi-delete of %d items", len(entities))
+
+    # -- Import/Export handlers -------------------------------------------
+
+    def _on_export_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Handle export action for single connection (win.export)."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        entity_id = param.get_string() if param else self._get_selected_entity_id()
+        if not entity_id:
+            return
+
+        entity = config_store.tree.get(entity_id)
+        if not entity or entity.kind != "connection":
+            return
+
+        self._show_export_dialog([entity_id])
+
+    def _on_export_group_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Handle export group action (win.export-group)."""
+        config_store = self._config_store
+        if not config_store:
+            return
+
+        entity_id = param.get_string() if param else self._get_selected_entity_id()
+        if not entity_id:
+            return
+
+        entity = config_store.tree.get(entity_id)
+        if not entity or entity.kind != "group":
+            return
+
+        # Export group and all descendants
+        entity_ids = [entity_id] + [e.id for e in config_store.tree.flatten(entity_id)]
+        self._show_export_dialog(entity_ids)
+
+    def _show_export_dialog(self, entity_ids: list[str]) -> None:
+        """Show file chooser dialog for export."""
+        dialog = Gtk.FileDialog.new()
+        dialog.set_title(_("Export Connections"))
+        dialog.set_default_name("connections.pac")
+
+        # Add file filters
+        filters = Gtk.FileFilter()
+        filters.set_name(_("PAC Manager Export (*.pac)"))
+        filters.add_suffix("pac")
+        dialog.set_filters(Gio.ListStore.new(filters))
+
+        dialog.save(self, None, self._on_export_dialog_response, entity_ids)
+
+    def _on_export_dialog_response(
+        self, dialog: Gtk.FileDialog, result: Gio.Task, entity_ids: list[str]
+    ) -> None:
+        """Handle export dialog response."""
+        try:
+            file = dialog.save_finish(result)
+            if file is None:
+                return
+
+            path = file.get_path()
+            if not path:
+                return
+
+            config_store = self._config_store
+            if not config_store:
+                return
+
+            # Export the subtree
+            config_store.export_subtree(entity_ids[0], Path(path))
+            self._show_toast(_("Exported {count} item(s)").format(count=len(entity_ids)))
+            log.info("Exported %d items to %s", len(entity_ids), path)
+
+        except Exception as e:
+            log.error("Export failed: %s", e)
+            self._show_error(_("Export failed: {error}").format(error=str(e)))
+
+    def _on_import_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Handle import action (app.import)."""
+        self._show_import_dialog()
+
+    def _show_import_dialog(self) -> None:
+        """Show file chooser dialog for import."""
+        dialog = Gtk.FileDialog.new()
+        dialog.set_title(_("Import Connections"))
+
+        filters = Gtk.FileFilter()
+        filters.set_name(_("PAC Manager Export (*.pac)"))
+        filters.add_suffix("pac")
+        dialog.set_filters(Gio.ListStore.new(filters))
+
+        dialog.open(self, None, self._on_import_dialog_response, None)
+
+    def _on_import_dialog_response(
+        self, dialog: Gtk.FileDialog, result: Gio.Task, _user_data: object
+    ) -> None:
+        """Handle import dialog response."""
+        try:
+            file = dialog.open_finish(result)
+            if file is None:
+                return
+
+            path = file.get_path()
+            if not path:
+                return
+
+            config_store = self._config_store
+            if not config_store:
+                return
+
+            # Get parent group from current selection or use None
+            parent_id = self._get_selected_entity_id()
+            if parent_id:
+                entity = config_store.tree.get(parent_id)
+                if entity and entity.kind != "group":
+                    parent_id = None
+
+            # Import the subtree
+            report = config_store.import_subtree(Path(path), parent_id)
+            config_store.save()
+
+            imported_count = len(report.imported)
+            self._show_toast(_("Imported {count} item(s)").format(count=imported_count))
+
+            if report.warnings:
+                for warning in report.warnings:
+                    log.warning("Import warning: %s", warning.message)
+
+            log.info("Imported %d items from %s", imported_count, path)
+
+        except Exception as e:
+            log.error("Import failed: %s", e)
+            self._show_error(_("Import failed: {error}").format(error=str(e)))
+
+    def _show_error(self, message: str) -> None:
+        """Show an error dialog."""
+        dialog = Adw.MessageDialog.new(self, _("Error"), message)
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("ok")
+        dialog.present()
 
     def _show_undo_toast(
         self, message: str, action_label: str, callback: Callable[[], None]

@@ -26,7 +26,7 @@ from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.sessions import SessionManager  # noqa: E402
 from pac_manager.ui import actions, menus  # noqa: E402
-from pac_manager.ui.dialogs import DiagnosticsDialog, ShortcutsWindow, show_about_dialog  # noqa: E402
+from pac_manager.ui.dialogs import DiagnosticsDialog, show_about_dialog  # noqa: E402
 from pac_manager.ui.editor.ask_dialog import (  # noqa: E402
     AskPrompt,
     collect_all_ask_prompts,
@@ -35,6 +35,7 @@ from pac_manager.ui.editor.ask_dialog import (  # noqa: E402
 from pac_manager.ui.editor.cluster_editor import show_cluster_editor  # noqa: E402
 from pac_manager.ui.editor.connection_editor import show_connection_editor  # noqa: E402
 from pac_manager.ui.editor.expect_editor import show_expect_editor  # noqa: E402
+from pac_manager.ui.editor.keybindings_editor import show_keybindings_editor  # noqa: E402
 from pac_manager.ui.editor.macro_editor import show_macro_editor  # noqa: E402
 from pac_manager.ui.feedback import FeedbackManager  # noqa: E402
 from pac_manager.ui.pcc import show_pcc_window  # noqa: E402
@@ -111,6 +112,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._sidebar_width = DEFAULT_WIDTH // 4  # default fraction ~0.25
         self._sidebar_visible = True
         self._win_actions: dict[str, Gio.SimpleAction] = {}
+        self._accel_overrides: dict[str, str] = accelerator_overrides or {}
 
         # Session manager for running sessions (P3-11, P4-06)
         max_sessions = config_store.config.settings.behavior.max_sessions if config_store else 200
@@ -1444,8 +1446,31 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         show_about_dialog(self)
 
     def _on_shortcuts(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
-        """Show the keyboard shortcuts window."""
-        ShortcutsWindow.show(self)
+        """Show the keyboard shortcuts editor."""
+        if self._config_store is None:
+            return
+        show_keybindings_editor(
+            self,
+            self._config_store,
+            on_save=self._on_keybindings_saved,
+        )
+
+    def _on_keybindings_saved(self, bindings: dict[str, str]) -> None:
+        """Handle keybindings editor save."""
+        if self._config_store is None:
+            return
+        self._config_store.config.settings.ui.keybindings = bindings
+        self._config_store.save()
+        # Update accelerator overrides for current session
+        self._accel_overrides = {k: v for k, v in bindings.items() if isinstance(v, str)}
+        # Re-register actions with new accelerators
+        actions.register_window_actions(
+            self, accelerator_overrides=self._accel_overrides, application=self.get_application()
+        )
+        actions.register_application_actions(
+            self.get_application(), accelerator_overrides=self._accel_overrides
+        )
+        self._show_toast(_("Keyboard shortcuts saved"))
 
     def _on_diagnostics(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
         """Show the diagnostics dialog."""

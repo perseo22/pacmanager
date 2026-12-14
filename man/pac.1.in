@@ -1,0 +1,126 @@
+.\" PAC Manager manual page
+.\" Generated from man/pac.1.in by meson
+.TH PAC 1 "@BUILD_DATE@" "PAC Manager @VERSION@" "User Commands"
+.SH NAME
+pac, pac-manager \- Modern Linux connection manager for SSH, RDP, VNC, and more
+.SH SYNOPSIS
+.B pac
+.RI [ OPTIONS ] [ UUID ]
+.br
+.B pac-manager
+.RI [ OPTIONS ] [ UUID ]
+.SH DESCRIPTION
+.PP
+.B PAC Manager
+is a modern, native Linux desktop connection manager. It keeps a tree of saved
+connection profiles (SSH, local shell, RDP, VNC, Telnet, MOSH, custom commands),
+lets you group them, attach per-connection and global variables, open terminals
+in tabs and recursive split panes, automate login sequences with Expect-style
+rules, run pre/post commands, keep session logs, and synchronize a set of
+terminals ("clusters") to send the same input to all of them.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Show help message and exit.
+.TP
+.BR \-\-version
+Show program version and exit.
+.TP
+.BR \-\-config " PATH"
+Use alternate configuration file.
+.TP
+.BR \-\-debug
+Enable verbose debug logging.
+.TP
+.BR \-\-new-instance
+Do not forward to an existing instance; start a new one.
+.TP
+.BR \-\-start-uuid " UUID[:CLUSTER]"
+Open a connection by UUID, optionally within a cluster.
+.TP
+.BR \-\-open-cluster " ID"
+Open all members of a cluster in tabs.
+.TP
+.BR \-\-list
+List all connections (non-interactive, no UI).
+.TP
+.BR \-\-list-json
+List all connections as JSON (non-interactive, no UI).
+.TP
+.BR \-\-dump-config
+Dump effective configuration as YAML (non-interactive, no UI).
+.TP
+.BR \-\-import " PATH"
+Import legacy Ásbrú/PAC 4.x configuration (non-interactive).
+.TP
+.BR \-\-export " PATH"
+Export current configuration to file (non-interactive).
+.TP
+.BR \-\-no-ui
+Run without graphical interface (for CLI operations).
+.TP
+.BR \-\-geometry " WxH+X+Y"
+Set initial window geometry.
+.TP
+.BR \-\-separate-window
+Open connection in a new window instead of a tab.
+.TP
+.BR \-\-log-level " LEVEL"
+Set log level: debug, info, warning, error.
+.SH CONFIGURATION
+Configuration is stored in
+.I $XDG_CONFIG_HOME/pac-manager/pac.yml
+(usually
+.IR ~/.config/pac-manager/pac.yml ).
+See the documentation for the schema.
+.SH ENVIRONMENT
+.TP
+.B PAC_MANAGER_CONFIG
+Override configuration file path.
+.TP
+.B PAC_MANAGER_STATE_DIR
+Override state directory (logs, crash reports).
+.TP
+.B PAC_MANAGER_CACHE_DIR
+Override cache directory.
+.TP
+.B PAC_MANAGER_DATA_DIR
+Override data directory.
+.TP
+.B PAC_MANAGER_DEBUG
+Enable debug logging (same as
+.BR \-\-debug ).
+.SH FILES
+.I ~/.config/pac-manager/pac.yml
+.br
+.I ~/.local/state/pac-manager/logs/
+.br
+.I ~/.local/state/pac-manager/app.log
+.br
+.I ~/.local/state/pac-manager/crash.log
+.SH EXAMPLES
+.TP
+Start PAC Manager normally:
+.B pac
+.TP
+Open a specific connection:
+.B pac
+\fIUUID\fR
+.TP
+List all connections:
+.B pac \-\-list
+.TP
+Import legacy configuration:
+.B pac \-\-import ~/.config/asbru/asbru.yml
+.SH SEE ALSO
+.BR ssh (1),
+.BR xfreerdp (1),
+.BR vncviewer (1),
+.BR mosh (1),
+.BR telnet (1)
+.SH AUTHOR
+David <david@example.com>
+.SH LICENSE
+GPL-3.0-or-later
+.SH BUGS
+Report bugs at: https://github.com/david/pac-manager/issues

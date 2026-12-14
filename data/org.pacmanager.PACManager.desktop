@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=PAC Manager
+GenericName=Connection Manager
+Comment=Manage and organize remote connections (SSH, RDP, VNC, Telnet, MOSH)
+Keywords=ssh;rdp;vnc;telnet;mosh;terminal;connection;remote;server;cluster;
+Exec=pac
+Icon=org.pacmanager.PACManager
+Terminal=false
+Categories=Network;RemoteAccess;System;Utility;
+StartupNotify=true
+DBusActivatable=false
+MimeType=application/x-pac-manager;
+X-GNOME-UsesNotifications=true
+X-Flatpak=org.pacmanager.PACManager

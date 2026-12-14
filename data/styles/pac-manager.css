@@ -1,26 +1,433 @@
-/* PAC Manager application styles (P0-05 skeleton).
+/* PAC Manager application styles (P9-02 polish).
  *
  * Plan §7.12 limits custom CSS to pane separators, the terminal focus ring,
- * and status badges. Widgets otherwise use libadwaita defaults.
+ * status badges, and subtle UI enhancements. Widgets otherwise use libadwaita defaults.
+ * No hardcoded hex colors — all colors use GTK theme variables.
  */
 
+/* Sidebar styling */
 window.pac-manager-window .pac-sidebar {
   border-right: 1px solid alpha(@borders, 0.6);
+  background-color: @sidebar_bg_color;
 }
 
+window.pac-manager-window .pac-sidebar .sidebar-header {
+  background-color: alpha(@sidebar_bg_color, 0.9);
+  border-bottom: 1px solid alpha(@borders, 0.4);
+  padding: 8px 12px;
+}
+
+window.pac-manager-window .pac-sidebar .search-entry {
+  margin-bottom: 8px;
+}
+
+/* Content area */
 window.pac-manager-window .pac-content {
   background-color: @window_bg_color;
 }
 
-window.pac-manager-window .terminal-focus-ring {
-  outline: 1px solid @accent_bg_color;
-  outline-offset: -1px;
+/* Pane separators — subtle and theme-aware */
+window.pac-manager-window .pane-separator {
+  background-color: alpha(@borders, 0.3);
+  min-width: 4px;
+  min-height: 4px;
+  margin: 0;
 }
 
-window.pac-manager-window .running-badge,
+window.pac-manager-window .pane-separator:hover {
+  background-color: alpha(@accent_bg_color, 0.5);
+}
+
+window.pac-manager-window .pane-separator:focus {
+  background-color: @accent_bg_color;
+  outline: none;
+}
+
+/* Terminal focus ring — clear visual indicator */
+window.pac-manager-window .terminal-focus-ring {
+  outline: 2px solid @accent_bg_color;
+  outline-offset: -2px;
+  border-radius: 2px;
+  transition: outline-color 150ms ease, outline-width 150ms ease;
+}
+
+window.pac-manager-window .terminal-focus-ring:focus-within {
+  outline-width: 2px;
+}
+
+/* Status badges — running, broadcast, etc. */
+window.pac-manager-window .status-badge {
+  background-color: alpha(@accent_bg_color, 0.15);
+  color: @accent_fg_color;
+  border: 1px solid alpha(@accent_bg_color, 0.4);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.75em;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+window.pac-manager-window .running-badge {
+  background-color: alpha(@success_bg_color, 0.15);
+  color: @success_fg_color;
+  border-color: alpha(@success_bg_color, 0.4);
+}
+
 window.pac-manager-window .broadcast-badge {
+  background-color: alpha(@warning_bg_color, 0.15);
+  color: @warning_fg_color;
+  border-color: alpha(@warning_bg_color, 0.4);
+}
+
+window.pac-manager-window .recording-badge {
+  background-color: alpha(@error_bg_color, 0.15);
+  color: @error_fg_color;
+  border-color: alpha(@error_bg_color, 0.4);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+/* Connection tree styling */
+window.pac-manager-window .connection-row {
+  padding: 6px 8px;
+  border-radius: 4px;
+  transition: background-color 100ms ease;
+}
+
+window.pac-manager-window .connection-row:hover {
+  background-color: alpha(@accent_bg_color, 0.08);
+}
+
+window.pac-manager-window .connection-row:selected {
+  background-color: alpha(@accent_bg_color, 0.2);
+}
+
+window.pac-manager-window .connection-row .connection-name {
+  font-weight: 500;
+  color: @heading_color;
+}
+
+window.pac-manager-window .connection-row .connection-host {
+  font-size: 0.85em;
+  color: @secondary_text_color;
+}
+
+window.pac-manager-window .connection-row .connection-icon {
+  margin-right: 8px;
+}
+
+window.pac-manager-window .connection-row .color-dot {
+  min-width: 10px;
+  min-height: 10px;
+  border-radius: 5px;
+  margin-right: 8px;
+}
+
+/* Group rows in tree */
+window.pac-manager-window .group-row {
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+window.pac-manager-window .group-row:hover {
+  background-color: alpha(@accent_bg_color, 0.06);
+}
+
+window.pac-manager-window .group-row .expander {
+  margin-right: 4px;
+  color: @secondary_text_color;
+}
+
+window.pac-manager-window .group-row .group-icon {
+  margin-right: 8px;
+}
+
+/* Tab styling */
+window.pac-manager-window .tab-header {
+  padding: 6px 12px;
+  border-radius: 6px 6px 0 0;
+  transition: background-color 100ms ease, color 100ms ease;
+}
+
+window.pac-manager-window .tab-header:selected {
+  background-color: @window_bg_color;
+  color: @heading_color;
+  font-weight: 500;
+}
+
+window.pac-manager-window .tab-header:not(:selected) {
+  background-color: alpha(@window_bg_color, 0.7);
+  color: @secondary_text_color;
+}
+
+window.pac-manager-window .tab-header:hover:not(:selected) {
+  background-color: alpha(@window_bg_color, 0.9);
+  color: @heading_color;
+}
+
+window.pac-manager-window .tab-close-button {
+  margin-left: 8px;
+  padding: 2px;
+  border-radius: 50%;
+  transition: background-color 100ms ease, color 100ms ease;
+}
+
+window.pac-manager-window .tab-close-button:hover {
+  background-color: alpha(@error_bg_color, 0.15);
+  color: @error_fg_color;
+}
+
+/* Toolbar / HeaderBar */
+window.pac-manager-window headerbar {
+  padding: 0 8px;
+}
+
+window.pac-manager-window headerbar .title {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Buttons */
+window.pac-manager-window button.suggested-action {
   background-color: @accent_bg_color;
   color: @accent_fg_color;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-weight: 500;
+  transition: background-color 100ms ease, box-shadow 100ms ease;
+}
+
+window.pac-manager-window button.suggested-action:hover {
+  background-color: shade(@accent_bg_color, 1.1);
+  box-shadow: 0 2px 8px alpha(@accent_bg_color, 0.3);
+}
+
+window.pac-manager-window button.suggested-action:active {
+  background-color: shade(@accent_bg_color, 0.9);
+}
+
+/* Dialogs */
+window.pac-manager-window .dialog-content {
+  spacing: 16px;
+  margin: 16px;
+}
+
+window.pac-manager-window .dialog-title {
+  font-size: 1.25em;
+  font-weight: 600;
+  color: @heading_color;
+}
+
+window.pac-manager-window .dialog-subtitle {
+  color: @secondary_text_color;
+}
+
+/* Preferences window */
+window.pac-manager-window .preferences-page {
+  spacing: 12px;
+  padding: 16px;
+}
+
+window.pac-manager-window .preferences-group {
+  spacing: 8px;
+}
+
+window.pac-manager-window .preferences-row {
+  padding: 8px 0;
+}
+
+/* Tooltips */
+tooltip {
+  background-color: alpha(@tooltip_bg_color, 0.95);
+  border: 1px solid alpha(@borders, 0.3);
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+/* Scrollbars — thin and unobtrusive */
+scrollbar {
+  min-width: 8px;
+  min-height: 8px;
+}
+
+scrollbar slider {
+  background-color: alpha(@borders, 0.5);
+  border-radius: 4px;
+  min-width: 8px;
+  min-height: 8px;
+  margin: 2px;
+}
+
+scrollbar slider:hover {
+  background-color: alpha(@borders, 0.8);
+}
+
+scrollbar slider:active {
+  background-color: @accent_bg_color;
+}
+
+/* Entry fields */
+entry,
+textview {
+  border-radius: 6px;
+  padding: 8px 12px;
+  transition: border-color 100ms ease, box-shadow 100ms ease;
+}
+
+entry:focus,
+textview:focus {
+  border-color: @accent_bg_color;
+  box-shadow: 0 0 0 2px alpha(@accent_bg_color, 0.2);
+}
+
+entry.error {
+  border-color: @error_bg_color;
+  box-shadow: 0 0 0 2px alpha(@error_bg_color, 0.2);
+}
+
+/* Switches */
+switch {
+  min-width: 52px;
+  min-height: 28px;
+}
+
+switch slider {
+  background-color: @accent_bg_color;
+  border-radius: 14px;
+  box-shadow: 0 2px 4px alpha(@accent_bg_color, 0.3);
+}
+
+switch:checked slider {
+  background-color: @accent_bg_color;
+}
+
+/* Combobox / Dropdown */
+combobox,
+dropdown {
+  border-radius: 6px;
+  padding: 6px 12px;
+}
+
+combobox:focus,
+dropdown:focus {
+  border-color: @accent_bg_color;
+}
+
+/* Separator lines */
+separator {
+  background-color: alpha(@borders, 0.3);
+  min-height: 1px;
+  min-width: 1px;
+}
+
+/* Progress bars */
+progressbar {
   border-radius: 999px;
-  padding: 0 6px;
+  min-height: 6px;
+}
+
+progressbar trough {
+  background-color: alpha(@borders, 0.3);
+  border-radius: 999px;
+}
+
+progressbar progress {
+  background-color: @accent_bg_color;
+  border-radius: 999px;
+}
+
+/* Spinners */
+spinner {
+  color: @accent_bg_color;
+}
+
+/* Expander rows */
+expander-row {
+  border-radius: 6px;
+  margin: 4px 0;
+}
+
+expander-row:selected {
+  background-color: alpha(@accent_bg_color, 0.1);
+}
+
+/* Banner */
+banner {
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin: 8px 0;
+}
+
+/* Toast overlay */
+toast-overlay {
+  padding: 16px;
+}
+
+toast {
+  border-radius: 8px;
+  box-shadow: 0 4px 16px alpha(@shadow_color, 0.2);
+}
+
+/* Empty state */
+.empty-state {
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.empty-state .icon {
+  font-size: 48px;
+  color: @secondary_text_color;
+  opacity: 0.5;
+  margin-bottom: 16px;
+}
+
+.empty-state .title {
+  font-size: 1.5em;
+  font-weight: 600;
+  color: @heading_color;
+  margin-bottom: 8px;
+}
+
+.empty-state .description {
+  color: @secondary_text_color;
+  max-width: 400px;
+  margin: 0 auto 24px;
+}
+
+/* High contrast mode adjustments */
+@media (prefers-contrast: high) {
+  window.pac-manager-window .pane-separator {
+    background-color: @borders;
+    min-width: 2px;
+    min-height: 2px;
+  }
+
+  window.pac-manager-window .terminal-focus-ring {
+    outline-width: 3px;
+  }
+
+  window.pac-manager-window .status-badge {
+    border-width: 2px;
+  }
+
+  window.pac-manager-window .connection-row:hover {
+    background-color: @window_bg_color;
+    border: 1px solid @accent_bg_color;
+  }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

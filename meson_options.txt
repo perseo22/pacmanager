@@ -1,0 +1,6 @@
+# Meson options for PAC Manager
+
+option('python', type: 'string', value: 'python3', description: 'Python interpreter to use')
+option('enable_tests', type: 'boolean', value: true, description: 'Enable unit tests')
+option('enable_gui_tests', type: 'boolean', value: false, description: 'Enable GUI tests (requires display)')
+option('man_page', type: 'boolean', value: true, description: 'Build and install man page')

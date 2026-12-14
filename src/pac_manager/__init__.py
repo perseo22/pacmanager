@@ -7,6 +7,8 @@ the repository.
 
 from __future__ import annotations
 
-__all__ = ["__version__"]
+__all__ = ["__version__", "i18n"]
 
 __version__ = "5.0.0"
+
+from pac_manager import i18n

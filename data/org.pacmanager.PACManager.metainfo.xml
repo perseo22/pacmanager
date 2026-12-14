@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.pacmanager.PACManager</id>
+  <name>PAC Manager</name>
+  <summary>Modern Linux connection manager for SSH, RDP, VNC, and more</summary>
+  <description>
+    <p>PAC Manager is a modern, native Linux desktop connection manager. It keeps a tree of saved
+    connection profiles (SSH, local shell, RDP, VNC, Telnet, MOSH, custom commands), lets you
+    group them, attach per-connection and global variables, open terminals in tabs and recursive
+    split panes, automate login sequences with Expect-style rules, run pre/post commands, keep
+    session logs, and synchronize a set of terminals ("clusters") to send the same input to all
+    of them.</p>
+
+    <p>Key features:</p>
+    <ul>
+      <li>Multiple connection types: SSH, Local Shell, RDP, VNC, Telnet, MOSH, Custom Commands</li>
+      <li>Tabbed interface with recursive split panes</li>
+      <li>Expect-style automation for login sequences</li>
+      <li>Cluster broadcasting - send input to multiple terminals simultaneously</li>
+      <li>Power Cluster Controller for one-off commands to many servers</li>
+      <li>Pipe Output window for running local commands across sessions</li>
+      <li>Variable substitution with inheritance (global → group → connection)</li>
+      <li>Secure secret storage via libsecret or KeePass</li>
+      <li>Session logging with configurable rotation</li>
+      <li>Wake-on-LAN support</li>
+      <li>Import from Ásbrú/PAC 4.x configurations</li>
+      <li>GTK4 + libadwaita native UI, adaptive design</li>
+    </ul>
+  </description>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer_name>David</developer_name>
+  <url type="homepage">https://github.com/david/pac-manager</url>
+  <url type="bugtracker">https://github.com/david/pac-manager/issues</url>
+  <url type="help">https://github.com/david/pac-manager/wiki</url>
+  <url type="donate">https://github.com/sponsors/david</url>
+  <screenshots>
+    <screenshot type="default">
+      <image width="800" height="600">https://github.com/david/pac-manager/raw/main/docs/screenshot-main.png</image>
+      <caption>Main window showing connection tree and tabbed terminals</caption>
+    </screenshot>
+    <screenshot>
+      <image width="800" height="600">https://github.com/david/pac-manager/raw/main/docs/screenshot-cluster.png</image>
+      <caption>Cluster broadcasting to multiple servers</caption>
+    </screenshot>
+  </screenshots>
+  <releases>
+    <release version="5.0.0" date="2026-12-14">
+      <description>
+        <p>Initial release of PAC Manager 5.0.0 — a complete rewrite of Ásbrú Connection Manager.</p>
+      </description>
+    </release>
+  </releases>
+  <provides>
+    <binary>pac</binary>
+    <binary>pac-manager</binary>
+  </provides>
+  <categories>
+    <category>Network</category>
+    <category>RemoteAccess</category>
+    <category>System</category>
+    <category>Utility</category>
+  </categories>
+  <keywords>
+    <keyword>ssh</keyword>
+    <keyword>rdp</keyword>
+    <keyword>vnc</keyword>
+    <keyword>telnet</keyword>
+    <keyword>mosh</keyword>
+    <keyword>terminal</keyword>
+    <keyword>connection</keyword>
+    <keyword>remote</keyword>
+    <keyword>server</keyword>
+    <keyword>cluster</keyword>
+  </keywords>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-cartoon">none</content_attribute>
+    <content_attribute id="violence-fantasy">none</content_attribute>
+    <content_attribute id="violence-realistic">none</content_attribute>
+    <content_attribute id="violence-bloodshed">none</content_attribute>
+    <content_attribute id="sexual-content">none</content_attribute>
+    <content_attribute id="sexual-nudity">none</content_attribute>
+    <content_attribute id="profanity">none</content_attribute>
+    <content_attribute id="drugs-alcohol">none</content_attribute>
+    <content_attribute id="drugs-tobacco">none</content_attribute>
+    <content_attribute id="gambling">none</content_attribute>
+  </content_rating>
+</component>

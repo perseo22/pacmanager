@@ -139,6 +139,16 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
                 self._config_store.save()
             except Exception:
                 log.exception("failed to save config on shutdown")
+
+        # Clear secret service cache on quit
+        from pac_manager.secrets import get_secret_service
+
+        try:
+            secret_service = get_secret_service()
+            secret_service.clear_cache()
+        except Exception:
+            log.exception("failed to clear secret cache on shutdown")
+
         super().do_shutdown()
 
 

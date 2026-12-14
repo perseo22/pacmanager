@@ -43,7 +43,9 @@ def _try_import_libsecret() -> type[SecretStore] | None:
         from pac_manager.secrets.libsecret_store import LibSecretStore
     except Exception:
         return None
-    return LibSecretStore  # type: ignore[no-any-return]
+    from typing import cast
+
+    return cast(type[SecretStore], LibSecretStore)
 
 
 def _try_import_keepass() -> type[SecretStore] | None:
@@ -52,7 +54,9 @@ def _try_import_keepass() -> type[SecretStore] | None:
         from pac_manager.secrets.keepass_store import KeepassStore
     except Exception:
         return None
-    return KeepassStore  # type: ignore[no-any-return]
+    from typing import cast
+
+    return cast(type[SecretStore], KeepassStore)
 
 
 def get_secret_store(backend_name: str = "auto") -> SecretStore:
@@ -79,16 +83,22 @@ def get_secret_store(backend_name: str = "auto") -> SecretStore:
         # Try libsecret first
         libsecret_cls = _try_import_libsecret()
         if libsecret_cls is not None:
-            store: SecretStore = libsecret_cls()
-            if store.available():
-                return store
+            try:
+                store: SecretStore = libsecret_cls()
+                if store.available():
+                    return store
+            except Exception:
+                pass  # Fall through to next backend
 
         # Try KeePass
         keepass_cls = _try_import_keepass()
         if keepass_cls is not None:
-            store = keepass_cls()
-            if store.available():
-                return store
+            try:
+                store = keepass_cls()
+                if store.available():
+                    return store
+            except Exception:
+                pass  # Fall through to memory
 
         # Fallback to memory
         return MemoryStore()
@@ -97,7 +107,10 @@ def get_secret_store(backend_name: str = "auto") -> SecretStore:
         libsecret_cls = _try_import_libsecret()
         if libsecret_cls is None:
             raise ValueError("libsecret backend requested but unavailable: import failed")
-        store = libsecret_cls()
+        try:
+            store = libsecret_cls()
+        except Exception as e:
+            raise ValueError(f"libsecret backend requested but unavailable: {e}") from e
         if not store.available():
             raise ValueError("libsecret backend requested but unavailable")
         return store
@@ -106,7 +119,10 @@ def get_secret_store(backend_name: str = "auto") -> SecretStore:
         keepass_cls = _try_import_keepass()
         if keepass_cls is None:
             raise ValueError("keepass backend requested but unavailable: import failed")
-        store = keepass_cls()
+        try:
+            store = keepass_cls()
+        except Exception as e:
+            raise ValueError(f"keepass backend requested but unavailable: {e}") from e
         if not store.available():
             raise ValueError("keepass backend requested but unavailable")
         return store

@@ -28,7 +28,7 @@ from pac_manager.core.errors import CommandError
 from pac_manager.core.model import Connection, ConnectionType, TerminalSettings
 from pac_manager.core.profiles import EffectiveProfile, resolve
 from pac_manager.core.variables import ExpansionContext
-from pac_manager.secrets import SecretResolver, get_secret_store
+from pac_manager.secrets import ResolvedSecrets, SecretResolver, SecretService, get_secret_store
 from pac_manager.util import LocalCommandError, run_local_commands
 
 if __name__ == "__main__":
@@ -114,6 +114,12 @@ class SessionManager:
             self._secret_store = get_secret_store("auto")
 
         self._secret_resolver = SecretResolver(self._secret_store)
+
+        # Initialize secret service for caching and backend management
+        self._secret_service = SecretService.get_instance(
+            backend_name="auto",
+            config_store=config_store,
+        )
 
         # Registry: session_id -> SessionRecord
         self._sessions: dict[str, SessionRecord] = {}
@@ -383,6 +389,37 @@ class SessionManager:
             logger.error("Failed to send WOL packet for %s: %s", connection.id, e)
             return False
 
+    def _resolve_additional_secrets(
+        self,
+        connection: Connection,
+        resolved_secrets: ResolvedSecrets,
+    ) -> None:
+        """Resolve additional secrets (RDP/VNC passwords, KeePass references) from secret store."""
+        if not self._secret_service:
+            return
+
+        # Resolve RDP/VNC password
+        is_rdp_vnc = connection.type in (ConnectionType.RDP, ConnectionType.VNC)
+        if is_rdp_vnc and connection.auth.password_secret:
+            pwd = self._secret_service.get(f"pac-manager/{connection.id}/password")
+            if pwd:
+                resolved_secrets.password = pwd
+                resolved_secrets.add_for_redaction(pwd)
+
+        # Resolve KeePass entry references
+        # Keys would be like: keepass/<entity_id>/<field>
+        # For now, we just check if there are any KeePass references in variables
+        if self._config_store:
+            for var in self._config_store.config.global_variables:
+                if var.secret and var.value.startswith("keepass://"):
+                    # This is a KeePass reference, resolve it
+                    keepass_key = var.value.replace("keepass://", "keepass/")
+                    value = self._secret_service.get(keepass_key)
+                    if value:
+                        # Add to resolved secrets for variable expansion
+                        resolved_secrets.variables[var.name] = value
+                        resolved_secrets.add_for_redaction(value)
+
     def _run_post_commands(
         self,
         connection: Connection,
@@ -563,6 +600,9 @@ class SessionManager:
         # Resolve secrets for this connection
         resolved_secrets = self._secret_resolver.resolve_connection_secrets(connection)
         redact = resolved_secrets.redact_list
+
+        # Resolve RDP/VNC passwords and KeePass references from secret store
+        self._resolve_additional_secrets(connection, resolved_secrets)
 
         # Build expansion context for pre/post commands
         if profile:

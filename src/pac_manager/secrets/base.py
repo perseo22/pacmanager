@@ -114,6 +114,7 @@ class ResolvedSecrets:
     def __init__(self) -> None:
         self.password: str | None = None
         self.key_passphrase: str | None = None
+        self.variables: dict[str, str] = {}
         self._redact: list[str] = []
 
     def add_for_redaction(self, value: str) -> None:

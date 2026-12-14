@@ -150,7 +150,13 @@ class SecretService:
         except Exception as e:
             log.debug("libsecret not available: %s", e)
             return None
-        return LibSecretStore()  # type: ignore[no-any-return]
+        try:
+            from typing import cast
+
+            return cast(SecretStore, LibSecretStore())
+        except Exception as e:
+            log.debug("libsecret store creation failed: %s", e)
+            return None
 
     def _try_keepass(self) -> SecretStore | None:
         try:
@@ -158,7 +164,13 @@ class SecretService:
         except Exception as e:
             log.debug("KeePass not available: %s", e)
             return None
-        return KeepassStore()  # type: ignore[no-any-return]
+        try:
+            from typing import cast
+
+            return cast(SecretStore, KeepassStore())
+        except Exception as e:
+            log.debug("KeePass store creation failed: %s", e)
+            return None
 
     # Cache operations
 

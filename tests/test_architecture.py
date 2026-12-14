@@ -21,7 +21,13 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_ROOT = REPO_ROOT / "src" / "pac_manager"
 
-GTK_FREE_PATHS = ("core", "secrets", "backends/protocol.py")
+GTK_FREE_PATHS = (
+    "core",
+    "secrets/base.py",
+    "secrets/memory_store.py",
+    "secrets/service.py",
+    "backends/protocol.py",
+)
 SESSION_BACKEND_MODULE = "backends.session_backend"
 
 # Plan §4.3 (module responsibilities). Modules owned by later milestones are

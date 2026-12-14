@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING, Any
 
 import gi
 
+from pac_manager.secrets import SecretService
+
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 
@@ -46,6 +48,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         connection: Connection | None = None,
         group_id: str | None = None,
         on_save: Callable[[Connection], None] | None = None,
+        secret_service: SecretService | None = None,
     ) -> None:
         super().__init__()
         self.set_transient_for(parent)
@@ -59,6 +62,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         self._on_save_callback: Callable[[Connection], None] | None = on_save
         self._is_new = connection is None
         self._dirty = False
+        self._secret_service = secret_service
         # Temporary storage for passwords (stored in secret store, not in model)
         self._rdp_password: str | None = None
         self._vnc_password: str | None = None
@@ -361,6 +365,12 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         self._rdp_password_entry.set_show_peek_icon(True)
         box.append(self._rdp_password_entry)
 
+        # Reveal button for RDP password
+        self._rdp_reveal_btn = Gtk.Button(label=_("Reveal"))
+        self._rdp_reveal_btn.set_tooltip_text(_("Reveal password"))
+        self._rdp_reveal_btn.connect("clicked", self._on_reveal_rdp_password)
+        self._rdp_password_entry.add_suffix(self._rdp_reveal_btn)
+
         self._conn_stack.add_titled(box, "rdp", "RDP")
 
     def _build_vnc_fields(self) -> None:
@@ -389,6 +399,12 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         self._vnc_password_entry.set_placeholder_text(_("Leave empty if no password"))
         self._vnc_password_entry.set_show_peek_icon(True)
         box.append(self._vnc_password_entry)
+
+        # Reveal button for VNC password
+        self._vnc_reveal_btn = Gtk.Button(label=_("Reveal"))
+        self._vnc_reveal_btn.set_tooltip_text(_("Reveal password"))
+        self._vnc_reveal_btn.connect("clicked", self._on_reveal_vnc_password)
+        self._vnc_password_entry.add_suffix(self._vnc_reveal_btn)
 
         self._conn_stack.add_titled(box, "vnc", "VNC")
 
@@ -829,6 +845,41 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         self._update_stack_visibility()
         self._mark_dirty()
 
+    def _on_reveal_rdp_password(self, _button: Gtk.Button) -> None:
+        """Reveal RDP password in a dialog."""
+        password = self._rdp_password_entry.get_text()
+        if not password:
+            self._show_toast(_("No password set"))
+            return
+        self._show_reveal_dialog(_("RDP Password"), password)
+
+    def _on_reveal_vnc_password(self, _button: Gtk.Button) -> None:
+        """Reveal VNC password in a dialog."""
+        password = self._vnc_password_entry.get_text()
+        if not password:
+            self._show_toast(_("No password set"))
+            return
+        self._show_reveal_dialog(_("VNC Password"), password)
+
+    def _show_reveal_dialog(self, title: str, password: str) -> None:
+        """Show a dialog with the revealed password."""
+        dialog = Adw.MessageDialog.new(self, title, password)
+        dialog.add_response("ok", _("OK"))
+        dialog.add_response("copy", _("Copy"))
+        dialog.set_response_appearance("copy", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("ok")
+        dialog.set_close_response("ok")
+
+        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+            if response == "copy":
+                clipboard = self.get_clipboard()
+                clipboard.set_text(password)
+                self._show_toast(_("Password copied to clipboard"))
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
     def _update_stack_visibility(self) -> None:
         """Update the stack visible child based on connection type."""
         selected = self._type_combo.get_selected()
@@ -1090,15 +1141,33 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
             self._rdp_host_entry.set_text(conn.host or "")
             self._rdp_port_entry.set_text(str(conn.port) if conn.port else "")
             self._rdp_user_entry.set_text(conn.user or "")
-            # Password is stored in secret store, not in model
-            self._rdp_password = None  # Would be loaded from secret store in real implementation
-            self._rdp_password_entry.set_text("")
+            # Load password from secret store
+            if self._secret_service and conn.auth.password_secret:
+                pwd = self._secret_service.get(f"pac-manager/{conn.id}/password")
+                if pwd:
+                    self._rdp_password = pwd
+                    self._rdp_password_entry.set_text(pwd)
+                else:
+                    self._rdp_password = None
+                    self._rdp_password_entry.set_text("")
+            else:
+                self._rdp_password = None
+                self._rdp_password_entry.set_text("")
 
         elif conn.type == ConnectionType.VNC:
             self._vnc_host_entry.set_text(conn.host or "")
             self._vnc_port_entry.set_text(str(conn.port) if conn.port else "")
             self._vnc_password = None  # Would be loaded from secret store in real implementation
             self._vnc_password_entry.set_text("")
+            # Load password from secret store
+            if self._secret_service and conn.auth.password_secret:
+                pwd = self._secret_service.get(f"pac-manager/{conn.id}/password")
+                if pwd:
+                    self._vnc_password = pwd
+                    self._vnc_password_entry.set_text(pwd)
+                else:
+                    self._vnc_password = None
+                    self._vnc_password_entry.set_text("")
 
         elif conn.type == ConnectionType.COMMAND:
             if conn.options.extra_args:
@@ -1532,16 +1601,22 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                 conn.port = int(port_text) if port_text else None
                 conn.user = self._rdp_user_entry.get_text().strip() or None
                 # Password is stored in secret store; mark as secret
-                self._rdp_password = self._rdp_password_entry.get_text()
-                conn.auth.password_secret = True
+                rdp_password = self._rdp_password_entry.get_text()
+                self._rdp_password = rdp_password
+                if self._secret_service and rdp_password:
+                    self._secret_service.set(f"pac-manager/{conn.id}/password", rdp_password)
+                conn.auth.password_secret = bool(rdp_password)
 
             elif conn_type == ConnectionType.VNC:
                 conn.host = self._vnc_host_entry.get_text().strip()
                 port_text = self._vnc_port_entry.get_text().strip()
                 conn.port = int(port_text) if port_text else None
                 # Password is stored in secret store
-                self._vnc_password = self._vnc_password_entry.get_text()
-                conn.auth.password_secret = True
+                vnc_password = self._vnc_password_entry.get_text()
+                self._vnc_password = vnc_password
+                if self._secret_service and vnc_password:
+                    self._secret_service.set(f"pac-manager/{conn.id}/password", vnc_password)
+                conn.auth.password_secret = bool(vnc_password)
 
             elif conn_type == ConnectionType.COMMAND:
                 command = self._command_entry.get_text().strip()

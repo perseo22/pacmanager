@@ -319,6 +319,70 @@ class SessionManager:
             logger.exception("Unexpected error running pre-commands for %s", connection.id)
             raise CommandError(f"Pre-command error: {e}") from e
 
+    def _send_wol(self, connection: Connection, config_store: Any) -> bool:
+        """Send Wake-on-LAN magic packet for the connection.
+
+        Returns True on success, False on failure.
+        """
+        wol_settings = connection.wol
+        if not wol_settings or not wol_settings.enabled:
+            return True  # Not enabled, consider it success
+
+        if not wol_settings.mac:
+            logger.warning("WOL enabled but no MAC address configured for %s", connection.id)
+            return False
+
+        # Build minimal expansion context for MAC expansion
+        from pac_manager.core.variables import ExpansionContext, expand
+
+        globals_dict = (
+            {var.name: var.value for var in self._config_store.config.global_variables}
+            if self._config_store
+            else {}
+        )
+        variables_dict = {var.name: var.value for var in connection.variables}
+        expansion_context = ExpansionContext(
+            variables=variables_dict,
+            globals=globals_dict,
+            environ=dict(os.environ),
+            literals={
+                "UUID": connection.id,
+                "TITLE": connection.name,
+                "HOST": connection.host or "",
+                "USER": connection.user or "",
+                "TYPE": connection.type.value,
+            },
+            interactive=False,
+            cmd_runner=None,
+        )
+
+        # Expand MAC address if it contains variables
+        mac = expand(wol_settings.mac or "", expansion_context)
+
+        try:
+            from pac_manager.core.wol import send_magic_packet
+
+            # Send magic packet
+            send_magic_packet(
+                mac,
+                broadcast=wol_settings.broadcast,
+                port=wol_settings.port,
+            )
+
+            # Wait if configured
+            if wol_settings.wait_seconds > 0:
+                import time
+
+                time.sleep(wol_settings.wait_seconds)
+
+            logger.info("Sent WOL magic packet for connection %s to %s", connection.id, mac)
+            # Toast notification would need to be sent via callback to UI
+            return True
+
+        except Exception as e:
+            logger.error("Failed to send WOL packet for %s: %s", connection.id, e)
+            return False
+
     def _run_post_commands(
         self,
         connection: Connection,
@@ -516,6 +580,21 @@ class SessionManager:
                 logger.error("Pre-commands failed for %s: %s", connection.id, e)
                 self._notify_error(connection.id, "pre_command_failed", str(e))
                 return None
+
+        # Send Wake-on-LAN magic packet if enabled
+        if connection.wol and connection.wol.enabled:
+            wol_success = self._send_wol(connection, config_store)
+            if not wol_success:
+                policy = connection.wol.failure_policy if connection.wol else "warn"
+                if policy == "abort" or policy == "required":
+                    logger.error("WOL failed and policy is %s, aborting connection", policy)
+                    self._notify_error(
+                        connection.id, "wol_failed", "Wake-on-LAN failed to send magic packet"
+                    )
+                    return None
+                else:
+                    logger.warning("WOL failed but policy is %s, continuing anyway", policy)
+                    # Toast would need UI callback
 
         # Get terminal size from the widget
         terminal = terminal_widget.get_terminal()

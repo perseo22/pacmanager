@@ -755,11 +755,19 @@ class WolSettings(_Model):
     mac: str | None = None
     broadcast: str = "255.255.255.255"
     port: int = 9
+    wait_seconds: float = 0.0
+    failure_policy: str = "warn"  # warn | abort | required
 
     def __post_init__(self) -> None:
         _mac_address(self.mac, "mac")
         _require_text(self.broadcast, "broadcast")
         _int_in_range(self.port, "port", 1, 65535)
+        if self.failure_policy not in ("warn", "abort", "required"):
+            raise ValidationError(
+                "wol.failure_policy",
+                "value",
+                "must be 'warn', 'abort', or 'required'",
+            )
 
 
 @dataclass

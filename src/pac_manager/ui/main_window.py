@@ -120,6 +120,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             config_store=config_store,
         )
 
+        # Set up broadcast coordinator callback for UI updates
+        self._session_manager.cluster_coordinator.set_broadcast_callback(
+            self._on_broadcast_state_changed
+        )
+
         # Load persisted UI state from config (includes window geometry)
         self._load_ui_state()
 
@@ -275,6 +280,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         edit_clusters_action = self.lookup_action("edit-clusters")
         if edit_clusters_action:
             edit_clusters_action.connect("activate", self._on_edit_clusters_action)
+
+        # Toggle broadcast action
+        toggle_broadcast_action = self.lookup_action("toggle-broadcast")
+        if toggle_broadcast_action:
+            toggle_broadcast_action.connect("activate", self._on_toggle_broadcast_action)
 
         # New connection (app action)
         new_conn_action = self.lookup_action("new-connection")
@@ -492,6 +502,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
     def _on_session_error(self, record: SessionRecord, code: str, message: str) -> None:
         """Handle session error callback."""
         self.feedback.show_error(f"Session error: {message}", message)
+
+    def _on_broadcast_state_changed(self, cluster_id: str, is_active: bool) -> None:
+        """Handle broadcast state change for a cluster."""
+        self._update_broadcast_badges()
+        if is_active:
+            self._show_toast(_("Broadcast enabled for cluster"))
+        else:
+            self._show_toast(_("Broadcast disabled for cluster"))
 
     def _on_entity_activated(self, _tree_view: Any, entity_id: str) -> None:
         """Handle entity activated (double-click/Enter on connection)."""
@@ -1653,6 +1671,100 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._config_store.save()
         self._refresh_menus()
         self._show_toast(_("Clusters saved"))
+
+    def _on_toggle_broadcast_action(
+        self, action: Gio.SimpleAction, param: GLib.Variant | None
+    ) -> None:
+        """Toggle broadcast for the cluster associated with the focused tab."""
+        if self._session_manager is None:
+            return
+
+        # Get the focused session
+        terminal = self._tab_manager.get_focused_terminal() if self._tab_manager else None
+        if terminal is None:
+            self._show_toast(_("No terminal focused"))
+            return
+
+        # Find the session record for this terminal
+        session_record = self._find_session_for_terminal(terminal)
+        if session_record is None:
+            self._show_toast(_("No active session for focused terminal"))
+            return
+
+        # Get the connection and its clusters
+        connection = session_record.connection
+        if not connection.cluster_ids:
+            self._show_toast(_("Connection is not part of any cluster"))
+            return
+
+        # For simplicity, use the first cluster (could be enhanced to show a choice dialog)
+        cluster_id = connection.cluster_ids[0]
+
+        # Find the cluster
+        cluster = None
+        if self._config_store is not None:
+            for c in self._config_store.config.clusters:
+                if c.id == cluster_id:
+                    cluster = c
+                    break
+
+        if cluster is None:
+            self._show_error(_("Cluster not found: {}").format(cluster_id))
+            return
+
+        # Get all active sessions for this cluster's members
+        sessions = []
+        for record in self._session_manager.get_all_sessions():
+            if record.connection_id in cluster.members:
+                sessions.append(record)
+
+        if not sessions:
+            self._show_toast(_("No active sessions for cluster members"))
+            return
+
+        # Toggle broadcast
+        new_state = self._session_manager.cluster_coordinator.toggle_broadcast(cluster, sessions)
+
+        if new_state:
+            self._show_toast(_("Broadcast enabled for cluster '{name}'").format(name=cluster.name))
+        else:
+            self._show_toast(_("Broadcast disabled for cluster '{name}'").format(name=cluster.name))
+
+        # Update visual badge on tabs
+        self._update_broadcast_badges()
+
+    def _find_session_for_terminal(self, terminal: Any) -> Any | None:
+        """Find the session record associated with a terminal widget."""
+        if self._session_manager is None:
+            return None
+        for record in self._session_manager.get_all_sessions():
+            if record.terminal_widget == terminal:
+                return record
+        return None
+
+    def _update_broadcast_badges(self) -> None:
+        """Update visual badges on tabs for broadcasting sessions."""
+        if self._session_manager is None or self._tab_manager is None:
+            return
+
+        coordinator = self._session_manager.cluster_coordinator
+
+        # Update tab badges
+        for record in self._session_manager.get_all_sessions():
+            if record.tab_page and record.terminal_widget:
+                is_broadcasting = coordinator.is_session_broadcasting(record.session_id)
+                self._set_tab_broadcast_badge(record.tab_page, is_broadcasting)
+
+    def _set_tab_broadcast_badge(self, tab_page: Any, is_broadcasting: bool) -> None:
+        """Set broadcast badge on a tab page."""
+        # Get the tab title widget
+        if not tab_page:
+            return
+
+        # We can't easily modify the tab title from here, but we can use a toast
+        # or update the tab's tooltip. For a proper badge, we'd need to track
+        # tab widgets. For now, use a simple approach.
+        pass
 
     def _execute_macro(self, macro_id: str) -> None:
         """Execute a macro on the focused terminal."""

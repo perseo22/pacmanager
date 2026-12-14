@@ -22,6 +22,7 @@ from pac_manager.backends.external import ExternalHandle
 from pac_manager.backends.external import launch as launch_external
 from pac_manager.backends.external import terminate as terminate_external
 from pac_manager.backends.protocol import LogConfig
+from pac_manager.core.broadcast import ClusterCoordinator
 from pac_manager.core.commands import build
 from pac_manager.core.errors import CommandError
 from pac_manager.core.model import Connection, ConnectionType, TerminalSettings
@@ -116,6 +117,9 @@ class SessionManager:
 
         # Registry: session_id -> SessionRecord
         self._sessions: dict[str, SessionRecord] = {}
+
+        # Cluster broadcast coordinator
+        self._cluster_coordinator = ClusterCoordinator(config_store)
 
     def _build_expansion_context(
         self,
@@ -366,6 +370,11 @@ class SessionManager:
     def session_count(self) -> int:
         return len(self._sessions)
 
+    @property
+    def cluster_coordinator(self) -> ClusterCoordinator:
+        """Get the cluster broadcast coordinator."""
+        return self._cluster_coordinator
+
     def can_open_session(self) -> bool:
         """Check if we can open a new session without exceeding the limit."""
         return self.session_count < self._max_sessions
@@ -593,6 +602,15 @@ class SessionManager:
             self._notify_error(connection.id, "start_failed", str(e))
             return None
 
+        # Connect terminal commit signal to send user input to backend and broadcast
+        vte_terminal = terminal_widget.get_terminal()
+
+        def _on_commit(_term: Any, data: bytes) -> None:
+            client.write(data)
+            self._cluster_coordinator.broadcast_input(session_id, data)
+
+        vte_terminal.connect("commit", _on_commit)
+
         # Create session record with profile and expansion context for post-commands
         record = SessionRecord(
             session_id=session_id,
@@ -609,6 +627,10 @@ class SessionManager:
         )
 
         self._sessions[session_id] = record
+
+        # Notify broadcast coordinator about new session
+        for cluster_id in connection.cluster_ids:
+            self._cluster_coordinator.handle_session_added(cluster_id, record)
 
         # Notify
         if self._on_session_started:
@@ -752,6 +774,9 @@ class SessionManager:
             except Exception:
                 # Log but don't propagate - session is already ending
                 logger.exception("Error running post-commands for %s", record.connection_id)
+
+        # Handle broadcast cleanup
+        self._cluster_coordinator.handle_session_ended(session_id)
 
         # Check if we should attempt reconnect
         if self._should_reconnect(record, code, signal):

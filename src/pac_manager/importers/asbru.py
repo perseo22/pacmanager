@@ -583,6 +583,21 @@ def _parse_connection(
     # Host/port/user
     host = env.get("ip") or env.get("host")
     port = env.get("port")
+    # Handle non-numeric port gracefully
+    if port is not None:
+        try:
+            port = int(port)
+        except (ValueError, TypeError):
+            ctx.report.add_warning(
+                ImportWarning(
+                    entity_id=legacy_id,
+                    entity_name=env.get("name"),
+                    category="type",
+                    message=f"Invalid port value '{port}', ignoring",
+                    legacy_path="port",
+                )
+            )
+            port = None
     user = env.get("user")
 
     # Auth
@@ -719,8 +734,14 @@ def _parse_auth(env: dict[str, Any], ctx: _ImportContext) -> AuthSettings:
     method = _map_auth_type(auth_type)
 
     key_file = env.get("public key")
+    if key_file == "":
+        key_file = None
     key_passphrase = env.get("passphrase")
+    if key_passphrase == "":
+        key_passphrase = None
     password = env.get("pass")
+    if password == "":
+        password = None
 
     # Decrypt secrets
     if key_passphrase:

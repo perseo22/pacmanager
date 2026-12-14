@@ -1,0 +1,388 @@
+# Weird/edge case Asbru config for testing edge cases
+# Generated for P8-08 fixture testing
+
+defaults:
+  terminal font: "Monospace 10"
+  terminal scrollback lines: 10000
+  shell binary: "/bin/bash"
+  shell options: "-login"
+  auto accept key: 1
+  close to tray: ""
+  minimize to tray: ""
+  open connections in tabs: 1
+  tabs in main window: 1
+  tabs position: top
+  cursor shape: block
+  use system proxy: 1
+  use proxy: ""
+  proxy ip: ""
+  proxy port: 8080
+  proxy user: ""
+  proxy pass: ""
+  global variables:
+    GLOBAL_VAR: "global_value"
+    EMPTY_VAR: ""
+  sort groups first: 1
+
+environments:
+  # Group with no parent (orphan)
+  orphan-group:
+    _is_group: 1
+    _protected: 0
+    name: "Orphan Group"
+    description: "Group with no parent"
+    parent: "non-existent-parent"
+    expanded: 1
+    position: 0
+
+  # Connection with duplicate UUID (simulated by having same legacy ID)
+  conn-duplicate-1:
+    _is_group: 0
+    _protected: 0
+    name: "Duplicate UUID 1"
+    description: "First connection with duplicate UUID"
+    parent: "orphan-group"
+    method: "SSH"
+    ip: "dup1.example.com"
+    port: 22
+    user: "user1"
+    auth type: "password"
+    pass: "pass1"
+    position: 1
+
+  conn-duplicate-2:
+    _is_group: 0
+    _protected: 0
+    name: "Duplicate UUID 2"
+    description: "Second connection with same UUID as first"
+    parent: "orphan-group"
+    method: "SSH"
+    ip: "dup2.example.com"
+    port: 22
+    user: "user2"
+    auth type: "password"
+    pass: "pass2"
+    position: 2
+
+  # Connection with missing parent reference
+  conn-missing-parent:
+    _is_group: 0
+    _protected: 0
+    name: "Missing Parent"
+    description: "Connection referencing non-existent parent"
+    parent: "non-existent-group"
+    method: "SSH"
+    ip: "missing.example.com"
+    port: 22
+    user: "testuser"
+    auth type: "password"
+    pass: "testpass"
+    method: SSH
+    _is_group: 0
+    _protected: 0
+    name: "Missing Parent"
+    parent: "non-existent-group"
+    position: 3
+
+  # Connection with unknown type
+  conn-unknown-type:
+    _is_group: 0
+    _protected: 0
+    name: "Unknown Type"
+    description: "Connection with unknown method type"
+    parent: "orphan-group"
+    method: "UNKNOWN_TYPE"
+    ip: "unknown.example.com"
+    port: 22
+    user: "testuser"
+    auth type: "password"
+    pass: "testpass"
+    method: UNKNOWN_TYPE
+    _is_group: 0
+    _protected: 0
+    name: "Unknown Type"
+    parent: "orphan-group"
+    position: 4
+
+  # Connection with non-dict variables
+  conn-nondict-vars:
+    _is_group: 0
+    _protected: 0
+    name: "Non-dict Variables"
+    description: "Connection with non-dict variables format"
+    parent: "orphan-group"
+    method: "SSH"
+    ip: "nondict.example.com"
+    port: 22
+    user: "testuser"
+    auth type: "password"
+    pass: "testpass"
+    variables: "this-is-a-string-not-a-dict"
+    method: SSH
+    _is_group: 0
+    _protected: 0
+    name: "Non-dict Variables"
+    parent: "orphan-group"
+    position: 5
+
+  # Connection with numeric name
+  "12345":
+    _is_group: 0
+    _protected: 0
+    name: "12345"
+    description: "Connection with numeric name"
+    parent: "orphan-group"
+    method: "SSH"
+    ip: "numeric.example.com"
+    port: 22
+    user: "testuser"
+    auth type: "password"
+    pass: "testpass"
+    method: SSH
+    _is_group: 0
+    _protected: 0
+    name: "12345"
+    parent: "orphan-group"
+    position: 6
+
+  # Connection with unicode name
+  conn-unicode:
+    _is_group: 0
+    _protected: 0
+    name: "测试连接 🚀"
+    description: "Connection with unicode name: 测试 连接 🚀"
+    parent: "orphan-group"
+    method: "SSH"
+    ip: "unicode.example.com"
+    port: 22
+    user: "用户"
+    auth type: "password"
+    pass: "密码123"
+    method: SSH
+    _is_group: 0
+    _protected: 0
+    name: "测试连接 🚀"
+    parent: "orphan-group"
+    position: 7
+
+  # Connection with very long name
+  conn-very-long-name:
+    _is_group: 0
+    _protected: 0
+    name: "This is a very long connection name that exceeds typical length limits and should be handled gracefully by the importer without any issues or truncation problems whatsoever"
+    description: "Connection with extremely long name that might cause issues in UI or storage"
+    parent: "orphan-group"
+    method: "SSH"
+    ip: "longname.example.com"
+    port: 22
+    user: "testuser"
+    auth type: "password"
+    pass: "testpass"
+    method: SSH
+    _is_group: 0
+    _protected: 0
+    name: "This is a very long connection name that exceeds typical length limits and should be handled gracefully by the importer without any issues or truncation problems whatsoever"
+    parent: "orphan-group"
+    position: 8
+
+  # Connection with invalid auth type
+  conn-invalid-auth:
+    _is_group: 0
+    _protected: 0
+    name: "Invalid Auth Type"
+    description: "Connection with invalid auth type"
+    parent: "orphan-group"
+    method: "SSH"
+    ip: "invalid-auth.example.com"
+    port: 22
+    user: "testuser"
+    auth type: "INVALID_AUTH_TYPE"
+    pass: "testpass"
+    method: SSH
+    _is_group: 0
+    _protected: 0
+    name: "Invalid Auth Type"
+    parent: "orphan-group"
+    position: 9
+
+  # Connection with malformed options string
+  conn-malformed-options:
+    _is_group: 0
+    _protected: 0
+    name: "Malformed Options"
+    description: "Connection with malformed options string"
+    parent: "orphan-group"
+    method: "SSH"
+    ip: "malformed.example.com"
+    port: 22
+    user: "testuser"
+    auth type: "password"
+    pass: "testpass"
+    options: "unmatched \" quote and trailing"
+    method: SSH
+    _is_group: 0
+    _protected: 0
+    name: "Malformed Options"
+    parent: "orphan-group"
+    position: 10
+
+  # Connection with empty IP
+  conn-empty-ip:
+    _is_group: 0
+    _protected: 0
+    name: "Empty IP"
+    description: "Connection with empty IP"
+    parent: "orphan-group"
+    method: "SSH"
+    ip: ""
+    port: 22
+    user: "testuser"
+    auth type: "password"
+    pass: "testpass"
+    method: SSH
+    _is_group: 0
+    _protected: 0
+    name: "Empty IP"
+    parent: "orphan-group"
+    position: 11
+
+  # Connection with non-numeric port
+  conn-non-numeric-port:
+    _is_group: 0
+    _protected: 0
+    name: "Non-numeric Port"
+    description: "Connection with non-numeric port"
+    parent: "orphan-group"
+    method: "SSH"
+    ip: "nonnumeric.example.com"
+    port: "not-a-number"
+    user: "testuser"
+    auth type: "password"
+    pass: "testpass"
+    method: SSH
+    _is_group: 0
+    _protected: 0
+    name: "Non-numeric Port"
+    parent: "orphan-group"
+    position: 12
+
+  # Connection with empty name (should be handled)
+  conn-empty-name:
+    _is_group: 0
+    _protected: 0
+    name: ""
+    description: "Connection with empty name"
+    parent: "orphan-group"
+    method: "SSH"
+    ip: "empty-name.example.com"
+    port: 22
+    user: "testuser"
+    auth type: "password"
+    pass: "testpass"
+    method: SSH
+    _is_group: 0
+    _protected: 0
+    name: ""
+    parent: "orphan-group"
+    position: 13
+
+  # Deeply nested group
+  deep-group-1:
+    _is_group: 1
+    _protected: 0
+    name: "Deep Group 1"
+    description: "First level of deep nesting"
+    parent: "orphan-group"
+    expanded: 1
+    position: 0
+
+  deep-group-2:
+    _is_group: 1
+    _protected: 0
+    name: "Deep Group 2"
+    description: "Second level of deep nesting"
+    parent: "deep-group-1"
+    expanded: 1
+    position: 0
+
+  deep-group-3:
+    _is_group: 1
+    _protected: 0
+    name: "Deep Group 3"
+    description: "Third level of deep nesting"
+    parent: "deep-group-2"
+    expanded: 1
+    position: 0
+
+  deep-conn:
+    _is_group: 0
+    _protected: 0
+    name: "Deep Connection"
+    description: "Connection in deeply nested group"
+    parent: "deep-group-3"
+    method: "SSH"
+    ip: "deep.example.com"
+    port: 22
+    user: "deepuser"
+    auth type: "password"
+    pass: "deeppass"
+    method: SSH
+    _is_group: 0
+    _protected: 0
+    name: "Deep Connection"
+    parent: "deep-group-3"
+    position: 1
+
+  # Circular parent reference (group referencing itself)
+  circular-group:
+    _is_group: 1
+    _protected: 0
+    name: "Circular Group"
+    description: "Group that references itself as parent"
+    parent: "circular-group"
+    expanded: 1
+    position: 0
+
+  # Connection with very long description
+  conn-long-description:
+    _is_group: 0
+    _protected: 0
+    name: "Long Description"
+    description: |
+      This is a very long description that spans multiple lines and contains
+      a lot of text that might cause issues with display or storage.
+      It includes various special characters: !@#$%^&*()_+-=[]{}|;':",./<>?
+      And unicode: 你好世界 🌍 こんにちは 🗾 안녕하세요 🇰🇷
+      And some more text to make it really long so we can test
+      how the importer handles very long descriptions that might
+      cause issues with display or storage in the UI or database.
+    parent: "orphan-group"
+    method: "SSH"
+    ip: "longdesc.example.com"
+    port: 22
+    user: "testuser"
+    auth type: "password"
+    pass: "testpass"
+    method: SSH
+    _is_group: 0
+    _protected: 0
+    name: "Long Description"
+    parent: "orphan-group"
+    position: 14
+
+clusters:
+  "Auto Cluster":
+    members: ["conn-duplicate-1"]
+    scripts: []
+  "Test Cluster":
+    members: ["conn-missing-parent", "conn-unknown-type"]
+    scripts:
+      - name: "Test Script"
+        command: "systemctl restart nginx"
+        send on open: 0
+
+macros:
+  - txt: "echo hello\n"
+    keybind: "Ctrl+H"
+  - txt: "cd /var/log\n"
+    keybind: ""

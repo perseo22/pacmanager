@@ -1,0 +1,134 @@
+# Asbru config with Blowfish-encrypted secrets for testing
+# Generated for P8-08 fixture testing
+
+defaults:
+  terminal font: "Monospace 10"
+  terminal scrollback lines: 10000
+  shell binary: "/bin/bash"
+  shell options: "-login"
+  auto accept key: 1
+  close to tray: ""
+  minimize to tray: ""
+  open connections in tabs: 1
+  tabs in main window: 1
+  tabs position: top
+  cursor shape: block
+  use system proxy: 1
+  use proxy: ""
+  proxy ip: ""
+  proxy port: 8080
+  proxy user: ""
+  proxy pass: ""
+  global variables: {}
+  sort groups first: 1
+
+environments:
+  group-root:
+    _is_group: 1
+    _protected: 0
+    name: "Root"
+    description: "Root group"
+    parent: null
+    expanded: 1
+    position: 0
+
+  conn-ssh-encrypted:
+    _is_group: 0
+    _protected: 0
+    name: "SSH with Encrypted Secrets"
+    description: "SSH connection with Blowfish-encrypted password and passphrase"
+    parent: "group-root"
+    method: "SSH"
+    ip: "encrypted.example.com"
+    port: 22
+    user: "encrypteduser"
+    auth type: "password"
+    pass: "b99f04f73cfc6af6c7dc40fc23c8f6b6"
+    public key: ""
+    options: ""
+    favourite: 0
+    proxy ip: ""
+    proxy port: 8080
+    proxy user: ""
+    proxy pass: ""
+    pseudo jump: ""
+    jump ip: ""
+    jump port: 22
+    jump user: ""
+    jump pass: ""
+    jump key: ""
+    terminal options:
+      audible bell: 0
+      back color: '#000000000000'
+      bold color: '#cc62cc62cc62'
+      bold color like text: 1
+      command prompt: '[#%\$>]|\:\/\s*$'
+      cursor shape: block
+      open in tab: 1
+      password prompt: "([p|P]ass|[p|P]ass[w|W]or[d|t](\\s+for\\s+)*|[c|C]ontrase.a|Enter passphrase for key '.+')\\s*:\\s*\\$"
+      tab back color: '#000000000000'
+      terminal backspace: auto
+      terminal character encoding: UTF-8
+      terminal emulation: xterm
+      terminal font: Monospace 10
+      terminal scrollback lines: 10000
+      terminal select words: \.:_\/-A-Za-z0-9
+      terminal transparency: 0
+      terminal window hsize: 800
+      terminal window vsize: 600
+      text color: '#cc62cc62cc62'
+      timeout command: 60
+      timeout connect: 40
+      use personal settings: ''
+      use tab back color: ''
+      username prompt: '([l|L]ogin|[u|U]suario|([u|U]ser-?)*[n|N]ame.*|[u|U]ser)\s*:\s*$'
+    favourite: 0
+    connection options:
+      randomSocksTunnel: ""
+    description: "SSH connection with Blowfish-encrypted password (testpassword123) and passphrase (mysecretphrase)"
+    embed: 0
+    expect: []
+    local after: []
+    local before: []
+    local connected: []
+    log timestamp: ""
+    mac: null
+    macros: []
+    method: SSH
+    options: ""
+    postpend command: ""
+    prepend command: ""
+    proxy ip: ""
+    proxy pass: ""
+    proxy port: 8080
+    proxy user: ""
+    pseudo jump: ""
+    public key: ""
+    quote command: ""
+    quotepost command: ""
+    remove control chars: ""
+    save session logs: ""
+    screenshots: []
+    search pass on KPX: 0
+    send slow: 0
+    send string active: ""
+    send string every: 60
+    send string intro: 1
+    send string only when idle: ""
+    send string txt: ""
+    session log pattern: "<UUID>_<NAME>_<DATE_Y><DATE_M><DATE_D>_<TIME_H><TIME_M><TIME_S>.txt"
+    session logs amount: 10
+    session logs folder: "/home/user/.config/pac/session_logs"
+    startup launch: ""
+    startup script: ""
+    startup script name: sample1.pl
+    use postpend command: ""
+    use prepend command: ""
+    use proxy: 0
+    use sudo: ""
+    user: "encrypteduser"
+    variables: []
+    _is_group: 0
+    _protected: 0
+    parent: "group-root"
+    position: 1

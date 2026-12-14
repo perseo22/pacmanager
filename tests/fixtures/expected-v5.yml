@@ -1,0 +1,165 @@
+version: 5
+meta:
+  app: pac-manager
+  created: '2026-12-15T00:00:00Z'
+  modified: '2026-12-15T00:00:00Z'
+  generator: pac-manager-import
+settings:
+  terminal:
+    font: Monospace 10
+    scrollback: 10000
+    cursor_shape: block
+    cursor_blink: true
+    bell: visual
+    theme: System
+    palette: null
+    copy_on_select: false
+    middle_click_paste: true
+    word_chars: -A-Za-z0-9,./?%&#:_
+  behavior:
+    close_tab_on_exit: true
+    confirm_close_multiple_tabs: true
+    restore_last_session: false
+    single_click_open: false
+    double_click_action: connect
+    show_hidden_files: false
+    auto_save_interval_seconds: 30
+    allow_local_commands: true
+    when_no_tabs: placeholder
+    connect_timeout: 40
+    max_sessions: 200
+  local_shell:
+    binary: /bin/bash
+    options:
+    - -login
+    directory: null
+  logging:
+    enabled: false
+    directory: null
+    filename_pattern: '%n_%Y%m%d_%H%M%S.log'
+    timestamp_lines: false
+    rotate_size_mb: 0
+  secrets:
+    backend: auto
+    keepass:
+      database: null
+      keyfile: null
+      entry_group: PAC Manager
+    migration:
+      legacy_blowfish_done: false
+  ui:
+    language: null
+    theme: System
+    groups_first: true
+    show_recent: true
+    recent: []
+    keybindings: {}
+    window:
+      width: 1100
+      height: 720
+      sidebar_width: 280
+      sidebar_visible: true
+      x: -1
+      y: -1
+  cluster:
+    default_broadcast: false
+    show_badge_on_tabs: true
+global_variables: []
+macros: []
+clusters: []
+connections:
+- id: a2686a5c8e784f15a712aa468de727f0
+  kind: group
+  name: Root
+  parent: null
+  position: 0
+  description: Root group
+  icon: null
+  color: null
+  variables: []
+  expanded: true
+  defaults:
+    user: null
+    port: null
+    terminal: null
+- id: 720f9d09cf0b449d82cbb8e98c0c9edc
+  kind: connection
+  name: SSH Connection
+  parent: a2686a5c8e784f15a712aa468de727f0
+  position: 1
+  description: ''
+  icon: null
+  color: null
+  variables: []
+  type: ssh
+  host: example.com
+  port: 22
+  user: testuser
+  auth:
+    method: password
+    key_file: null
+    key_passphrase_secret: false
+    password_secret: true
+    keepass_entry: null
+    keepass_query: null
+  terminal:
+    inherit: false
+    font: Monospace 10
+    theme: null
+    scrollback: 10000
+  expect:
+    enabled: false
+    rules: []
+  commands:
+    pre: []
+    post: []
+    local_shell_login: true
+  proxy:
+    type: none
+    jump: null
+    command: null
+  logging:
+    enabled: false
+    pattern: '%n_%n_%Y%m%d_%H%M%S.txt'
+    directory: /home/user/.config/pac/session_logs
+    header: false
+  wol:
+    enabled: false
+    mac: null
+    broadcast: 255.255.255.255
+    port: 9
+    wait_seconds: 0.0
+    failure_policy: warn
+  rdp:
+    domain: null
+    resolution: 1920x1080
+    fullscreen: true
+    colors: '32'
+    keyboard_layout: null
+    password_in_argv: false
+    gateway_host: null
+    gateway_user: null
+    gateway_domain: null
+    drive_redirection: false
+    ignore_certificate: null
+  vnc:
+    view_only: false
+    fullscreen: true
+    quality: 6
+    password_in_argv: false
+    encoding: null
+    compress_level: 6
+    shared: true
+  cluster_ids: []
+  options:
+    extra_args: []
+    env: {}
+    open_in: tab
+    ask_before_close: false
+    allow_local_commands: true
+    preflight_ping: false
+    reconnect:
+      enabled: false
+      max_attempts: 50
+      backoff_ms: 2000
+      only_on_exit_codes: []

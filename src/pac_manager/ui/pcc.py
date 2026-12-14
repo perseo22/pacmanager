@@ -15,6 +15,7 @@ Features:
 from __future__ import annotations
 
 import logging
+import os
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -29,7 +30,7 @@ gi.require_version("Gtk", "4.0")
 
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
-from pac_manager.core.model import Cluster  # noqa: E402
+from pac_manager.core.model import Cluster, ClusterScript  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -277,6 +278,22 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         hist_scrolled.set_vexpand(True)
         right_box.append(hist_scrolled)
 
+        # Cluster Scripts
+        scripts_label = Gtk.Label()
+        scripts_label.set_markup("<b>{}</b>".format(_("Cluster Scripts")))
+        scripts_label.set_halign(Gtk.Align.START)
+        right_box.append(scripts_label)
+
+        self._scripts_list = Gtk.ListBox()
+        self._scripts_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self._scripts_list.set_vexpand(True)
+
+        scripts_scrolled = Gtk.ScrolledWindow()
+        scripts_scrolled.set_child(self._scripts_list)
+        scripts_scrolled.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        scripts_scrolled.set_vexpand(True)
+        right_box.append(scripts_scrolled)
+
         content.set_end_child(right_box)
 
         self.set_content(main_box)
@@ -353,6 +370,9 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
             self._targets_list.append(row)
             self._target_rows.append(row)
 
+        # Populate scripts for selected cluster
+        self._populate_scripts(selected_cluster_id, clusters)
+
         return True  # Continue the timer
 
     def _update_cluster_combo(
@@ -381,7 +401,37 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
                 return c.id
         return None
 
-    def _on_cluster_changed(self, _combo: Adw.ComboRow, _param: GLib.ParamSpec) -> None:
+    def _populate_scripts(self, cluster_id: str | None, clusters: dict[str, Cluster]) -> None:
+        """Populate the scripts list for the selected cluster."""
+        # Clear existing scripts
+        for child in self._scripts_list.get_children():
+            self._scripts_list.remove(child)
+
+        if cluster_id is None:
+            return
+
+        cluster = clusters.get(cluster_id)
+        if not cluster:
+            return
+
+        # Add script rows
+        for script in cluster.scripts:
+            row = Adw.ActionRow()
+            row.set_title(script.name)
+            row.set_subtitle(
+                _("{command} | Send on open: {send}").format(
+                    command=script.command[:50] + ("…" if len(script.command) > 50 else ""),
+                    send=_("Yes") if script.send_on_open else _("No"),
+                )
+            )
+
+            # Run button
+            run_btn = Gtk.Button(label=_("Run"))
+            run_btn.add_css_class("suggested-action")
+            run_btn.connect("clicked", lambda _, s=script: self._run_script(s))
+            row.add_suffix(run_btn)
+
+            self._scripts_list.append(row)
         """Handle cluster selection change."""
         self._populate_targets()
 
@@ -394,6 +444,97 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         """Deselect all targets."""
         for row in self._target_rows:
             row._check.set_active(False)
+
+    def _run_script(self, script: ClusterScript) -> None:
+        """Run a cluster script on all members of the cluster."""
+        # Get the cluster for this script
+        cluster_id = self._get_selected_cluster_id()
+        if not cluster_id:
+            self._show_toast(_("No cluster selected"))
+            return
+
+        cluster = None
+        for c in self._config_store.config.clusters:
+            if c.id == cluster_id:
+                cluster = c
+                break
+
+        if not cluster:
+            self._show_toast(_("Cluster not found"))
+            return
+
+        # Get all sessions for this cluster's members
+        sessions = self._session_manager.get_all_sessions()
+        target_sessions = []
+        for session in sessions:
+            if session.connection_id in cluster.members:
+                target_sessions.append(session)
+
+        if not target_sessions:
+            self._show_toast(_("No active sessions for cluster members"))
+            return
+
+        # Expand variables for each member and send
+        self._execute_script_on_sessions(script, target_sessions)
+
+    def _execute_script_on_sessions(
+        self, script: ClusterScript, sessions: list[SessionRecord]
+    ) -> None:
+        """Execute a script on multiple sessions with variable expansion per member."""
+        # For send_on_open scripts, we need to wait for ready events
+        # For now, execute immediately on all running sessions
+
+        for session in sessions:
+            if session.client and session.client.is_running:
+                # Build expansion context for this member
+                expanded_command = self._expand_command_for_session(script.command, session)
+
+                # Send command + newline
+                full_cmd = expanded_command
+                if not full_cmd.endswith("\n"):
+                    full_cmd += "\n"
+                session.client.write(full_cmd.encode("utf-8"))
+
+        self._show_toast(
+            _("Script '{name}' sent to {count} target(s)").format(
+                name=script.name, count=len(sessions)
+            )
+        )
+
+    def _expand_command_for_session(self, command: str, session: SessionRecord) -> str:
+        """Expand variables in command for a specific session."""
+        from pac_manager.core.variables import ExpansionContext, expand
+
+        variables_dict = (
+            {var.name: var.value for var in session.connection.variables}
+            if session.connection.variables
+            else {}
+        )
+        globals_dict = {}
+        if self._config_store:
+            globals_dict = {
+                var.name: var.value for var in self._config_store.config.global_variables
+            }
+
+        environ = dict(os.environ)
+        literals = {
+            "UUID": session.connection.id,
+            "TITLE": session.connection.name,
+            "HOST": session.connection.host or "",
+            "USER": session.connection.user or "",
+            "TYPE": session.connection.type.value,
+        }
+
+        ctx = ExpansionContext(
+            variables=variables_dict,
+            globals=globals_dict,
+            environ=environ,
+            literals=literals,
+            interactive=True,
+            cmd_runner=None,
+        )
+
+        return expand(command, ctx)
 
     def _on_send_selected(self, _btn: Gtk.Button | None) -> None:
         """Send command to selected targets."""

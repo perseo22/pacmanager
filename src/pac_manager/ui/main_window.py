@@ -38,6 +38,7 @@ from pac_manager.ui.editor.expect_editor import show_expect_editor  # noqa: E402
 from pac_manager.ui.editor.macro_editor import show_macro_editor  # noqa: E402
 from pac_manager.ui.feedback import FeedbackManager  # noqa: E402
 from pac_manager.ui.pcc import show_pcc_window  # noqa: E402
+from pac_manager.ui.pipe_view import show_pipe_view  # noqa: E402
 from pac_manager.ui.preferences import PreferencesWindow  # noqa: E402
 from pac_manager.ui.quick_connect import show_quick_connect_dialog_async  # noqa: E402
 from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
@@ -247,6 +248,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         pcc_action = self.lookup_action("pcc")
         if pcc_action:
             pcc_action.connect("activate", self._on_pcc_action)
+
+        # Pipe Output
+        pipe_action = self.lookup_action("pipe")
+        if pipe_action:
+            pipe_action.connect("activate", self._on_pipe_action)
 
         # Open recent connection
         open_recent_action = self.lookup_action("open-recent")
@@ -1458,6 +1464,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if self._config_store is None or self._session_manager is None:
             return
         show_pcc_window(self, self._session_manager, self._config_store)
+
+    def _on_pipe_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Show the Pipe Output window."""
+        if self._config_store is None or self._session_manager is None:
+            return
+        # Get focused terminal
+        terminal = self._tab_manager.get_focused_terminal() if self._tab_manager else None
+        show_pipe_view(self, self._session_manager, self._config_store, terminal)
 
     def _on_open_recent(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
         """Handle open recent connection action."""

@@ -1,0 +1,536 @@
+"""Power Cluster Controller (PCC) window (P7-06).
+
+Provides a window for sending commands to multiple terminals at once.
+Features:
+- Cluster selector
+- Checklist of running terminals grouped by cluster
+- Command editor (multiline)
+- Send / Send to all
+- Dangerous-command confirmation
+- Per-target status
+- Session-only history (last 50)
+- Ctrl+Enter to send
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from gettext import gettext as _
+from typing import TYPE_CHECKING
+
+import gi
+
+gi.require_version("Adw", "1")
+gi.require_version("Gtk", "4.0")
+
+from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
+
+from pac_manager.core.model import Cluster  # noqa: E402
+
+if TYPE_CHECKING:
+    from pac_manager.core.config import ConfigStore
+    from pac_manager.sessions import SessionManager, SessionRecord
+
+log = logging.getLogger(__name__)
+
+
+# Dangerous command patterns that require confirmation
+DANGEROUS_PATTERNS = [
+    r"\brm\s+-rf\b",
+    r"\breboot\b",
+    r"\bshutdown\b",
+    r"\bmkfs\b",
+    r"\bdd\s+if=",
+    r"\bhalt\b",
+    r"\bpoweroff\b",
+    r":\(\)\s*\{\s*:\|:&\s*\};",
+]
+
+
+def is_dangerous_command(command: str) -> bool:
+    """Check if a command matches dangerous patterns."""
+    return any(re.search(pattern, command, re.IGNORECASE) for pattern in DANGEROUS_PATTERNS)
+
+
+@dataclass
+class PCCHistoryEntry:
+    """A single command history entry."""
+
+    command: str
+    timestamp: datetime
+    target_count: int
+
+
+class TargetRow(Adw.ActionRow):  # type: ignore[misc]
+    """A single target row in the PCC checklist."""
+
+    def __init__(
+        self,
+        session: SessionRecord,
+        cluster: Cluster | None,
+        on_status_change: Callable[[str, str], None] | None = None,
+    ) -> None:
+        super().__init__()
+        self._session = session
+        self._cluster = cluster
+        self._on_status_change = on_status_change
+
+        # Checkbox for selection
+        self._check = Gtk.CheckButton()
+        self._check.set_active(True)
+        self.add_prefix(self._check)
+
+        # Title: connection name
+        self.set_title(session.connection.name)
+        self.set_subtitle(
+            _("{cluster} | {host} | {user} | {status}").format(
+                cluster=cluster.name if cluster else _("No cluster"),
+                host=session.connection.host or _("(local)"),
+                user=session.connection.user or _("(none)"),
+                status=_("Ready"),
+            )
+        )
+
+        # Status label
+        self._status_label = Gtk.Label()
+        self._status_label.set_label(_("Ready"))
+        self._status_label.add_css_class("dim-label")
+        self.add_suffix(self._status_label)
+
+    @property
+    def session(self) -> SessionRecord:
+        return self._session
+
+    @property
+    def is_selected(self) -> bool:
+        return bool(self._check.get_active())
+
+    def set_status(self, status: str) -> None:
+        """Update the status label."""
+        self._status_label.set_label(status)
+        if self._on_status_change:
+            self._on_status_change(self._session.session_id, status)
+
+
+class PCCWindow(Adw.Window):  # type: ignore[misc]
+    """Power Cluster Controller window."""
+
+    def __init__(
+        self,
+        parent: Gtk.Window,
+        session_manager: SessionManager,
+        config_store: ConfigStore,
+    ) -> None:
+        super().__init__()
+        self.set_transient_for(parent)
+        self.set_modal(False)
+        self.set_title(_("Power Cluster Controller"))
+        self.set_default_size(900, 600)
+
+        self._session_manager = session_manager
+        self._config_store = config_store
+        self._history: list[PCCHistoryEntry] = []
+        self._target_rows: list[TargetRow] = []
+
+        self._build_ui()
+        self._populate_targets()
+        self._connect_signals()
+
+        # Update targets periodically
+        self._update_timer = GLib.timeout_add_seconds(5, self._populate_targets)
+
+    def _build_ui(self) -> None:
+        """Build the PCC window UI."""
+        main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        main_box.set_margin_top(6)
+        main_box.set_margin_bottom(6)
+        main_box.set_margin_start(6)
+        main_box.set_margin_end(6)
+
+        # Header bar
+        header = Adw.HeaderBar()
+        header.set_show_title(True)
+        main_box.append(header)
+
+        # Cluster selector
+        self._cluster_combo = Adw.ComboRow()
+        self._cluster_combo.set_title(_("Cluster"))
+        self._cluster_combo.set_subtitle(_("Filter targets by cluster"))
+        header.pack_start(self._cluster_combo)
+
+        # Main content area
+        content = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
+        content.set_wide_handle(True)
+        content.set_position(350)
+        main_box.append(content)
+
+        # Left pane: Targets
+        left_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        left_box.set_hexpand(True)
+        left_box.set_vexpand(True)
+
+        # Targets label
+        targets_label = Gtk.Label()
+        targets_label.set_markup("<b>{}</b>".format(_("Targets")))
+        targets_label.set_halign(Gtk.Align.START)
+        left_box.append(targets_label)
+
+        # Select all / none buttons
+        select_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        select_box.set_halign(Gtk.Align.START)
+
+        select_all_btn = Gtk.Button(label=_("Select All"))
+        select_all_btn.connect("clicked", self._on_select_all)
+        select_box.append(select_all_btn)
+
+        select_none_btn = Gtk.Button(label=_("Select None"))
+        select_none_btn.connect("clicked", self._on_select_none)
+        select_box.append(select_none_btn)
+
+        left_box.append(select_box)
+
+        # Targets list
+        self._targets_list = Gtk.ListBox()
+        self._targets_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        self._targets_list.set_vexpand(True)
+
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_child(self._targets_list)
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scrolled.set_vexpand(True)
+        left_box.append(scrolled)
+
+        content.set_start_child(left_box)
+
+        # Right pane: Command editor and history
+        right_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        right_box.set_hexpand(True)
+        right_box.set_vexpand(True)
+        right_box.set_size_request(400, -1)
+
+        # Command editor
+        cmd_label = Gtk.Label()
+        cmd_label.set_markup("<b>{}</b>".format(_("Command")))
+        cmd_label.set_halign(Gtk.Align.START)
+        right_box.append(cmd_label)
+
+        self._command_view = Gtk.TextView()
+        self._command_view.set_hexpand(True)
+        self._command_view.set_vexpand(True)
+        self._command_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self._command_view.set_placeholder_text(_("Enter command to send to selected targets..."))
+
+        cmd_scrolled = Gtk.ScrolledWindow()
+        cmd_scrolled.set_child(self._command_view)
+        cmd_scrolled.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        cmd_scrolled.set_min_content_height(150)
+        right_box.append(cmd_scrolled)
+
+        # Dangerous command warning (initially hidden)
+        self._danger_banner = Adw.Banner()
+        self._danger_banner.set_revealed(False)
+        self._danger_banner.set_title(_("Dangerous Command Detected"))
+        self._danger_banner.set_body(
+            _(
+                "The command matches a dangerous pattern. "
+                "Are you sure you want to send this to {count} target(s)?"
+            )
+        )
+        self._danger_banner.add_button(_("Cancel"), "cancel")
+        self._danger_banner.add_button(_("Send Anyway"), "send_anyway")
+        self._danger_banner.set_button_appearance("send_anyway", Adw.ResponseAppearance.DESTRUCTIVE)
+        self._danger_banner.connect("button-clicked", self._on_danger_banner_clicked)
+        right_box.append(self._danger_banner)
+
+        # Send buttons
+        send_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        send_box.set_halign(Gtk.Align.END)
+
+        self._send_selected_btn = Gtk.Button(label=_("Send to Selected"))
+        self._send_selected_btn.add_css_class("suggested-action")
+        self._send_selected_btn.connect("clicked", self._on_send_selected)
+        send_box.append(self._send_selected_btn)
+
+        send_all_btn = Gtk.Button(label=_("Send to All"))
+        send_all_btn.connect("clicked", self._on_send_all)
+        send_box.append(send_all_btn)
+
+        right_box.append(send_box)
+
+        # History
+        hist_label = Gtk.Label()
+        hist_label.set_markup("<b>{}</b>".format(_("History (last 50)")))
+        hist_label.set_halign(Gtk.Align.START)
+        right_box.append(hist_label)
+
+        self._history_list = Gtk.ListBox()
+        self._history_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self._history_list.set_vexpand(True)
+
+        hist_scrolled = Gtk.ScrolledWindow()
+        hist_scrolled.set_child(self._history_list)
+        hist_scrolled.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        hist_scrolled.set_vexpand(True)
+        right_box.append(hist_scrolled)
+
+        content.set_end_child(right_box)
+
+        self.set_content(main_box)
+
+    def _connect_signals(self) -> None:
+        """Connect signals."""
+        # Ctrl+Enter to send
+        key_controller = Gtk.EventControllerKey()
+        key_controller.connect("key-pressed", self._on_key_pressed)
+        self.add_controller(key_controller)
+
+        # Cluster combo change
+        self._cluster_combo.connect("notify::selected", self._on_cluster_changed)
+
+    def _on_key_pressed(
+        self,
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        keycode: int,
+        state: Gdk.ModifierType,
+    ) -> bool:
+        """Handle key presses."""
+        if keyval == Gdk.KEY_Return and state & Gdk.ModifierType.CONTROL_MASK:
+            self._on_send_selected(None)
+            return True
+        return False
+
+    def _populate_targets(self) -> bool:
+        """Populate the targets list with current sessions."""
+        # Get current sessions
+        sessions = self._session_manager.get_all_sessions()
+
+        # Build cluster map
+        clusters = {c.id: c for c in self._config_store.config.clusters}
+
+        # Update cluster combo
+        self._update_cluster_combo(clusters, sessions)
+
+        # Clear existing rows
+        for child in self._targets_list.get_children():
+            self._targets_list.remove(child)
+        self._target_rows.clear()
+
+        # Filter by selected cluster
+        selected_cluster_id = self._get_selected_cluster_id()
+        filtered_sessions = []
+        for session in sessions:
+            if session.connection.cluster_ids:
+                if (
+                    selected_cluster_id is None
+                    or selected_cluster_id in session.connection.cluster_ids
+                ):
+                    filtered_sessions.append(session)
+            elif selected_cluster_id is None:
+                filtered_sessions.append(session)
+
+        # Sort by cluster then connection name
+        def sort_key(s: SessionRecord) -> tuple[str, str]:
+            cluster_name = ""
+            if s.connection.cluster_ids:
+                cluster = clusters.get(s.connection.cluster_ids[0])
+                if cluster:
+                    cluster_name = cluster.name
+            return (cluster_name, s.connection.name)
+
+        filtered_sessions.sort(key=sort_key)
+
+        # Add target rows
+        for session in filtered_sessions:
+            cluster = None
+            if session.connection.cluster_ids:
+                cluster = clusters.get(session.connection.cluster_ids[0])
+            row = TargetRow(session, cluster, on_status_change=self._on_target_status_change)
+            self._targets_list.append(row)
+            self._target_rows.append(row)
+
+        return True  # Continue the timer
+
+    def _update_cluster_combo(
+        self, clusters: dict[str, Cluster], sessions: list[SessionRecord]
+    ) -> None:
+        """Update the cluster selector combo."""
+        model = Gtk.StringList()
+        model.append(_("All Clusters"))
+        for cluster in clusters.values():
+            # Only show clusters that have active sessions
+            has_sessions = any(cluster.id in s.connection.cluster_ids for s in sessions)
+            if has_sessions:
+                model.append(cluster.name)
+        self._cluster_combo.set_model(model)
+        self._cluster_combo.set_selected(0)
+
+    def _get_selected_cluster_id(self) -> str | None:
+        """Get the selected cluster ID from the combo."""
+        selected = self._cluster_combo.get_selected()
+        if selected == 0:
+            return None
+        # Find cluster by name (skip "All Clusters" at index 0)
+        cluster_name = self._cluster_combo.get_item(selected).get_string()
+        for c in self._config_store.config.clusters:
+            if c.name == cluster_name:
+                return c.id
+        return None
+
+    def _on_cluster_changed(self, _combo: Adw.ComboRow, _param: GLib.ParamSpec) -> None:
+        """Handle cluster selection change."""
+        self._populate_targets()
+
+    def _on_select_all(self, _btn: Gtk.Button) -> None:
+        """Select all targets."""
+        for row in self._target_rows:
+            row._check.set_active(True)
+
+    def _on_select_none(self, _btn: Gtk.Button) -> None:
+        """Deselect all targets."""
+        for row in self._target_rows:
+            row._check.set_active(False)
+
+    def _on_send_selected(self, _btn: Gtk.Button | None) -> None:
+        """Send command to selected targets."""
+        self._send_command(select_all=False)
+
+    def _on_send_all(self, _btn: Gtk.Button) -> None:
+        """Send command to all targets."""
+        self._send_command(select_all=True)
+
+    def _send_command(self, select_all: bool) -> None:
+        """Send the command to selected or all targets."""
+        buffer = self._command_view.get_buffer()
+        text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), True).strip()
+
+        if not text:
+            self._show_toast(_("Command is empty"))
+            return
+
+        # Get targets
+        targets = []
+        for row in self._target_rows:
+            if select_all or row.is_selected:
+                targets.append(row)
+
+        if not targets:
+            self._show_toast(_("No targets selected"))
+            return
+
+        # Check for dangerous command
+        if is_dangerous_command(text):
+            self._show_danger_confirmation(text, len(targets))
+            return
+
+        # Send to all targets
+        self._execute_send(targets, text)
+
+    def _show_danger_confirmation(self, command: str, count: int) -> None:
+        """Show dangerous command confirmation banner."""
+        self._danger_banner.set_body(
+            _(
+                "The command matches a dangerous pattern. "
+                "Are you sure you want to send this to {count} target(s)?"
+            ).format(count=count)
+        )
+        self._danger_banner.set_revealed(True)
+
+    def _on_danger_banner_clicked(self, _banner: Adw.Banner, button: str) -> None:
+        """Handle dangerous command banner button click."""
+        self._danger_banner.set_revealed(False)
+        if button == "send_anyway":
+            # Get targets and send
+            targets = [row for row in self._target_rows if row.is_selected]
+            if targets:
+                buffer = self._command_view.get_buffer()
+                text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), True).strip()
+                self._execute_send(targets, text)
+
+    def _execute_send(self, targets: list[TargetRow], command: str) -> None:
+        """Execute the send to targets."""
+        # Add to history
+        self._add_to_history(command, len(targets))
+
+        # Send to each target
+        for row in targets:
+            session = row.session
+            if session.client and session.client.is_running:
+                # Send command + newline
+                full_cmd = command
+                if not full_cmd.endswith("\n"):
+                    full_cmd += "\n"
+                session.client.write(full_cmd.encode("utf-8"))
+                row.set_status(_("Sent"))
+            else:
+                row.set_status(_("Not connected"))
+
+        self._show_toast(_("Command sent to {count} target(s)").format(count=len(targets)))
+
+    def _add_to_history(self, command: str, target_count: int) -> None:
+        """Add command to history."""
+        entry = PCCHistoryEntry(
+            command=command,
+            timestamp=datetime.now(),
+            target_count=target_count,
+        )
+        self._history.insert(0, entry)
+        if len(self._history) > 50:
+            self._history = self._history[:50]
+        self._update_history_list()
+
+    def _update_history_list(self) -> None:
+        """Update the history list view."""
+        for child in self._history_list.get_children():
+            self._history_list.remove(child)
+
+        for entry in self._history:
+            row = Adw.ActionRow()
+            row.set_title(entry.command[:80] + ("..." if len(entry.command) > 80 else ""))
+            row.set_subtitle(
+                _("Sent to {count} target(s) at {time}").format(
+                    count=entry.target_count,
+                    time=entry.timestamp.strftime("%H:%M:%S"),
+                )
+            )
+            # Click to reuse
+            row.set_activatable(True)
+            row.connect("activated", self._on_history_activated, entry.command)
+            self._history_list.append(row)
+
+    def _on_history_activated(self, _row: Adw.ActionRow, command: str) -> None:
+        """Load command from history into editor."""
+        buffer = self._command_view.get_buffer()
+        buffer.set_text(command)
+
+    def _on_target_status_change(self, session_id: str, status: str) -> None:
+        """Handle target status change."""
+        # Could update UI here if needed
+        pass
+
+    def _show_toast(self, message: str) -> None:
+        """Show a toast message."""
+        # Get the parent window's feedback manager
+        parent = self.get_transient_for()
+        if parent and hasattr(parent, "feedback"):
+            parent.feedback.toast(message)
+
+    def _close_request(self) -> bool:
+        """Handle window close request."""
+        if self._update_timer:
+            GLib.source_remove(self._update_timer)
+        return False  # Allow close
+
+
+def show_pcc_window(
+    parent: Gtk.Window,
+    session_manager: SessionManager,
+    config_store: ConfigStore,
+) -> None:
+    """Show the Power Cluster Controller window."""
+    window = PCCWindow(parent, session_manager, config_store)
+    window.present()

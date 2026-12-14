@@ -37,6 +37,7 @@ from pac_manager.ui.editor.connection_editor import show_connection_editor  # no
 from pac_manager.ui.editor.expect_editor import show_expect_editor  # noqa: E402
 from pac_manager.ui.editor.macro_editor import show_macro_editor  # noqa: E402
 from pac_manager.ui.feedback import FeedbackManager  # noqa: E402
+from pac_manager.ui.pcc import show_pcc_window  # noqa: E402
 from pac_manager.ui.preferences import PreferencesWindow  # noqa: E402
 from pac_manager.ui.quick_connect import show_quick_connect_dialog_async  # noqa: E402
 from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
@@ -241,6 +242,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         quick_connect_action = self.lookup_action("quick-connect")
         if quick_connect_action:
             quick_connect_action.connect("activate", self._on_quick_connect)
+
+        # Power Cluster Controller
+        pcc_action = self.lookup_action("pcc")
+        if pcc_action:
+            pcc_action.connect("activate", self._on_pcc_action)
 
         # Open recent connection
         open_recent_action = self.lookup_action("open-recent")
@@ -1446,6 +1452,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if self._config_store is None:
             return
         show_quick_connect_dialog_async(self, self._config_store, self._on_quick_connect_result)
+
+    def _on_pcc_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Show the Power Cluster Controller window."""
+        if self._config_store is None or self._session_manager is None:
+            return
+        show_pcc_window(self, self._session_manager, self._config_store)
 
     def _on_open_recent(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
         """Handle open recent connection action."""

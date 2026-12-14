@@ -1,0 +1,785 @@
+"""Import wizard dialog (P8-07).
+
+Provides a wizard for importing legacy Ásbrú/PAC 4.x configurations:
+- File chooser for selecting the legacy config file
+- Dry-run progress (off-thread for big files)
+- Report view (counts, warnings expander, failed secrets list)
+- Backup notice
+- Import/Cancel buttons
+- First-run welcome variant
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+from dataclasses import dataclass
+from gettext import gettext as _
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import gi
+
+gi.require_version("Adw", "1")
+gi.require_version("Gtk", "4.0")
+
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+
+from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.importers.asbru import ImportReport, convert  # noqa: E402
+
+if TYPE_CHECKING:
+    from pac_manager.core.config import ConfigStore
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class ImportWizardResult:
+    """Result of the import wizard."""
+
+    success: bool
+    report: ImportReport | None = None
+    config_path: Path | None = None
+
+
+class ImportWizard(Adw.Window):  # type: ignore[misc]
+    """Import wizard dialog for legacy Ásbrú/PAC 4.x configurations."""
+
+    def __init__(
+        self,
+        parent: Gtk.Window | None = None,
+        config_store: ConfigStore | None = None,
+        welcome_mode: bool = False,
+    ) -> None:
+        super().__init__()
+        self._config_store = config_store
+        self._welcome_mode = welcome_mode
+        self._import_thread: threading.Thread | None = None
+        self._cancelled = False
+        self._report: ImportReport | None = None
+        self._legacy_file: Path | None = None
+
+        self.set_title(_("Import from Ásbrú/PAC 4.x"))
+        if parent:
+            self.set_transient_for(parent)
+        self.set_modal(True)
+        self.set_default_size(700, 550)
+        self.set_hide_on_close(True)
+
+        self._build_ui()
+
+    def _build_ui(self) -> None:
+        """Build the main UI."""
+        # Main container
+        main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.set_content(main_box)
+
+        # Header bar
+        header = Adw.HeaderBar()
+        header.set_show_title(True)
+        main_box.append(header)
+
+        # Main content area - stack for different pages
+        self._stack = Gtk.Stack()
+        self._stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
+        self._stack.set_vexpand(True)
+        self._stack.set_hexpand(True)
+        main_box.append(self._stack)
+
+        # Build pages
+        self._build_welcome_page()
+        self._build_file_page()
+        self._build_progress_page()
+        self._build_report_page()
+
+        # Set initial page
+        if self._welcome_mode:
+            self._stack.set_visible_child_name("welcome")
+        else:
+            self._stack.set_visible_child_name("file")
+
+        # Footer bar with buttons
+        self._build_footer()
+
+    def _build_welcome_page(self) -> None:
+        """Build the first-run welcome page."""
+        page = Adw.NavigationPage.new()
+        self._stack.add_named(page, "welcome")
+
+        # Content box
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
+        box.set_margin_top(48)
+        box.set_margin_bottom(48)
+        box.set_margin_start(48)
+        box.set_margin_end(48)
+        box.set_valign(Gtk.Align.CENTER)
+        page.set_child(box)
+
+        # Icon
+        icon = Gtk.Image.new_from_icon_name("document-import-symbolic")
+        icon.set_pixel_size(96)
+        icon.set_halign(Gtk.Align.CENTER)
+        box.append(icon)
+
+        # Title
+        title = Gtk.Label()
+        title.set_markup(
+            f"<span size='xx-large' weight='bold'>{_('Welcome to PAC Manager')}</span>"
+        )
+        title.set_halign(Gtk.Align.CENTER)
+        box.append(title)
+
+        # Subtitle
+        subtitle = Gtk.Label()
+        subtitle.set_markup(
+            _(
+                "No configuration found. Would you like to import your existing "
+                "Ásbrú/PAC 4.x configuration, or start fresh?"
+            )
+        )
+        subtitle.set_wrap(True)
+        subtitle.set_justify(Gtk.Justification.CENTER)
+        subtitle.set_max_width_chars(50)
+        subtitle.set_halign(Gtk.Align.CENTER)
+        subtitle.add_css_class("dim-label")
+        box.append(subtitle)
+
+        # Buttons
+        btn_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        btn_box.set_halign(Gtk.Align.CENTER)
+        btn_box.set_margin_top(24)
+        box.append(btn_box)
+
+        # Import button
+        import_btn = Gtk.Button(label=_("Import from Ásbrú/PAC"))
+        import_btn.add_css_class("suggested-action")
+        import_btn.set_size_request(280, 48)
+        import_btn.connect("clicked", self._on_welcome_import)
+        btn_box.append(import_btn)
+
+        # Start fresh button
+        fresh_btn = Gtk.Button(label=_("Start Fresh"))
+        fresh_btn.set_size_request(280, 48)
+        fresh_btn.connect("clicked", self._on_welcome_fresh)
+        btn_box.append(fresh_btn)
+
+        # Open file button
+        open_btn = Gtk.Button(label=_("Open Config File"))
+        open_btn.set_size_request(280, 48)
+        open_btn.connect("clicked", self._on_welcome_open)
+        btn_box.append(open_btn)
+
+    def _build_file_page(self) -> None:
+        """Build the file selection page."""
+        page = Adw.NavigationPage.new()
+        self._stack.add_named(page, "file")
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
+        box.set_margin_top(24)
+        box.set_margin_bottom(24)
+        box.set_margin_start(24)
+        box.set_margin_end(24)
+        box.set_valign(Gtk.Align.CENTER)
+        page.set_child(box)
+
+        # Title
+        title = Gtk.Label()
+        title.set_markup(f"<span size='x-large' weight='bold'>{_('Import Configuration')}</span>")
+        title.set_halign(Gtk.Align.CENTER)
+        box.append(title)
+
+        # Description
+        desc = Gtk.Label()
+        desc.set_markup(
+            _(
+                "Select an Ásbrú/PAC 4.x configuration file (asbru.yml or pac.yml) "
+                "to import. The importer will perform a dry-run first to show you "
+                "what will be imported."
+            )
+        )
+        desc.set_wrap(True)
+        desc.set_justify(Gtk.Justification.CENTER)
+        desc.set_max_width_chars(55)
+        desc.set_halign(Gtk.Align.CENTER)
+        desc.add_css_class("dim-label")
+        box.append(desc)
+
+        # File chooser
+        self._file_button = Gtk.Button(label=_("Select Configuration File"))
+        self._file_button.add_css_class("suggested-action")
+        self._file_button.set_size_request(300, 48)
+        self._file_button.connect("clicked", self._on_select_file)
+        box.append(self._file_button)
+
+        # Selected file label
+        self._file_label = Gtk.Label()
+        self._file_label.set_visible(False)
+        self._file_label.set_halign(Gtk.Align.CENTER)
+        self._file_label.add_css_class("dim-label")
+        box.append(self._file_label)
+
+        # Detect legacy config automatically
+        auto_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        auto_box.set_halign(Gtk.Align.CENTER)
+        box.append(auto_box)
+
+        auto_btn = Gtk.Button(label=_("Auto-Detect"))
+        auto_btn.connect("clicked", self._on_auto_detect)
+        auto_box.append(auto_btn)
+
+        # Next button
+        self._file_next_btn = Gtk.Button(label=_("Next"))
+        self._file_next_btn.add_css_class("suggested-action")
+        self._file_next_btn.set_sensitive(False)
+        self._file_next_btn.set_size_request(120, 40)
+        self._file_next_btn.connect("clicked", self._on_file_next)
+        box.append(self._file_next_btn)
+
+    def _build_progress_page(self) -> None:
+        """Build the dry-run progress page."""
+        page = Adw.NavigationPage.new()
+        self._stack.add_named(page, "progress")
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
+        box.set_margin_top(48)
+        box.set_margin_bottom(48)
+        box.set_margin_start(48)
+        box.set_margin_end(48)
+        box.set_valign(Gtk.Align.CENTER)
+        page.set_child(box)
+
+        # Spinner
+        self._spinner = Gtk.Spinner()
+        self._spinner.set_size_request(48, 48)
+        self._spinner.set_halign(Gtk.Align.CENTER)
+        self._spinner.start()
+        box.append(self._spinner)
+
+        # Title
+        title = Gtk.Label()
+        title.set_markup(
+            f"<span size='x-large' weight='bold'>{_('Analyzing Configuration')}</span>"
+        )
+        title.set_halign(Gtk.Align.CENTER)
+        box.append(title)
+
+        # Subtitle
+        self._progress_label = Gtk.Label()
+        self._progress_label.set_label(_("Performing dry-run analysis..."))
+        self._progress_label.set_halign(Gtk.Align.CENTER)
+        self._progress_label.add_css_class("dim-label")
+        box.append(self._progress_label)
+
+        # Progress bar
+        self._progress_bar = Gtk.ProgressBar()
+        self._progress_bar.set_pulse_step(0.1)
+        self._progress_bar.set_show_text(False)
+        box.append(self._progress_bar)
+
+        # Cancel button
+        cancel_btn = Gtk.Button(label=_("Cancel"))
+        cancel_btn.connect("clicked", self._on_cancel_import)
+        box.append(cancel_btn)
+
+    def _build_report_page(self) -> None:
+        """Build the import report page."""
+        page = Adw.NavigationPage.new()
+        self._stack.add_named(page, "report")
+
+        # Scrolled window for report
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scrolled.set_vexpand(True)
+        scrolled.set_hexpand(True)
+        page.set_child(scrolled)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        box.set_margin_top(24)
+        box.set_margin_bottom(24)
+        box.set_margin_start(24)
+        box.set_margin_end(24)
+        scrolled.set_child(box)
+
+        # Header
+        header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        header_box.set_halign(Gtk.Align.CENTER)
+        box.append(header_box)
+
+        self._report_icon = Gtk.Image.new_from_icon_name("dialog-information-symbolic")
+        self._report_icon.set_pixel_size(48)
+        header_box.append(self._report_icon)
+
+        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        header_box.append(title_box)
+
+        self._report_title = Gtk.Label()
+        self._report_title.set_markup(
+            f"<span size='x-large' weight='bold'>{_('Import Ready')}</span>"
+        )
+        self._report_title.set_halign(Gtk.Align.START)
+        title_box.append(self._report_title)
+
+        self._report_subtitle = Gtk.Label()
+        self._report_subtitle.set_label(_("Review the import summary below"))
+        self._report_subtitle.set_halign(Gtk.Align.START)
+        self._report_subtitle.add_css_class("dim-label")
+        title_box.append(self._report_subtitle)
+
+        # Summary grid
+        self._summary_grid = Gtk.Grid()
+        self._summary_grid.set_row_spacing(8)
+        self._summary_grid.set_column_spacing(16)
+        self._summary_grid.set_margin_top(16)
+        self._summary_grid.set_margin_start(12)
+        self._summary_grid.set_margin_end(12)
+        box.append(self._summary_grid)
+
+        # Warnings expander
+        self._warnings_expander = Adw.ExpanderRow.new()
+        self._warnings_expander.set_title(_("Warnings"))
+        self._warnings_expander.set_subtitle(_("Click to expand"))
+        self._warnings_expander.set_enable_expansion(True)
+        self._warnings_expander.set_expanded(False)
+        box.append(self._warnings_expander)
+
+        # Failed secrets expander
+        self._secrets_expander = Adw.ExpanderRow.new()
+        self._secrets_expander.set_title(_("Failed Secrets"))
+        self._secrets_expander.set_subtitle(_("Click to expand"))
+        self._secrets_expander.set_enable_expansion(True)
+        self._secrets_expander.set_expanded(False)
+        box.append(self._secrets_expander)
+
+        # Backup notice
+        self._backup_notice = Adw.Banner.new()
+        self._backup_notice.set_title(_("Backup Created"))
+        self._backup_notice.set_revealed(True)
+        box.append(self._backup_notice)
+
+        # Buttons
+        btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        btn_box.set_halign(Gtk.Align.END)
+        btn_box.set_margin_top(16)
+        box.append(btn_box)
+
+        cancel_btn = Gtk.Button(label=_("Cancel"))
+        cancel_btn.connect("clicked", self._on_report_cancel)
+        btn_box.append(cancel_btn)
+
+        self._import_btn = Gtk.Button(label=_("Import"))
+        self._import_btn.add_css_class("suggested-action")
+        self._import_btn.connect("clicked", self._on_report_import)
+        btn_box.append(self._import_btn)
+
+    def _build_footer(self) -> None:
+        """Build the footer bar (only for non-welcome pages)."""
+        # Footer is handled per-page in this design
+
+    # -----------------------------------------------------------------------
+    # Event handlers
+    # -----------------------------------------------------------------------
+
+    def _on_welcome_import(self, _btn: Gtk.Button) -> None:
+        """Handle 'Import from Ásbrú/PAC' button on welcome page."""
+        self._stack.set_visible_child_name("file")
+
+    def _on_welcome_fresh(self, _btn: Gtk.Button) -> None:
+        """Handle 'Start Fresh' button on welcome page."""
+        self.close()
+
+    def _on_welcome_open(self, _btn: Gtk.Button) -> None:
+        """Handle 'Open Config File' button on welcome page."""
+        self._stack.set_visible_child_name("file")
+
+    def _on_select_file(self, _btn: Gtk.Button) -> None:
+        """Handle file selection button click."""
+        dialog = Gtk.FileDialog.new()
+        dialog.set_title(_("Select Legacy Configuration File"))
+
+        # Add filters
+        filters = Gtk.FileFilter.new()
+        filters.set_name(_("YAML Files"))
+        filters.add_pattern("*.yml")
+        filters.add_pattern("*.yaml")
+        dialog.add_filter(filters)
+
+        all_filter = Gtk.FileFilter.new()
+        all_filter.set_name(_("All Files"))
+        all_filter.add_pattern("*")
+        dialog.add_filter(all_filter)
+
+        # Set default folder to common locations
+        GLib.get_home_dir()
+        asbru_path = Path(GLib.get_home_dir()) / ".config" / "asbru"
+        if asbru_path.exists():
+            dialog.set_initial_folder(Gio.File.new_for_path(str(asbru_path)))
+
+        dialog.open(self, None, self._on_file_selected)
+
+    def _on_file_selected(self, dialog: Gtk.FileDialog, result: Gio.AsyncResult) -> None:
+        """Handle file selection result."""
+        try:
+            file = dialog.open_finish(result)
+            if file:
+                path = file.get_path()
+                if path:
+                    self._legacy_file = Path(path)
+                    self._file_label.set_label(str(self._legacy_file))
+                    self._file_label.set_visible(True)
+                    self._file_next_btn.set_sensitive(True)
+
+                    # Quick check if it's a legacy format
+                    self._check_legacy_format(self._legacy_file)
+        except GLib.Error as e:
+            log.warning("File selection cancelled or failed: %s", e)
+
+    def _check_legacy_format(self, path: Path) -> None:
+        """Quick check if file looks like a legacy format."""
+        try:
+            import yaml
+
+            with open(path) as f:
+                data = yaml.safe_load(f)
+            if data and isinstance(data, dict) and ("environments" in data or "defaults" in data):
+                self._file_label.add_css_class("success")
+                self._file_label.set_label(f"{path.name} ✓")
+            else:
+                self._file_label.add_css_class("warning")
+                self._file_label.set_label(f"{path.name} ⚠")
+        except Exception:
+            self._file_label.add_css_class("warning")
+            self._file_label.set_label(f"{path.name} ⚠")
+
+    def _on_auto_detect(self, _btn: Gtk.Button) -> None:
+        """Auto-detect legacy configuration file."""
+        # Check common locations
+        home = Path(GLib.get_home_dir())
+        paths = [
+            home / ".config" / "asbru" / "asbru.yml",
+            home / ".config" / "pac" / "pac.yml",
+        ]
+
+        for path in paths:
+            if path.exists():
+                self._legacy_file = path
+                self._file_label.set_label(str(path))
+                self._file_label.set_visible(True)
+                self._file_next_btn.set_sensitive(True)
+                self._check_legacy_format(path)
+                return
+
+        # If not found, show message
+        self._file_label.set_label(_("No legacy config found"))
+        self._file_label.set_visible(True)
+
+    def _on_file_next(self, _btn: Gtk.Button) -> None:
+        """Handle Next button on file page - start dry-run."""
+        if not self._legacy_file:
+            return
+
+        self._stack.set_visible_child_name("progress")
+        self._cancelled = False
+        self._start_dry_run()
+
+    def _start_dry_run(self) -> None:
+        """Start the dry-run analysis in a background thread."""
+        self._import_thread = threading.Thread(target=self._run_dry_run, daemon=True)
+        self._import_thread.start()
+        # Pulse the progress bar
+        GLib.timeout_add(100, self._pulse_progress)
+
+    def _pulse_progress(self) -> bool:
+        """Pulse the progress bar while analysis is running."""
+        if self._import_thread and self._import_thread.is_alive():
+            self._progress_bar.pulse()
+            return True  # Continue
+        return False  # Stop
+
+    def _run_dry_run(self) -> None:
+        """Run the dry-run analysis in background thread."""
+        try:
+            if not self._legacy_file:
+                return
+
+            # Load and parse the legacy config
+            import yaml
+
+            with open(self._legacy_file) as f:
+                legacy_data = yaml.safe_load(f)
+
+            if not legacy_data:
+                GLib.idle_add(self._on_dry_run_failed, _("Empty or invalid configuration file"))
+                return
+
+            # Run the converter (dry-run)
+            config, report = convert(legacy_data)
+            self._report = report
+
+            # Update UI on main thread
+            GLib.idle_add(self._on_dry_run_complete, config, report)
+
+        except Exception as e:
+            log.exception("Dry-run failed")
+            GLib.idle_add(self._on_dry_run_failed, str(e))
+
+    def _on_dry_run_complete(self, config: dict[str, Any], report: ImportReport) -> None:
+        """Handle successful dry-run completion."""
+        self._stack.set_visible_child_name("report")
+        self._populate_report(config, report)
+
+    def _on_dry_run_failed(self, error: str) -> None:
+        """Handle dry-run failure."""
+        self._stack.set_visible_child_name("file")
+        # Show error dialog
+
+        # We need access to the window's feedback manager
+        # For now, show a simple error
+        dialog = Adw.AlertDialog.new(
+            _("Import Failed"), _("Failed to analyze configuration: {error}").format(error=error)
+        )
+        dialog.add_response("ok", _("OK"))
+        dialog.present(self)
+
+    def _populate_report(self, config: dict[str, Any], report: ImportReport) -> None:
+        """Populate the report page with import summary."""
+        # Update title based on success
+        if report.counts.get("secrets_failed", 0) > 0:
+            self._report_icon.set_from_icon_name("dialog-warning-symbolic")
+            self._report_title.set_markup(
+                f"<span size='x-large' weight='bold'>{_('Import Ready (with issues)')}</span>"
+            )
+            self._report_subtitle.set_label(_("Some secrets could not be recovered"))
+        else:
+            self._report_icon.set_from_icon_name("dialog-information-symbolic")
+            self._report_title.set_markup(
+                f"<span size='x-large' weight='bold'>{_('Import Ready')}</span>"
+            )
+            self._report_subtitle.set_label(_("Everything looks good"))
+
+        # Clear existing summary
+        self._clear_summary()
+
+        # Add summary rows
+        counts = report.counts
+        summary_items = [
+            (_("Connections"), str(counts.get("connections", 0))),
+            (_("Groups"), str(counts.get("groups", 0))),
+            (_("Clusters"), str(counts.get("clusters", 0))),
+            (_("Variables"), str(counts.get("variables", 0))),
+            (_("Macros"), str(counts.get("macros", 0))),
+            (_("Secrets Recovered"), str(counts.get("secrets_recovered", 0))),
+            (_("Secrets Failed"), str(counts.get("secrets_failed", 0))),
+        ]
+
+        for i, (label, value) in enumerate(summary_items):
+            label_widget = Gtk.Label()
+            label_widget.set_markup(f"<b>{label}:</b>")
+            label_widget.set_halign(Gtk.Align.START)
+            label_widget.set_margin_start(12)
+            label_widget.set_margin_top(4)
+            label_widget.set_margin_bottom(4)
+            self._summary_grid.attach(label_widget, 0, i, 1, 1)
+
+            value_widget = Gtk.Label()
+            value_widget.set_label(value)
+            value_widget.set_halign(Gtk.Align.END)
+            value_widget.set_margin_end(12)
+            value_widget.set_margin_top(4)
+            value_widget.set_margin_bottom(4)
+            value_widget.set_selectable(True)
+            self._summary_grid.attach(value_widget, 1, i, 1, 1)
+
+        # Dropped features
+        if report.dropped_features:
+            dropped_label = Gtk.Label()
+            dropped_label.set_markup(f"<b>{_('Dropped Features:')}</b>")
+            dropped_label.set_halign(Gtk.Align.START)
+            dropped_label.set_margin_start(12)
+            dropped_label.set_margin_top(8)
+            self._summary_grid.attach(dropped_label, 0, len(summary_items), 2, 1)
+
+            for i, feature in enumerate(report.dropped_features):
+                feature_widget = Gtk.Label()
+                feature_widget.set_label(f"  • {feature}")
+                feature_widget.set_halign(Gtk.Align.START)
+                feature_widget.set_margin_start(24)
+                feature_widget.set_margin_top(2)
+                feature_widget.set_margin_bottom(2)
+                feature_widget.add_css_class("dim-label")
+                self._summary_grid.attach(feature_widget, 0, len(summary_items) + 1 + i, 2, 1)
+
+        # Warnings
+        if report.warnings:
+            self._warnings_expander.set_visible(True)
+            # Clear existing children
+            child = self._warnings_expander.get_child()
+            if child:
+                # Remove all children
+                while True:
+                    child = self._warnings_expander.get_child()
+                    if child is None:
+                        break
+
+            # Add warning list
+            warning_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            warning_box.set_margin_top(8)
+            warning_box.set_margin_bottom(8)
+            warning_box.set_margin_start(12)
+            warning_box.set_margin_end(12)
+
+            for warning in report.warnings:
+                w_label = Gtk.Label()
+                w_label.set_markup(f"<b>{warning.category}:</b> {warning.message}")
+                w_label.set_halign(Gtk.Align.START)
+                w_label.set_wrap(True)
+                w_label.set_wrap_mode(3)  # WORD_CHAR
+                w_label.set_max_width_chars(60)
+                w_label.set_margin_top(4)
+                w_label.set_margin_bottom(4)
+                w_label.set_selectable(True)
+                warning_box.append(w_label)
+
+            self._warnings_expander.set_child(warning_box)
+        else:
+            self._warnings_expander.set_visible(False)
+
+        # Failed secrets
+        if report.counts.get("secrets_failed", 0) > 0:
+            self._secrets_expander.set_visible(True)
+            # Add failed secrets list
+            secrets_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            secrets_box.set_margin_top(8)
+            secrets_box.set_margin_bottom(8)
+            secrets_box.set_margin_start(12)
+            secrets_box.set_margin_end(12)
+
+            s_label = Gtk.Label()
+            s_label.set_label(_("The following secrets could not be decrypted:"))
+            s_label.set_halign(Gtk.Align.START)
+            s_label.set_margin_bottom(8)
+            secrets_box.append(s_label)
+
+            for warning in report.warnings:
+                if warning.category == "secret":
+                    w_label = Gtk.Label()
+                    w_label.set_markup(f"• {warning.message}")
+                    w_label.set_halign(Gtk.Align.START)
+                    w_label.set_wrap(True)
+                    w_label.set_wrap_mode(3)
+                    w_label.set_max_width_chars(60)
+                    w_label.set_margin_top(2)
+                    w_label.set_margin_bottom(2)
+                    w_label.set_selectable(True)
+                    secrets_box.append(w_label)
+
+            self._secrets_expander.set_child(secrets_box)
+        else:
+            self._secrets_expander.set_visible(False)
+
+        # Backup notice
+        config_path = Path(self._config_store.path) if self._config_store else None
+        if config_path and config_path.exists():
+            self._backup_notice.set_title(_("Backup Will Be Created"))
+            self._backup_notice.set_revealed(True)
+        else:
+            self._backup_notice.set_revealed(False)
+
+    def _clear_summary(self) -> None:
+        """Clear the summary grid."""
+        child = self._summary_grid.get_first_child()
+        while child:
+            self._summary_grid.remove(child)
+            child = self._summary_grid.get_first_child()
+
+    def _on_cancel_import(self, _btn: Gtk.Button) -> None:
+        """Handle cancel during import."""
+        self._cancelled = True
+        if self._import_thread and self._import_thread.is_alive():
+            self._import_thread.join(timeout=1.0)
+        self._stack.set_visible_child_name("file")
+
+    def _on_report_cancel(self, _btn: Gtk.Button) -> None:
+        """Handle cancel on report page."""
+        self.close()
+
+    def _on_report_import(self, _btn: Gtk.Button) -> None:
+        """Handle Import button on report page - perform actual import."""
+        if not self._legacy_file or not self._report:
+            return
+
+        # Create backup
+        if self._config_store and self._config_store.path.exists():
+            backup_path = self._config_store.path.with_suffix(".yml.bak")
+            try:
+                import shutil
+
+                shutil.copy2(self._config_store.path, backup_path)
+            except Exception as e:
+                log.warning("Failed to create backup: %s", e)
+
+        # Run actual import (not dry-run)
+        # The convert function already does the full conversion
+        # We just need to save the config
+        try:
+            import yaml
+
+            with open(self._legacy_file) as f:
+                legacy_data = yaml.safe_load(f)
+
+            config, _report = convert(legacy_data)
+
+            # Save the config using ConfigStore
+            if self._config_store:
+                # The config is already a dict, we need to save it
+                # Write directly to YAML file
+                import yaml
+
+                with open(self._config_store.path, "w") as f:
+                    yaml.safe_dump(
+                        config,
+                        f,
+                        sort_keys=False,
+                        default_flow_style=False,
+                        allow_unicode=True,
+                        width=4096,
+                    )
+
+                # Reload the config store
+                self._config_store.load()
+
+            # Show success and close
+            self._show_success_toast()
+            self.close()
+
+        except Exception as e:
+            log.exception("Import failed")
+            dialog = Adw.AlertDialog.new(
+                _("Import Failed"),
+                _("Failed to import configuration: {error}").format(error=str(e)),
+            )
+            dialog.add_response("ok", _("OK"))
+            dialog.present(self)
+
+    def _show_success_toast(self) -> None:
+        """Show success toast (requires access to main window's feedback manager)."""
+        # The toast overlay is on the main window, we can't easily access it from here
+        # For now, just log
+        log.info("Import completed successfully")
+
+
+def show_import_dialog(
+    parent: Gtk.Window | None = None,
+    config_store: ConfigStore | None = None,
+    welcome_mode: bool = False,
+) -> None:
+    """Show the import wizard dialog."""
+    dialog = ImportWizard(parent=parent, config_store=config_store, welcome_mode=welcome_mode)
+    dialog.present()
+
+
+__all__ = [
+    "ImportWizard",
+    "ImportWizardResult",
+    "show_import_dialog",
+]

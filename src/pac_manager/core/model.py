@@ -530,6 +530,7 @@ class UISettings(_Model):
     recent: list[str] = field(default_factory=list)
     keybindings: dict[str, str] = field(default_factory=dict)
     window: WindowSettings = field(default_factory=WindowSettings)
+    first_run_done: bool = False
 
     def __post_init__(self) -> None:
         _optional_text(self.language, "language")

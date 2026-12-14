@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from gettext import gettext as _
 from pathlib import Path
@@ -51,10 +52,12 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         parent: Gtk.Window | None = None,
         config_store: ConfigStore | None = None,
         welcome_mode: bool = False,
+        on_done: Callable[[ImportWizardResult], None] | None = None,
     ) -> None:
         super().__init__()
         self._config_store = config_store
         self._welcome_mode = welcome_mode
+        self._on_done = on_done
         self._import_thread: threading.Thread | None = None
         self._cancelled = False
         self._report: ImportReport | None = None
@@ -104,9 +107,6 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
 
     def _build_welcome_page(self) -> None:
         """Build the first-run welcome page."""
-        page = Adw.NavigationPage.new()
-        self._stack.add_named(page, "welcome")
-
         # Content box
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
         box.set_margin_top(48)
@@ -114,7 +114,11 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         box.set_margin_start(48)
         box.set_margin_end(48)
         box.set_valign(Gtk.Align.CENTER)
+
+        page = Adw.NavigationPage()
+        page.set_title(_("Welcome"))
         page.set_child(box)
+        self._stack.add_named(page, "welcome")
 
         # Icon
         icon = Gtk.Image.new_from_icon_name("document-import-symbolic")
@@ -172,16 +176,17 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
 
     def _build_file_page(self) -> None:
         """Build the file selection page."""
-        page = Adw.NavigationPage.new()
-        self._stack.add_named(page, "file")
-
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
         box.set_margin_top(24)
         box.set_margin_bottom(24)
         box.set_margin_start(24)
         box.set_margin_end(24)
         box.set_valign(Gtk.Align.CENTER)
+
+        page = Adw.NavigationPage()
+        page.set_title(_("Import Configuration"))
         page.set_child(box)
+        self._stack.add_named(page, "file")
 
         # Title
         title = Gtk.Label()
@@ -238,16 +243,17 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
 
     def _build_progress_page(self) -> None:
         """Build the dry-run progress page."""
-        page = Adw.NavigationPage.new()
-        self._stack.add_named(page, "progress")
-
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
         box.set_margin_top(48)
         box.set_margin_bottom(48)
         box.set_margin_start(48)
         box.set_margin_end(48)
         box.set_valign(Gtk.Align.CENTER)
+
+        page = Adw.NavigationPage()
+        page.set_title(_("Analyzing Configuration"))
         page.set_child(box)
+        self._stack.add_named(page, "progress")
 
         # Spinner
         self._spinner = Gtk.Spinner()
@@ -284,15 +290,11 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
 
     def _build_report_page(self) -> None:
         """Build the import report page."""
-        page = Adw.NavigationPage.new()
-        self._stack.add_named(page, "report")
-
         # Scrolled window for report
         scrolled = Gtk.ScrolledWindow()
         scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scrolled.set_vexpand(True)
         scrolled.set_hexpand(True)
-        page.set_child(scrolled)
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         box.set_margin_top(24)
@@ -300,6 +302,11 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         box.set_margin_start(24)
         box.set_margin_end(24)
         scrolled.set_child(box)
+
+        page = Adw.NavigationPage()
+        page.set_title(_("Import Report"))
+        page.set_child(scrolled)
+        self._stack.add_named(page, "report")
 
         # Header
         header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
@@ -352,8 +359,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         box.append(self._secrets_expander)
 
         # Backup notice
-        self._backup_notice = Adw.Banner.new()
-        self._backup_notice.set_title(_("Backup Created"))
+        self._backup_notice = Adw.Banner.new(_("Backup Created"))
         self._backup_notice.set_revealed(True)
         box.append(self._backup_notice)
 
@@ -376,6 +382,14 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         """Build the footer bar (only for non-welcome pages)."""
         # Footer is handled per-page in this design
 
+    def _call_done_callback(self, result: ImportWizardResult) -> None:
+        """Call the done callback if set."""
+        if self._on_done:
+            try:
+                self._on_done(result)
+            except Exception:
+                log.exception("Error in import wizard done callback")
+
     # -----------------------------------------------------------------------
     # Event handlers
     # -----------------------------------------------------------------------
@@ -386,6 +400,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
 
     def _on_welcome_fresh(self, _btn: Gtk.Button) -> None:
         """Handle 'Start Fresh' button on welcome page."""
+        self._call_done_callback(ImportWizardResult(success=False))
         self.close()
 
     def _on_welcome_open(self, _btn: Gtk.Button) -> None:
@@ -698,9 +713,11 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         if self._import_thread and self._import_thread.is_alive():
             self._import_thread.join(timeout=1.0)
         self._stack.set_visible_child_name("file")
+        self._call_done_callback(ImportWizardResult(success=False))
 
     def _on_report_cancel(self, _btn: Gtk.Button) -> None:
         """Handle cancel on report page."""
+        self._call_done_callback(ImportWizardResult(success=False))
         self.close()
 
     def _on_report_import(self, _btn: Gtk.Button) -> None:
@@ -750,6 +767,12 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
 
             # Show success and close
             self._show_success_toast()
+            self._call_done_callback(
+                ImportWizardResult(
+                    success=True,
+                    config_path=self._config_store.path if self._config_store else None,
+                )
+            )
             self.close()
 
         except Exception as e:
@@ -772,9 +795,15 @@ def show_import_dialog(
     parent: Gtk.Window | None = None,
     config_store: ConfigStore | None = None,
     welcome_mode: bool = False,
+    on_done: Callable[[ImportWizardResult], None] | None = None,
 ) -> None:
     """Show the import wizard dialog."""
-    dialog = ImportWizard(parent=parent, config_store=config_store, welcome_mode=welcome_mode)
+    dialog = ImportWizard(
+        parent=parent,
+        config_store=config_store,
+        welcome_mode=welcome_mode,
+        on_done=on_done,
+    )
     dialog.present()
 
 

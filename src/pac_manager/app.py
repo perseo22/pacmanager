@@ -24,6 +24,7 @@ from gi.repository import Adw, Gio  # noqa: E402  (require_version must run firs
 from pac_manager import cli, constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.ui import actions  # noqa: E402
+from pac_manager.ui.import_dialog import ImportWizardResult, show_import_dialog  # noqa: E402
 from pac_manager.ui.main_window import PacManagerWindow  # noqa: E402
 
 log = logging.getLogger(__name__)
@@ -62,6 +63,7 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         self.pending_commands: list[cli.ForwardedCommand] = []
         self._config_store = ConfigStore(config_path)
         self._accel_overrides: dict[str, str] = {}
+        self._first_run_handled = False
         load_result = self._config_store.load()
         if load_result.created:
             self._config_store.save()
@@ -115,7 +117,63 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
                 config_store=self._config_store,
                 accelerator_overrides=self._accel_overrides,
             )
+
+        # Handle first-run migration before presenting the window
+        if not self._first_run_handled:
+            self._first_run_handled = True
+            self._maybe_show_first_run_wizard(window)
+
         window.present()
+
+    def _maybe_show_first_run_wizard(self, window: PacManagerWindow) -> None:
+        """Show the import wizard on first run if no config exists and legacy config is detected."""
+        # Check if first run is already done
+        if self._config_store.config.settings.ui.first_run_done:
+            return
+
+        # Check if legacy config exists
+        legacy_path = self._detect_legacy_config()
+        if not legacy_path:
+            # No legacy config found - mark first run as done so we don't prompt again
+            self._mark_first_run_done()
+            return
+
+        # Legacy config found - show import wizard in welcome mode
+        # The wizard will auto-detect the legacy config
+        show_import_dialog(
+            parent=window,
+            config_store=self._config_store,
+            welcome_mode=True,
+            on_done=self._on_first_run_wizard_done,
+        )
+
+    def _on_first_run_wizard_done(self, result: ImportWizardResult) -> None:
+        """Called after the first-run wizard completes (import or start fresh)."""
+        self._mark_first_run_done()
+
+    def _mark_first_run_done(self) -> None:
+        """Mark first run as complete and save config."""
+        try:
+            with self._config_store.transaction():
+                self._config_store.config.settings.ui.first_run_done = True
+        except Exception:
+            log.exception("failed to mark first run as done")
+
+    def _detect_legacy_config(self) -> Path | None:
+        """Detect legacy Ásbrú/PAC 4.x configuration files."""
+        from gi.repository import GLib
+
+        home = Path(GLib.get_home_dir())
+        legacy_paths = [
+            home / ".config" / "asbru" / "asbru.yml",
+            home / ".config" / "pac" / "pac.yml",
+            home / ".asbru" / "asbru.yml",
+        ]
+
+        for path in legacy_paths:
+            if path.exists():
+                return path
+        return None
 
     def open_for_command(self, command: cli.ForwardedCommand) -> None:
         """Receive a local or forwarded request; windows consume it later."""

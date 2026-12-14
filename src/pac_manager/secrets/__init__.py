@@ -12,6 +12,10 @@ from pac_manager.secrets.memory_store import (
     AskEveryTimeStore,
     MemoryStore,
 )
+from pac_manager.secrets.service import (
+    SecretService,
+    get_secret_service,
+)
 
 # Backend selector - chooses the appropriate store based on config
 # These will be implemented in P8-02, P8-03
@@ -24,9 +28,11 @@ __all__ = [
     "ResolvedSecrets",
     "SecretError",
     "SecretResolver",
+    "SecretService",
     "SecretStore",
     # "LibSecretStore",
     # "KeepassStore",
+    "get_secret_service",
     "get_secret_store",
 ]
 
@@ -53,7 +59,7 @@ def get_secret_store(backend_name: str = "auto") -> SecretStore:
     """Get a SecretStore instance by name.
 
     Args:
-        backend_name: One of "auto", "libsecret", "keepass", "memory", "none"
+        backend_name: One of "auto", "libsecret", "keepass", "memory", "none", "ask"
 
     Returns:
         A SecretStore instance.
@@ -104,5 +110,8 @@ def get_secret_store(backend_name: str = "auto") -> SecretStore:
         if not store.available():
             raise ValueError("keepass backend requested but unavailable")
         return store
+
+    if backend_name == "ask":
+        return AskEveryTimeStore()
 
     raise ValueError(f"unknown secret backend: {backend_name}")

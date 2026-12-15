@@ -635,6 +635,9 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _populate_parent_groups(self) -> None:
         """Populate parent group combo with available groups."""
+        # Parallel list: model index -> parent id (None = Root).
+        self._parent_group_ids: list[str | None] = [None]
+
         clear_string_list(self._parent_model)
         self._parent_model.append(_("Root"))
 
@@ -643,9 +646,26 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
 
         from pac_manager.core.model import Group as GroupModel
 
-        groups = [e for e in self._config_store.tree if isinstance(e, GroupModel)]
+        # Exclude the group being edited and its descendants: moving a group
+        # into itself or a child would break the tree's no-cycle invariant.
+        current_id = self._group.id if self._group else None
+        groups = [
+            e
+            for e in self._config_store.tree
+            if isinstance(e, GroupModel)
+            and not (
+                current_id
+                and (e.id == current_id or self._config_store.tree.is_descendant(e.id, current_id))
+            )
+        ]
         for grp in groups:
             self._parent_model.append(f"{grp.name} ({grp.id[:8]})")
+            self._parent_group_ids.append(grp.id)
+
+        # Show the current parent as selected.
+        parent_id = self._group.parent if self._group else None
+        if parent_id and parent_id in self._parent_group_ids:
+            self._parent_combo.set_selected(self._parent_group_ids.index(parent_id))
 
     def _populate_variables(self) -> None:
         """Populate variables list from group and inherited variables."""
@@ -829,12 +849,10 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         self._group.expanded = self._expanded_switch.get_active()
         self._group.description = self._description_entry.get_text().strip() or ""
 
-        # Parent group
+        # Parent group: map the combo selection through the parallel id list
         selected = self._parent_combo.get_selected()
-        if selected > 0:
-            # We need to map the selected index to group ID
-            # For now, we'll use the position - this is simplified
-            pass  # TODO: properly map parent group ID
+        if 0 <= selected < len(self._parent_group_ids):
+            self._group.parent = self._parent_group_ids[selected]
 
         # Variables - already updated in the list
 

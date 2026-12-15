@@ -637,7 +637,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                     old_entity.wol = connection.wol
                     old_entity.cluster_ids = connection.cluster_ids
                     old_entity.options = connection.options
-                    # Variables are handled separately if needed
+                    old_entity.variables = connection.variables
 
             config_store.save()
             log.info("Connection %s updated", connection.name)

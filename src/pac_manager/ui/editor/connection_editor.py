@@ -1338,19 +1338,32 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _populate_jump_combo(self) -> None:
         """Populate jump host combo with available SSH connections."""
+        # Parallel list: combo index -> connection id (proxy.jump stores the
+        # id, not the display text — plan §5.2).
+        self._jump_connection_ids: list[str] = []
+
         clear_string_list(self._jump_model)
         if not self._config_store:
             return
 
         from pac_manager.core.model import Connection
 
+        current_id = self._connection.id if self._connection else None
         ssh_connections = [
             e
             for e in self._config_store.tree
-            if isinstance(e, Connection) and e.type == ConnectionType.SSH
+            if isinstance(e, Connection)
+            and e.type == ConnectionType.SSH
+            and e.id != current_id  # cannot jump through oneself
         ]
         for conn in ssh_connections:
             self._jump_model.append(f"{conn.name} ({conn.host})")
+            self._jump_connection_ids.append(conn.id)
+
+        # Show the current jump as selected.
+        jump_id = self._connection.proxy.jump if self._connection else None
+        if jump_id and jump_id in self._jump_connection_ids:
+            self._jump_combo.set_selected(self._jump_connection_ids.index(jump_id))
 
     def _on_proxy_type_changed(self, _combo: Adw.ComboRow, _param: Any) -> None:
         """Handle proxy type change."""
@@ -1567,7 +1580,21 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         label.set_hexpand(True)
         box.append(label)
         row.set_child(box)
+        # Keep the source text on the row for _listbox_texts: Gtk.ListBoxRow
+        # has no text API of its own.
+        setattr(row, "_pac_text", text)  # noqa: B010
         listbox.append(row)
+
+    def _listbox_texts(self, listbox: Gtk.ListBox) -> list[str]:
+        """Return the stored texts of *listbox*'s rows, in order."""
+        texts: list[str] = []
+        index = 0
+        row = listbox.get_row_at_index(index)
+        while row is not None:
+            texts.append(str(getattr(row, "_pac_text", "")))
+            index += 1
+            row = listbox.get_row_at_index(index)
+        return texts
 
     def _prompt_new_command(
         self, title: str, target: list[str], repopulate: Callable[[], None]
@@ -1935,20 +1962,26 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _populate_parent_groups(self) -> None:
         """Populate parent group dropdown from config store."""
-        if not self._config_store:
-            return
+        # Parallel list: model index -> parent id (None = Root).
+        self._parent_group_ids: list[str | None] = [None]
 
         clear_string_list(self._parent_model)
         self._parent_model.append(_("Root"))
+
+        if not self._config_store:
+            return
 
         # Get all groups
         groups = [e for e in self._config_store.tree if e.kind == "group"]
 
         for group in groups:
             self._parent_model.append(group.name)
-            # Store group ID in a parallel array or use a custom model
-            # For simplicity, we'll store the group ID as the item data
-            # In a real implementation, we'd use a GObject list model
+            self._parent_group_ids.append(group.id)
+
+        # Show the current parent as selected.
+        parent_id = self._connection.parent if self._connection else None
+        if parent_id and parent_id in self._parent_group_ids:
+            self._parent_combo.set_selected(self._parent_group_ids.index(parent_id))
 
     def _show_discard_changes_dialog(self) -> None:
         """Show dialog to confirm discarding unsaved changes."""
@@ -2003,8 +2036,10 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # General
         conn.name = self._name_row.get_text().strip()
 
-        # Parent - simplified for now
-        # In a full implementation, we'd map the selected group name to its ID
+        # Parent group: map the combo selection through the parallel id list
+        selected = self._parent_combo.get_selected()
+        if 0 <= selected < len(self._parent_group_ids):
+            conn.parent = self._parent_group_ids[selected]
 
         # Type
         selected = self._type_combo.get_selected()
@@ -2090,27 +2125,23 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Expect rules are already in self._connection.expect.rules
 
         # Pre-commands
-        conn.commands.pre = [
-            self._pre_commands_list.get_row_at_index(i).get_title()
-            for i in range(self._pre_commands_list.get_n_items())
-        ]
+        conn.commands.pre = self._listbox_texts(self._pre_commands_list)
 
         # Post-commands
-        conn.commands.post = [
-            self._post_commands_list.get_row_at_index(i).get_title()
-            for i in range(self._post_commands_list.get_n_items())
-        ]
+        conn.commands.post = self._listbox_texts(self._post_commands_list)
 
         # Proxy
         conn.proxy.type = list(ProxyType)[self._proxy_type_combo.get_selected()]
-        if self._jump_combo.get_selected() >= 0:
-            jump_text = self._jump_model.get_string(self._jump_combo.get_selected())
-            # Extract connection ID from "Name (host)" format
-            import re
-
-            match = re.search(r"\(([^)]+)\)$", jump_text)
-            if match:
-                conn.proxy.jump = match.group(1)
+        if conn.proxy.type == ProxyType.JUMP:
+            jump_selected = self._jump_combo.get_selected()
+            if 0 <= jump_selected < len(self._jump_connection_ids):
+                # proxy.jump is a connection id, mapped through the parallel
+                # list built by _populate_jump_combo (the old code extracted
+                # the host from the display text — wrong field, and it
+                # crashed on an empty model).
+                conn.proxy.jump = self._jump_connection_ids[jump_selected]
+        else:
+            conn.proxy.jump = None
         conn.proxy.command = self._proxy_command_entry.get_text().strip() or None
 
         # Network
@@ -2133,16 +2164,15 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
             )
 
         # Advanced
-        conn.options.extra_args = [
-            self._extra_args_list.get_row_at_index(i).get_title()
-            for i in range(self._extra_args_list.get_n_items())
-        ]
-        conn.options.env = {
-            self._env_list.get_row_at_index(i).get_title(): self._env_list.get_row_at_index(
-                i
-            ).get_subtitle()
-            for i in range(self._env_list.get_n_items())
-        }
+        conn.options.extra_args = self._listbox_texts(self._extra_args_list)
+        env: dict[str, str] = {}
+        for text in self._listbox_texts(self._env_list):
+            if "=" in text:
+                key, _, value = text.partition("=")
+                key = key.strip()
+                if key:
+                    env[key] = value
+        conn.options.env = env
         conn.options.open_in = list(OpenIn)[self._open_in_combo.get_selected()]
         conn.options.ask_before_close = self._ask_before_close_switch.get_active()
         conn.options.allow_local_commands = self._allow_local_cmds_switch.get_active()

@@ -310,6 +310,97 @@ def test_connection_editor_has_icon_color_pick_buttons(
 
 
 @needs_display
+def test_editor_parent_group_roundtrip(adw_initialized: None, tmp_path: Path) -> None:
+    """The parent-group combo maps selection -> id and back (P5 audit fix)."""
+    from pac_manager.core.model import Group
+    from pac_manager.ui.editor.connection_editor import ConnectionEditor
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    group = Group(id=uid(41), name="Parent Group")
+    store.add_group(group)
+    conn = Connection(id=uid(42), name="child", host="h", parent=group.id)
+    store.add_connection(conn)
+    store.save()
+
+    parent = Gtk.Window()
+    editor = ConnectionEditor(parent, store, connection=conn)
+
+    # The combo shows the current parent…
+    selected = editor._parent_combo.get_selected()
+    assert editor._parent_group_ids[selected] == group.id
+
+    # …collecting form data preserves it…
+    editor._collect_form_data()
+    assert editor._connection.parent == group.id
+
+    # …and moving to Root clears it.
+    editor._parent_combo.set_selected(0)
+    editor._collect_form_data()
+    assert editor._connection.parent is None
+
+    parent.destroy()
+    store.close()
+
+
+@needs_display
+def test_connection_editor_collect_roundtrip(adw_initialized: None, tmp_path: Path) -> None:
+    """_collect_form_data reads list rows correctly (regression: it used to
+    call the nonexistent ListBox.get_n_items()/row.get_title() and crashed
+    every connection save)."""
+    from pac_manager.ui.editor.connection_editor import ConnectionEditor
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    parent = Gtk.Window()
+    editor = ConnectionEditor(parent, store, connection=None)
+
+    editor._name_row.set_text("rt-conn")
+    editor._host_entry.set_text("rt.example.com")
+    editor._append_text_row(editor._pre_commands_list, "echo pre")
+    editor._append_text_row(editor._env_list, "FOO=bar")
+    editor._append_text_row(editor._extra_args_list, "-v")
+
+    editor._collect_form_data()
+
+    assert editor._connection.name == "rt-conn"
+    assert editor._connection.host == "rt.example.com"
+    assert editor._connection.commands.pre == ["echo pre"]
+    assert editor._connection.options.env == {"FOO": "bar"}
+    assert editor._connection.options.extra_args == ["-v"]
+
+    parent.destroy()
+    store.close()
+
+
+@needs_display
+def test_group_editor_parent_excludes_descendants(adw_initialized: None, tmp_path: Path) -> None:
+    """A group cannot be moved into itself or its descendant (tree invariant)."""
+    from pac_manager.core.model import Group
+    from pac_manager.ui.editor.group_editor import GroupEditor
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    g1 = Group(id=uid(51), name="G1")
+    g2 = Group(id=uid(52), name="G2", parent=g1.id)
+    store.add_group(g1)
+    store.add_group(g2)
+    store.save()
+
+    parent = Gtk.Window()
+    editor = GroupEditor(parent, store, group=g2)
+
+    ids = editor._parent_group_ids
+    assert g2.id not in ids  # self excluded
+    assert g1.id in ids  # ancestor still selectable
+    selected = editor._parent_combo.get_selected()
+    assert ids[selected] == g1.id  # current parent preselected
+
+    parent.destroy()
+    store.close()
+
+
+@needs_display
 def test_group_editor_constructs_and_presents(adw_initialized: None, tmp_path: Path) -> None:
     from pac_manager.core.model import Group
     from pac_manager.ui.editor.group_editor import GroupEditor

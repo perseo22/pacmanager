@@ -27,22 +27,12 @@
       <li>GTK4 + libadwaita native UI, adaptive design</li>
     </ul>
   </description>
-  <project_license>GPL-3.0-or-later</project_license>
+  <project_license>MIT</project_license>
+  <metadata_license>CC0-1.0</metadata_license>
   <developer_name>David</developer_name>
   <url type="homepage">https://github.com/david/pac-manager</url>
   <url type="bugtracker">https://github.com/david/pac-manager/issues</url>
   <url type="help">https://github.com/david/pac-manager/wiki</url>
-  <url type="donate">https://github.com/sponsors/david</url>
-  <screenshots>
-    <screenshot type="default">
-      <image width="800" height="600">https://github.com/david/pac-manager/raw/main/docs/screenshot-main.png</image>
-      <caption>Main window showing connection tree and tabbed terminals</caption>
-    </screenshot>
-    <screenshot>
-      <image width="800" height="600">https://github.com/david/pac-manager/raw/main/docs/screenshot-cluster.png</image>
-      <caption>Cluster broadcasting to multiple servers</caption>
-    </screenshot>
-  </screenshots>
   <releases>
     <release version="5.0.0" date="2026-12-14">
       <description>
@@ -83,5 +73,6 @@
     <content_attribute id="drugs-alcohol">none</content_attribute>
     <content_attribute id="drugs-tobacco">none</content_attribute>
     <content_attribute id="gambling">none</content_attribute>
-  </content_rating>
+    <launchable type="desktop-id">org.pacmanager.PACManager.desktop</launchable>
+</content_rating>
 </component>

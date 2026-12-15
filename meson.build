@@ -129,7 +129,7 @@ python_installation.install_sources(
     python_sources_full,
     subdir: 'pac_manager',
     pure: true,
-    preserve_path: true,
+    preserve_path: false,
 )
 
 # Install data files

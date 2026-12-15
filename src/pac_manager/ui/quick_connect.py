@@ -20,6 +20,8 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, GObject, Gtk  # noqa: E402
 
 from pac_manager.core.model import AuthMethod, ConnectionType  # noqa: E402
+from pac_manager.ui.dialog_utils import configure_dialog, present_dialog  # noqa: E402
+from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
 from pac_manager.util.test_connection import (  # noqa: E402
     ConnectionTester,
     TestResult,
@@ -40,11 +42,8 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         config_store: ConfigStore | None = None,
     ) -> None:
         super().__init__()
-        if parent:
-            self.set_transient_for(parent)
-        self.set_modal(True)
+        configure_dialog(self, 480, 500)
         self.set_title(_("Quick Connect"))
-        self.set_default_size(480, 500)
 
         self._config_store = config_store
         self._result: dict[str, Any] | None = None
@@ -145,19 +144,19 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         # Host
         self._host_entry = Adw.EntryRow()
         self._host_entry.set_title(_("Host"))
-        self._host_entry.set_placeholder_text(_("e.g., example.com or 192.168.1.1"))
+        set_placeholder(self._host_entry, _("e.g., example.com or 192.168.1.1"))
         box.append(self._host_entry)
 
         # Port
         self._port_entry = Adw.EntryRow()
         self._port_entry.set_title(_("Port"))
-        self._port_entry.set_placeholder_text(_("22"))
+        set_placeholder(self._port_entry, _("22"))
         box.append(self._port_entry)
 
         # User
         self._user_entry = Adw.EntryRow()
         self._user_entry.set_title(_("User"))
-        self._user_entry.set_placeholder_text(_("e.g., ubuntu"))
+        set_placeholder(self._user_entry, _("e.g., ubuntu"))
         box.append(self._user_entry)
 
         # Auth method
@@ -173,7 +172,7 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         # Key file (only for key auth)
         self._key_file_entry = Adw.EntryRow()
         self._key_file_entry.set_title(_("Key File"))
-        self._key_file_entry.set_placeholder_text(_("e.g., ~/.ssh/id_ed25519"))
+        set_placeholder(self._key_file_entry, _("e.g., ~/.ssh/id_ed25519"))
         box.append(self._key_file_entry)
 
         self._stack.add_titled(box, "ssh", "SSH")
@@ -189,25 +188,25 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         # Host
         self._rdp_host_entry = Adw.EntryRow()
         self._rdp_host_entry.set_title(_("Host"))
-        self._rdp_host_entry.set_placeholder_text(_("e.g., 192.168.1.100"))
+        set_placeholder(self._rdp_host_entry, _("e.g., 192.168.1.100"))
         box.append(self._rdp_host_entry)
 
         # Port
         self._rdp_port_entry = Adw.EntryRow()
         self._rdp_port_entry.set_title(_("Port"))
-        self._rdp_port_entry.set_placeholder_text(_("3389"))
+        set_placeholder(self._rdp_port_entry, _("3389"))
         box.append(self._rdp_port_entry)
 
         # User
         self._rdp_user_entry = Adw.EntryRow()
         self._rdp_user_entry.set_title(_("User"))
-        self._rdp_user_entry.set_placeholder_text(_("e.g., Administrator"))
+        set_placeholder(self._rdp_user_entry, _("e.g., Administrator"))
         box.append(self._rdp_user_entry)
 
         # Password (for RDP)
         self._rdp_password_entry = Adw.EntryRow()
         self._rdp_password_entry.set_title(_("Password"))
-        self._rdp_password_entry.set_placeholder_text(_("Enter password"))
+        set_placeholder(self._rdp_password_entry, _("Enter password"))
         self._rdp_password_entry.set_show_apply_button(False)
         # Note: GTK4 doesn't have set_visibility on EntryRow, we'd need a custom widget
         box.append(self._rdp_password_entry)
@@ -225,19 +224,19 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         # Host
         self._vnc_host_entry = Adw.EntryRow()
         self._vnc_host_entry.set_title(_("Host"))
-        self._vnc_host_entry.set_placeholder_text(_("e.g., 192.168.1.50"))
+        set_placeholder(self._vnc_host_entry, _("e.g., 192.168.1.50"))
         box.append(self._vnc_host_entry)
 
         # Port
         self._vnc_port_entry = Adw.EntryRow()
         self._vnc_port_entry.set_title(_("Port"))
-        self._vnc_port_entry.set_placeholder_text(_("5900"))
+        set_placeholder(self._vnc_port_entry, _("5900"))
         box.append(self._vnc_port_entry)
 
         # Password (optional)
         self._vnc_password_entry = Adw.EntryRow()
         self._vnc_password_entry.set_title(_("Password (optional)"))
-        self._vnc_password_entry.set_placeholder_text(_("Leave empty if no password"))
+        set_placeholder(self._vnc_password_entry, _("Leave empty if no password"))
         box.append(self._vnc_password_entry)
 
         self._stack.add_titled(box, "vnc", "VNC")
@@ -253,7 +252,7 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         # Command
         self._command_entry = Adw.EntryRow()
         self._command_entry.set_title(_("Command"))
-        self._command_entry.set_placeholder_text(_("e.g., docker exec -it mycontainer /bin/bash"))
+        set_placeholder(self._command_entry, _("e.g., docker exec -it mycontainer /bin/bash"))
         box.append(self._command_entry)
 
         self._stack.add_titled(box, "command", "Command")
@@ -513,9 +512,9 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         self._test_tester = None
 
         # Re-enable test button
-        for child in self.get_child().get_last_child().get_children():
+        for child in iter_children(self.get_child().get_last_child()):
             if isinstance(child, Gtk.Box):
-                for btn in child.get_children():
+                for btn in iter_children(child):
                     if isinstance(btn, Gtk.Button) and btn.get_label() in ("Test", _("Testing...")):
                         btn.set_sensitive(True)
                         btn.set_label(_("Test"))
@@ -532,9 +531,9 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         self._test_tester = None
 
         # Re-enable test button
-        for child in self.get_child().get_last_child().get_children():
+        for child in iter_children(self.get_child().get_last_child()):
             if isinstance(child, Gtk.Box):
-                for btn in child.get_children():
+                for btn in iter_children(child):
                     if isinstance(btn, Gtk.Button) and btn.get_label() in ("Test", _("Testing...")):
                         btn.set_sensitive(True)
                         btn.set_label(_("Test"))
@@ -570,7 +569,7 @@ def show_quick_connect_dialog(
 ) -> dict[str, Any] | None:
     """Show the quick connect dialog and return the result."""
     dialog = QuickConnectDialog(parent, config_store)
-    dialog.present()
+    present_dialog(dialog, parent)
     # Note: In GTK4, dialog is async. The result is stored and can be retrieved
     # via a callback. For simplicity, we return None here and use a callback pattern.
     return None
@@ -589,4 +588,4 @@ def show_quick_connect_dialog_async(
             callback(dialog.get_result())
 
     dialog.connect("close", on_close)
-    dialog.present()
+    present_dialog(dialog, parent)

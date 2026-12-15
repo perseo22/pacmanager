@@ -19,6 +19,8 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from pac_manager.core.model import Connection, Entity, Group  # noqa: E402
 from pac_manager.ui import menus  # noqa: E402
+from pac_manager.ui.dialog_utils import EntryDialog  # noqa: E402
+from pac_manager.ui.widgets import set_placeholder  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -302,7 +304,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
 
         # Expander arrow (for groups)
         expander = Gtk.Image()
-        expander.set_icon_name("pan-down-symbolic")
+        expander.set_from_icon_name("pan-down-symbolic")
         expander.set_pixel_size(16)
         expander.add_css_class("tree-expander")
         box.append(expander)
@@ -321,7 +323,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         # Icon
         icon = Gtk.Image()
         icon.set_pixel_size(16)
-        icon.set_icon_name("utilities-terminal-symbolic")
+        icon.set_from_icon_name("utilities-terminal-symbolic")
         box.append(icon)
 
         # Name label
@@ -897,7 +899,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         if not isinstance(window, Gtk.Window):
             return
 
-        dialog = Adw.EntryDialog.new(
+        dialog = EntryDialog.new(
             window,
             _("Rename"),
             _("Enter a new name for %s:") % item.entity.name,
@@ -909,7 +911,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         dialog.set_close_response("cancel")
         dialog.set_extra_child(None)
 
-        def on_response(dialog: Adw.EntryDialog, response: str) -> None:
+        def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
                 new_name = dialog.get_text().strip()
                 if new_name and new_name != item.entity.name:
@@ -920,7 +922,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             dialog.destroy()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        dialog.present(window)
 
     def _delete_selected(self) -> None:
         """Delete selected entities with confirmation."""
@@ -1148,7 +1150,7 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
 
         # Filter entry
         self._filter_entry = Gtk.SearchEntry()
-        self._filter_entry.set_placeholder_text(_("Filter connections"))
+        set_placeholder(self._filter_entry, _("Filter connections"))
         self._filter_entry.connect("changed", self._on_filter_changed)
 
         # Tree view in a scrolled window

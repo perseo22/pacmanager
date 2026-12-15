@@ -72,3 +72,6 @@ po/*.pot
 !.env.example
 pac.yml
 pac.yml.*
+
+# Test artifacts: stray config lock files created at the repo root
+tmp*.yml.lock

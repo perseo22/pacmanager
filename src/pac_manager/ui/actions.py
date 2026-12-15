@@ -324,6 +324,36 @@ _WIN_ACTIONS: tuple[ActionDef, ...] = (
         "<Primary>w",
     ),
     ActionDef(
+        "rename-tab",
+        ActionScope.WIN,
+        _("Rename Tab…"),
+        _("Rename the current tab"),
+    ),
+    ActionDef(
+        "duplicate-tab",
+        ActionScope.WIN,
+        _("Duplicate Tab"),
+        _("Duplicate the current tab"),
+    ),
+    ActionDef(
+        "move-to-new-window",
+        ActionScope.WIN,
+        _("Move to New Window"),
+        _("Move the current tab to a new window"),
+    ),
+    ActionDef(
+        "close-other-tabs",
+        ActionScope.WIN,
+        _("Close Other Tabs"),
+        _("Close every tab except the current one"),
+    ),
+    ActionDef(
+        "close-tabs-right",
+        ActionScope.WIN,
+        _("Close Tabs to the Right"),
+        _("Close every tab to the right of the current one"),
+    ),
+    ActionDef(
         "next-tab",
         ActionScope.WIN,
         _("Next Tab"),

@@ -20,6 +20,8 @@ gi.require_version("Gdk", "4.0")
 from gi.repository import Adw, Gdk, Gtk  # noqa: E402
 
 from pac_manager.ui import actions  # noqa: E402
+from pac_manager.ui.dialog_utils import configure_dialog  # noqa: E402
+from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -110,10 +112,8 @@ class KeybindingsEditor(Adw.Dialog):  # type: ignore[misc]
         on_save: Callable[[dict[str, str]], None] | None = None,
     ) -> None:
         super().__init__()
-        self.set_transient_for(parent)
-        self.set_modal(True)
+        configure_dialog(self, 800, 600)
         self.set_title(_("Keyboard Shortcuts"))
-        self.set_default_size(800, 600)
 
         self._config_store = config_store
         self._on_save_callback: Callable[[dict[str, str]], None] | None = on_save
@@ -161,7 +161,7 @@ class KeybindingsEditor(Adw.Dialog):  # type: ignore[misc]
 
         # Search entry
         self._search_entry = Gtk.SearchEntry()
-        self._search_entry.set_placeholder_text(_("Search shortcuts…"))
+        set_placeholder(self._search_entry, _("Search shortcuts…"))
         self._search_entry.connect("search-changed", self._on_search_changed)
         content.append(self._search_entry)
 
@@ -232,10 +232,10 @@ class KeybindingsEditor(Adw.Dialog):  # type: ignore[misc]
     def _populate_bindings(self) -> None:
         """Populate the keybindings list."""
         # Clear existing
-        for child in self._app_group.get_children():
+        for child in iter_children(self._app_group):
             if isinstance(child, KeybindingRow):
                 self._app_group.remove(child)
-        for child in self._win_group.get_children():
+        for child in iter_children(self._win_group):
             if isinstance(child, KeybindingRow):
                 self._win_group.remove(child)
 
@@ -313,7 +313,7 @@ class KeybindingsEditor(Adw.Dialog):  # type: ignore[misc]
 
         # Check all children in both groups
         for group in (self._app_group, self._win_group):
-            for child in group.get_children():
+            for child in iter_children(group):
                 if isinstance(child, KeybindingRow):
                     action_name = child._entry.action_name
                     if action_name in conflict_actions:
@@ -326,7 +326,7 @@ class KeybindingsEditor(Adw.Dialog):  # type: ignore[misc]
         text = entry.get_text().lower()
 
         for group in (self._app_group, self._win_group):
-            for child in group.get_children():
+            for child in iter_children(group):
                 if isinstance(child, KeybindingRow):
                     label = child.get_title().lower()
                     subtitle = (child.get_subtitle() or "").lower()
@@ -353,7 +353,7 @@ class KeybindingsEditor(Adw.Dialog):  # type: ignore[misc]
         dialog.connect(
             "captured", lambda _, accel: self._on_accelerator_captured(action_name, accel)
         )
-        dialog.present()
+        dialog.present(self)
 
     def _on_accelerator_captured(self, action_name: str, accelerator: str | None) -> None:
         """Handle captured accelerator."""
@@ -402,10 +402,8 @@ class AcceleratorCaptureDialog(Adw.Dialog):  # type: ignore[misc]
         current_accelerator: str | None,
     ) -> None:
         super().__init__()
-        self.set_transient_for(parent)
-        self.set_modal(True)
+        configure_dialog(self, 400, 200)
         self.set_title(_("Capture Shortcut"))
-        self.set_default_size(400, 200)
 
         self._action_name = action_name
         self._current = current_accelerator
@@ -577,4 +575,4 @@ def show_keybindings_editor(
 ) -> None:
     """Show the keybindings editor dialog."""
     dialog = KeybindingsEditor(parent, config_store, on_save)
-    dialog.present()
+    dialog.present(parent)

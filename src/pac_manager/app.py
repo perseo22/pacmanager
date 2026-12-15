@@ -73,6 +73,59 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
 
         # Register application actions
         actions.register_application_actions(self, accelerator_overrides=self._accel_overrides)
+        self._connect_application_action_handlers()
+
+    def _connect_application_action_handlers(self) -> None:
+        """Attach handlers to ``app.*`` actions.
+
+        The handlers live on the window (they need window state), so the
+        application dispatches every activation to its active window via
+        :meth:`PacManagerWindow.run_app_action`.
+        """
+        for defn in actions._APP_ACTIONS:
+            action = self.lookup_action(defn.name)
+            if action is None:
+                continue
+            if defn.name == "quit":
+                action.connect("activate", self._on_quit_action)
+            elif defn.state_type == "b":
+                action.connect("change-state", self._on_app_state_action, defn.name)
+            else:
+                action.connect("activate", self._on_app_action, defn.name)
+
+    def _action_window(self) -> PacManagerWindow | None:
+        """Return the window that should receive an application action."""
+        window = self.get_active_window()
+        if window is None:
+            windows = self.get_windows()
+            window = windows[0] if windows else None
+        return window if isinstance(window, PacManagerWindow) else None
+
+    def _on_app_action(
+        self,
+        action: Gio.SimpleAction,
+        param: object,
+        name: str,
+    ) -> None:
+        """Dispatch a parameterless/parameterized app action to the window."""
+        window = self._action_window()
+        if window is not None:
+            window.run_app_action(name, param)
+
+    def _on_app_state_action(
+        self,
+        action: Gio.SimpleAction,
+        value: object,
+        name: str,
+    ) -> None:
+        """Dispatch a stateful app action (toggle) to the window."""
+        window = self._action_window()
+        if window is not None:
+            window.run_app_action(name, value)
+
+    def _on_quit_action(self, action: Gio.SimpleAction, param: object) -> None:
+        """Quit the application (``app.quit``)."""
+        self.quit()
 
     def _load_accelerator_overrides(self) -> None:
         """Load user-defined accelerator overrides from config."""
@@ -124,6 +177,26 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
             self._maybe_show_first_run_wizard(window)
 
         window.present()
+        self._drain_pending_commands(window)
+
+    def _drain_pending_commands(self, window: PacManagerWindow) -> None:
+        """Open connections/clusters requested before the window existed."""
+        from gi.repository import GLib
+
+        while self.pending_commands:
+            command = self.pending_commands.pop(0)
+            target = command.start_uuid or command.uuid
+            if target:
+                identifier, _, cluster = target.partition(":")
+                if cluster:
+                    log.warning(
+                        "cluster-scoped start (%s) is not implemented; opening %s",
+                        cluster,
+                        identifier,
+                    )
+                window.run_app_action("open-connection", GLib.Variant("s", identifier))
+            elif command.open_cluster:
+                window.run_app_action("open-cluster", GLib.Variant("s", command.open_cluster))
 
     def _maybe_show_first_run_wizard(self, window: PacManagerWindow) -> None:
         """Show the import wizard on first run if no config exists and legacy config is detected."""
@@ -207,7 +280,10 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         except Exception:
             log.exception("failed to clear secret cache on shutdown")
 
-        super().do_shutdown()
+        # Chain up explicitly: ``super().do_shutdown()`` resolves to the public
+        # ``Gio.Application.shutdown()`` in this PyGObject version and raises a
+        # TypeError, which leaves GLib's "failed to chain up" warning on stderr.
+        Gio.Application.do_shutdown(self)
 
 
 def create_application(

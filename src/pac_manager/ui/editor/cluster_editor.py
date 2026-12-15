@@ -24,6 +24,8 @@ from pac_manager.core.model import (  # noqa: E402
     ClusterScript,
     Variable,
 )
+from pac_manager.ui.dialog_utils import configure_dialog  # noqa: E402
+from pac_manager.ui.widgets import iter_children  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -51,10 +53,8 @@ class ClusterEditor(Adw.Dialog):  # type: ignore[misc]
         on_save: Callable[[list[Cluster]], None] | None = None,
     ) -> None:
         super().__init__()
-        self.set_transient_for(parent)
-        self.set_modal(True)
+        configure_dialog(self, 700, 500)
         self.set_title(_("Clusters"))
-        self.set_default_size(700, 500)
 
         self._config_store = config_store
         self._original_clusters = clusters
@@ -160,7 +160,7 @@ class ClusterEditor(Adw.Dialog):  # type: ignore[misc]
     def _populate_clusters(self) -> None:
         """Populate the clusters list."""
         # Clear existing
-        for child in self._clusters_list.get_children():
+        for child in iter_children(self._clusters_list):
             self._clusters_list.remove(child)
 
         for i, cluster in enumerate(self._clusters):
@@ -208,12 +208,12 @@ class ClusterEditor(Adw.Dialog):  # type: ignore[misc]
     def _on_add_cluster(self, _button: Gtk.Button) -> None:
         """Add a new cluster."""
         dialog = ClusterDialog(self, _("Add Cluster"), self._connections)
-        dialog.present()
+        dialog.present(self)
 
     def _on_edit_cluster(self, cluster: Cluster) -> None:
         """Edit an existing cluster."""
         dialog = ClusterDialog(self, _("Edit Cluster"), self._connections, cluster)
-        dialog.present()
+        dialog.present(self)
 
     def _on_remove_cluster(self, cluster: Cluster) -> None:
         """Remove a cluster with confirmation."""
@@ -274,10 +274,8 @@ class ClusterDialog(Adw.Dialog):  # type: ignore[misc]
         cluster: Cluster | None = None,
     ) -> None:
         super().__init__()
-        self.set_transient_for(parent)
-        self.set_modal(True)
+        configure_dialog(self, 600, 500)
         self.set_title(title)
-        self.set_default_size(600, 500)
 
         self._connections = connections
         self._original_cluster = cluster
@@ -418,7 +416,7 @@ class ClusterDialog(Adw.Dialog):  # type: ignore[misc]
 
     def _populate_variables(self) -> None:
         """Populate variables list."""
-        for child in self._variables_list.get_children():
+        for child in iter_children(self._variables_list):
             self._variables_list.remove(child)
 
         for var in self._cluster.variables:
@@ -426,7 +424,7 @@ class ClusterDialog(Adw.Dialog):  # type: ignore[misc]
 
     def _populate_scripts(self) -> None:
         """Populate scripts list."""
-        for child in self._scripts_list.get_children():
+        for child in iter_children(self._scripts_list):
             self._scripts_list.remove(child)
 
         for script in self._cluster.scripts:
@@ -445,12 +443,12 @@ class ClusterDialog(Adw.Dialog):  # type: ignore[misc]
     def _on_add_variable(self, _button: Gtk.Button) -> None:
         """Add a new variable."""
         dialog = VariableDialog(self, _("Add Variable"))
-        dialog.present()
+        dialog.present(self)
 
     def _on_add_script(self, _button: Gtk.Button) -> None:
         """Add a new script."""
         dialog = ScriptDialog(self, _("Add Script"))
-        dialog.present()
+        dialog.present(self)
 
     def _add_variable_row(self, var: Variable) -> None:
         """Add a variable row to the list."""
@@ -479,7 +477,7 @@ class ClusterDialog(Adw.Dialog):  # type: ignore[misc]
     def _on_edit_variable(self, var: Variable) -> None:
         """Edit a variable."""
         dialog = VariableDialog(self, _("Edit Variable"), var)
-        dialog.present()
+        dialog.present(self)
 
     def _on_remove_variable(self, var: Variable) -> None:
         """Remove a variable with confirmation."""
@@ -531,7 +529,7 @@ class ClusterDialog(Adw.Dialog):  # type: ignore[misc]
     def _on_edit_script(self, script: ClusterScript) -> None:
         """Edit a script."""
         dialog = ScriptDialog(self, _("Edit Script"), script)
-        dialog.present()
+        dialog.present(self)
 
     def _on_remove_script(self, script: ClusterScript) -> None:
         """Remove a script with confirmation."""
@@ -601,10 +599,8 @@ class VariableDialog(Adw.Dialog):  # type: ignore[misc]
         var: Variable | None = None,
     ) -> None:
         super().__init__()
-        self.set_transient_for(parent)
-        self.set_modal(True)
+        configure_dialog(self, 400, 300)
         self.set_title(title)
-        self.set_default_size(400, 300)
 
         self._original_var = var
         self._is_new = var is None
@@ -719,10 +715,8 @@ class ScriptDialog(Adw.Dialog):  # type: ignore[misc]
         script: ClusterScript | None = None,
     ) -> None:
         super().__init__()
-        self.set_transient_for(parent)
-        self.set_modal(True)
+        configure_dialog(self, 500, 300)
         self.set_title(title)
-        self.set_default_size(500, 300)
 
         self._original_script = script
         self._is_new = script is None
@@ -832,4 +826,4 @@ def show_cluster_editor(
 ) -> None:
     """Show the Cluster editor dialog."""
     dialog = ClusterEditor(parent, config_store, clusters, connections, on_save)
-    dialog.present()
+    dialog.present(parent)

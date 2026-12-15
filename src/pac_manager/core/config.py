@@ -597,6 +597,25 @@ class ConfigStore:
         target.write_text(text, encoding="utf-8")
         target.chmod(0o600)
 
+    def export_all(self, path: Path) -> None:
+        """Write a v5 document with every entity and sanitized secrets.
+
+        This backs ``app.export`` (plan §7.4). Secret variable values are
+        blanked; only the ``secret: true`` marker is exported (plan §6).
+        """
+        document = self.to_document()
+        for section in ("global_variables", "connections"):
+            for item in document.get(section, []) or []:
+                for variable in item.get("variables", []) or []:
+                    if isinstance(variable, dict) and variable.get("secret"):
+                        variable["value"] = ""
+
+        text, _ = serialize_document(document)
+        target = path.expanduser()
+        ensure_dir(target.parent, 0o700)
+        target.write_text(text, encoding="utf-8")
+        target.chmod(0o600)
+
     def import_subtree(self, path: Path, parent: str | None = None) -> ImportReport:
         """Merge an exported subtree with fresh ids under *parent*."""
         if parent is not None:

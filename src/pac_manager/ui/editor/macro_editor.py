@@ -23,6 +23,8 @@ from pac_manager.core.model import (  # noqa: E402
     Macro,
     MacroScope,
 )
+from pac_manager.ui.dialog_utils import configure_dialog  # noqa: E402
+from pac_manager.ui.widgets import iter_children  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -110,10 +112,8 @@ class MacroEditor(Adw.Dialog):  # type: ignore[misc]
         on_save: Callable[[list[Macro]], None] | None = None,
     ) -> None:
         super().__init__()
-        self.set_transient_for(parent)
-        self.set_modal(True)
+        configure_dialog(self, 700, 500)
         self.set_title(_("Macros"))
-        self.set_default_size(700, 500)
 
         self._config_store = config_store
         self._original_macros = macros
@@ -212,7 +212,7 @@ class MacroEditor(Adw.Dialog):  # type: ignore[misc]
     def _populate_macros(self) -> None:
         """Populate the macros list."""
         # Clear existing
-        for child in self._macros_list.get_children():
+        for child in iter_children(self._macros_list):
             self._macros_list.remove(child)
 
         for i, macro in enumerate(self._macros):
@@ -233,12 +233,12 @@ class MacroEditor(Adw.Dialog):  # type: ignore[misc]
     def _on_add_macro(self, _button: Gtk.Button) -> None:
         """Add a new macro."""
         dialog = MacroDialog(self, _("Add Macro"))
-        dialog.present()
+        dialog.present(self)
 
     def _on_edit_macro(self, macro: Macro) -> None:
         """Edit an existing macro."""
         dialog = MacroDialog(self, _("Edit Macro"), macro)
-        dialog.present()
+        dialog.present(self)
 
     def _on_remove_macro(self, macro: Macro) -> None:
         """Remove a macro with confirmation."""
@@ -298,10 +298,8 @@ class MacroDialog(Adw.Dialog):  # type: ignore[misc]
         macro: Macro | None = None,
     ) -> None:
         super().__init__()
-        self.set_transient_for(parent)
-        self.set_modal(True)
+        configure_dialog(self, 500, 400)
         self.set_title(title)
-        self.set_default_size(500, 400)
 
         self._original_macro = macro
         self._is_new = macro is None
@@ -456,4 +454,4 @@ def show_macro_editor(
 ) -> None:
     """Show the Macro editor dialog."""
     dialog = MacroEditor(parent, config_store, macros, on_save)
-    dialog.present()
+    dialog.present(parent)

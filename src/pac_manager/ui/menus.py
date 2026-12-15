@@ -14,14 +14,14 @@ import gi
 gi.require_version("Gio", "2.0")
 gi.require_version("Gtk", "4.0")
 
-from gi.repository import Gio, Gtk  # noqa: E402
+from gi.repository import Gio, GLib, Gtk  # noqa: E402
 
 
 def _item(label: str, action: str, *, parameter: str | None = None) -> Gio.MenuItem:
     """Create a menu item, optionally with a string parameter."""
     if parameter is not None:
-        item = Gio.MenuItem.new(label, action)
-        item.set_parameter(GLib.Variant("s", parameter))
+        item = Gio.MenuItem.new(label, None)
+        item.set_action_and_target_value(action, GLib.Variant("s", parameter))
         return item
     return Gio.MenuItem.new(label, action)
 
@@ -77,7 +77,8 @@ def build_app_menu(
             recent_section.append_item(_item(conn_name, "app.open-recent", parameter=conn_id))
         recent_section.append_item(_item(_("Clear Recent"), "app.clear-recent"))
     else:
-        recent_section.append_item(_item(_("No recent connections"), "app.no-recent"))
+        # A plain, insensitive item: there is no "app.no-recent" action.
+        recent_section.append_item(Gio.MenuItem.new(_("No recent connections"), None))
 
     # Import/Export section
     io_section = _section(
@@ -284,9 +285,9 @@ def build_tree_context_menu(
 def build_tab_context_menu(tab_index: int, tab_count: int) -> Gio.Menu:
     """Build the right-click context menu for a tab."""
     menu = Gio.Menu()
-    menu.append_item(_item(_("Rename Tab…"), "win.rename"))
-    menu.append_item(_item(_("Duplicate Tab"), "win.duplicate"))
-    menu.append_item(_item(_("Move to New Window"), "win.move-to-new-window"))  # future
+    menu.append_item(_item(_("Rename Tab…"), "win.rename-tab"))
+    menu.append_item(_item(_("Duplicate Tab"), "win.duplicate-tab"))
+    menu.append_item(_item(_("Move to New Window"), "win.move-to-new-window"))
     menu.append_item(_item(_("Close Tab"), "win.close-tab"))
     if tab_count > 1:
         menu.append_item(_item(_("Close Other Tabs"), "win.close-other-tabs"))
@@ -307,4 +308,3 @@ def build_pane_context_menu() -> Gio.Menu:
 
 
 # Import GLib here
-from gi.repository import GLib  # noqa: E402

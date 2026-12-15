@@ -7,7 +7,6 @@ menu models. Uses ConnectionSidebar with tree view.
 
 from __future__ import annotations
 
-import contextlib
 import logging
 import os
 from collections.abc import Callable
@@ -26,6 +25,7 @@ from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.sessions import SessionManager  # noqa: E402
 from pac_manager.ui import actions, menus  # noqa: E402
+from pac_manager.ui.dialog_utils import EntryDialog, configure_dialog  # noqa: E402
 from pac_manager.ui.dialogs import DiagnosticsDialog, show_about_dialog  # noqa: E402
 from pac_manager.ui.editor.ask_dialog import (  # noqa: E402
     AskPrompt,
@@ -44,6 +44,7 @@ from pac_manager.ui.preferences import PreferencesWindow  # noqa: E402
 from pac_manager.ui.quick_connect import show_quick_connect_dialog_async  # noqa: E402
 from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
 from pac_manager.ui.tree_view import ConnectionSidebar  # noqa: E402
+from pac_manager.ui.widgets import set_placeholder  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.model import Cluster, Connection, Entity, ExpectSettings, Group, Macro
@@ -140,6 +141,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._win_actions = actions.register_window_actions(
             self, accelerator_overrides=accelerator_overrides, application=application
         )
+        # Application-scoped actions are dispatched by PacManagerApplication to
+        # the active window through run_app_action(); this map holds the target
+        # method for each one.
+        self._app_handlers: dict[str, Callable[..., None]] = {}
 
         self.header_bar = self._build_header()
         self._setup_menus()
@@ -199,166 +204,95 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self.connect("close-request", self._on_close_request)
 
     def _connect_action_handlers(self) -> None:
-        """Connect action callbacks."""
+        """Connect window action callbacks and publish app-action targets.
+
+        Application-scoped actions (``app.*``) are owned by
+        :class:`PacManagerApplication`, which dispatches them to the active
+        window through :meth:`run_app_action`. Window-scoped actions
+        (``win.*``) are connected here. Actions with no real handler get a
+        warning stub so they fail loudly instead of silently doing nothing.
+        """
+
+        # Application actions -> bound methods on this window.
+        self._app_handlers = {
+            "new-connection": self._on_new_connection_action,
+            "new-group": self._on_new_group_action,
+            "new-local-shell": self._on_new_local_shell_action,
+            "quick-connect": self._on_quick_connect,
+            "open-recent": self._on_open_recent,
+            "clear-recent": self._on_clear_recent,
+            "import": self._on_import_action,
+            "export": self._on_export_all_action,
+            "pcc": self._on_pcc_action,
+            "pipe": self._on_pipe_action,
+            "preferences": self._on_preferences,
+            "shortcuts": self._on_shortcuts,
+            "diagnostics": self._on_diagnostics,
+            "about": self._on_about,
+            "open-connection": self._on_open_connection_action,
+            "open-cluster": self._on_open_cluster_action,
+            "macro": self._on_macro_action,
+            "edit-macros": self._on_edit_macros_action,
+            "edit-clusters": self._on_edit_clusters_action,
+            "toggle-sidebar": self._on_toggle_sidebar_state,
+            "toggle-fullscreen": self._on_toggle_fullscreen_state,
+        }
+
+        win_handlers: dict[str, Callable[..., None]] = {
+            "connect": self._on_connect_action,
+            "search": self._on_search_toggle,
+            "edit": self._on_edit_action,
+            "edit-expect": self._on_edit_expect_action,
+            "duplicate": self._on_duplicate_action,
+            "delete": self._on_delete_action,
+            "rename": self._on_rename_action,
+            "delete-selected": self._on_delete_selected_action,
+            "export": self._on_export_action,
+            "export-group": self._on_export_group_action,
+            "copy-id": self._on_copy_id_action,
+            "assign-cluster": self._on_assign_cluster_action,
+            "assign-cluster-multi": self._on_assign_cluster_multi_action,
+            "toggle-broadcast": self._on_toggle_broadcast_action,
+            "reconnect": self._on_reconnect_action,
+            "toggle-logging": self._on_toggle_logging_action,
+            "open-log-folder": self._on_open_log_folder_action,
+            "test-connection": self._on_test_connection_action,
+        }
+
+        connected: set[str] = set()
+        for name, handler in win_handlers.items():
+            action = self.lookup_action(name)
+            if action is not None:
+                action.connect("activate", handler)
+                connected.add(name)
 
         def not_implemented(action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
-            log.info("Action '%s' not implemented yet", action.get_name())
+            log.warning("Action '%s' has no handler", action.get_name())
 
-        # Connect all window actions to the stub, then override specific ones
-        for action in self._win_actions.values():
-            action.connect("activate", not_implemented)
+        # Tab, pane, and terminal actions.
+        connected |= self._connect_tab_actions()
 
-        # Connect action - open selected connection
-        connect_action = self.lookup_action("connect")
-        if connect_action:
-            connect_action.connect("activate", self._on_connect_action)
+        # Only actions with no real handler get the warning stub.
+        for qualified, action in self._win_actions.items():
+            short_name = qualified.split(".", 1)[-1]
+            if short_name not in connected:
+                action.connect("activate", not_implemented)
 
-        # Special handling for stateful toggle-sidebar
-        toggle_sidebar = self.lookup_action("toggle-sidebar")
-        if toggle_sidebar:
-            toggle_sidebar.connect("change-state", self._on_toggle_sidebar_state)
+    def run_app_action(self, name: str, param: GLib.Variant | None = None) -> None:
+        """Execute an application action on behalf of the application.
 
-        # Search toggle
-        search_action = self.lookup_action("search")
-        if search_action:
-            search_action.connect("activate", self._on_search_toggle)
+        Called by :class:`PacManagerApplication` after it receives an
+        ``app.*`` activation, so the handler always runs against the window on
+        which the user is working.
+        """
+        handler = self._app_handlers.get(name)
+        if handler is None:
+            log.warning("Application action 'app.%s' has no handler", name)
+            return
+        handler(None, param)
 
-        # Preferences
-        prefs_action = self.lookup_action("preferences")
-        if prefs_action:
-            prefs_action.connect("activate", self._on_preferences)
-
-        # Dialog actions
-        about_action = self.lookup_action("about")
-        if about_action:
-            about_action.connect("activate", self._on_about)
-
-        shortcuts_action = self.lookup_action("shortcuts")
-        if shortcuts_action:
-            shortcuts_action.connect("activate", self._on_shortcuts)
-
-        diagnostics_action = self.lookup_action("diagnostics")
-        if diagnostics_action:
-            diagnostics_action.connect("activate", self._on_diagnostics)
-
-        # Quick connect
-        quick_connect_action = self.lookup_action("quick-connect")
-        if quick_connect_action:
-            quick_connect_action.connect("activate", self._on_quick_connect)
-
-        # Power Cluster Controller
-        pcc_action = self.lookup_action("pcc")
-        if pcc_action:
-            pcc_action.connect("activate", self._on_pcc_action)
-
-        # Pipe Output
-        pipe_action = self.lookup_action("pipe")
-        if pipe_action:
-            pipe_action.connect("activate", self._on_pipe_action)
-
-        # Open recent connection
-        open_recent_action = self.lookup_action("open-recent")
-        if open_recent_action:
-            open_recent_action.connect("activate", self._on_open_recent)
-
-        # Clear recent connections
-        clear_recent_action = self.lookup_action("clear-recent")
-        if clear_recent_action:
-            clear_recent_action.connect("activate", self._on_clear_recent)
-
-        # Macro action
-        macro_action = self.lookup_action("macro")
-        if macro_action:
-            macro_action.connect("activate", self._on_macro_action)
-
-        # Edit macros action
-        edit_macros_action = self.lookup_action("edit-macros")
-        if edit_macros_action:
-            edit_macros_action.connect("activate", self._on_edit_macros_action)
-
-        # Open cluster action
-        open_cluster_action = self.lookup_action("open-cluster")
-        if open_cluster_action:
-            open_cluster_action.connect("activate", self._on_open_cluster_action)
-
-        # Assign cluster actions
-        assign_cluster_action = self.lookup_action("assign-cluster")
-        if assign_cluster_action:
-            assign_cluster_action.connect("activate", self._on_assign_cluster_action)
-
-        assign_cluster_multi_action = self.lookup_action("assign-cluster-multi")
-        if assign_cluster_multi_action:
-            assign_cluster_multi_action.connect("activate", self._on_assign_cluster_multi_action)
-
-        # Edit clusters action
-        edit_clusters_action = self.lookup_action("edit-clusters")
-        if edit_clusters_action:
-            edit_clusters_action.connect("activate", self._on_edit_clusters_action)
-
-        # Toggle broadcast action
-        toggle_broadcast_action = self.lookup_action("toggle-broadcast")
-        if toggle_broadcast_action:
-            toggle_broadcast_action.connect("activate", self._on_toggle_broadcast_action)
-
-        # New connection (app action)
-        new_conn_action = self.lookup_action("new-connection")
-        if new_conn_action:
-            new_conn_action.connect("activate", self._on_new_connection_action)
-
-        # New group (app action)
-        new_group_action = self.lookup_action("new-group")
-        if new_group_action:
-            new_group_action.connect("activate", self._on_new_group_action)
-
-        # Edit connection/group
-        edit_action = self.lookup_action("edit")
-        if edit_action:
-            edit_action.connect("activate", self._on_edit_action)
-
-        # Edit Expect rules
-        edit_expect_action = self.lookup_action("edit-expect")
-        if edit_expect_action:
-            edit_expect_action.connect("activate", self._on_edit_expect_action)
-
-        # Duplicate connection/group
-        duplicate_action = self.lookup_action("duplicate")
-        if duplicate_action:
-            duplicate_action.connect("activate", self._on_duplicate_action)
-
-        # Delete connection/group
-        delete_action = self.lookup_action("delete")
-        if delete_action:
-            delete_action.connect("activate", self._on_delete_action)
-
-        # Rename connection/group
-        rename_action = self.lookup_action("rename")
-        if rename_action:
-            rename_action.connect("activate", self._on_rename_action)
-
-        # Multi-select delete
-        delete_selected_action = self.lookup_action("delete-selected")
-        if delete_selected_action:
-            delete_selected_action.connect("activate", self._on_delete_selected_action)
-
-        # Export connection/group
-        export_action = self.lookup_action("export")
-        if export_action:
-            export_action.connect("activate", self._on_export_action)
-
-        export_group_action = self.lookup_action("export-group")
-        if export_group_action:
-            export_group_action.connect("activate", self._on_export_group_action)
-
-        # Import
-        import_action = self.lookup_action("import")
-        if import_action:
-            import_action.connect("activate", self._on_import_action)
-
-        # Tab actions
-        self._connect_tab_actions()
-
-    def _connect_tab_actions(self) -> None:
-        """Connect tab-specific action handlers."""
+    def _connect_tab_actions(self) -> set[str]:
+        """Connect tab-specific action handlers and return their names."""
         tab_actions = {
             "close-tab": lambda a, p: (
                 self._tab_manager._close_current_tab() if self._tab_manager else None
@@ -380,21 +314,24 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             "rename-tab": lambda a, p: self._rename_tab() if self._tab_manager else None,
         }
 
+        connected: set[str] = set()
         for action_name, handler in tab_actions.items():
             action = self.lookup_action(action_name)
             if action:
                 action.connect("activate", handler)
+                connected.add(action_name)
 
         # Pane actions (P3-08)
-        self._connect_pane_actions()
+        connected |= self._connect_pane_actions()
 
         # Terminal actions (P3-09)
-        self._connect_terminal_actions()
+        connected |= self._connect_terminal_actions()
+        return connected
 
-    def _connect_pane_actions(self) -> None:
-        """Connect pane-specific action handlers."""
+    def _connect_pane_actions(self) -> set[str]:
+        """Connect pane-specific action handlers and return their names."""
         if not self._tab_manager:
-            return
+            return set()
 
         tm = self._tab_manager
         pane_actions = {
@@ -406,15 +343,18 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             "equalize-panes": lambda a, p: tm.equalize_panes(),
         }
 
+        connected: set[str] = set()
         for action_name, handler in pane_actions.items():
             action = self.lookup_action(action_name)
             if action:
                 action.connect("activate", handler)
+                connected.add(action_name)
+        return connected
 
-    def _connect_terminal_actions(self) -> None:
-        """Connect terminal-specific action handlers."""
+    def _connect_terminal_actions(self) -> set[str]:
+        """Connect terminal-specific action handlers and return their names."""
         if not self._tab_manager:
-            return
+            return set()
 
         tm = self._tab_manager
 
@@ -432,17 +372,20 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             "reset": lambda a, p: self._on_terminal_reset(get_terminal),
         }
 
+        connected: set[str] = set()
         for action_name, handler in terminal_actions.items():
             action = self.lookup_action(action_name)
             if action:
                 action.connect("activate", handler)
+                connected.add(action_name)
+        return connected
 
     def _on_terminal_search(self, terminal_getter: Callable[[], TerminalWidget | None]) -> None:
         """Open terminal search dialog."""
         terminal = terminal_getter()
         if terminal is None:
             return
-        # TODO: Implement search dialog (Adw.EntryDialog for search pattern)
+        # TODO: Implement search dialog (EntryDialog for search pattern)
         # For now, just log
         log.info("Terminal search action triggered")
 
@@ -964,7 +907,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
 
         # Show rename dialog
-        dialog = Adw.EntryDialog.new(
+        dialog = EntryDialog.new(
             self,
             _("Rename"),
             _("Enter a new name for {name}:").format(name=entity.name),
@@ -975,7 +918,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         dialog.set_default_response("ok")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.EntryDialog, response: str) -> None:
+        def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
                 new_name = dialog.get_text().strip()
                 if new_name and new_name != entity.name:
@@ -1141,7 +1084,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         filters = Gtk.FileFilter()
         filters.set_name(_("PAC Manager Export (*.pac)"))
         filters.add_suffix("pac")
-        dialog.set_filters(Gio.ListStore.new(filters))
+        filter_model = Gio.ListStore.new(Gtk.FileFilter)
+        filter_model.append(filters)
+        dialog.set_filters(filter_model)
 
         dialog.save(self, None, self._on_export_dialog_response, entity_ids)
 
@@ -1392,9 +1337,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # We'll handle this in the tab manager's close_page callback
         pass
 
-    def _on_toggle_sidebar_state(self, action: Gio.SimpleAction, value: GLib.Variant) -> None:
+    def _on_toggle_sidebar_state(
+        self, action: Gio.SimpleAction, value: GLib.Variant | None
+    ) -> None:
         """Handle toggle-sidebar state change from menu/accelerator."""
-        self.split_view.set_show_sidebar(value.get_boolean())
+        if value is not None:
+            self.split_view.set_show_sidebar(value.get_boolean())
+            return
+        self.split_view.set_show_sidebar(not self.split_view.get_show_sidebar())
 
     def _on_search_toggle(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
         """Toggle search entry visibility."""
@@ -1484,6 +1434,199 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         show_quick_connect_dialog_async(self, self._config_store, self._on_quick_connect_result)
 
+    # -- Application-action handlers (dispatched via run_app_action) ------
+
+    def _on_new_local_shell_action(
+        self, action: Gio.SimpleAction | None, param: GLib.Variant | None
+    ) -> None:
+        """Open a local shell tab (``app.new-local-shell``)."""
+        if self._config_store is None:
+            return
+        import uuid
+
+        from pac_manager.core.model import Connection, ConnectionType
+
+        connection = Connection(
+            id=uuid.uuid4().hex,
+            name=_("Local Shell"),
+            type=ConnectionType.LOCAL,
+        )
+        self._open_connection(connection)
+
+    def _on_open_connection_action(
+        self, action: Gio.SimpleAction | None, param: GLib.Variant | None
+    ) -> None:
+        """Open a saved connection by id (``app.open-connection``)."""
+        if self._config_store is None or param is None:
+            return
+        from pac_manager.core.model import Connection
+
+        entity_id = param.get_string()
+        if entity_id not in self._config_store.tree:
+            return
+        entity = self._config_store.tree.get(entity_id)
+        if isinstance(entity, Connection):
+            self._open_connection(entity)
+
+    def _on_toggle_fullscreen_state(
+        self, action: Gio.SimpleAction | None, value: GLib.Variant | None
+    ) -> None:
+        """Toggle fullscreen (``app.toggle-fullscreen``)."""
+        if value is None:
+            return
+        if value.get_boolean():
+            self.fullscreen()
+        else:
+            self.unfullscreen()
+        if action is not None:
+            action.set_state(value)
+
+    def _on_export_all_action(
+        self, action: Gio.SimpleAction | None, param: GLib.Variant | None
+    ) -> None:
+        """Export every connection to a v5 document (``app.export``)."""
+        if self._config_store is None:
+            return
+        dialog = Gtk.FileDialog.new()
+        dialog.set_title(_("Export Configuration"))
+        dialog.set_default_name("pac-manager-export.yml")
+        file_filter = Gtk.FileFilter()
+        file_filter.set_name(_("PAC Manager Export (*.yml)"))
+        file_filter.add_suffix("yml")
+        file_filter.add_suffix("yaml")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(file_filter)
+        dialog.set_filters(filters)
+        dialog.save(self, None, self._on_export_all_dialog_response)
+
+    def _on_export_all_dialog_response(self, dialog: Gtk.FileDialog, result: Gio.Task) -> None:
+        """Handle the export-all file dialog response."""
+        try:
+            file = dialog.save_finish(result)
+            if file is None or not file.get_path():
+                return
+            config_store = self._config_store
+            if config_store is None:
+                return
+            config_store.export_all(Path(file.get_path()))
+            self._show_toast(_("Configuration exported"))
+        except Exception as exc:
+            log.error("Export failed: %s", exc)
+            self._show_error(_("Export failed: {error}").format(error=str(exc)))
+
+    # -- Window-action handlers added for the remaining action registry ----
+
+    def _on_copy_id_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Copy an entity id to the clipboard (``win.copy-id``)."""
+        entity_id = param.get_string() if param else self._get_selected_entity_id()
+        if not entity_id:
+            return
+        display = Gdk.Display.get_default()
+        if display is not None:
+            display.get_clipboard().set(entity_id)
+            self._show_toast(_("ID copied to clipboard"))
+
+    def _focused_session_record(self) -> Any | None:
+        """Return the session record for the focused terminal, if any."""
+        if self._tab_manager is None or self._session_manager is None:
+            return None
+        terminal = self._tab_manager.get_focused_terminal()
+        if terminal is None:
+            return None
+        return self._find_session_for_terminal(terminal)
+
+    def _on_reconnect_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
+        """Reconnect the focused session (``win.reconnect``)."""
+        record = self._focused_session_record()
+        if record is None:
+            self._show_toast(_("No active session for focused terminal"))
+            return
+        self._reconnect_session(record)
+
+    def _on_toggle_logging_action(
+        self, action: Gio.SimpleAction, param: GLib.Variant | None
+    ) -> None:
+        """Start/stop logging for the focused session (``win.toggle-logging``)."""
+        record = self._focused_session_record()
+        if record is None or self._session_manager is None:
+            self._show_toast(_("No active session for focused terminal"))
+            return
+        enabled = self._session_manager.toggle_logging(record.session_id)
+        if enabled:
+            self._show_toast(_("Logging disabled"))
+        else:
+            self._show_toast(_("Logging could not be changed for this session"))
+
+    def _on_open_log_folder_action(
+        self, action: Gio.SimpleAction, param: GLib.Variant | None
+    ) -> None:
+        """Open the focused session's log folder (``win.open-log-folder``)."""
+        record = self._focused_session_record()
+        if record is None or self._session_manager is None:
+            self._show_toast(_("No active session for focused terminal"))
+            return
+        if not self._session_manager.open_log_folder(record.session_id):
+            self._show_toast(_("No log file for this session"))
+
+    def _on_test_connection_action(
+        self, action: Gio.SimpleAction, param: GLib.Variant | None
+    ) -> None:
+        """Test a saved connection asynchronously (``win.test-connection``)."""
+        if self._config_store is None:
+            return
+        from pac_manager.core.model import Connection
+
+        entity_id = param.get_string() if param else self._get_selected_entity_id()
+        if not entity_id:
+            return
+        entity = self._config_store.tree.get(entity_id)
+        if not isinstance(entity, Connection):
+            return
+
+        import threading
+
+        from pac_manager.util.test_connection import run_connection_test
+
+        kwargs: dict[str, Any] = {}
+        if entity.type.value in ("ssh", "telnet", "mosh"):
+            kwargs.update(
+                host=entity.host or "",
+                port=entity.port or 22,
+                user=entity.user,
+                auth_method=entity.auth.method.value,
+                key_file=entity.auth.key_file,
+            )
+        elif entity.type.value == "local":
+            settings = (
+                self._config_store.config.settings.local_shell if self._config_store else None
+            )
+            kwargs["binary"] = settings.binary if settings else "/bin/bash"
+        elif entity.type.value == "command":
+            import shlex
+
+            argv = entity.options.extra_args or ([entity.host] if entity.host else [])
+            kwargs["command"] = " ".join(shlex.quote(part) for part in argv)
+
+        def run() -> None:
+            try:
+                result = run_connection_test(entity.type, timeout=10.0, **kwargs)
+            except Exception as exc:
+                log.exception("Connection test failed")
+                GLib.idle_add(self._show_error, _("Test failed: {error}").format(error=str(exc)))
+                return
+            GLib.idle_add(self._show_test_result, result, entity.name)
+
+        threading.Thread(target=run, daemon=True).start()
+        self._show_toast(_("Testing {name}…").format(name=entity.name))
+
+    def _show_test_result(self, result: Any, name: str) -> bool:
+        """Show the result of a connection test."""
+        if result.success:
+            self.feedback.toast(_("Test succeeded: {name}").format(name=name))
+        else:
+            self._show_error(_("Test failed: {message}").format(message=result.message))
+        return False
+
     def _on_pcc_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
         """Show the Power Cluster Controller window."""
         if self._config_store is None or self._session_manager is None:
@@ -1503,8 +1646,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if self._config_store is None or param is None:
             return
         conn_id = param.get_string()
+        if conn_id not in self._config_store.tree:
+            return
         entity = self._config_store.tree.get(conn_id)
-        if entity and entity.kind == "connection":
+        if entity.kind == "connection":
             self._open_connection(entity)  # type: ignore[arg-type]
 
     def _on_clear_recent(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
@@ -1574,8 +1719,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         opened = 0
         missing = []
         for conn_id in cluster.members:
+            if conn_id not in self._config_store.tree:
+                missing.append(conn_id)
+                continue
             entity = self._config_store.tree.get(conn_id)
-            if entity and entity.kind == "connection":
+            if entity.kind == "connection":
                 self._open_connection(entity)  # type: ignore[arg-type]
                 opened += 1
             else:
@@ -1646,10 +1794,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         # Use a custom dialog with the combo
         custom_dialog = Adw.Dialog()
-        custom_dialog.set_transient_for(self)
-        custom_dialog.set_modal(True)
+        configure_dialog(custom_dialog, 400, 200)
         custom_dialog.set_title(_("Assign to Cluster"))
-        custom_dialog.set_default_size(400, 200)
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         content.set_margin_top(12)
@@ -1691,7 +1837,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             custom_dialog.close()
 
         assign_btn.connect("clicked", on_assign)
-        custom_dialog.present()
+        custom_dialog.present(self)
 
     def _on_edit_clusters_action(
         self, action: Gio.SimpleAction, param: GLib.Variant | None
@@ -2098,7 +2244,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if not page:
             return
 
-        dialog = Adw.EntryDialog.new(
+        dialog = EntryDialog.new(
             self,
             _("Rename Tab"),
             _("Enter a new name for the tab:"),
@@ -2109,7 +2255,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         dialog.set_default_response("ok")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.EntryDialog, response: str) -> None:
+        def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
                 new_title = dialog.get_text().strip()
                 if new_title:
@@ -2156,14 +2302,20 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         recent_ids = self._config_store.config.settings.ui.recent
         recent = []
         for conn_id in recent_ids:
+            if conn_id not in self._config_store.tree:
+                continue
             entity = self._config_store.tree.get(conn_id)
-            if entity and entity.kind == "connection":
+            if entity.kind == "connection":
                 recent.append((conn_id, entity.name))
         return recent
 
     def _add_to_recent(self, conn_id: str) -> None:
-        """Add a connection to the recent list (max 10, deduplicated)."""
+        """Add a saved connection to the recent list (max 10, deduplicated)."""
         if self._config_store is None:
+            return
+        # Ad-hoc sessions (quick connect without saving, local shells) have no
+        # persisted entity and must not pollute the recent list.
+        if conn_id not in self._config_store.tree:
             return
         ui = self._config_store.config.settings.ui
         recent = list(ui.recent)
@@ -2243,10 +2395,6 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         window = self._config_store.config.settings.ui.window
         if window.width > 0 and window.height > 0:
             self.set_default_size(window.width, window.height)
-        # X11: restore position if available
-        if hasattr(window, "x") and hasattr(window, "y") and window.x >= 0 and window.y >= 0:
-            with contextlib.suppress(Exception):
-                self.move(window.x, window.y)
 
     def _save_window_geometry(self) -> None:
         """Save window geometry to config."""
@@ -2254,13 +2402,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         with self._config_store.transaction():
             ui = self._config_store.config.settings.ui
-            ui.window.width = self.get_default_width()
-            ui.window.height = self.get_default_height()
-            # Try to get position (X11 only)
-            with contextlib.suppress(Exception):
-                x, y = self.get_position()
-                ui.window.x = x
-                ui.window.y = y
+            width = self.get_width()
+            height = self.get_height()
+            if width > 0:
+                ui.window.width = width
+            if height > 0:
+                ui.window.height = height
             self._config_store.save()
 
     def _on_close_request(self, _window: Adw.ApplicationWindow) -> bool:
@@ -2278,7 +2425,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         # Search entry (hidden by default, shown via win.search action)
         self.search_entry = Gtk.SearchEntry()
-        self.search_entry.set_placeholder_text(_("Search connections…"))
+        set_placeholder(self.search_entry, _("Search connections…"))
         self.search_entry.set_hexpand(True)
         self.search_entry.set_max_width_chars(40)
         self.search_entry.connect("search-changed", self._on_search_changed)
@@ -2301,7 +2448,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             sidebar.set_size_request(MIN_SIDEBAR_WIDTH, -1)
 
             self.filter_entry = Gtk.SearchEntry()
-            self.filter_entry.set_placeholder_text(_("Filter connections"))
+            set_placeholder(self.filter_entry, _("Filter connections"))
             self.filter_entry.set_margin_top(6)
             self.filter_entry.set_margin_start(6)
             self.filter_entry.set_margin_end(6)
@@ -2403,10 +2550,20 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         GLib.idle_add(self._update_sidebar_empty_state)
 
     def _activate_action(self, action_name: str) -> None:
-        """Activate an application action by name."""
-        action = self.lookup_action(action_name.replace("app.", "").replace("win.", ""))
-        if action:
+        """Activate an application or window action by qualified name."""
+        if action_name.startswith("app."):
+            application = self.get_application()
+            action = (
+                application.lookup_action(action_name.split(".", 1)[1])
+                if application is not None
+                else None
+            )
+        else:
+            action = self.lookup_action(action_name.split(".", 1)[-1])
+        if action is not None:
             action.activate(None)
+        else:
+            log.warning("Cannot activate unknown action %s", action_name)
 
     def _build_content(self) -> Gtk.Widget:
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)

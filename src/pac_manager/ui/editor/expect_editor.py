@@ -25,6 +25,8 @@ from pac_manager.core.model import (  # noqa: E402
     ExpectSettings,
     TimeoutAction,
 )
+from pac_manager.ui.dialog_utils import configure_dialog  # noqa: E402
+from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -125,10 +127,8 @@ class ExpectEditor(Adw.Dialog):  # type: ignore[misc]
         on_save: Callable[[ExpectSettings], None] | None = None,
     ) -> None:
         super().__init__()
-        self.set_transient_for(parent)
-        self.set_modal(True)
+        configure_dialog(self, 700, 500)
         self.set_title(_("Expect Rules Editor"))
-        self.set_default_size(700, 500)
 
         self._config_store = config_store
         self._original_settings = expect_settings
@@ -213,8 +213,7 @@ class ExpectEditor(Adw.Dialog):  # type: ignore[misc]
         self._test_input.set_margin_bottom(6)
         self._test_input.set_margin_start(6)
         self._test_input.set_margin_end(6)
-        self._test_input.set_placeholder_text(_("Enter sample text to test rules..."))
-
+        set_placeholder(self._test_input, _("Enter sample text to test rules..."))
         test_scrolled = Gtk.ScrolledWindow()
         test_scrolled.set_child(self._test_input)
         test_scrolled.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
@@ -282,7 +281,7 @@ class ExpectEditor(Adw.Dialog):  # type: ignore[misc]
     def _populate_rules(self) -> None:
         """Populate the rules list from settings."""
         # Clear existing
-        for child in self._rules_list.get_children():
+        for child in iter_children(self._rules_list):
             self._rules_list.remove(child)
 
         for i, rule in enumerate(self._settings.rules):
@@ -303,12 +302,12 @@ class ExpectEditor(Adw.Dialog):  # type: ignore[misc]
     def _on_add_rule(self, _button: Gtk.Button) -> None:
         """Add a new rule."""
         dialog = ExpectRuleDialog(self, _("Add Rule"))
-        dialog.present()
+        dialog.present(self)
 
     def _on_edit_rule(self, rule: ExpectRule) -> None:
         """Edit an existing rule."""
         dialog = ExpectRuleDialog(self, _("Edit Rule"), rule)
-        dialog.present()
+        dialog.present(self)
 
     def _on_remove_rule(self, rule: ExpectRule) -> None:
         """Remove a rule with confirmation."""
@@ -431,10 +430,8 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
         rule: ExpectRule | None = None,
     ) -> None:
         super().__init__()
-        self.set_transient_for(parent)
-        self.set_modal(True)
+        configure_dialog(self, 500, 400)
         self.set_title(title)
-        self.set_default_size(500, 400)
 
         self._original_rule = rule
         self._is_new = rule is None
@@ -620,4 +617,4 @@ def show_expect_editor(
 ) -> None:
     """Show the Expect rules editor dialog."""
     dialog = ExpectEditor(parent, config_store, expect_settings, on_save)
-    dialog.present()
+    dialog.present(parent)

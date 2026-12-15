@@ -21,6 +21,9 @@ gi.require_version("Gtk", "4.0")
 
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
+from pac_manager.ui.dialog_utils import configure_dialog  # noqa: E402
+from pac_manager.ui.widgets import set_placeholder  # noqa: E402
+
 if TYPE_CHECKING:
     from pac_manager.core.model import Connection
 
@@ -47,10 +50,8 @@ class AskDialog(Adw.Dialog):  # type: ignore[misc]
         on_cancel: Callable[[], None] | None = None,
     ) -> None:
         super().__init__()
-        self.set_transient_for(parent)
-        self.set_modal(True)
+        configure_dialog(self, 500)
         self.set_title(_("Enter Values"))
-        self.set_default_size(500, -1)
 
         self._prompts = prompts
         self._on_submit = on_submit
@@ -126,11 +127,10 @@ class AskDialog(Adw.Dialog):  # type: ignore[misc]
         if prompt.secret:
             entry = Gtk.PasswordEntry()
             entry.set_show_peek_icon(True)
-            entry.set_placeholder_text(_("Enter value (hidden)"))
+            set_placeholder(entry, _("Enter value (hidden)"))
         else:
             entry = Gtk.Entry()
-            entry.set_placeholder_text(_("Enter value"))
-
+            set_placeholder(entry, _("Enter value"))
         # Store entry for value retrieval
         self._entries[prompt.key] = entry
 
@@ -172,7 +172,7 @@ def show_ask_dialog(
 ) -> None:
     """Show the ASK prompt dialog."""
     dialog = AskDialog(parent, prompts, on_submit, on_cancel)
-    dialog.present()
+    dialog.present(parent)
 
 
 # --- Helper functions for extracting ASK prompts ---

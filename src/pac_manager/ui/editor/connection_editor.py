@@ -31,6 +31,8 @@ from pac_manager.core.model import (  # noqa: E402
     ProxyType,
     Variable,
 )
+from pac_manager.ui.dialog_utils import EntryDialog, configure_dialog  # noqa: E402
+from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -51,10 +53,8 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         secret_service: SecretService | None = None,
     ) -> None:
         super().__init__()
-        self.set_transient_for(parent)
-        self.set_modal(True)
+        configure_dialog(self, 600, 700)
         self.set_title(_("Connection Editor"))
-        self.set_default_size(600, 700)
 
         self._config_store = config_store
         self._original_connection = connection
@@ -219,7 +219,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Name
         self._name_row = Adw.EntryRow()
         self._name_row.set_title(_("Name"))
-        self._name_row.set_placeholder_text(_("e.g., Production Web Server"))
+        set_placeholder(self._name_row, _("e.g., Production Web Server"))
         self._general_page.add(self._name_row)
 
         # Parent group dropdown
@@ -248,19 +248,19 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Icon
         self._icon_entry = Adw.EntryRow()
         self._icon_entry.set_title(_("Icon"))
-        self._icon_entry.set_placeholder_text(_("e.g., server-symbolic, folder-symbolic"))
+        set_placeholder(self._icon_entry, _("e.g., server-symbolic, folder-symbolic"))
         self._general_page.add(self._icon_entry)
 
         # Color
         self._color_entry = Adw.EntryRow()
         self._color_entry.set_title(_("Color"))
-        self._color_entry.set_placeholder_text(_("CSS color (e.g., #ff0000, red)"))
+        set_placeholder(self._color_entry, _("CSS color (e.g., #ff0000, red)"))
         self._general_page.add(self._color_entry)
 
         # Description
         self._description_entry = Adw.EntryRow()
         self._description_entry.set_title(_("Description"))
-        self._description_entry.set_placeholder_text(_("Optional description"))
+        set_placeholder(self._description_entry, _("Optional description"))
         self._general_page.add(self._description_entry)
 
     def _build_connection_page(self) -> None:
@@ -300,19 +300,19 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Host
         self._host_entry = Adw.EntryRow()
         self._host_entry.set_title(_("Host"))
-        self._host_entry.set_placeholder_text(_("e.g., example.com or 192.168.1.1"))
+        set_placeholder(self._host_entry, _("e.g., example.com or 192.168.1.1"))
         box.append(self._host_entry)
 
         # Port
         self._port_entry = Adw.EntryRow()
         self._port_entry.set_title(_("Port"))
-        self._port_entry.set_placeholder_text(_("22"))
+        set_placeholder(self._port_entry, _("22"))
         box.append(self._port_entry)
 
         # User
         self._user_entry = Adw.EntryRow()
         self._user_entry.set_title(_("User"))
-        self._user_entry.set_placeholder_text(_("e.g., ubuntu"))
+        set_placeholder(self._user_entry, _("e.g., ubuntu"))
         box.append(self._user_entry)
 
         # Auth method
@@ -327,7 +327,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Key file (for key auth)
         self._key_file_entry = Adw.EntryRow()
         self._key_file_entry.set_title(_("Key File"))
-        self._key_file_entry.set_placeholder_text(_("e.g., ~/.ssh/id_ed25519"))
+        set_placeholder(self._key_file_entry, _("e.g., ~/.ssh/id_ed25519"))
         box.append(self._key_file_entry)
 
         self._conn_stack.add_titled(box, "ssh", "SSH")
@@ -343,25 +343,25 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Host
         self._rdp_host_entry = Adw.EntryRow()
         self._rdp_host_entry.set_title(_("Host"))
-        self._rdp_host_entry.set_placeholder_text(_("e.g., 192.168.1.100"))
+        set_placeholder(self._rdp_host_entry, _("e.g., 192.168.1.100"))
         box.append(self._rdp_host_entry)
 
         # Port
         self._rdp_port_entry = Adw.EntryRow()
         self._rdp_port_entry.set_title(_("Port"))
-        self._rdp_port_entry.set_placeholder_text(_("3389"))
+        set_placeholder(self._rdp_port_entry, _("3389"))
         box.append(self._rdp_port_entry)
 
         # User
         self._rdp_user_entry = Adw.EntryRow()
         self._rdp_user_entry.set_title(_("User"))
-        self._rdp_user_entry.set_placeholder_text(_("e.g., Administrator"))
+        set_placeholder(self._rdp_user_entry, _("e.g., Administrator"))
         box.append(self._rdp_user_entry)
 
         # Password
         self._rdp_password_entry = Adw.PasswordEntryRow()
         self._rdp_password_entry.set_title(_("Password"))
-        self._rdp_password_entry.set_placeholder_text(_("Enter password"))
+        set_placeholder(self._rdp_password_entry, _("Enter password"))
         self._rdp_password_entry.set_show_peek_icon(True)
         box.append(self._rdp_password_entry)
 
@@ -384,19 +384,19 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Host
         self._vnc_host_entry = Adw.EntryRow()
         self._vnc_host_entry.set_title(_("Host"))
-        self._vnc_host_entry.set_placeholder_text(_("e.g., 192.168.1.50"))
+        set_placeholder(self._vnc_host_entry, _("e.g., 192.168.1.50"))
         box.append(self._vnc_host_entry)
 
         # Port
         self._vnc_port_entry = Adw.EntryRow()
         self._vnc_port_entry.set_title(_("Port"))
-        self._vnc_port_entry.set_placeholder_text(_("5900"))
+        set_placeholder(self._vnc_port_entry, _("5900"))
         box.append(self._vnc_port_entry)
 
         # Password
         self._vnc_password_entry = Adw.PasswordEntryRow()
         self._vnc_password_entry.set_title(_("Password (optional)"))
-        self._vnc_password_entry.set_placeholder_text(_("Leave empty if no password"))
+        set_placeholder(self._vnc_password_entry, _("Leave empty if no password"))
         self._vnc_password_entry.set_show_peek_icon(True)
         box.append(self._vnc_password_entry)
 
@@ -419,7 +419,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Command
         self._command_entry = Adw.EntryRow()
         self._command_entry.set_title(_("Command"))
-        self._command_entry.set_placeholder_text(_("e.g., docker exec -it mycontainer /bin/bash"))
+        set_placeholder(self._command_entry, _("e.g., docker exec -it mycontainer /bin/bash"))
         box.append(self._command_entry)
 
         self._conn_stack.add_titled(box, "command", "Command")
@@ -458,7 +458,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Font
         self._terminal_font_entry = Adw.EntryRow()
         self._terminal_font_entry.set_title(_("Font"))
-        self._terminal_font_entry.set_placeholder_text(_("e.g., Monospace 11"))
+        set_placeholder(self._terminal_font_entry, _("e.g., Monospace 11"))
         self._terminal_font_entry.connect("notify::text", lambda *_: self._mark_dirty())
         self._terminal_overrides_group.add(self._terminal_font_entry)
 
@@ -484,7 +484,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Scrollback
         self._terminal_scrollback_entry = Adw.EntryRow()
         self._terminal_scrollback_entry.set_title(_("Scrollback"))
-        self._terminal_scrollback_entry.set_placeholder_text(_("e.g., 10000"))
+        set_placeholder(self._terminal_scrollback_entry, _("e.g., 10000"))
         self._terminal_scrollback_entry.connect("notify::text", lambda *_: self._mark_dirty())
         self._terminal_overrides_group.add(self._terminal_scrollback_entry)
 
@@ -650,7 +650,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Proxy command entry
         self._proxy_command_entry = Adw.EntryRow()
         self._proxy_command_entry.set_title(_("Proxy Command"))
-        self._proxy_command_entry.set_placeholder_text(_("e.g., nc -X connect %h %p"))
+        set_placeholder(self._proxy_command_entry, _("e.g., nc -X connect %h %p"))
         proxy_group.add(self._proxy_command_entry)
 
         self._automation_page.add(proxy_group)
@@ -674,20 +674,20 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # MAC address
         self._wol_mac_entry = Adw.EntryRow()
         self._wol_mac_entry.set_title(_("MAC Address"))
-        self._wol_mac_entry.set_placeholder_text(_("e.g., aa:bb:cc:dd:ee:ff"))
+        set_placeholder(self._wol_mac_entry, _("e.g., aa:bb:cc:dd:ee:ff"))
         wol_group.add(self._wol_mac_entry)
 
         # Broadcast address
         self._wol_broadcast_entry = Adw.EntryRow()
         self._wol_broadcast_entry.set_title(_("Broadcast Address"))
-        self._wol_broadcast_entry.set_placeholder_text(_("255.255.255.255"))
+        set_placeholder(self._wol_broadcast_entry, _("255.255.255.255"))
         self._wol_broadcast_entry.set_text("255.255.255.255")
         wol_group.add(self._wol_broadcast_entry)
 
         # Port
         self._wol_port_entry = Adw.EntryRow()
         self._wol_port_entry.set_title(_("Port"))
-        self._wol_port_entry.set_placeholder_text(_("9"))
+        set_placeholder(self._wol_port_entry, _("9"))
         self._wol_port_entry.set_text("9")
         wol_group.add(self._wol_port_entry)
 
@@ -713,13 +713,13 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Log directory
         self._log_dir_entry = Adw.EntryRow()
         self._log_dir_entry.set_title(_("Log Directory"))
-        self._log_dir_entry.set_placeholder_text(_("e.g., ~/.local/state/pac-manager/logs"))
+        set_placeholder(self._log_dir_entry, _("e.g., ~/.local/state/pac-manager/logs"))
         log_group.add(self._log_dir_entry)
 
         # Filename pattern
         self._log_pattern_entry = Adw.EntryRow()
         self._log_pattern_entry.set_title(_("Filename Pattern"))
-        self._log_pattern_entry.set_placeholder_text(_("%n_%Y%m%d_%H%M%S.log"))
+        set_placeholder(self._log_pattern_entry, _("%n_%Y%m%d_%H%M%S.log"))
         log_group.add(self._log_pattern_entry)
 
         # Live preview
@@ -737,7 +737,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Rotation
         self._log_rotate_entry = Adw.EntryRow()
         self._log_rotate_entry.set_title(_("Rotate Size (MB)"))
-        self._log_rotate_entry.set_placeholder_text(_("0 = no rotation"))
+        set_placeholder(self._log_rotate_entry, _("0 = no rotation"))
         self._log_rotate_entry.set_text("0")
         log_group.add(self._log_rotate_entry)
 
@@ -1239,7 +1239,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _populate_expect_rules(self) -> None:
         """Populate expect rules list."""
-        for child in self._expect_rules_list.get_children():
+        for child in iter_children(self._expect_rules_list):
             self._expect_rules_list.remove(child)
 
         if self._connection.expect and self._connection.expect.rules:
@@ -1248,7 +1248,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _populate_pre_commands(self) -> None:
         """Populate pre-commands list."""
-        for child in self._pre_commands_list.get_children():
+        for child in iter_children(self._pre_commands_list):
             self._pre_commands_list.remove(child)
 
         for cmd in self._connection.commands.pre:
@@ -1256,7 +1256,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _populate_post_commands(self) -> None:
         """Populate post-commands list."""
-        for child in self._post_commands_list.get_children():
+        for child in iter_children(self._post_commands_list):
             self._post_commands_list.remove(child)
 
         for cmd in self._connection.commands.post:
@@ -1264,7 +1264,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _populate_extra_args(self) -> None:
         """Populate extra args list."""
-        for child in self._extra_args_list.get_children():
+        for child in iter_children(self._extra_args_list):
             self._extra_args_list.remove(child)
 
         for arg in self._connection.options.extra_args:
@@ -1272,7 +1272,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _populate_env_vars(self) -> None:
         """Populate environment variables list."""
-        for child in self._env_list.get_children():
+        for child in iter_children(self._env_list):
             self._env_list.remove(child)
 
         for key, value in self._connection.options.env.items():
@@ -1313,9 +1313,9 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
     def _populate_variables(self) -> None:
         """Populate variables list from connection and inherited variables."""
         # Clear existing
-        for child in self._variables_list.get_children():
+        for child in iter_children(self._variables_list):
             self._variables_list.remove(child)
-        for child in self._inherited_vars_list.get_children():
+        for child in iter_children(self._inherited_vars_list):
             self._inherited_vars_list.remove(child)
 
         # Connection variables
@@ -1388,7 +1388,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _on_add_variable(self, _button: Gtk.Button) -> None:
         """Add a new variable."""
-        dialog = Adw.EntryDialog.new(
+        dialog = EntryDialog.new(
             self,
             _("Add Variable"),
             _("Enter variable name:"),
@@ -1399,7 +1399,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         dialog.set_default_response("ok")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.EntryDialog, response: str) -> None:
+        def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
                 name = dialog.get_text().strip()
                 if name:
@@ -1431,7 +1431,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _on_edit_variable(self, _button: Gtk.Button, var: Variable) -> None:
         """Edit an existing variable."""
-        dialog = Adw.EntryDialog.new(
+        dialog = EntryDialog.new(
             self,
             _("Edit Variable"),
             _("Enter new value for '{}':").format(var.name),
@@ -1442,7 +1442,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         dialog.set_default_response("ok")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.EntryDialog, response: str) -> None:
+        def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
                 value = dialog.get_text().strip()
                 var.value = value
@@ -1726,4 +1726,4 @@ def show_connection_editor(
 ) -> None:
     """Show the connection editor dialog."""
     dialog = ConnectionEditor(parent, config_store, connection, group_id, on_save)
-    dialog.present()
+    dialog.present(parent)

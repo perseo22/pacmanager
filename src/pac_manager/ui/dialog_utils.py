@@ -1,0 +1,86 @@
+"""Helpers for the libadwaita 1.6+ dialog API.
+
+In libadwaita 1.6 :class:`Adw.Dialog` stopped being a ``Gtk.Window`` and became
+an ``Adw.Widget``.  As a result the window-style methods
+``set_transient_for()``, ``set_modal()`` and ``set_default_size()`` are gone:
+a dialog is parented when it is presented and its size is expressed as a
+content size.  These helpers keep the rest of the UI code free of that detail.
+"""
+
+from __future__ import annotations
+
+import gi
+
+gi.require_version("Adw", "1")
+gi.require_version("Gtk", "4.0")
+
+from gi.repository import Adw, Gtk  # noqa: E402
+
+
+def configure_dialog(dialog: Adw.Dialog, width: int = 0, height: int = 0) -> None:
+    """Apply the default content size to an ``Adw.Dialog``.
+
+    Zero or negative values are ignored, mirroring ``set_default_size(-1, -1)``.
+    """
+    if width > 0:
+        dialog.set_content_width(width)
+    if height > 0:
+        dialog.set_content_height(height)
+
+
+def present_dialog(dialog: Adw.Dialog, parent: Gtk.Widget | None = None) -> None:
+    """Present *dialog*, attaching it to *parent* when one is available."""
+    if parent is not None:
+        dialog.present(parent)
+    else:
+        dialog.present()
+
+
+class EntryDialog(Adw.AlertDialog):  # type: ignore[misc]
+    """Single-line text prompt.
+
+    Replaces the ``Adw.EntryDialog`` that was removed from libadwaita.  The
+    constructor keeps the old ``new(parent, title, body, initial)`` shape and
+    the returned object exposes :meth:`get_text` like the old class did.
+    """
+
+    __gtype_name__ = "PacManagerEntryDialog"
+
+    def __init__(
+        self,
+        title: str,
+        body: str,
+        initial: str = "",
+        parent: Gtk.Widget | None = None,
+    ) -> None:
+        super().__init__()
+        self._parent = parent
+        self._entry = Gtk.Entry()
+        self._entry.set_text(initial)
+        self._entry.set_activates_default(True)
+        self._entry.set_hexpand(True)
+        self.set_title(title)
+        self.set_body(body)
+        self.set_extra_child(self._entry)
+
+    @classmethod
+    def new(
+        cls,
+        parent: Gtk.Widget | None,
+        title: str,
+        body: str,
+        initial: str = "",
+    ) -> EntryDialog:
+        """Create a prompt with the historical ``Adw.EntryDialog.new`` signature."""
+        return cls(title, body, initial, parent)
+
+    def get_text(self) -> str:
+        """Return the currently entered text."""
+        return str(self._entry.get_text())
+
+    def present(self, parent: Gtk.Widget | None = None) -> None:
+        """Present the prompt, reusing the parent given at construction time."""
+        super().present(parent if parent is not None else self._parent)
+
+
+__all__ = ["EntryDialog", "configure_dialog", "present_dialog"]

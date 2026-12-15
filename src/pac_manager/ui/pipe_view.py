@@ -35,6 +35,7 @@ from pac_manager.core.variables import (  # noqa: E402
     ExpansionContext,
     expand,
 )
+from pac_manager.ui.widgets import set_placeholder  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -113,7 +114,7 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
 
         self._command_entry = Adw.EntryRow()
         self._command_entry.set_title(_("Command"))
-        self._command_entry.set_placeholder_text(_("e.g., echo hello, ls -la, cat /etc/hosts"))
+        set_placeholder(self._command_entry, _("e.g., echo hello, ls -la, cat /etc/hosts"))
         self._command_entry.set_text(self._last_command)
         self._command_entry.connect("notify::text", self._on_command_changed)
         cmd_section.add(self._command_entry)

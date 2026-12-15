@@ -31,6 +31,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from pac_manager.core.model import Cluster, ClusterScript  # noqa: E402
+from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -223,8 +224,7 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         self._command_view.set_hexpand(True)
         self._command_view.set_vexpand(True)
         self._command_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
-        self._command_view.set_placeholder_text(_("Enter command to send to selected targets..."))
-
+        set_placeholder(self._command_view, _("Enter command to send to selected targets..."))
         cmd_scrolled = Gtk.ScrolledWindow()
         cmd_scrolled.set_child(self._command_view)
         cmd_scrolled.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
@@ -333,7 +333,7 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         self._update_cluster_combo(clusters, sessions)
 
         # Clear existing rows
-        for child in self._targets_list.get_children():
+        for child in iter_children(self._targets_list):
             self._targets_list.remove(child)
         self._target_rows.clear()
 
@@ -404,7 +404,7 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
     def _populate_scripts(self, cluster_id: str | None, clusters: dict[str, Cluster]) -> None:
         """Populate the scripts list for the selected cluster."""
         # Clear existing scripts
-        for child in self._scripts_list.get_children():
+        for child in iter_children(self._scripts_list):
             self._scripts_list.remove(child)
 
         if cluster_id is None:
@@ -626,7 +626,7 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
 
     def _update_history_list(self) -> None:
         """Update the history list view."""
-        for child in self._history_list.get_children():
+        for child in iter_children(self._history_list):
             self._history_list.remove(child)
 
         for entry in self._history:

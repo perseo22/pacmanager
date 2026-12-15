@@ -25,6 +25,10 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.ui.dialog_utils import (  # noqa: E402
+    configure_dialog,
+    present_dialog,
+)
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -35,10 +39,6 @@ log = logging.getLogger(__name__)
 def create_about_dialog(parent: Gtk.Window | None = None) -> Adw.AboutDialog:
     """Create and configure the about dialog."""
     dialog = Adw.AboutDialog()
-    if parent:
-        dialog.set_transient_for(parent)
-    dialog.set_modal(True)
-
     dialog.set_application_name(constants.APP_NAME)
     dialog.set_version(constants.VERSION)
     dialog.set_application_icon("org.pacmanager.PACManager")
@@ -60,7 +60,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.""")
+along with this program. If not, see https://www.gnu.org/licenses/.""")
     )
 
     # Add translator credits
@@ -72,7 +72,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.""")
 def show_about_dialog(parent: Gtk.Window | None = None) -> None:
     """Create and show the about dialog."""
     dialog = create_about_dialog(parent)
-    dialog.present()
+    present_dialog(dialog, parent)
 
 
 class ShortcutsWindow(Gtk.ShortcutsWindow):  # type: ignore[misc]
@@ -180,11 +180,8 @@ class DiagnosticsDialog(Adw.Dialog):  # type: ignore[misc]
     ) -> None:
         super().__init__()
         self._config_store = config_store
-        if parent:
-            self.set_transient_for(parent)
-        self.set_modal(True)
+        configure_dialog(self, 700, 500)
         self.set_title(_("Diagnostics"))
-        self.set_default_size(700, 500)
 
         self._build_content()
 
@@ -290,7 +287,7 @@ class DiagnosticsDialog(Adw.Dialog):  # type: ignore[misc]
             map(str, [Gtk.get_major_version(), Gtk.get_minor_version(), Gtk.get_micro_version()])
         )
         glib_ver = ".".join(
-            map(str, [GLib.get_major_version(), GLib.get_minor_version(), GLib.get_micro_version()])
+            str(part) for part in (GLib.MAJOR_VERSION, GLib.MINOR_VERSION, GLib.MICRO_VERSION)
         )
         self._add_section(
             content,
@@ -398,4 +395,4 @@ class DiagnosticsDialog(Adw.Dialog):  # type: ignore[misc]
     def show(config_store: ConfigStore, parent: Gtk.Window | None = None) -> None:
         """Create and show the diagnostics dialog."""
         dialog = DiagnosticsDialog(config_store, parent)
-        dialog.present()
+        present_dialog(dialog, parent)

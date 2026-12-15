@@ -168,26 +168,22 @@ class TabViewManager:
         popover.popup()
 
     def _build_tab_context_menu(self, tab_index: int) -> Gio.Menu:
-        """Build context menu for a tab."""
+        """Build context menu for a tab.
+
+        The tab under the cursor is selected before the menu opens, so the
+        actions operate on the current tab and need no parameter.
+        """
         menu = Gio.Menu()
         tab_count = self._tab_view.get_n_pages()
 
-        menu.append_item(_item(_("Rename Tab…"), "win.rename-tab", parameter=str(tab_index)))
-        menu.append_item(_item(_("Duplicate Tab"), "win.duplicate-tab", parameter=str(tab_index)))
-        menu.append_item(
-            _item(_("Move to New Window"), "win.move-tab-to-window", parameter=str(tab_index))
-        )
-        menu.append_item(_item(_("Close Tab"), "win.close-tab", parameter=str(tab_index)))
+        menu.append_item(_item(_("Rename Tab…"), "win.rename-tab"))
+        menu.append_item(_item(_("Duplicate Tab"), "win.duplicate-tab"))
+        menu.append_item(_item(_("Move to New Window"), "win.move-to-new-window"))
+        menu.append_item(_item(_("Close Tab"), "win.close-tab"))
 
         if tab_count > 1:
-            menu.append_item(
-                _item(_("Close Other Tabs"), "win.close-other-tabs", parameter=str(tab_index))
-            )
-            menu.append_item(
-                _item(
-                    _("Close Tabs to the Right"), "win.close-tabs-right", parameter=str(tab_index)
-                )
-            )
+            menu.append_item(_item(_("Close Other Tabs"), "win.close-other-tabs"))
+            menu.append_item(_item(_("Close Tabs to the Right"), "win.close-tabs-right"))
 
         return menu
 
@@ -250,14 +246,20 @@ class TabViewManager:
                 self._tab_view.set_selected_page(prev_page)
 
     def _show_tab_overview(self) -> None:
-        """Show tab overview (Adw.TabOverview)."""
-        overview = Adw.TabOverview.new()
-        overview.set_view(self._tab_view)
-        overview.set_open(True)
+        """Show a tab overview in its own window."""
         window = self._tab_view.get_root()
-        if isinstance(window, Gtk.Window):
-            overview.set_transient_for(window)
-            overview.present()
+        if not isinstance(window, Gtk.Window):
+            return
+        overview = Adw.TabOverview()
+        overview.set_view(self._tab_view)
+        overview_window = Adw.Window()
+        overview_window.set_transient_for(window)
+        overview_window.set_modal(True)
+        overview_window.set_title(_("Tab Overview"))
+        overview_window.set_default_size(900, 600)
+        overview_window.set_content(overview)
+        overview_window.present()
+        overview.set_open(True)
 
     def _close_current_tab(self) -> None:
         """Close the currently selected tab."""

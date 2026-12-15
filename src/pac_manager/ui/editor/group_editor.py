@@ -25,6 +25,8 @@ from pac_manager.core.model import (  # noqa: E402
     TerminalOverrides,
     Variable,
 )
+from pac_manager.ui.dialog_utils import EntryDialog, configure_dialog  # noqa: E402
+from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -44,10 +46,8 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         on_save: Callable[[Group], None] | None = None,
     ) -> None:
         super().__init__()
-        self.set_transient_for(parent)
-        self.set_modal(True)
+        configure_dialog(self, 600, 700)
         self.set_title(_("Group Editor"))
-        self.set_default_size(600, 700)
 
         self._config_store = config_store
         self._original_group = group
@@ -207,7 +207,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         # Name
         self._name_row = Adw.EntryRow()
         self._name_row.set_title(_("Name"))
-        self._name_row.set_placeholder_text(_("e.g., Production Servers"))
+        set_placeholder(self._name_row, _("e.g., Production Servers"))
         self._general_page.add(self._name_row)
 
         # Parent group dropdown
@@ -222,13 +222,13 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         # Icon
         self._icon_entry = Adw.EntryRow()
         self._icon_entry.set_title(_("Icon"))
-        self._icon_entry.set_placeholder_text(_("e.g., folder-symbolic, server-symbolic"))
+        set_placeholder(self._icon_entry, _("e.g., folder-symbolic, server-symbolic"))
         self._general_page.add(self._icon_entry)
 
         # Color
         self._color_entry = Adw.EntryRow()
         self._color_entry.set_title(_("Color"))
-        self._color_entry.set_placeholder_text(_("CSS color (e.g., #ff0000, red)"))
+        set_placeholder(self._color_entry, _("CSS color (e.g., #ff0000, red)"))
         self._general_page.add(self._color_entry)
 
         # Expanded state
@@ -240,7 +240,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         # Description
         self._description_entry = Adw.EntryRow()
         self._description_entry.set_title(_("Description"))
-        self._description_entry.set_placeholder_text(_("Optional description"))
+        set_placeholder(self._description_entry, _("Optional description"))
         self._general_page.add(self._description_entry)
 
     def _build_variables_page(self) -> None:
@@ -301,7 +301,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
 
         self._default_user_entry = Adw.EntryRow()
         self._default_user_entry.set_title(_("Custom User"))
-        self._default_user_entry.set_placeholder_text(_("e.g., ubuntu, admin"))
+        set_placeholder(self._default_user_entry, _("e.g., ubuntu, admin"))
         self._default_user_entry.set_sensitive(False)
         user_group.add(self._default_user_entry)
 
@@ -323,7 +323,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
 
         self._default_port_entry = Adw.EntryRow()
         self._default_port_entry.set_title(_("Custom Port"))
-        self._default_port_entry.set_placeholder_text(_("e.g., 22, 2222"))
+        set_placeholder(self._default_port_entry, _("e.g., 22, 2222"))
         self._default_port_entry.set_sensitive(False)
         port_group.add(self._default_port_entry)
 
@@ -354,7 +354,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         # Font
         self._default_terminal_font_entry = Adw.EntryRow()
         self._default_terminal_font_entry.set_title(_("Font"))
-        self._default_terminal_font_entry.set_placeholder_text(_("e.g., Monospace 11"))
+        set_placeholder(self._default_terminal_font_entry, _("e.g., Monospace 11"))
         self._terminal_overrides_group.add(self._default_terminal_font_entry)
 
         # Theme
@@ -378,7 +378,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         # Scrollback
         self._default_terminal_scrollback_entry = Adw.EntryRow()
         self._default_terminal_scrollback_entry.set_title(_("Scrollback"))
-        self._default_terminal_scrollback_entry.set_placeholder_text(_("e.g., 10000"))
+        set_placeholder(self._default_terminal_scrollback_entry, _("e.g., 10000"))
         self._terminal_overrides_group.add(self._default_terminal_scrollback_entry)
 
         self._defaults_page.add(terminal_group)
@@ -608,9 +608,9 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
     def _populate_variables(self) -> None:
         """Populate variables list from group and inherited variables."""
         # Clear existing
-        for child in self._variables_list.get_children():
+        for child in iter_children(self._variables_list):
             self._variables_list.remove(child)
-        for child in self._inherited_vars_list.get_children():
+        for child in iter_children(self._inherited_vars_list):
             self._inherited_vars_list.remove(child)
 
         # Group variables
@@ -683,7 +683,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _on_add_variable(self, _button: Gtk.Button) -> None:
         """Add a new variable."""
-        dialog = Adw.EntryDialog.new(
+        dialog = EntryDialog.new(
             self,
             _("Add Variable"),
             _("Enter variable name:"),
@@ -694,7 +694,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         dialog.set_default_response("ok")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.EntryDialog, response: str) -> None:
+        def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
                 name = dialog.get_text().strip()
                 if name:
@@ -731,7 +731,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _on_edit_variable(self, _button: Gtk.Button, var: Variable) -> None:
         """Edit a variable."""
-        dialog = Adw.EntryDialog.new(
+        dialog = EntryDialog.new(
             self,
             _("Edit Variable"),
             _("Enter new value for '{}':").format(var.name),
@@ -742,7 +742,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         dialog.set_default_response("ok")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.EntryDialog, response: str) -> None:
+        def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
                 new_value = dialog.get_text()
                 var.value = new_value
@@ -876,4 +876,4 @@ def show_group_editor(
 ) -> None:
     """Show the group editor dialog."""
     dialog = GroupEditor(parent, config_store, group, parent_group_id, on_save)
-    dialog.present()
+    dialog.present(parent)

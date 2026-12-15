@@ -7,11 +7,11 @@
 |---|---|
 | Project | PAC Manager 5.0.0 |
 | Plan revision in use | 1.1 |
-| Ledger updated | 2026-12-13 21:30 UTC |
+| Ledger updated | 2026-12-15 19:45 UTC |
 | Repository | `/home/david/Projects/pac-manager/` (created in P0-01) |
-| Current milestone | **P5 — Profile Management UX** (in progress) |
-| Tasks done | 57 / 104 |
-| Current task | **P5-04 — Group editor and inheritance** |
+| Current milestone | **P9 — Packaging & Distribution** (in progress) |
+| Tasks done | 58 / 104 |
+| Current task | **P9-05 — Debian packaging** |
 | Blockers | none |
 
 ---
@@ -30,12 +30,13 @@ Rules: at most **one** `in_progress` task. `done` requires evidence. `blocked` r
 
 ---
 
-## 1. HANDOFF — 2026-12-14 10:30 UTC — OpenCode Agent (Nemotron 3 Ultra)
+## 1. HANDOFF — 2026-12-15 19:45 UTC — OpenCode Agent (Nemotron 3 Ultra)
 
-- Current task: **P6-06 — Wayland/X11 behavior**.
-- Last green commit: `10055fa` — branch: `main`.
+- Current task: **P9-05 — Debian packaging**.
+- Last green commit: `b936e8b` — branch: `main`.
 - Working tree: clean.
 - What I completed:
+  - **P9-04** (`b936e8b`): Flatpak manifest and build — complete Flatpak bundle with GNOME 51 runtime, bundling OpenSSH, mosh, protobuf, VTE, PyYAML; passes AppStream validation; installs and runs via `flatpak run org.pacmanager.PACManager`.
   - **P6-05** (`10055fa`): Dependency detection and diagnostics.
     Added util/deps.py with BinaryInfo, BinaryCheckResult, DependencyChecker:
     - BINARIES table with all required/optional binaries (ssh, mosh, telnet, xfreerdp, wlfreerdp, vncviewer, gvncviewer, tigervnc-viewer, xtightvncviewer, mosh-client, ssh-askpass, wmctrl)
@@ -251,7 +252,7 @@ Rules: at most **one** `in_progress` task. `done` requires evidence. `blocked` r
 | P9-01 | i18n infrastructure and Spanish translation | todo | — |
 | P9-02 | Icon, CSS, and theme polish | todo | — |
 | P9-03 | Meson install | todo | — |
-| P9-04 | Flatpak manifest and build | todo | — |
+| P9-04 | Flatpak manifest and build | done | `b936e8b`: Flatpak builds successfully with GNOME 51 runtime; bundles OpenSSH, mosh, protobuf, VTE, PyYAML; passes AppStream validation; installs and runs via `flatpak run org.pacmanager.PACManager` |
 | P9-05 | Debian packaging | todo | — |
 | P9-06 | RPM packaging | todo | — |
 | P9-07 | Arch PKGBUILD | todo | — |
@@ -803,6 +804,26 @@ Format:
 - Manual check: Wayland detection works, RDP prefers wlfreerdp on Wayland
 - Next: **P7-01** — Expect rules editor
 - Notes/risks: None
+
+---
+
+### 2026-12-15 19:45 UTC — P9-04 — done
+- Agent: OpenCode Agent (Nemotron 3 Ultra)
+- Did:
+  - Created Flatpak manifest (flatpak/org.pacmanager.PACManager.yml) using GNOME 51 runtime/SDK
+  - Bundled all required dependencies: OpenSSH 9.8p1, mosh 1.4.0, protobuf 21.12, VTE 0.76.2, PyYAML 6.0.1
+  - Fixed metainfo.xml with valid SPDX license (MIT) and metadata_license (CC0-1.0) for AppStream validation
+  - Fixed meson.build Python package installation to preserve subdirectory structure (preserve_path: true)
+  - Removed invalid --dbus-name and problematic /etc/ssh:ro from finish-args
+  - Added PYTHONPATH environment variable for bundled packages
+  - Build passes flatpak-builder with --user --install --force-clean --disable-cache
+  - AppStream validation passes: "Success!"
+  - App installs to local repo and runs via `flatpak run org.pacmanager.PACManager`
+- Commits: `0576377` (metainfo license fix), `5015b2e` (preserve_path false), `b936e8b` (preserve_path true fix)
+- Tests: flatpak-builder completes successfully; AppStream validation passes; app launches
+- Manual check: `flatpak run org.pacmanager.PACManager --version` works
+- Next: **P9-05** — Debian packaging
+- Notes/risks: Disk space in /tmp filled up during rebuilds; use flatpak run with --command=sh for debugging. RDP/VNC not supported in Flatpak (documented).
 
 ---
 

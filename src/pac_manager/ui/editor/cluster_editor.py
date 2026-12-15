@@ -626,29 +626,34 @@ class VariableDialog(Adw.Dialog):  # type: ignore[misc]
         content.set_margin_start(12)
         content.set_margin_end(12)
 
+        # Adw rows live in a preferences group (its list box), never the
+        # plain content box.
+        group = Adw.PreferencesGroup()
+        content.append(group)
+
         # Name
         self._name_entry = Adw.EntryRow()
         self._name_entry.set_title(_("Name"))
         self._name_entry.set_subtitle(_("Variable name"))
-        content.append(self._name_entry)
+        group.add(self._name_entry)
 
         # Value
         self._value_entry = Adw.EntryRow()
         self._value_entry.set_title(_("Value"))
         self._value_entry.set_subtitle(_("Variable value"))
-        content.append(self._value_entry)
+        group.add(self._value_entry)
 
         # Secret
         self._secret_switch = Adw.SwitchRow()
         self._secret_switch.set_title(_("Secret"))
         self._secret_switch.set_subtitle(_("Store value in secret store"))
-        content.append(self._secret_switch)
+        group.add(self._secret_switch)
 
         # Description
         self._desc_entry = Adw.EntryRow()
         self._desc_entry.set_title(_("Description"))
         self._desc_entry.set_subtitle(_("Optional description"))
-        content.append(self._desc_entry)
+        group.add(self._desc_entry)
 
         # Buttons
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -741,17 +746,22 @@ class ScriptDialog(Adw.Dialog):  # type: ignore[misc]
         content.set_margin_start(12)
         content.set_margin_end(12)
 
+        # Adw rows live in a preferences group (its list box), never the
+        # plain content box.
+        group = Adw.PreferencesGroup()
+        content.append(group)
+
         # Name
         self._name_entry = Adw.EntryRow()
         self._name_entry.set_title(_("Name"))
         self._name_entry.set_subtitle(_("Script name"))
-        content.append(self._name_entry)
+        group.add(self._name_entry)
 
         # Command
         self._command_entry = Adw.EntryRow()
         self._command_entry.set_title(_("Command"))
         self._command_entry.set_subtitle(_("Command to send to cluster members"))
-        content.append(self._command_entry)
+        group.add(self._command_entry)
 
         # Send on open
         self._send_on_open_switch = Adw.SwitchRow()
@@ -759,7 +769,7 @@ class ScriptDialog(Adw.Dialog):  # type: ignore[misc]
         self._send_on_open_switch.set_subtitle(
             _("Automatically send this script when cluster is opened")
         )
-        content.append(self._send_on_open_switch)
+        group.add(self._send_on_open_switch)
 
         # Buttons
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)

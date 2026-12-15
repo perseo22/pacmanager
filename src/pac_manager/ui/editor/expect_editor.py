@@ -172,14 +172,16 @@ class ExpectEditor(Adw.Dialog):  # type: ignore[misc]
         desc.add_css_class("dim-label")
         content.append(desc)
 
-        # Enabled switch
+        # Enabled switch (Adw rows must live in a group's list box)
+        enable_group = Adw.PreferencesGroup()
         self._enabled_switch = Adw.SwitchRow()
         self._enabled_switch.set_title(_("Enable Expect Rules"))
         self._enabled_switch.set_subtitle(
             _("When enabled, rules will be applied during connection")
         )
         self._enabled_switch.connect("notify::active", self._on_enabled_changed)
-        content.append(self._enabled_switch)
+        enable_group.add(self._enabled_switch)
+        content.append(enable_group)
 
         # Rules list
         self._rules_group = Adw.PreferencesGroup()
@@ -463,18 +465,23 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
         content.set_margin_start(12)
         content.set_margin_end(12)
 
+        # Adw rows are GtkListBoxRow subclasses: they live in a preferences
+        # group (its list box), never in the plain content box.
+        group = Adw.PreferencesGroup()
+        content.append(group)
+
         # Expect pattern
         self._expect_entry = Adw.EntryRow()
         self._expect_entry.set_title(_("Expect Pattern"))
         self._expect_entry.set_subtitle(_("Regular expression to match"))
         self._expect_entry.connect("notify::text", self._on_expect_changed)
-        content.append(self._expect_entry)
+        group.add(self._expect_entry)
 
         # Send text
         self._send_entry = Adw.EntryRow()
         self._send_entry.set_title(_("Send Text"))
         self._send_entry.set_subtitle(_("Text to send when pattern matches"))
-        content.append(self._send_entry)
+        group.add(self._send_entry)
 
         # Delay
         self._delay_spin = Adw.SpinRow()
@@ -482,7 +489,7 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
         self._delay_spin.set_subtitle(_("Delay before sending"))
         self._delay_spin.set_range(0, 60000)
         self._delay_spin.set_increments(100, 1000)
-        content.append(self._delay_spin)
+        group.add(self._delay_spin)
 
         # Timeout
         self._timeout_spin = Adw.SpinRow()
@@ -490,19 +497,19 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
         self._timeout_spin.set_subtitle(_("Timeout for this rule (0 = default)"))
         self._timeout_spin.set_range(0, 300000)
         self._timeout_spin.set_increments(1000, 10000)
-        content.append(self._timeout_spin)
+        group.add(self._timeout_spin)
 
         # Once
         self._once_switch = Adw.SwitchRow()
         self._once_switch.set_title(_("Fire Once"))
         self._once_switch.set_subtitle(_("Disable rule after first match"))
-        content.append(self._once_switch)
+        group.add(self._once_switch)
 
         # Case sensitive
         self._case_sensitive_switch = Adw.SwitchRow()
         self._case_sensitive_switch.set_title(_("Case Sensitive"))
         self._case_sensitive_switch.set_subtitle(_("Match case sensitively"))
-        content.append(self._case_sensitive_switch)
+        group.add(self._case_sensitive_switch)
 
         # On timeout
         self._on_timeout_combo = Adw.ComboRow()
@@ -511,19 +518,20 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
         for action in TimeoutAction:
             timeout_model.append(action.value.capitalize())
         self._on_timeout_combo.set_model(timeout_model)
-        content.append(self._on_timeout_combo)
+        group.add(self._on_timeout_combo)
 
         # Enabled
         self._enabled_switch = Adw.SwitchRow()
         self._enabled_switch.set_title(_("Enabled"))
         self._enabled_switch.set_subtitle(_("Enable this rule"))
-        content.append(self._enabled_switch)
+        group.add(self._enabled_switch)
 
         # Expand variables
         self._expand_switch = Adw.SwitchRow()
         self._expand_switch.set_title(_("Expand Variables"))
-        self._expand_switch.set_subtitle(_("Expand <V:> and other variables in expect/send"))
-        content.append(self._expand_switch)
+        # Angle brackets escaped: libadwaita parses row subtitles as markup.
+        self._expand_switch.set_subtitle(_("Expand &lt;V:&gt; and other variables in expect/send"))
+        group.add(self._expand_switch)
 
         # Buttons
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)

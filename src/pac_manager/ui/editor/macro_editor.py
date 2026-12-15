@@ -291,6 +291,10 @@ class MacroEditor(Adw.Dialog):  # type: ignore[misc]
 class MacroDialog(Adw.Dialog):  # type: ignore[misc]
     """Dialog for adding/editing a single macro."""
 
+    # None for a new macro (the model rejects empty drafts; _on_save builds
+    # the Macro from the form entries).
+    _macro: Macro | None
+
     def __init__(
         self,
         parent: Gtk.Window,
@@ -305,7 +309,9 @@ class MacroDialog(Adw.Dialog):  # type: ignore[misc]
         self._is_new = macro is None
         self._on_save_callback: Callable[[Macro], None] | None = None
 
-        # Working copy
+        # Working copy. The Macro model requires non-empty id/name/command,
+        # so a new macro has no working copy; _populate_form handles None and
+        # _on_save builds the Macro from the entries (generating an id).
         if macro:
             self._macro = Macro(
                 id=macro.id,
@@ -316,7 +322,7 @@ class MacroDialog(Adw.Dialog):  # type: ignore[misc]
                 confirm=macro.confirm,
             )
         else:
-            self._macro = Macro(id="", name="", command="")
+            self._macro = None
 
         self._build_ui()
         self._populate_form()
@@ -328,17 +334,22 @@ class MacroDialog(Adw.Dialog):  # type: ignore[misc]
         content.set_margin_start(12)
         content.set_margin_end(12)
 
+        # Adw rows are GtkListBoxRow subclasses: they live in a preferences
+        # group (which brings its own list box), never in the plain box.
+        group = Adw.PreferencesGroup()
+        content.append(group)
+
         # ID (only for new macros)
         self._id_entry = Adw.EntryRow()
         self._id_entry.set_title(_("ID"))
         self._id_entry.set_subtitle(_("Unique identifier (auto-generated if empty)"))
-        content.append(self._id_entry)
+        group.add(self._id_entry)
 
         # Name
         self._name_entry = Adw.EntryRow()
         self._name_entry.set_title(_("Name"))
         self._name_entry.set_subtitle(_("Display name in the menu"))
-        content.append(self._name_entry)
+        group.add(self._name_entry)
 
         # Command
         self._command_entry = Adw.EntryRow()
@@ -346,7 +357,7 @@ class MacroDialog(Adw.Dialog):  # type: ignore[misc]
         self._command_entry.set_subtitle(
             _("Command to send to the terminal (supports variable expansion)")
         )
-        content.append(self._command_entry)
+        group.add(self._command_entry)
 
         # Scope
         self._scope_combo = Adw.ComboRow()
@@ -356,19 +367,22 @@ class MacroDialog(Adw.Dialog):  # type: ignore[misc]
         for scope in MacroScope:
             scope_model.append(scope.value.capitalize())
         self._scope_combo.set_model(scope_model)
-        content.append(self._scope_combo)
+        group.add(self._scope_combo)
 
         # Keybinding
         self._keybinding_entry = Adw.EntryRow()
         self._keybinding_entry.set_title(_("Keybinding"))
-        self._keybinding_entry.set_subtitle(_("Optional accelerator (e.g. <Primary>F1, <Shift>F2)"))
-        content.append(self._keybinding_entry)
+        # Angle brackets escaped: libadwaita parses row subtitles as markup.
+        self._keybinding_entry.set_subtitle(
+            _("Optional accelerator (e.g. &lt;Primary&gt;F1, &lt;Shift&gt;F2)")
+        )
+        group.add(self._keybinding_entry)
 
         # Confirm
         self._confirm_switch = Adw.SwitchRow()
         self._confirm_switch.set_title(_("Confirm before executing"))
         self._confirm_switch.set_subtitle(_("Show a confirmation dialog with the expanded command"))
-        content.append(self._confirm_switch)
+        group.add(self._confirm_switch)
 
         # Buttons
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -389,8 +403,17 @@ class MacroDialog(Adw.Dialog):  # type: ignore[misc]
         self.set_child(content)
 
     def _populate_form(self) -> None:
-        """Populate form with macro data."""
+        """Populate form with macro data (empty fields for a new macro)."""
         macro = self._macro
+
+        if macro is None:
+            self._id_entry.set_text("")
+            self._name_entry.set_text("")
+            self._command_entry.set_text("")
+            self._scope_combo.set_selected(0)
+            self._keybinding_entry.set_text("")
+            self._confirm_switch.set_active(True)
+            return
 
         self._id_entry.set_text(macro.id)
         self._name_entry.set_text(macro.name)

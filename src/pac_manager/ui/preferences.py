@@ -229,7 +229,8 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         # Allow local commands
         self._allow_local_cmd_row = Adw.SwitchRow.new()
         self._allow_local_cmd_row.set_title(_("Allow Local Commands"))
-        self._allow_local_cmd_row.set_subtitle(_("Allow <CMD:> variable substitution"))
+        # Angle brackets escaped: libadwaita parses row subtitles as markup.
+        self._allow_local_cmd_row.set_subtitle(_("Allow &lt;CMD:&gt; variable substitution"))
         self._allow_local_cmd_row.set_active(behavior.allow_local_commands)
         self._allow_local_cmd_row.connect("notify::active", self._on_allow_local_cmd_changed)
         general_group.add(self._allow_local_cmd_row)

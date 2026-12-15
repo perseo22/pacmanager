@@ -1090,7 +1090,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         """Show file chooser dialog for export."""
         dialog = Gtk.FileDialog.new()
         dialog.set_title(_("Export Connections"))
-        dialog.set_default_name("connections.pac")
+        dialog.set_initial_name("connections.pac")
 
         # Add file filters
         filters = Gtk.FileFilter()
@@ -1519,7 +1519,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         dialog = Gtk.FileDialog.new()
         dialog.set_title(_("Export Configuration"))
-        dialog.set_default_name("pac-manager-export.yml")
+        dialog.set_initial_name("pac-manager-export.yml")
         file_filter = Gtk.FileFilter()
         file_filter.set_name(_("PAC Manager Export (*.yml)"))
         file_filter.add_suffix("yml")
@@ -1787,8 +1787,17 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         """Handle assign cluster action for multiple connections."""
         if self._config_store is None:
             return
-        # Get selected items from sidebar
-        selected = self._sidebar.get_selected_items()
+        # Get the selected connections from the sidebar tree (the sidebar
+        # wrapper has no selection API of its own).
+        if self._sidebar is None or not hasattr(self._sidebar, "tree_view"):
+            return
+        selected_ids = self._sidebar.tree_view.get_selected_entity_ids()
+        selected = [
+            entity_id
+            for entity_id in selected_ids
+            if entity_id in self._config_store.tree
+            and self._config_store.tree.get(entity_id).kind == "connection"
+        ]
         if not selected:
             return
         self._show_assign_cluster_dialog(selected)
@@ -1834,7 +1843,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         content.set_margin_end(12)
 
         content.append(Gtk.Label(label=_("Select a cluster:")))
-        content.append(combo)
+        # A ComboRow is a GtkListBoxRow: it must live in a ListBox.
+        combo_list = Gtk.ListBox()
+        combo_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        combo_list.append(combo)
+        content.append(combo_list)
 
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         buttons.set_halign(Gtk.Align.END)
@@ -2552,7 +2565,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         dialog = Gtk.FileDialog.new()
         dialog.set_title(_("Save Configuration As"))
-        dialog.set_default_name(self._config_store.path.name)
+        dialog.set_initial_name(self._config_store.path.name)
         dialog.save(self, None, self._on_save_as_dialog_response)
 
     def _on_save_as_dialog_response(self, dialog: Gtk.FileDialog, result: Gio.Task) -> None:

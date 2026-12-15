@@ -123,7 +123,8 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         self._expand_vars_switch = Adw.SwitchRow()
         self._expand_vars_switch.set_title(_("Expand Variables"))
         self._expand_vars_switch.set_subtitle(
-            _("Expand <V:name>, <GV:name>, <ENV:name>, etc. before running")
+            # Angle brackets escaped: libadwaita parses row subtitles as markup.
+            _("Expand &lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt;, etc. before running")
         )
         self._expand_vars_switch.set_active(True)
         cmd_section.add(self._expand_vars_switch)
@@ -208,17 +209,18 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         clear_btn.connect("clicked", self._on_clear_clicked)
         output_btns.append(clear_btn)
 
-        output_group.add(output_btns)
-        content.append(output_group)
-
-        # Insert into terminal option
+        # Insert into terminal option (an Adw row: it must live in the
+        # group's list box, never in the plain content box).
         self._insert_switch = Adw.SwitchRow()
         self._insert_switch.set_title(_("Insert into Terminal"))
         self._insert_switch.set_subtitle(
             _("Automatically insert output into the focused terminal after execution")
         )
         self._insert_switch.set_active(False)
-        content.append(self._insert_switch)
+        output_group.add(self._insert_switch)
+
+        output_group.add(output_btns)
+        content.append(output_group)
 
         self.set_content(main_box)
 

@@ -102,15 +102,15 @@ class TreeItem(GObject.Object):  # type: ignore[misc]
         return self._running_count
 
     def set_running(self, running: bool, count: int = 0) -> None:
+        # Note: no GObject notify here — these are plain Python properties,
+        # not declared GObject properties. The containing ConnectionTreeView
+        # emits ``items_changed`` so the ListView rebinds the row.
         self._is_running = running
         self._running_count = count
-        self.notify("is-running")
-        self.notify("running-count")
 
     def set_expanded(self, value: bool) -> None:
-        if self._expanded != value:
-            self._expanded = value
-            self.notify("expanded")
+        # Callers refresh the view immediately after toggling expansion.
+        self._expanded = value
 
 
 class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
@@ -1147,6 +1147,11 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             item = self._store.get_item(i)
             if isinstance(item, TreeItem) and item.entity.id == entity_id:
                 item.set_running(running, count)
+                # Rebind the row so the running badge/label update live.
+                # The splice must be count-consistent (1 removed, 1 added):
+                # (i, 1, 0) tells views the list shrank while get_n_items()
+                # is unchanged, which segfaults the ListView.
+                self._store.items_changed(i, 1, 1)
                 break
 
     def expand_all(self) -> None:

@@ -148,7 +148,7 @@ class TabViewManager:
         """Handle middle-click on tab bar to close tab."""
         pos, _ = self._tab_bar.get_position_at_coords(x, y)
         if pos >= 0:
-            page = self._tab_view.get_page(pos)
+            page = self._tab_view.get_nth_page(pos)
             if page:
                 self._tab_view.close_page(page)
 
@@ -161,7 +161,7 @@ class TabViewManager:
             return
 
         # Select the tab under cursor
-        page = self._tab_view.get_page(pos)
+        page = self._tab_view.get_nth_page(pos)
         if not page:
             return
         self._tab_view.set_selected_page(page)
@@ -233,7 +233,7 @@ class TabViewManager:
         if current:
             pos = self._tab_view.get_page_position(current)
             next_pos = (pos + 1) % n_pages
-            next_page = self._tab_view.get_page(next_pos)
+            next_page = self._tab_view.get_nth_page(next_pos)
             if next_page:
                 self._tab_view.set_selected_page(next_page)
 
@@ -246,7 +246,7 @@ class TabViewManager:
         if current:
             pos = self._tab_view.get_page_position(current)
             prev_pos = (pos - 1) % n_pages
-            prev_page = self._tab_view.get_page(prev_pos)
+            prev_page = self._tab_view.get_nth_page(prev_pos)
             if prev_page:
                 self._tab_view.set_selected_page(prev_page)
 
@@ -411,7 +411,7 @@ class TabViewManager:
 
         # Get current tab info
         title = page.get_title()
-        tooltip = page.get_tooltip_text()
+        tooltip = page.get_tooltip()
 
         # Check if the current tab has a PaneController to duplicate its layout
         controller = self.get_pane_controller(page)
@@ -451,7 +451,7 @@ class TabViewManager:
     def close_other_tabs(self, page: Adw.TabPage) -> None:
         """Close all tabs except the given one."""
         for i in range(self._tab_view.get_n_pages() - 1, -1, -1):
-            other = self._tab_view.get_page(i)
+            other = self._tab_view.get_nth_page(i)
             if other != page:
                 self._tab_view.close_page(other)
 
@@ -459,7 +459,7 @@ class TabViewManager:
         """Close all tabs to the right of the given one."""
         pos = self._tab_view.get_page_position(page)
         for i in range(self._tab_view.get_n_pages() - 1, pos, -1):
-            other = self._tab_view.get_page(i)
+            other = self._tab_view.get_nth_page(i)
             if other:
                 self._tab_view.close_page(other)
 
@@ -546,27 +546,38 @@ class TabViewManager:
         return None
 
     def move_to_new_window(self, page: Adw.TabPage) -> None:
-        """Move a tab to a new window."""
-        if not self._application:
+        """Move a tab to a new window via the native page transfer.
+
+        ``Adw.TabView.transfer_page`` reuses the page object (and its whole
+        widget tree), so terminals keep working. Limitation: the session
+        stays owned by the original window's SessionManager — closing the
+        original window terminates moved sessions; the moved tab works
+        until then.
+        """
+        if self._application is None:
+            return
+        create_window = getattr(self._application, "create_window", None)
+        if create_window is None:
+            log.warning("application does not support create_window()")
             return
 
-        # Get tab info
-        title = page.get_title()
-        tooltip = page.get_tooltip_text()
+        new_window = create_window()
+        new_tab_manager = getattr(new_window, "_tab_manager", None)
+        if new_tab_manager is None:
+            new_window.present()
+            return
 
-        # Remove from current window
-        self._tab_view.close_page(page)
+        # Transfer the page (and its widget tree) natively. The position
+        # must be >= 0; the target's page count appends to the end.
+        target_view = new_tab_manager._tab_view
+        self._tab_view.transfer_page(page, target_view, target_view.get_n_pages())
 
-        # Create new window with the tab
-        new_window = self._application.create_window()
+        # Adopt the pane controller so split/focus actions work there too.
+        controller = self._pane_controllers.pop(page, None)
+        if controller is not None:
+            new_tab_manager._pane_controllers[page] = controller
+
         new_window.present()
-
-        # Add tab to new window
-        new_tab_view = new_window.tab_view  # Need to expose this
-        new_page = new_tab_view.append_page("placeholder")
-        new_page.set_title(title)
-        if tooltip:
-            new_page.set_tooltip(tooltip)
 
     def rename_tab(self, page: Adw.TabPage, new_title: str) -> None:
         """Rename a tab."""
@@ -594,12 +605,12 @@ class TabViewManager:
         }
 
         for i in range(self._tab_view.get_n_pages()):
-            page = self._tab_view.get_page(i)
+            page = self._tab_view.get_nth_page(i)
             if page:
                 session_data["tabs"].append(
                     {
                         "title": page.get_title(),
-                        "tooltip": page.get_tooltip_text() or "",
+                        "tooltip": page.get_tooltip() or "",
                         "page_type": "placeholder",  # TODO: store actual type
                     }
                 )
@@ -621,7 +632,7 @@ class TabViewManager:
 
             # Remove initial placeholder page if we have tabs to restore
             if tabs:
-                initial_page = self._tab_view.get_page(0)
+                initial_page = self._tab_view.get_nth_page(0)
                 if initial_page and initial_page.get_title() == _("Welcome"):
                     self._tab_view.close_page(initial_page)
 

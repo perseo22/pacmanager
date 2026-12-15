@@ -202,6 +202,21 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         window.present()
         self._drain_pending_commands(window)
 
+    def create_window(self) -> PacManagerWindow:
+        """Create an additional window sharing this app's config store.
+
+        Used by "move tab to new window". Each window owns its own
+        SessionManager; sessions started in one window are owned by that
+        window (a transferred tab keeps working until its original window
+        closes — documented limitation).
+        """
+        window = PacManagerWindow(
+            application=self,
+            config_store=self._config_store,
+            accelerator_overrides=self._accel_overrides,
+        )
+        return window
+
     def _show_startup_error(self, message: str) -> None:
         """Show a fatal startup error dialog; quit when it is dismissed."""
         dialog = Adw.AlertDialog.new(_("PAC Manager — Configuration Error"), message)

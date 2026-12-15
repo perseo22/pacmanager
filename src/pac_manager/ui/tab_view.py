@@ -46,12 +46,17 @@ class TabViewManager:
         config_store: ConfigStore | None = None,
         actions: dict[str, Gio.SimpleAction] | None = None,
         application: Adw.Application | None = None,
+        on_page_closed: Callable[[Adw.TabPage], None] | None = None,
     ) -> None:
         self._tab_view = tab_view
         self._tab_bar = tab_bar
         self._config_store = config_store
         self._actions = actions or {}
         self._application = application
+        # Optional hook invoked (before pane teardown) when a page closes, so
+        # the owner can clean up attached resources — e.g. terminate the
+        # session backend instead of orphaning it (plan golden rule 12).
+        self.on_page_closed = on_page_closed
 
         # Page factory for different content types
         self._page_factories: dict[str, Callable[..., Gtk.Widget]] = {}
@@ -303,6 +308,12 @@ class TabViewManager:
 
     def _should_confirm_close(self, page: Adw.TabPage) -> bool:
         """Check if closing this tab should show confirmation."""
+        # A tab with a running session always warrants confirmation
+        # (plan §7.3); the session record is attached by the window as the
+        # ``_pac_session_record`` attribute.
+        if getattr(page, "_pac_session_record", None) is not None:
+            return True
+
         if not self._config_store:
             return False
 
@@ -310,10 +321,7 @@ class TabViewManager:
         if not behavior.confirm_close_multiple_tabs:
             return False
 
-        n_pages = self._tab_view.get_n_pages()
-        # TODO: Check if page has a running session with child process
-        # For now, just check tab count
-        return bool(n_pages > 1)  # pragma: no cover
+        return int(self._tab_view.get_n_pages()) > 1
 
     def _on_page_reordered(self, tab_view: Adw.TabView, page: Adw.TabPage, position: int) -> None:
         """Handle page reorder."""
@@ -322,6 +330,13 @@ class TabViewManager:
 
     def _on_page_closed(self, page: Adw.TabPage) -> None:
         """Clean up when a page is closed."""
+        # Notify the owner first (e.g. terminate the attached session) so the
+        # backend is gone before the terminal widget is torn down.
+        if self.on_page_closed is not None:
+            try:
+                self.on_page_closed(page)
+            except Exception:
+                log.exception("on_page_closed callback failed")
         if page in self._pane_controllers:
             controller = self._pane_controllers.pop(page)
             # Clean up the terminal widgets
@@ -375,7 +390,7 @@ class TabViewManager:
         """Create a new local shell tab with a terminal."""
         page = self.append_page("terminal")
         page.set_title(_("Local Shell"))
-        page.set_tooltip_text(_("Local shell"))
+        page.set_tooltip(_("Local shell"))
         return page
 
     def new_connection_tab(
@@ -385,7 +400,7 @@ class TabViewManager:
         page = self.append_page("terminal")
         page.set_title(connection_name)
         tooltip = f"{user}@{host}" if user else host
-        page.set_tooltip_text(tooltip)
+        page.set_tooltip(tooltip)
         return page
 
     def duplicate_current_tab(self) -> Adw.TabPage | None:
@@ -405,7 +420,7 @@ class TabViewManager:
             new_page = self.append_page("terminal")
             new_page.set_title(title)
             if tooltip:
-                new_page.set_tooltip_text(tooltip)
+                new_page.set_tooltip(tooltip)
 
             # Deserialize the layout into the new tab
             new_controller = self.get_pane_controller(new_page)
@@ -429,7 +444,7 @@ class TabViewManager:
             new_page = self.append_page("placeholder")
             new_page.set_title(title)
             if tooltip:
-                new_page.set_tooltip_text(tooltip)
+                new_page.set_tooltip(tooltip)
 
         return new_page
 
@@ -551,7 +566,7 @@ class TabViewManager:
         new_page = new_tab_view.append_page("placeholder")
         new_page.set_title(title)
         if tooltip:
-            new_page.set_tooltip_text(tooltip)
+            new_page.set_tooltip(tooltip)
 
     def rename_tab(self, page: Adw.TabPage, new_title: str) -> None:
         """Rename a tab."""
@@ -614,7 +629,7 @@ class TabViewManager:
                 page = self.append_page(tab_data.get("page_type", "placeholder"))
                 page.set_title(tab_data.get("title", _("Untitled")))
                 if tab_data.get("tooltip"):
-                    page.set_tooltip_text(tab_data["tooltip"])
+                    page.set_tooltip(tab_data["tooltip"])
 
             log.info("Restored %d tabs from session", len(tabs))
         except Exception as e:

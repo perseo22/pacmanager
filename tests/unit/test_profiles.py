@@ -527,3 +527,48 @@ def test_unknown_cluster_raises_validation_error() -> None:
         resolve(three_groups(), C1, cluster_id=uid(999))
     assert caught.value.path == "cluster_id"
     assert caught.value.code == "not-found"
+
+
+# -- ad-hoc connections (local shell, quick connect) --------------------------
+
+
+def test_resolve_ad_hoc_connection_without_tree_membership() -> None:
+    """An ad-hoc connection (not in the tree) resolves against globals only."""
+    cfg = config(
+        entities=[group(G1, "Root"), conn(C1, parent=G1)],
+        global_variables=[Variable("REGION", "eu-west")],
+    )
+    ad_hoc = Connection(id=uid(77), name="Local Shell", type=ConnectionType.LOCAL)
+
+    profile = resolve(cfg, connection=ad_hoc)
+
+    assert profile.connection_id == ad_hoc.id
+    assert profile.name == "Local Shell"
+    assert profile.type == ConnectionType.LOCAL
+    # No group inheritance for ad-hoc connections.
+    assert profile.group_path == ()
+    assert profile.group_names == ()
+    # Global variables still apply.
+    assert profile.variables["REGION"] == "eu-west"
+
+
+def test_resolve_ad_hoc_ignores_group_defaults() -> None:
+    cfg = config(
+        entities=[
+            group(G1, "Root", defaults=GroupDefaults(user="root-user", port=2222)),
+        ],
+        settings=Settings(),
+    )
+    ad_hoc = Connection(id=uid(78), name="adhoc", parent=G1)  # parent id set but not resolvable
+
+    profile = resolve(cfg, connection=ad_hoc)
+
+    # Ad-hoc resolution does not walk the tree, even if a parent id is set.
+    assert profile.group_path == ()
+    assert profile.user is None
+    assert profile.port is None
+
+
+def test_resolve_requires_id_or_connection() -> None:
+    with pytest.raises(ValidationError):
+        resolve(config())

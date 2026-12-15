@@ -40,6 +40,7 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         self,
         parent: Gtk.Window | None = None,
         config_store: ConfigStore | None = None,
+        on_closed: Callable[[], None] | None = None,
     ) -> None:
         super().__init__()
         configure_dialog(self, 480, 500)
@@ -47,8 +48,23 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
 
         self._config_store = config_store
         self._result: dict[str, Any] | None = None
+        self._on_closed = on_closed
+        self._closed_notified = False
 
         self._build_content()
+
+    def close(self) -> None:
+        """Close the dialog and notify the owner exactly once.
+
+        ``Adw.Dialog`` has no ``close`` signal, so the notification lives on
+        the close path itself (Cancel button and the connect flow both go
+        through here).
+        """
+        super().close()
+        if not self._closed_notified:
+            self._closed_notified = True
+            if self._on_closed is not None:
+                self._on_closed()
 
     def _build_content(self) -> None:
         """Build the dialog content."""
@@ -581,11 +597,10 @@ def show_quick_connect_dialog_async(
     callback: Callable[[dict[str, Any] | None], None] | None = None,
 ) -> None:
     """Show the quick connect dialog asynchronously with a callback."""
-    dialog = QuickConnectDialog(parent, config_store)
 
-    def on_close(_dialog: QuickConnectDialog) -> None:
+    def on_closed() -> None:
         if callback:
             callback(dialog.get_result())
 
-    dialog.connect("close", on_close)
+    dialog = QuickConnectDialog(parent, config_store, on_closed=on_closed)
     present_dialog(dialog, parent)

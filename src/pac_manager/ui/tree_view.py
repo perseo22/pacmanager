@@ -450,6 +450,11 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         # Clear any drop highlight
         self._clear_drop_highlight()
 
+    def _clear_drop_highlight(self) -> None:
+        """Reset the drop-indicator state after a drag ends."""
+        self._drop_highlight_pos = -1
+        self._clear_drop_indicator()
+
     def _on_drop_motion(
         self, _target: Gtk.DropTarget, x: float, y: float, _actions: Gdk.DragAction
     ) -> Gdk.DragAction:
@@ -996,10 +1001,25 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                         self._toggle_expand(pos)
 
     def _get_position_at(self, x: float, y: float) -> int:
-        """Get the position in the list at the given coordinates."""
-        # Use Gtk.ListView's built-in method
-        pos, _ = self.get_position_at_coords(x, y)
-        return int(pos) if pos is not None else -1
+        """Best-effort row index at widget coordinates (x, y).
+
+        ``Gtk.ListView`` has no coordinate hit-test API (``get_position_at_coords``
+        does not exist), so walk the list item widgets — the ListView's
+        children — and accumulate their heights. Returns -1 when nothing
+        is hittable (e.g. collapsed sidebar), which callers already guard.
+        """
+        offset = 0.0
+        index = 0
+        child = self.get_first_child()
+        while child is not None:
+            height = child.get_height()
+            if height <= 0:
+                height = 1.0
+            if y < offset + height:
+                return index
+            offset += height
+            index += 1
+        return -1
 
     def _show_context_menu_at(self, x: float, y: float) -> None:
         """Show context menu at the given coordinates."""
@@ -1076,10 +1096,11 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             self._filter_model.set_filter(Gtk.CustomFilter.new(filter_func))
 
     def _get_current_filter_group(self) -> str | None:
-        """Get the current group for filter scope."""
-        if self._sidebar is not None:
-            # Could get from sidebar state
-            pass
+        """Get the current group for filter scope.
+
+        The sidebar does not expose a "current group" yet, so the effective
+        scope is always "all groups".
+        """
         return None
 
     def _is_in_group(self, item: TreeItem, group_id: str) -> bool:

@@ -35,7 +35,12 @@ from pac_manager.core.model import (  # noqa: E402
     ProxyType,
     Variable,
 )
-from pac_manager.ui.dialog_utils import EntryDialog, configure_dialog  # noqa: E402
+from pac_manager.ui.dialog_utils import (  # noqa: E402
+    EntryDialog,
+    clear_row_error,
+    configure_dialog,
+    show_row_error,
+)
 from pac_manager.ui.widgets import (  # noqa: E402
     clear_string_list,
     iter_children,
@@ -119,10 +124,12 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                 ),
             )
         else:
-            # New connection
+            # New connection: the model requires a non-empty name, so the
+            # draft starts with a translatable placeholder the user replaces;
+            # saving is blocked while the name is empty (validation).
             self._connection = Connection(
                 id=uuid.uuid4().hex,
-                name="",
+                name=_("New Connection"),
                 parent=self._group_id,
                 type=ConnectionType.SSH,
             )
@@ -1058,9 +1065,8 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
             "_log_rotate_entry",
         ]:
             row = getattr(self, row_attr, None)
-            if row and hasattr(row, "set_error"):
-                row.set_error(None)
-                row.set_error("")
+            if row is not None:
+                clear_row_error(row)
 
     def _validate_form_with_errors(self) -> bool:
         """Validate form and show inline errors. Returns True if valid."""
@@ -1069,7 +1075,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Name required
         name = self._name_row.get_text().strip()
         if not name:
-            self._name_row.set_error(_("Name is required"))
+            show_row_error(self._name_row, _("Name is required"))
             valid = False
 
         # Type-specific validation
@@ -1086,7 +1092,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
             ):
                 host = self._host_entry.get_text().strip()
                 if not host:
-                    self._host_entry.set_error(_("Host is required for this connection type"))
+                    show_row_error(self._host_entry, _("Host is required for this connection type"))
                     valid = False
 
                 port_text = self._port_entry.get_text().strip()
@@ -1094,16 +1100,16 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                     try:
                         port = int(port_text)
                         if not (1 <= port <= 65535):
-                            self._port_entry.set_error(_("Port must be between 1 and 65535"))
+                            show_row_error(self._port_entry, _("Port must be between 1 and 65535"))
                             valid = False
                     except ValueError:
-                        self._port_entry.set_error(_("Port must be a number"))
+                        show_row_error(self._port_entry, _("Port must be a number"))
                         valid = False
 
             elif conn_type == ConnectionType.RDP:
                 host = self._rdp_host_entry.get_text().strip()
                 if not host:
-                    self._rdp_host_entry.set_error(_("Host is required for RDP"))
+                    show_row_error(self._rdp_host_entry, _("Host is required for RDP"))
                     valid = False
 
                 port_text = self._rdp_port_entry.get_text().strip()
@@ -1111,16 +1117,18 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                     try:
                         port = int(port_text)
                         if not (1 <= port <= 65535):
-                            self._rdp_port_entry.set_error(_("Port must be between 1 and 65535"))
+                            show_row_error(
+                                self._rdp_port_entry, _("Port must be between 1 and 65535")
+                            )
                             valid = False
                     except ValueError:
-                        self._rdp_port_entry.set_error(_("Port must be a number"))
+                        show_row_error(self._rdp_port_entry, _("Port must be a number"))
                         valid = False
 
             elif conn_type == ConnectionType.VNC:
                 host = self._vnc_host_entry.get_text().strip()
                 if not host:
-                    self._vnc_host_entry.set_error(_("Host is required for VNC"))
+                    show_row_error(self._vnc_host_entry, _("Host is required for VNC"))
                     valid = False
 
                 port_text = self._vnc_port_entry.get_text().strip()
@@ -1128,16 +1136,18 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                     try:
                         port = int(port_text)
                         if not (1 <= port <= 65535):
-                            self._vnc_port_entry.set_error(_("Port must be between 1 and 65535"))
+                            show_row_error(
+                                self._vnc_port_entry, _("Port must be between 1 and 65535")
+                            )
                             valid = False
                     except ValueError:
-                        self._vnc_port_entry.set_error(_("Port must be a number"))
+                        show_row_error(self._vnc_port_entry, _("Port must be a number"))
                         valid = False
 
             elif conn_type == ConnectionType.COMMAND:
                 command = self._command_entry.get_text().strip()
                 if not command:
-                    self._command_entry.set_error(_("Command is required"))
+                    show_row_error(self._command_entry, _("Command is required"))
                     valid = False
 
         # Update save button sensitivity based on validation

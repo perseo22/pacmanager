@@ -36,6 +36,24 @@ def present_dialog(dialog: Adw.Dialog, parent: Gtk.Widget | None = None) -> None
         dialog.present()
 
 
+def show_row_error(row: Adw.PreferencesRow, message: str) -> None:
+    """Mark *row* as carrying a validation error.
+
+    libadwaita's ``EntryRow`` has no error API, so this is best-effort: the
+    row gets the ``error`` style class (styled red in ``pac-manager.css``)
+    and the message is exposed as a tooltip. Validation state itself is
+    tracked by the caller (e.g. save-button sensitivity).
+    """
+    row.add_css_class("error")
+    row.set_tooltip_text(message)
+
+
+def clear_row_error(row: Adw.PreferencesRow) -> None:
+    """Remove the error marking applied by :func:`show_row_error`."""
+    row.remove_css_class("error")
+    row.set_tooltip_text("")
+
+
 class EntryDialog(Adw.AlertDialog):  # type: ignore[misc]
     """Single-line text prompt.
 
@@ -83,4 +101,10 @@ class EntryDialog(Adw.AlertDialog):  # type: ignore[misc]
         super().present(parent if parent is not None else self._parent)
 
 
-__all__ = ["EntryDialog", "configure_dialog", "present_dialog"]
+__all__ = [
+    "EntryDialog",
+    "clear_row_error",
+    "configure_dialog",
+    "present_dialog",
+    "show_row_error",
+]

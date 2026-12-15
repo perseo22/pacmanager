@@ -103,7 +103,6 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         # Language
         self._language_row = Adw.EntryRow.new()
         self._language_row.set_title(_("Language"))
-        self._language_row.set_subtitle(_("UI language (empty = system default)"))
         self._language_row.set_text(ui.language or "")
         self._language_row.connect("notify::text", self._on_language_changed)
         theme_group.add(self._language_row)
@@ -182,7 +181,7 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         page.add(general_group)
 
         # Auto-save interval
-        self._auto_save_row = Adw.SpinRow.new()
+        self._auto_save_row = Adw.SpinRow()
         self._auto_save_row.set_title(_("Auto-Save Interval"))
         self._auto_save_row.set_subtitle(_("Seconds between automatic config saves"))
         self._auto_save_row.set_adjustment(
@@ -192,7 +191,7 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         general_group.add(self._auto_save_row)
 
         # Connect timeout
-        self._connect_timeout_row = Adw.SpinRow.new()
+        self._connect_timeout_row = Adw.SpinRow()
         self._connect_timeout_row.set_title(_("Connect Timeout"))
         self._connect_timeout_row.set_subtitle(
             _("Seconds before giving up on a connection attempt")
@@ -204,7 +203,7 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         general_group.add(self._connect_timeout_row)
 
         # Max sessions
-        self._max_sessions_row = Adw.SpinRow.new()
+        self._max_sessions_row = Adw.SpinRow()
         self._max_sessions_row.set_title(_("Maximum Sessions"))
         self._max_sessions_row.set_subtitle(_("Maximum number of concurrent sessions"))
         self._max_sessions_row.set_adjustment(
@@ -255,7 +254,6 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         # Font
         self._font_row = Adw.EntryRow.new()
         self._font_row.set_title(_("Font"))
-        self._font_row.set_subtitle(_("Terminal font (e.g. Monospace 11)"))
         self._font_row.set_text(terminal.font)
         self._font_row.connect("notify::text", self._on_font_changed)
         appearance_group.add(self._font_row)
@@ -281,7 +279,7 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         appearance_group.add(self._terminal_theme_row)
 
         # Scrollback
-        self._scrollback_row = Adw.SpinRow.new()
+        self._scrollback_row = Adw.SpinRow()
         self._scrollback_row.set_title(_("Scrollback Lines"))
         self._scrollback_row.set_subtitle(_("Number of lines to keep in scrollback buffer"))
         self._scrollback_row.set_adjustment(
@@ -340,9 +338,6 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         # Word chars
         self._word_chars_row = Adw.EntryRow.new()
         self._word_chars_row.set_title(_("Word Characters"))
-        self._word_chars_row.set_subtitle(
-            _("Characters considered part of a word for double-click selection")
-        )
         self._word_chars_row.set_text(terminal.word_chars)
         self._word_chars_row.connect("notify::text", self._on_word_chars_changed)
         appearance_group.add(self._word_chars_row)
@@ -374,7 +369,6 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         # Directory
         self._log_dir_row = Adw.EntryRow.new()
         self._log_dir_row.set_title(_("Log Directory"))
-        self._log_dir_row.set_subtitle(_("Directory for session log files (empty = default)"))
         self._log_dir_row.set_text(logging.directory or "")
         self._log_dir_row.connect("notify::text", self._on_log_dir_changed)
         log_group.add(self._log_dir_row)
@@ -382,9 +376,6 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         # Filename pattern
         self._log_pattern_row = Adw.EntryRow.new()
         self._log_pattern_row.set_title(_("Filename Pattern"))
-        self._log_pattern_row.set_subtitle(
-            _("Pattern: %n=name %h=host %u=user %t=type %Y%m%d %H%M%S")
-        )
         self._log_pattern_row.set_text(logging.filename_pattern)
         self._log_pattern_row.connect("notify::text", self._on_log_pattern_changed)
         log_group.add(self._log_pattern_row)
@@ -398,7 +389,7 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         log_group.add(self._log_timestamp_row)
 
         # Rotation
-        self._log_rotate_row = Adw.SpinRow.new()
+        self._log_rotate_row = Adw.SpinRow()
         self._log_rotate_row.set_title(_("Rotate Size (MB)"))
         self._log_rotate_row.set_subtitle(
             _("Rotate log file when it reaches this size (0 = disabled)")
@@ -452,7 +443,6 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         # Database
         self._keepass_db_row = Adw.EntryRow.new()
         self._keepass_db_row.set_title(_("Database File"))
-        self._keepass_db_row.set_subtitle(_("Path to KeePassXC database (.kdbx)"))
         self._keepass_db_row.set_text(secrets.keepass.database or "")
         self._keepass_db_row.connect("notify::text", self._on_keepass_db_changed)
         self._keepass_group.add(self._keepass_db_row)
@@ -460,7 +450,6 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         # Keyfile
         self._keepass_keyfile_row = Adw.EntryRow.new()
         self._keepass_keyfile_row.set_title(_("Key File"))
-        self._keepass_keyfile_row.set_subtitle(_("Optional key file for database"))
         self._keepass_keyfile_row.set_text(secrets.keepass.keyfile or "")
         self._keepass_keyfile_row.connect("notify::text", self._on_keepass_keyfile_changed)
         self._keepass_group.add(self._keepass_keyfile_row)
@@ -531,7 +520,6 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
             if defn.accelerator:
                 row = Adw.EntryRow.new()
                 row.set_title(defn.label)
-                row.set_subtitle(f"Default: {defn.accelerator}")
                 current = self._config_store.config.settings.ui.keybindings.get(defn.name, "")
                 row.set_text(current)
                 row.connect("notify::text", self._make_keybinding_handler(defn.name))
@@ -571,7 +559,6 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         # Config file path
         self._config_path_row = Adw.EntryRow.new()
         self._config_path_row.set_title(_("Config File"))
-        self._config_path_row.set_subtitle(_("Path to the configuration file"))
         from pac_manager import constants
 
         self._config_path_row.set_text(str(constants.config_file()))

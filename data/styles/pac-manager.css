@@ -431,3 +431,10 @@ toast {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Validation error marking on editor rows. libadwaita's EntryRow has no
+ * native error API, so dialog_utils.show_row_error() applies this class
+ * plus a tooltip. */
+.error {
+  color: @error_color;
+}

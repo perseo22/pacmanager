@@ -165,10 +165,9 @@ class KeybindingsEditor(Adw.Dialog):  # type: ignore[misc]
         self._search_entry.connect("search-changed", self._on_search_changed)
         content.append(self._search_entry)
 
-        # Wayland warning banner
+        # Wayland warning banner (Adw.Banner has a single text slot: "title")
         self._wayland_banner = Adw.Banner()
-        self._wayland_banner.set_title(_("Global Hotkeys Unavailable"))
-        self._wayland_banner.set_body(
+        self._wayland_banner.set_title(
             _(
                 "Global hotkeys require X11 and are not available on Wayland. "
                 "In-app shortcuts work on all platforms."
@@ -188,10 +187,9 @@ class KeybindingsEditor(Adw.Dialog):  # type: ignore[misc]
         self._win_group.set_description(_("Shortcuts active when a window is focused"))
         content.append(self._win_group)
 
-        # Conflict warning
+        # Conflict warning (Adw.Banner has a single text slot: "title")
         self._conflict_banner = Adw.Banner()
-        self._conflict_banner.set_title(_("Accelerator Conflict"))
-        self._conflict_banner.set_body(
+        self._conflict_banner.set_title(
             _(
                 "Some shortcuts conflict with each other or system shortcuts. "
                 "Conflicting items are highlighted in red."

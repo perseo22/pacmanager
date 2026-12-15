@@ -250,12 +250,27 @@ def _resolve_variables(
 
 def resolve(
     config: PACConfig,
-    connection_id: str,
+    connection_id: str | None = None,
     cluster_id: str | None = None,
+    *,
+    connection: Connection | None = None,
 ) -> EffectiveProfile:
-    """Resolve the effective settings for *connection_id* (plan §5.4)."""
-    connection = _as_connection(config.tree.get(connection_id))
-    groups = _ancestor_groups(config, connection_id)
+    """Resolve the effective settings for a connection (plan §5.4).
+
+    Provide either *connection_id* — resolved through the config tree with
+    full group inheritance — or an ad-hoc *connection* object that is not
+    part of the tree (local shell, quick connect). An ad-hoc connection has
+    no group ancestors, so it resolves against the global settings only.
+    """
+    if connection is None:
+        if connection_id is None:
+            raise ValidationError(
+                "connection_id", "required", "connection_id or connection is required"
+            )
+        connection = _as_connection(config.tree.get(connection_id))
+        groups = _ancestor_groups(config, connection.id)
+    else:
+        groups = []
     cluster = _find_cluster(config, cluster_id)
     user, port = _connection_values(connection, groups)
     terminal, terminal_sources = _resolve_terminal(config.settings, connection, groups)

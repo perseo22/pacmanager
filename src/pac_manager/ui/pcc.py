@@ -158,11 +158,16 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         header.set_show_title(True)
         main_box.append(header)
 
-        # Cluster selector
+        # Cluster selector. Adw.ComboRow is a GtkListBoxRow subclass, so it
+        # must live inside a ListBox; packing the bare row into the header
+        # tripped a gtk_list_box_row_grab_focus assertion on focus.
         self._cluster_combo = Adw.ComboRow()
         self._cluster_combo.set_title(_("Cluster"))
         self._cluster_combo.set_subtitle(_("Filter targets by cluster"))
-        header.pack_start(self._cluster_combo)
+        combo_list = Gtk.ListBox()
+        combo_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        combo_list.append(self._cluster_combo)
+        header.pack_start(combo_list)
 
         # Main content area
         content = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
@@ -231,21 +236,9 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         cmd_scrolled.set_min_content_height(150)
         right_box.append(cmd_scrolled)
 
-        # Dangerous command warning (initially hidden)
-        self._danger_banner = Adw.Banner()
-        self._danger_banner.set_revealed(False)
-        self._danger_banner.set_title(_("Dangerous Command Detected"))
-        self._danger_banner.set_body(
-            _(
-                "The command matches a dangerous pattern. "
-                "Are you sure you want to send this to {count} target(s)?"
-            )
-        )
-        self._danger_banner.add_button(_("Cancel"), "cancel")
-        self._danger_banner.add_button(_("Send Anyway"), "send_anyway")
-        self._danger_banner.set_button_appearance("send_anyway", Adw.ResponseAppearance.DESTRUCTIVE)
-        self._danger_banner.connect("button-clicked", self._on_danger_banner_clicked)
-        right_box.append(self._danger_banner)
+        # Dangerous commands are confirmed with a modal dialog
+        # (_show_danger_confirmation); Adw.Banner only supports a single
+        # button, which cannot express Cancel + Send Anyway.
 
         # Send buttons
         send_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -388,6 +381,18 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
                 model.append(cluster.name)
         self._cluster_combo.set_model(model)
         self._cluster_combo.set_selected(0)
+
+    def _on_cluster_changed(self, _combo: Adw.ComboRow, _param: object) -> None:
+        """Cluster filter changed: refresh the scripts list for it.
+
+        The target list itself is rebuilt by the periodic ``_populate_targets``
+        tick; only the scripts list needs an immediate refresh here.
+        """
+        cluster_id = self._get_selected_cluster_id()
+        clusters = (
+            {c.id: c for c in self._config_store.config.clusters} if self._config_store else {}
+        )
+        self._populate_scripts(cluster_id, clusters)
 
     def _get_selected_cluster_id(self) -> str | None:
         """Get the selected cluster ID from the combo."""
@@ -565,32 +570,34 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
 
         # Check for dangerous command
         if is_dangerous_command(text):
-            self._show_danger_confirmation(text, len(targets))
+            self._show_danger_confirmation(text, targets)
             return
 
         # Send to all targets
         self._execute_send(targets, text)
 
-    def _show_danger_confirmation(self, command: str, count: int) -> None:
-        """Show dangerous command confirmation banner."""
-        self._danger_banner.set_body(
+    def _show_danger_confirmation(self, command: str, targets: list[TargetRow]) -> None:
+        """Confirm a dangerous command before sending it (plan §7.8)."""
+        dialog = Adw.MessageDialog.new(
+            self,
+            _("Dangerous Command Detected"),
             _(
                 "The command matches a dangerous pattern. "
                 "Are you sure you want to send this to {count} target(s)?"
-            ).format(count=count)
+            ).format(count=len(targets)),
         )
-        self._danger_banner.set_revealed(True)
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("send_anyway", _("Send Anyway"))
+        dialog.set_response_appearance("send_anyway", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
 
-    def _on_danger_banner_clicked(self, _banner: Adw.Banner, button: str) -> None:
-        """Handle dangerous command banner button click."""
-        self._danger_banner.set_revealed(False)
-        if button == "send_anyway":
-            # Get targets and send
-            targets = [row for row in self._target_rows if row.is_selected]
-            if targets:
-                buffer = self._command_view.get_buffer()
-                text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), True).strip()
-                self._execute_send(targets, text)
+        def on_response(_dialog: Adw.MessageDialog, response: str) -> None:
+            if response == "send_anyway" and targets:
+                self._execute_send(targets, command)
+
+        dialog.connect("response", on_response)
+        dialog.present()
 
     def _execute_send(self, targets: list[TargetRow], command: str) -> None:
         """Execute the send to targets."""

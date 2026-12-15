@@ -25,7 +25,12 @@ from pac_manager.core.model import (  # noqa: E402
     TerminalOverrides,
     Variable,
 )
-from pac_manager.ui.dialog_utils import EntryDialog, configure_dialog  # noqa: E402
+from pac_manager.ui.dialog_utils import (  # noqa: E402
+    EntryDialog,
+    clear_row_error,
+    configure_dialog,
+    show_row_error,
+)
 from pac_manager.ui.widgets import (  # noqa: E402
     clear_string_list,
     iter_children,
@@ -94,10 +99,11 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
                 ),
             )
         else:
-            # New group
+            # New group: the model requires a non-empty name, so the draft
+            # starts with a translatable placeholder the user replaces.
             self._group = Group(
                 id=uuid.uuid4().hex,
-                name="",
+                name=_("New Group"),
                 parent=self._parent_group_id,
                 expanded=True,
             )
@@ -486,9 +492,8 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
             "_default_terminal_scrollback_entry",
         ]:
             row = getattr(self, row_attr, None)
-            if row and hasattr(row, "set_error"):
-                row.set_error(None)
-                row.set_error("")
+            if row is not None:
+                clear_row_error(row)
 
     def _validate_form_with_errors(self) -> bool:
         """Validate form and show inline errors. Returns True if valid."""
@@ -497,7 +502,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         # Name required
         name = self._name_row.get_text().strip()
         if not name:
-            self._name_row.set_error(_("Group name is required"))
+            show_row_error(self._name_row, _("Group name is required"))
             valid = False
 
         # Default User validation
@@ -505,7 +510,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         if user_selected == 1:  # Custom
             user_text = self._default_user_entry.get_text().strip()
             if not user_text:
-                self._default_user_entry.set_error(_("User is required when custom"))
+                show_row_error(self._default_user_entry, _("User is required when custom"))
                 valid = False
 
         # Default Port validation
@@ -516,10 +521,12 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
                 try:
                     port = int(port_text)
                     if not (1 <= port <= 65535):
-                        self._default_port_entry.set_error(_("Port must be between 1 and 65535"))
+                        show_row_error(
+                            self._default_port_entry, _("Port must be between 1 and 65535")
+                        )
                         valid = False
                 except ValueError:
-                    self._default_port_entry.set_error(_("Port must be a number"))
+                    show_row_error(self._default_port_entry, _("Port must be a number"))
                     valid = False
 
         # Default Terminal validation
@@ -530,13 +537,13 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
                 try:
                     scrollback = int(scrollback_text)
                     if scrollback < 0:
-                        self._default_terminal_scrollback_entry.set_error(
-                            _("Scrollback must be >= 0")
+                        show_row_error(
+                            self._default_terminal_scrollback_entry, _("Scrollback must be >= 0")
                         )
                         valid = False
                 except ValueError:
-                    self._default_terminal_scrollback_entry.set_error(
-                        _("Scrollback must be a number")
+                    show_row_error(
+                        self._default_terminal_scrollback_entry, _("Scrollback must be a number")
                     )
                     valid = False
 

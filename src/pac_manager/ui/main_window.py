@@ -455,7 +455,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if record.tab_page and record.connection:
             host = record.connection.host or ""
             user_host = f"{record.connection.user}@{host}" if record.connection.user else host
-            record.tab_page.set_tooltip_text(user_host)
+            record.tab_page.set_tooltip(user_host)
 
     def _on_session_ended(self, record: SessionRecord) -> None:
         """Handle session ended callback."""
@@ -1274,7 +1274,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
 
         # Store the session record in the tab page for later reference
-        page.set_data("session_record", record)
+        # PyGObject forbids set_data/get_data on widgets; keep the tab→record
+        # link as a plain attribute instead.
+        # PyGObject forbids set_data on widgets; mypy cannot declare
+        # attributes on GI widget types, hence setattr (B010 accepted).
+        setattr(page, "_pac_session_record", record)  # noqa: B010
 
         # Set up tab close handler to clean up session
         self._setup_tab_session_close(page)
@@ -1337,7 +1341,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         if new_record:
             # Update the tab page's session record
-            record.tab_page.set_data("session_record", new_record)
+            # See _open_connection_impl: setattr for the same reason.
+            setattr(record.tab_page, "_pac_session_record", new_record)  # noqa: B010
 
     def _close_session_tab(self, tab_page: Any) -> None:
         """Close a tab and its session."""
@@ -1346,8 +1351,21 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _setup_tab_session_close(self, tab_page: Any) -> None:
         """Set up close handler for a tab with a session."""
-        # We'll handle this in the tab manager's close_page callback
+        # Handled centrally: TabViewManager.on_page_closed -> below. The
+        # session record travels on the page as ``_pac_session_record``.
         pass
+
+    def _on_tab_page_closed(self, page: Any) -> None:
+        """Terminate the session attached to a closing tab (golden rule 12).
+
+        Without this, closing a tab orphaned the backend process and leaked
+        the session record.
+        """
+        record = getattr(page, "_pac_session_record", None)
+        if record is None or self._session_manager is None:
+            return
+        log.info("tab closed; terminating session %s", record.session_id)
+        self._session_manager.close_session(record.session_id)
 
     def _on_toggle_sidebar_state(
         self, action: Gio.SimpleAction, value: GLib.Variant | None
@@ -2225,7 +2243,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
 
         # Store the session record in the tab page
-        page.set_data("session_record", record)
+        # PyGObject forbids set_data/get_data on widgets; keep the tab→record
+        # link as a plain attribute instead.
+        # PyGObject forbids set_data on widgets; mypy cannot declare
+        # attributes on GI widget types, hence setattr (B010 accepted).
+        setattr(page, "_pac_session_record", record)  # noqa: B010
 
     def _close_other_tabs(self) -> None:
         """Close all tabs except the current one."""
@@ -2718,6 +2740,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             config_store=self._config_store,
             actions=self._win_actions,
             application=self.get_application(),
+            on_page_closed=self._on_tab_page_closed,
         )
 
         # Initial welcome page

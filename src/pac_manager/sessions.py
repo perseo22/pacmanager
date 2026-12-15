@@ -538,7 +538,13 @@ class SessionManager:
         profile: EffectiveProfile | None = None
         if config_store:
             try:
-                profile = resolve(config_store.config, connection.id)
+                if connection.id in config_store.config.tree:
+                    profile = resolve(config_store.config, connection.id)
+                else:
+                    # Ad-hoc connection (local shell, quick connect, session
+                    # restore): not part of the config tree; resolve against
+                    # the global settings without group inheritance.
+                    profile = resolve(config_store.config, connection=connection)
             except Exception as e:
                 logger.error("Failed to resolve profile for %s: %s", connection.id, e)
                 self._notify_error(connection.id, "profile_error", str(e))
@@ -996,7 +1002,7 @@ class SessionManager:
         # Update tab subtitle to show reconnect attempt
         if record.tab_page:
             with contextlib.suppress(Exception):
-                record.tab_page.set_tooltip_text(
+                record.tab_page.set_tooltip(
                     f"Reconnecting... (attempt {attempt}/{reconnect.max_attempts})"
                 )
 
@@ -1055,7 +1061,7 @@ class SessionManager:
             if new_record.tab_page:
                 try:
                     reconnect = record.connection.options.reconnect
-                    new_record.tab_page.set_tooltip_text(
+                    new_record.tab_page.set_tooltip(
                         f"Reconnected (attempt {record.reconnect_attempt}/{reconnect.max_attempts})"
                     )
                 except Exception:

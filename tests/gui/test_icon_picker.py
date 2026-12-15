@@ -310,6 +310,27 @@ def test_connection_editor_has_icon_color_pick_buttons(
 
 
 @needs_display
+def test_terminal_search_bar(adw_initialized: None) -> None:
+    """The floating search bar reveals, searches incrementally, and closes."""
+    from pac_manager.ui.terminal import TerminalWidget
+
+    tw = TerminalWidget()
+    assert tw._search_revealer.get_reveal_child() is False
+
+    tw.show_search_bar()
+    assert tw._search_revealer.get_reveal_child() is True
+
+    # Typing triggers the incremental search without crashing (empty
+    # terminal -> no match, which is fine).
+    tw._search_entry.set_text("hello")
+    assert tw._search_entry.get_text() == "hello"
+
+    tw.hide_search_bar()
+    assert tw._search_revealer.get_reveal_child() is False
+    assert tw._search_entry.get_text() == ""
+
+
+@needs_display
 def test_editor_parent_group_roundtrip(adw_initialized: None, tmp_path: Path) -> None:
     """The parent-group combo maps selection -> id and back (P5 audit fix)."""
     from pac_manager.core.model import Group

@@ -9,6 +9,7 @@ Terminal search, clipboard, zoom, clear, reset (P3-09).
 from __future__ import annotations
 
 import logging
+from gettext import gettext as _
 from typing import TYPE_CHECKING
 
 import gi
@@ -54,13 +55,93 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         # Configure terminal
         self._apply_settings()
 
-        # Add to scrolled window
-        self.set_child(self.terminal)
+        # The scrolled window accepts exactly one child: wrap the terminal in
+        # an Overlay so the floating search bar can sit above it.
+        self._build_search_bar()
+        overlay = Gtk.Overlay()
+        overlay.set_child(self.terminal)
+        overlay.add_overlay(self._search_revealer)
+        self.set_child(overlay)
 
         # Focus on click (GTK 4 uses GestureClick)
         click_gesture = Gtk.GestureClick.new()
         click_gesture.connect("pressed", self._on_button_press)
         self.terminal.add_controller(click_gesture)
+
+    def _build_search_bar(self) -> None:
+        """Build the floating incremental-search bar (hidden by default)."""
+        self._search_revealer = Gtk.Revealer()
+        self._search_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+        self._search_revealer.set_halign(Gtk.Align.END)
+        self._search_revealer.set_valign(Gtk.Align.START)
+        self._search_revealer.set_reveal_child(False)
+
+        search_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        search_box.add_css_class("osd")
+        search_box.set_margin_top(6)
+        search_box.set_margin_end(6)
+
+        # SearchEntry (not Entry): only SearchEntry has the search-changed
+        # signal and search-appropriate styling.
+        self._search_entry = Gtk.SearchEntry()
+        self._search_entry.set_placeholder_text(_("Search terminal…"))
+        self._search_entry.set_width_chars(28)
+        self._search_entry.connect("search-changed", self._on_search_changed)
+        search_box.append(self._search_entry)
+
+        close_btn = Gtk.Button(icon_name="window-close-symbolic")
+        close_btn.set_valign(Gtk.Align.CENTER)
+        close_btn.set_tooltip_text(_("Close search (Esc)"))
+        close_btn.connect("clicked", lambda _: self.hide_search_bar())
+        search_box.append(close_btn)
+
+        self._search_revealer.set_child(search_box)
+
+        # Capture-phase key handling: Enter/Shift+Enter cycle matches, Esc
+        # closes. Consuming the keys here also prevents the entry's default
+        # activate handling from double-firing.
+        key_controller = Gtk.EventControllerKey.new()
+        key_controller.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        key_controller.connect("key-pressed", self._on_search_key)
+        self._search_entry.add_controller(key_controller)
+
+    def _on_search_changed(self, entry: Gtk.Entry) -> None:
+        """Incremental search as the user types."""
+        text = entry.get_text()
+        if text:
+            self.search_init(text)
+        else:
+            self.search_clear()
+
+    def _on_search_key(
+        self,
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        _keycode: int,
+        state: Gdk.ModifierType,
+    ) -> bool:
+        if keyval == Gdk.KEY_Escape:
+            self.hide_search_bar()
+            return True
+        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            if state & Gdk.ModifierType.SHIFT_MASK:
+                self.search_prev()
+            else:
+                self.search_next()
+            return True
+        return False
+
+    def show_search_bar(self) -> None:
+        """Reveal the search bar and focus it."""
+        self._search_revealer.set_reveal_child(True)
+        self._search_entry.grab_focus()
+
+    def hide_search_bar(self) -> None:
+        """Hide the search bar, clear highlighting, refocus the terminal."""
+        self._search_revealer.set_reveal_child(False)
+        self._search_entry.set_text("")
+        self.search_clear()
+        self.terminal.grab_focus()
 
         # Hyperlink handling - VTE 3.91 API changed, skip for now
         # TODO: Implement hyperlink handling for VTE 3.91

@@ -393,13 +393,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         return connected
 
     def _on_terminal_search(self, terminal_getter: Callable[[], TerminalWidget | None]) -> None:
-        """Open terminal search dialog."""
+        """Open the floating terminal search bar (Ctrl+Shift+F)."""
         terminal = terminal_getter()
         if terminal is None:
             return
-        # TODO: Implement search dialog (EntryDialog for search pattern)
-        # For now, just log
-        log.info("Terminal search action triggered")
+        terminal.show_search_bar()
 
     def _on_terminal_copy(self, terminal_getter: Callable[[], TerminalWidget | None]) -> None:
         """Copy selection to clipboard."""

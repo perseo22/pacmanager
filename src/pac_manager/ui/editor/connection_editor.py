@@ -1,7 +1,9 @@
-"""Connection editor dialog (P5-01).
+"""Connection editor dialog (P5-01, restructured under P5-11).
 
-Provides a dialog for creating and editing connection profiles with
-General and Connection pages using Adw.PreferencesWindow.
+Provides a dialog for creating and editing connection profiles. Sections
+are ``Adw.PreferencesPage``s navigated with a ``Gtk.StackSidebar`` +
+``Gtk.Stack`` (a nested ``Adw.PreferencesWindow`` is not embeddable in a
+GTK4 dialog — it crashes on present).
 """
 
 from __future__ import annotations
@@ -27,12 +29,22 @@ from pac_manager.core.model import (  # noqa: E402
     Connection,
     ConnectionOptions,
     ConnectionType,
+    ExpectRule,
+    ExpectSettings,
     OpenIn,
     ProxyType,
     Variable,
 )
 from pac_manager.ui.dialog_utils import EntryDialog, configure_dialog  # noqa: E402
-from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
+from pac_manager.ui.widgets import (  # noqa: E402
+    clear_string_list,
+    iter_children,
+    set_placeholder,
+)
+from pac_manager.ui.widgets.icon_color_picker import (  # noqa: E402
+    attach_color_picker,
+    attach_icon_picker,
+)
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -135,45 +147,25 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         title.set_halign(Gtk.Align.START)
         content.append(title)
 
-        # Notebook/pages
-        self._prefs_window = Adw.PreferencesWindow()
-        self._prefs_window.set_can_close(False)
+        # Pages with sidebar navigation. A nested Adw.PreferencesWindow must
+        # not be embedded in the dialog: GTK4 windows are top-level, and
+        # embedding one crashes on present (gtk_widget_root assertion —
+        # found by the P5-11 render probe). StackSidebar + Stack provide the
+        # same section navigation inside the dialog.
+        self._pages_stack = Gtk.Stack()
+        self._pages_stack.set_vexpand(True)
+        self._pages_stack.set_transition_type(Gtk.StackTransitionType.NONE)
+        self._pages_sidebar = Gtk.StackSidebar()
+        self._pages_sidebar.set_stack(self._pages_stack)
 
-        # General page
-        self._build_general_page()
+        nav = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        nav.set_vexpand(True)
+        nav.append(self._pages_sidebar)
 
-        # Connection page (type-specific)
-        self._build_connection_page()
-
-        # Add pages to window
-        self._prefs_window.add(self._general_page)
-        self._prefs_window.add(self._connection_page)
-
-        # Terminal page
-        self._build_terminal_page()
-        self._prefs_window.add(self._terminal_page)
-
-        # Variables page
-        self._build_variables_page()
-        self._prefs_window.add(self._variables_page)
-
-        # Automation page
-        self._build_automation_page()
-        self._prefs_window.add(self._automation_page)
-
-        # Network page
-        self._build_network_page()
-        self._prefs_window.add(self._network_page)
-
-        # Logging page
-        self._build_logging_page()
-        self._prefs_window.add(self._logging_page)
-
-        # Advanced page
-        self._build_advanced_page()
-        self._prefs_window.add(self._advanced_page)
-
-        content.append(self._prefs_window)
+        page_area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        page_area.set_vexpand(True)
+        page_area.set_hexpand(True)
+        page_area.append(self._pages_stack)
 
         # Buttons
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -181,7 +173,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         buttons.set_margin_top(12)
 
         cancel_btn = Gtk.Button(label=_("Cancel"))
-        cancel_btn.connect("clicked", lambda _: self.close())
+        cancel_btn.connect("clicked", self._on_cancel_clicked)
         buttons.append(cancel_btn)
 
         self._save_btn = Gtk.Button(label=_("Save"))
@@ -189,7 +181,41 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         self._save_btn.connect("clicked", self._on_save)
         buttons.append(self._save_btn)
 
-        content.append(buttons)
+        page_area.append(buttons)
+        nav.append(page_area)
+        content.append(nav)
+
+        # General page
+        self._build_general_page()
+        self._add_page(self._general_page, "general")
+
+        # Connection page (type-specific)
+        self._build_connection_page()
+        self._add_page(self._connection_page, "connection")
+
+        # Terminal page
+        self._build_terminal_page()
+        self._add_page(self._terminal_page, "terminal")
+
+        # Variables page
+        self._build_variables_page()
+        self._add_page(self._variables_page, "variables")
+
+        # Automation page
+        self._build_automation_page()
+        self._add_page(self._automation_page, "automation")
+
+        # Network page
+        self._build_network_page()
+        self._add_page(self._network_page, "network")
+
+        # Logging page
+        self._build_logging_page()
+        self._add_page(self._logging_page, "logging")
+
+        # Advanced page
+        self._build_advanced_page()
+        self._add_page(self._advanced_page, "advanced")
 
         self.set_child(content)
 
@@ -199,28 +225,39 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Watch for changes
         self._connect_signals()
 
-        # Handle close request with dirty check
-        self.connect("close-request", self._on_close_request)
+    def _add_page(self, page: Adw.PreferencesPage, name: str) -> None:
+        """Add a built preferences page to the navigable stack.
 
-    def _on_close_request(self, _dialog: Adw.Dialog) -> bool:
-        """Handle close request - check for unsaved changes."""
+        Uses ``add_titled``: the ``add_titled_with_icon`` variant no longer
+        exists in GTK 4.24, so sidebar entries show titles only.
+        """
+        self._pages_stack.add_titled(page, name, page.get_title() or name)
+
+    def _on_cancel_clicked(self, _button: Gtk.Button) -> None:
+        """Cancel button: confirm before discarding unsaved changes.
+
+        ``Adw.Dialog`` has no ``close-request`` signal, so the dirty check
+        lives on the Cancel button (the only user-initiated close path).
+        """
         if self._dirty:
-            # Show discard changes dialog
             self._show_discard_changes_dialog()
-            return True  # Prevent close, dialog will handle it
-        return False  # Allow close
+            return
+        self.close()
 
     def _build_general_page(self) -> None:
         """Build the General page."""
         self._general_page = Adw.PreferencesPage()
         self._general_page.set_title(_("General"))
         self._general_page.set_icon_name("preferences-system-symbolic")
+        # Rows must live in a PreferencesGroup, never directly on the page.
+        self._general_group = Adw.PreferencesGroup()
+        self._general_page.add(self._general_group)
 
         # Name
         self._name_row = Adw.EntryRow()
         self._name_row.set_title(_("Name"))
         set_placeholder(self._name_row, _("e.g., Production Web Server"))
-        self._general_page.add(self._name_row)
+        self._general_group.add(self._name_row)
 
         # Parent group dropdown
         self._parent_combo = Adw.ComboRow()
@@ -229,7 +266,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         self._parent_model = Gtk.StringList()
         self._parent_model.append(_("Root"))
         self._parent_combo.set_model(self._parent_model)
-        self._general_page.add(self._parent_combo)
+        self._general_group.add(self._parent_combo)
 
         # Type
         self._type_combo = Adw.ComboRow()
@@ -243,25 +280,27 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                 self._type_model.append(conn_type.value.upper())
         self._type_combo.set_model(self._type_model)
         self._type_combo.connect("notify::selected", self._on_type_changed)
-        self._general_page.add(self._type_combo)
+        self._general_group.add(self._type_combo)
 
         # Icon
         self._icon_entry = Adw.EntryRow()
         self._icon_entry.set_title(_("Icon"))
         set_placeholder(self._icon_entry, _("e.g., server-symbolic, folder-symbolic"))
-        self._general_page.add(self._icon_entry)
+        self._icon_pick_button = attach_icon_picker(self._icon_entry, _("Pick icon…"))
+        self._general_group.add(self._icon_entry)
 
         # Color
         self._color_entry = Adw.EntryRow()
         self._color_entry.set_title(_("Color"))
         set_placeholder(self._color_entry, _("CSS color (e.g., #ff0000, red)"))
-        self._general_page.add(self._color_entry)
+        self._color_pick_button = attach_color_picker(self._color_entry, _("Pick color…"))
+        self._general_group.add(self._color_entry)
 
         # Description
         self._description_entry = Adw.EntryRow()
         self._description_entry.set_title(_("Description"))
         set_placeholder(self._description_entry, _("Optional description"))
-        self._general_page.add(self._description_entry)
+        self._general_group.add(self._description_entry)
 
     def _build_connection_page(self) -> None:
         """Build the Connection page with type-specific fields."""
@@ -269,10 +308,20 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         self._connection_page.set_title(_("Connection"))
         self._connection_page.set_icon_name("network-server-symbolic")
 
-        # Stack for type-specific fields
-        self._conn_stack = Gtk.Stack()
-        self._conn_stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
-        self._connection_page.add(self._conn_stack)
+        # All type-specific rows live in one group; rows that do not apply to
+        # the current connection type are hidden. Adw rows must live inside a
+        # group's list box — never in a plain box or stack (that combination
+        # crashed construction and broke rendering).
+        self._connection_group = Adw.PreferencesGroup()
+        self._connection_page.add(self._connection_group)
+
+        # Rows keyed by the field set they belong to, for visibility toggling
+        self._type_rows: dict[str, list[Adw.PreferencesRow]] = {
+            "ssh": [],
+            "rdp": [],
+            "vnc": [],
+            "command": [],
+        }
 
         # SSH/Local/MOSH/Telnet fields
         self._build_ssh_fields()
@@ -286,34 +335,34 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Custom Command fields
         self._build_command_fields()
 
-        # Set initial visible child
-        self._update_stack_visibility()
+        # Show only the rows for the current type
+        self._update_type_row_visibility()
 
     def _build_ssh_fields(self) -> None:
         """Build fields for SSH/Local/MOSH/Telnet connections."""
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.set_margin_top(12)
-        box.set_margin_bottom(12)
-        box.set_margin_start(12)
-        box.set_margin_end(12)
+        rows = self._type_rows["ssh"]
+
+        def add(row: Adw.PreferencesRow) -> None:
+            self._connection_group.add(row)
+            rows.append(row)
 
         # Host
         self._host_entry = Adw.EntryRow()
         self._host_entry.set_title(_("Host"))
         set_placeholder(self._host_entry, _("e.g., example.com or 192.168.1.1"))
-        box.append(self._host_entry)
+        add(self._host_entry)
 
         # Port
         self._port_entry = Adw.EntryRow()
         self._port_entry.set_title(_("Port"))
         set_placeholder(self._port_entry, _("22"))
-        box.append(self._port_entry)
+        add(self._port_entry)
 
         # User
         self._user_entry = Adw.EntryRow()
         self._user_entry.set_title(_("User"))
         set_placeholder(self._user_entry, _("e.g., ubuntu"))
-        box.append(self._user_entry)
+        add(self._user_entry)
 
         # Auth method
         self._auth_combo = Adw.ComboRow()
@@ -322,48 +371,49 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         for auth in AuthMethod:
             auth_model.append(auth.value.capitalize())
         self._auth_combo.set_model(auth_model)
-        box.append(self._auth_combo)
+        add(self._auth_combo)
 
         # Key file (for key auth)
         self._key_file_entry = Adw.EntryRow()
         self._key_file_entry.set_title(_("Key File"))
         set_placeholder(self._key_file_entry, _("e.g., ~/.ssh/id_ed25519"))
-        box.append(self._key_file_entry)
-
-        self._conn_stack.add_titled(box, "ssh", "SSH")
+        add(self._key_file_entry)
 
     def _build_rdp_fields(self) -> None:
         """Build fields for RDP connections."""
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.set_margin_top(12)
-        box.set_margin_bottom(12)
-        box.set_margin_start(12)
-        box.set_margin_end(12)
+        rows = self._type_rows["rdp"]
+
+        def add(row: Adw.PreferencesRow) -> None:
+            self._connection_group.add(row)
+            rows.append(row)
 
         # Host
         self._rdp_host_entry = Adw.EntryRow()
         self._rdp_host_entry.set_title(_("Host"))
         set_placeholder(self._rdp_host_entry, _("e.g., 192.168.1.100"))
-        box.append(self._rdp_host_entry)
+        add(self._rdp_host_entry)
 
         # Port
         self._rdp_port_entry = Adw.EntryRow()
         self._rdp_port_entry.set_title(_("Port"))
         set_placeholder(self._rdp_port_entry, _("3389"))
-        box.append(self._rdp_port_entry)
+        add(self._rdp_port_entry)
 
         # User
         self._rdp_user_entry = Adw.EntryRow()
         self._rdp_user_entry.set_title(_("User"))
         set_placeholder(self._rdp_user_entry, _("e.g., Administrator"))
-        box.append(self._rdp_user_entry)
+        add(self._rdp_user_entry)
 
         # Password
         self._rdp_password_entry = Adw.PasswordEntryRow()
         self._rdp_password_entry.set_title(_("Password"))
         set_placeholder(self._rdp_password_entry, _("Enter password"))
-        self._rdp_password_entry.set_show_peek_icon(True)
-        box.append(self._rdp_password_entry)
+        # Some libadwaita typelibs do not expose show-peek-icon; the explicit
+        # Reveal button below provides the same function either way.
+        if hasattr(self._rdp_password_entry, "set_show_peek_icon"):
+            self._rdp_password_entry.set_show_peek_icon(True)
+        add(self._rdp_password_entry)
 
         # Reveal button for RDP password
         self._rdp_reveal_btn = Gtk.Button(label=_("Reveal"))
@@ -371,34 +421,33 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         self._rdp_reveal_btn.connect("clicked", self._on_reveal_rdp_password)
         self._rdp_password_entry.add_suffix(self._rdp_reveal_btn)
 
-        self._conn_stack.add_titled(box, "rdp", "RDP")
-
     def _build_vnc_fields(self) -> None:
         """Build fields for VNC connections."""
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.set_margin_top(12)
-        box.set_margin_bottom(12)
-        box.set_margin_start(12)
-        box.set_margin_end(12)
+        rows = self._type_rows["vnc"]
+
+        def add(row: Adw.PreferencesRow) -> None:
+            self._connection_group.add(row)
+            rows.append(row)
 
         # Host
         self._vnc_host_entry = Adw.EntryRow()
         self._vnc_host_entry.set_title(_("Host"))
         set_placeholder(self._vnc_host_entry, _("e.g., 192.168.1.50"))
-        box.append(self._vnc_host_entry)
+        add(self._vnc_host_entry)
 
         # Port
         self._vnc_port_entry = Adw.EntryRow()
         self._vnc_port_entry.set_title(_("Port"))
         set_placeholder(self._vnc_port_entry, _("5900"))
-        box.append(self._vnc_port_entry)
+        add(self._vnc_port_entry)
 
         # Password
         self._vnc_password_entry = Adw.PasswordEntryRow()
         self._vnc_password_entry.set_title(_("Password (optional)"))
         set_placeholder(self._vnc_password_entry, _("Leave empty if no password"))
-        self._vnc_password_entry.set_show_peek_icon(True)
-        box.append(self._vnc_password_entry)
+        if hasattr(self._vnc_password_entry, "set_show_peek_icon"):
+            self._vnc_password_entry.set_show_peek_icon(True)
+        add(self._vnc_password_entry)
 
         # Reveal button for VNC password
         self._vnc_reveal_btn = Gtk.Button(label=_("Reveal"))
@@ -406,23 +455,19 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         self._vnc_reveal_btn.connect("clicked", self._on_reveal_vnc_password)
         self._vnc_password_entry.add_suffix(self._vnc_reveal_btn)
 
-        self._conn_stack.add_titled(box, "vnc", "VNC")
-
     def _build_command_fields(self) -> None:
         """Build fields for Custom Command connections."""
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.set_margin_top(12)
-        box.set_margin_bottom(12)
-        box.set_margin_start(12)
-        box.set_margin_end(12)
+        rows = self._type_rows["command"]
+
+        def add(row: Adw.PreferencesRow) -> None:
+            self._connection_group.add(row)
+            rows.append(row)
 
         # Command
         self._command_entry = Adw.EntryRow()
         self._command_entry.set_title(_("Command"))
         set_placeholder(self._command_entry, _("e.g., docker exec -it mycontainer /bin/bash"))
-        box.append(self._command_entry)
-
-        self._conn_stack.add_titled(box, "command", "Command")
+        add(self._command_entry)
 
     def _build_terminal_page(self) -> None:
         """Build the Terminal page with inherit toggle and overrides."""
@@ -842,7 +887,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _on_type_changed(self, _combo: Adw.ComboRow, _param: Any) -> None:
         """Handle connection type change."""
-        self._update_stack_visibility()
+        self._update_type_row_visibility()
         self._mark_dirty()
 
     def _on_reveal_rdp_password(self, _button: Gtk.Button) -> None:
@@ -880,8 +925,8 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         dialog.connect("response", on_response)
         dialog.present()
 
-    def _update_stack_visibility(self) -> None:
-        """Update the stack visible child based on connection type."""
+    def _update_type_row_visibility(self) -> None:
+        """Show only the rows that apply to the current connection type."""
         selected = self._type_combo.get_selected()
         conn_types = list(ConnectionType)
         if selected < len(conn_types):
@@ -892,16 +937,19 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                 ConnectionType.TELNET,
                 ConnectionType.MOSH,
             ):
-                page = "ssh"
+                active = "ssh"
             elif conn_type == ConnectionType.RDP:
-                page = "rdp"
+                active = "rdp"
             elif conn_type == ConnectionType.VNC:
-                page = "vnc"
+                active = "vnc"
             elif conn_type == ConnectionType.COMMAND:
-                page = "command"
+                active = "command"
             else:
-                page = "ssh"
-            self._conn_stack.set_visible_child_name(page)
+                active = "ssh"
+            for key, rows in self._type_rows.items():
+                visible = key == active
+                for row in rows:
+                    row.set_visible(visible)
 
     def _connect_signals(self) -> None:
         """Connect form change signals for dirty tracking."""
@@ -1175,8 +1223,8 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
             elif conn.host:
                 self._command_entry.set_text(conn.host)
 
-        # Update stack visibility
-        self._update_stack_visibility()
+        # Update type-specific row visibility
+        self._update_type_row_visibility()
 
         # Terminal page
         self._terminal_inherit_switch.set_active(conn.terminal.inherit)
@@ -1280,7 +1328,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _populate_jump_combo(self) -> None:
         """Populate jump host combo with available SSH connections."""
-        self._jump_model.remove_all()
+        clear_string_list(self._jump_model)
         if not self._config_store:
             return
 
@@ -1296,6 +1344,10 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _on_proxy_type_changed(self, _combo: Adw.ComboRow, _param: Any) -> None:
         """Handle proxy type change."""
+        self._mark_dirty()
+
+    def _on_expect_enabled_changed(self, _switch: Adw.SwitchRow, _param: Any) -> None:
+        """Handle the Expect rules enabled toggle."""
         self._mark_dirty()
 
     def _on_log_enabled_changed(self, _switch: Adw.SwitchRow, _param: Any) -> None:
@@ -1481,6 +1533,392 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         self._refresh_variables_list()
         self._mark_dirty()
 
+    # -- List helpers (expect rules, commands, args, env) --------------------
+
+    def _selected_list_index(self, listbox: Gtk.ListBox) -> int | None:
+        """Index of the selected row in *listbox*, or ``None``."""
+        row = listbox.get_selected_row()
+        if row is None:
+            return None
+        return int(listbox.get_index(row))
+
+    def _append_text_row(self, listbox: Gtk.ListBox, text: str) -> None:
+        """Append a simple text row to *listbox*."""
+        row = Gtk.ListBoxRow()
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        box.set_margin_top(4)
+        box.set_margin_bottom(4)
+        box.set_margin_start(8)
+        box.set_margin_end(8)
+        label = Gtk.Label()
+        label.set_text(text)
+        label.set_halign(Gtk.Align.START)
+        label.set_ellipsize(3)  # PANGO_ELLIPSIZE_END
+        label.set_hexpand(True)
+        box.append(label)
+        row.set_child(box)
+        listbox.append(row)
+
+    def _prompt_new_command(
+        self, title: str, target: list[str], repopulate: Callable[[], None]
+    ) -> None:
+        """Prompt for a new command line and append it to *target*."""
+        dialog = EntryDialog.new(self, title, _("Enter command:"), "")
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: EntryDialog, response: str) -> None:
+            if response == "ok":
+                command = dialog.get_text().strip()
+                if command:
+                    target.append(command)
+                    repopulate()
+                    self._mark_dirty()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _prompt_edit_command(
+        self,
+        listbox: Gtk.ListBox,
+        target: list[str],
+        title: str,
+        repopulate: Callable[[], None],
+    ) -> None:
+        """Edit the selected command line in *target*."""
+        index = self._selected_list_index(listbox)
+        if index is None or index >= len(target):
+            self._show_toast(_("Select an entry first"))
+            return
+        current = target[index]
+        dialog = EntryDialog.new(self, title, _("Edit command:"), current)
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: EntryDialog, response: str) -> None:
+            if response == "ok":
+                target[index] = dialog.get_text().strip()
+                repopulate()
+                self._mark_dirty()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _confirm_removal(self, title: str, message: str, action: Callable[[], None]) -> None:
+        """Ask for confirmation, then run *action*."""
+        dialog = Adw.AlertDialog.new(title, message)
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("remove", _("Remove"))
+        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: Adw.AlertDialog, response: str) -> None:
+            if response == "remove":
+                action()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    # -- Expect rules list ---------------------------------------------------
+
+    def _add_expect_rule_row(self, rule: ExpectRule, _index: int) -> None:
+        """Add one row to the expect rules list."""
+        send_preview = (rule.send or "").split("\n")[0]
+        self._append_text_row(
+            self._expect_rules_list,
+            _("Expect: {pattern}  →  Send: {send}").format(
+                pattern=rule.expect or _("(no pattern)"),
+                send=send_preview or _("(nothing)"),
+            ),
+        )
+
+    def _on_add_expect_rule(self, _button: Gtk.Button) -> None:
+        """Add a new expect rule (prompt for the pattern)."""
+        dialog = EntryDialog.new(self, _("Add Expect Rule"), _("Pattern to match (regex):"), "")
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: EntryDialog, response: str) -> None:
+            if response == "ok":
+                pattern = dialog.get_text().strip()
+                if pattern:
+                    self._connection.expect.rules.append(ExpectRule(expect=pattern, send=""))
+                    self._populate_expect_rules()
+                    self._mark_dirty()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _on_edit_expect_rule(self, _button: Gtk.Button) -> None:
+        """Open the full expect rules editor for this connection."""
+        if self._config_store is None:
+            self._show_toast(_("Config store unavailable"))
+            return
+
+        from pac_manager.ui.editor.expect_editor import show_expect_editor
+
+        show_expect_editor(
+            self,
+            self._config_store,
+            self._connection.expect,
+            on_save=self._on_expect_rules_saved,
+        )
+
+    def _on_expect_rules_saved(self, settings: ExpectSettings) -> None:
+        """Apply rules saved from the expect rules editor."""
+        self._connection.expect = settings
+        self._populate_expect_rules()
+        self._mark_dirty()
+
+    def _on_remove_expect_rule(self, _button: Gtk.Button) -> None:
+        """Remove the selected expect rule."""
+        index = self._selected_list_index(self._expect_rules_list)
+        if index is None or index >= len(self._connection.expect.rules):
+            self._show_toast(_("Select an entry first"))
+            return
+        rule = self._connection.expect.rules[index]
+
+        def remove() -> None:
+            self._connection.expect.rules.remove(rule)
+            self._populate_expect_rules()
+            self._mark_dirty()
+
+        self._confirm_removal(
+            _("Remove Expect Rule"),
+            _("Remove the rule matching '{pattern}'?").format(pattern=rule.expect or ""),
+            remove,
+        )
+
+    # -- Pre/post command lists ------------------------------------------------
+
+    def _add_pre_command_row(self, command: str) -> None:
+        """Add one row to the pre-commands list."""
+        self._append_text_row(self._pre_commands_list, command)
+
+    def _add_post_command_row(self, command: str) -> None:
+        """Add one row to the post-commands list."""
+        self._append_text_row(self._post_commands_list, command)
+
+    def _on_add_pre_command(self, _button: Gtk.Button) -> None:
+        """Add a pre-connect command."""
+        self._prompt_new_command(
+            _("Add Pre-Command"),
+            self._connection.commands.pre,
+            self._populate_pre_commands,
+        )
+
+    def _on_edit_pre_command(self, _button: Gtk.Button) -> None:
+        """Edit the selected pre-connect command."""
+        self._prompt_edit_command(
+            self._pre_commands_list,
+            self._connection.commands.pre,
+            _("Edit Pre-Command"),
+            self._populate_pre_commands,
+        )
+
+    def _on_remove_pre_command(self, _button: Gtk.Button) -> None:
+        """Remove the selected pre-connect command."""
+        index = self._selected_list_index(self._pre_commands_list)
+        if index is None or index >= len(self._connection.commands.pre):
+            self._show_toast(_("Select an entry first"))
+            return
+        command = self._connection.commands.pre[index]
+
+        def remove() -> None:
+            self._connection.commands.pre.remove(command)
+            self._populate_pre_commands()
+            self._mark_dirty()
+
+        self._confirm_removal(
+            _("Remove Pre-Command"),
+            _("Remove '{command}'?").format(command=command),
+            remove,
+        )
+
+    def _on_add_post_command(self, _button: Gtk.Button) -> None:
+        """Add a post-disconnect command."""
+        self._prompt_new_command(
+            _("Add Post-Command"),
+            self._connection.commands.post,
+            self._populate_post_commands,
+        )
+
+    def _on_edit_post_command(self, _button: Gtk.Button) -> None:
+        """Edit the selected post-disconnect command."""
+        self._prompt_edit_command(
+            self._post_commands_list,
+            self._connection.commands.post,
+            _("Edit Post-Command"),
+            self._populate_post_commands,
+        )
+
+    def _on_remove_post_command(self, _button: Gtk.Button) -> None:
+        """Remove the selected post-disconnect command."""
+        index = self._selected_list_index(self._post_commands_list)
+        if index is None or index >= len(self._connection.commands.post):
+            self._show_toast(_("Select an entry first"))
+            return
+        command = self._connection.commands.post[index]
+
+        def remove() -> None:
+            self._connection.commands.post.remove(command)
+            self._populate_post_commands()
+            self._mark_dirty()
+
+        self._confirm_removal(
+            _("Remove Post-Command"),
+            _("Remove '{command}'?").format(command=command),
+            remove,
+        )
+
+    # -- Extra args list --------------------------------------------------------
+
+    def _add_extra_arg_row(self, arg: str) -> None:
+        """Add one row to the extra args list."""
+        self._append_text_row(self._extra_args_list, arg)
+
+    def _on_add_extra_arg(self, _button: Gtk.Button) -> None:
+        """Add an extra argument (never shell-split; one argv element)."""
+        self._prompt_new_command(
+            _("Add Extra Argument"),
+            self._connection.options.extra_args,
+            self._populate_extra_args,
+        )
+
+    def _on_edit_extra_arg(self, _button: Gtk.Button) -> None:
+        """Edit the selected extra argument."""
+        self._prompt_edit_command(
+            self._extra_args_list,
+            self._connection.options.extra_args,
+            _("Edit Extra Argument"),
+            self._populate_extra_args,
+        )
+
+    def _on_remove_extra_arg(self, _button: Gtk.Button) -> None:
+        """Remove the selected extra argument."""
+        index = self._selected_list_index(self._extra_args_list)
+        if index is None or index >= len(self._connection.options.extra_args):
+            self._show_toast(_("Select an entry first"))
+            return
+        arg = self._connection.options.extra_args[index]
+
+        def remove() -> None:
+            self._connection.options.extra_args.remove(arg)
+            self._populate_extra_args()
+            self._mark_dirty()
+
+        self._confirm_removal(
+            _("Remove Extra Argument"),
+            _("Remove '{arg}'?").format(arg=arg),
+            remove,
+        )
+
+    # -- Environment variables list ---------------------------------------------
+
+    def _add_env_var_row(self, key: str, value: str) -> None:
+        """Add one row to the environment variables list."""
+        self._append_text_row(self._env_list, f"{key}={value}")
+
+    def _on_add_env(self, _button: Gtk.Button) -> None:
+        """Add an environment variable (NAME=VALUE)."""
+        dialog = EntryDialog.new(self, _("Add Environment Variable"), _("Enter NAME=VALUE:"), "")
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: EntryDialog, response: str) -> None:
+            if response == "ok":
+                text = dialog.get_text().strip()
+                if "=" not in text:
+                    self._show_error(_("Enter the variable as NAME=VALUE"))
+                else:
+                    key, _sep, value = text.partition("=")
+                    key = key.strip()
+                    if not key:
+                        self._show_error(_("Variable name is empty"))
+                    else:
+                        self._connection.options.env[key] = value.strip()
+                        self._populate_env_vars()
+                        self._mark_dirty()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _on_edit_env(self, _button: Gtk.Button) -> None:
+        """Edit the selected environment variable."""
+        index = self._selected_list_index(self._env_list)
+        keys = list(self._connection.options.env.keys())
+        if index is None or index >= len(keys):
+            self._show_toast(_("Select an entry first"))
+            return
+        old_key = keys[index]
+        old_value = self._connection.options.env[old_key]
+        dialog = EntryDialog.new(
+            self,
+            _("Edit Environment Variable"),
+            _("Enter NAME=VALUE:"),
+            f"{old_key}={old_value}",
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("cancel")
+
+        def on_response(dialog: EntryDialog, response: str) -> None:
+            if response == "ok":
+                text = dialog.get_text().strip()
+                if "=" not in text:
+                    self._show_error(_("Enter the variable as NAME=VALUE"))
+                else:
+                    key, _sep, value = text.partition("=")
+                    key = key.strip()
+                    if not key:
+                        self._show_error(_("Variable name is empty"))
+                    else:
+                        env = self._connection.options.env
+                        if key != old_key:
+                            del env[old_key]
+                        env[key] = value.strip()
+                        self._populate_env_vars()
+                        self._mark_dirty()
+            dialog.destroy()
+
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _on_remove_env(self, _button: Gtk.Button) -> None:
+        """Remove the selected environment variable."""
+        index = self._selected_list_index(self._env_list)
+        keys = list(self._connection.options.env.keys())
+        if index is None or index >= len(keys):
+            self._show_toast(_("Select an entry first"))
+            return
+        key = keys[index]
+
+        def remove() -> None:
+            del self._connection.options.env[key]
+            self._populate_env_vars()
+            self._mark_dirty()
+
+        self._confirm_removal(
+            _("Remove Environment Variable"),
+            _("Remove '{key}'?").format(key=key),
+            remove,
+        )
+
     def _refresh_variables_list(self) -> None:
         """Refresh the variables list display."""
         self._populate_variables()
@@ -1490,7 +1928,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         if not self._config_store:
             return
 
-        self._parent_model.remove_all()
+        clear_string_list(self._parent_model)
         self._parent_model.append(_("Root"))
 
         # Get all groups
@@ -1708,6 +2146,19 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         dialog = Adw.AlertDialog.new(_("Validation Error"), message)
         dialog.add_response("ok", _("OK"))
         dialog.set_response_appearance("ok", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("ok")
+        dialog.set_close_response("ok")
+        dialog.present(self)
+
+    def _show_toast(self, message: str) -> None:
+        """Show a transient notice.
+
+        Editors are dialogs without a toast overlay, so this falls back to a
+        dismissible dialog; the message is also logged for debugging.
+        """
+        log.debug("editor notice: %s", message)
+        dialog = Adw.AlertDialog.new(_("Notice"), message)
+        dialog.add_response("ok", _("OK"))
         dialog.set_default_response("ok")
         dialog.set_close_response("ok")
         dialog.present(self)

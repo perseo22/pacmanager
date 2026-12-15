@@ -21,6 +21,12 @@ from pac_manager.core.model import Connection, Entity, Group  # noqa: E402
 from pac_manager.ui import menus  # noqa: E402
 from pac_manager.ui.dialog_utils import EntryDialog  # noqa: E402
 from pac_manager.ui.widgets import set_placeholder  # noqa: E402
+from pac_manager.ui.widgets.icon_color_picker import (  # noqa: E402
+    icon_available,
+    make_color_dot,
+    parse_color,
+    set_dot_color,
+)
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -314,9 +320,8 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         indent.set_hexpand(False)
         box.append(indent)
 
-        # Color dot (optional)
-        color_dot = Gtk.Box()
-        color_dot.set_size_request(10, 10)
+        # Color dot (optional) — a DrawingArea so any CSS color can render
+        color_dot = make_color_dot(None, 12)
         color_dot.add_css_class("tree-color-dot")
         box.append(color_dot)
 
@@ -372,18 +377,19 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         else:
             expander.set_visible(False)
 
-        # Update color dot
-        if item.color:
-            color_dot.set_visible(True)
-            # We'll set the color via CSS class or inline style
-            color_dot.remove_css_class("tree-color-dot")
-            color_dot.add_css_class("tree-color-dot")
-            # Note: actual color is set via CSS variable or inline style in real app
-        else:
-            color_dot.set_visible(False)
+        # Update color dot (P5-11): render the entity's actual color; an
+        # invalid or missing color hides the dot.
+        rgba = parse_color(item.color)
+        if isinstance(color_dot, Gtk.DrawingArea):
+            if rgba is not None:
+                set_dot_color(color_dot, rgba)
+                color_dot.set_visible(True)
+            else:
+                set_dot_color(color_dot, None)
+                color_dot.set_visible(False)
 
-        # Update icon
-        if item.icon:
+        # Update icon; unknown names fall back to the type default (P5-11)
+        if item.icon and icon_available(item.icon):
             icon.set_from_icon_name(item.icon)
         elif item.is_connection:
             icon.set_from_icon_name("utilities-terminal-symbolic")

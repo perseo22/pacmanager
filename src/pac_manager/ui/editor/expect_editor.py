@@ -121,7 +121,7 @@ class ExpectEditor(Adw.Dialog):  # type: ignore[misc]
 
     def __init__(
         self,
-        parent: Gtk.Window,
+        parent: Gtk.Widget,
         config_store: ConfigStore,
         expect_settings: ExpectSettings,
         on_save: Callable[[ExpectSettings], None] | None = None,
@@ -610,7 +610,7 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
 
 
 def show_expect_editor(
-    parent: Gtk.Window,
+    parent: Gtk.Widget,
     config_store: ConfigStore,
     expect_settings: ExpectSettings,
     on_save: Callable[[ExpectSettings], None] | None = None,

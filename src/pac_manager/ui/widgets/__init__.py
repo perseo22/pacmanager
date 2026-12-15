@@ -43,4 +43,14 @@ def clear_children(widget: Gtk.Widget) -> None:
         child = nxt
 
 
-__all__ = ["clear_children", "iter_children", "set_placeholder"]
+def clear_string_list(model: Gtk.StringList) -> None:
+    """Remove every item from *model*.
+
+    ``Gtk.StringList`` has no ``remove_all()``; remove from the end so the
+    bound views update incrementally.
+    """
+    while model.get_n_items() > 0:
+        model.remove(model.get_n_items() - 1)
+
+
+__all__ = ["clear_children", "clear_string_list", "iter_children", "set_placeholder"]

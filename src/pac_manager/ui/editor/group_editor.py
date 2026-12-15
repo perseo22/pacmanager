@@ -26,7 +26,15 @@ from pac_manager.core.model import (  # noqa: E402
     Variable,
 )
 from pac_manager.ui.dialog_utils import EntryDialog, configure_dialog  # noqa: E402
-from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
+from pac_manager.ui.widgets import (  # noqa: E402
+    clear_string_list,
+    iter_children,
+    set_placeholder,
+)
+from pac_manager.ui.widgets.icon_color_picker import (  # noqa: E402
+    attach_color_picker,
+    attach_icon_picker,
+)
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -114,25 +122,25 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         title.set_halign(Gtk.Align.START)
         content.append(title)
 
-        # Notebook/pages
-        self._prefs_window = Adw.PreferencesWindow()
-        self._prefs_window.set_can_close(False)
+        # Pages with sidebar navigation. A nested Adw.PreferencesWindow must
+        # not be embedded in the dialog: GTK4 windows are top-level, and
+        # embedding one crashes on present (gtk_widget_root assertion —
+        # found by the P5-11 render probe). StackSidebar + Stack provide the
+        # same section navigation inside the dialog.
+        self._pages_stack = Gtk.Stack()
+        self._pages_stack.set_vexpand(True)
+        self._pages_stack.set_transition_type(Gtk.StackTransitionType.NONE)
+        self._pages_sidebar = Gtk.StackSidebar()
+        self._pages_sidebar.set_stack(self._pages_stack)
 
-        # General page
-        self._build_general_page()
+        nav = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        nav.set_vexpand(True)
+        nav.append(self._pages_sidebar)
 
-        # Variables page
-        self._build_variables_page()
-
-        # Defaults page
-        self._build_defaults_page()
-
-        # Add pages to window
-        self._prefs_window.add(self._general_page)
-        self._prefs_window.add(self._variables_page)
-        self._prefs_window.add(self._defaults_page)
-
-        content.append(self._prefs_window)
+        page_area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        page_area.set_vexpand(True)
+        page_area.set_hexpand(True)
+        page_area.append(self._pages_stack)
 
         # Buttons
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -140,7 +148,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         buttons.set_margin_top(12)
 
         cancel_btn = Gtk.Button(label=_("Cancel"))
-        cancel_btn.connect("clicked", lambda _: self.close())
+        cancel_btn.connect("clicked", self._on_cancel_clicked)
         buttons.append(cancel_btn)
 
         self._save_btn = Gtk.Button(label=_("Save"))
@@ -148,7 +156,21 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         self._save_btn.connect("clicked", self._on_save)
         buttons.append(self._save_btn)
 
-        content.append(buttons)
+        page_area.append(buttons)
+        nav.append(page_area)
+        content.append(nav)
+
+        # General page
+        self._build_general_page()
+        self._add_page(self._general_page, "general")
+
+        # Variables page
+        self._build_variables_page()
+        self._add_page(self._variables_page, "variables")
+
+        # Defaults page
+        self._build_defaults_page()
+        self._add_page(self._defaults_page, "defaults")
 
         self.set_child(content)
 
@@ -158,16 +180,24 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         # Watch for changes
         self._connect_signals()
 
-        # Handle close request with dirty check
-        self.connect("close-request", self._on_close_request)
+    def _add_page(self, page: Adw.PreferencesPage, name: str) -> None:
+        """Add a built preferences page to the navigable stack.
 
-    def _on_close_request(self, _dialog: Adw.Dialog) -> bool:
-        """Handle close request - check for unsaved changes."""
+        Uses ``add_titled``: the ``add_titled_with_icon`` variant no longer
+        exists in GTK 4.24, so sidebar entries show titles only.
+        """
+        self._pages_stack.add_titled(page, name, page.get_title() or name)
+
+    def _on_cancel_clicked(self, _button: Gtk.Button) -> None:
+        """Cancel button: confirm before discarding unsaved changes.
+
+        ``Adw.Dialog`` has no ``close-request`` signal, so the dirty check
+        lives on the Cancel button (the only user-initiated close path).
+        """
         if self._dirty:
-            # Show discard changes dialog
             self._show_discard_changes_dialog()
-            return True  # Prevent close, dialog will handle it
-        return False  # Allow close
+            return
+        self.close()
 
     def _show_discard_changes_dialog(self) -> None:
         """Show dialog to confirm discarding unsaved changes."""
@@ -203,12 +233,15 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         self._general_page = Adw.PreferencesPage()
         self._general_page.set_title(_("General"))
         self._general_page.set_icon_name("preferences-system-symbolic")
+        # Rows must live in a PreferencesGroup, never directly on the page.
+        self._general_group = Adw.PreferencesGroup()
+        self._general_page.add(self._general_group)
 
         # Name
         self._name_row = Adw.EntryRow()
         self._name_row.set_title(_("Name"))
         set_placeholder(self._name_row, _("e.g., Production Servers"))
-        self._general_page.add(self._name_row)
+        self._general_group.add(self._name_row)
 
         # Parent group dropdown
         self._parent_combo = Adw.ComboRow()
@@ -217,31 +250,33 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         self._parent_model = Gtk.StringList()
         self._parent_model.append(_("Root"))
         self._parent_combo.set_model(self._parent_model)
-        self._general_page.add(self._parent_combo)
+        self._general_group.add(self._parent_combo)
 
         # Icon
         self._icon_entry = Adw.EntryRow()
         self._icon_entry.set_title(_("Icon"))
         set_placeholder(self._icon_entry, _("e.g., folder-symbolic, server-symbolic"))
-        self._general_page.add(self._icon_entry)
+        self._icon_pick_button = attach_icon_picker(self._icon_entry, _("Pick icon…"))
+        self._general_group.add(self._icon_entry)
 
         # Color
         self._color_entry = Adw.EntryRow()
         self._color_entry.set_title(_("Color"))
         set_placeholder(self._color_entry, _("CSS color (e.g., #ff0000, red)"))
-        self._general_page.add(self._color_entry)
+        self._color_pick_button = attach_color_picker(self._color_entry, _("Pick color…"))
+        self._general_group.add(self._color_entry)
 
         # Expanded state
         self._expanded_switch = Adw.SwitchRow()
         self._expanded_switch.set_title(_("Expanded by Default"))
         self._expanded_switch.set_subtitle(_("Show this group expanded when the tree loads"))
-        self._general_page.add(self._expanded_switch)
+        self._general_group.add(self._expanded_switch)
 
         # Description
         self._description_entry = Adw.EntryRow()
         self._description_entry.set_title(_("Description"))
         set_placeholder(self._description_entry, _("Optional description"))
-        self._general_page.add(self._description_entry)
+        self._general_group.add(self._description_entry)
 
     def _build_variables_page(self) -> None:
         """Build the Variables page with add/remove/reorder, secret toggle."""
@@ -593,7 +628,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _populate_parent_groups(self) -> None:
         """Populate parent group combo with available groups."""
-        self._parent_model.remove_all()
+        clear_string_list(self._parent_model)
         self._parent_model.append(_("Root"))
 
         if not self._config_store:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -58,17 +59,30 @@ class TestMacroModel:
 
 
 class TestMacroEditor:
-    """Tests for the macro editor dialog (requires display)."""
+    """Construction tests for the macro editor dialog."""
 
     @pytest.mark.skipif(
-        not hasattr(sys, "stdin") or sys.stdin.isatty() is False,
-        reason="No display available",
+        not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
+        reason="GUI tests require DISPLAY or WAYLAND_DISPLAY",
     )
-    def test_macro_dialog_creation(self) -> None:
-        """Test creating a macro dialog."""
-        # This test requires a display, so we just test instantiation
-        # in a minimal way. Actual GUI testing would need xvfb.
-        pass
+    def test_macro_dialog_creation(self, tmp_path: Path) -> None:
+        """The dialog constructs without crashing (audit regression guard)."""
+        import gi
+
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Gtk
+
+        from pac_manager.core.config import ConfigStore
+        from pac_manager.ui.editor.macro_editor import MacroEditor
+
+        store = ConfigStore(tmp_path / "pac.yml")
+        store.load()
+        parent = Gtk.Window()
+        editor = MacroEditor(parent, store, macros=[])
+        assert editor.get_title() == "Macros"
+        parent.destroy()
+        store.close()
 
 
 if __name__ == "__main__":

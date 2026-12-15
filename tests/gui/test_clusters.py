@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -89,15 +90,30 @@ class TestClusterModel:
 
 
 class TestClusterEditor:
-    """Tests for the cluster editor dialog (requires display)."""
+    """Construction tests for the cluster editor dialog."""
 
     @pytest.mark.skipif(
-        not hasattr(sys, "stdin") or sys.stdin.isatty() is False,
-        reason="No display available",
+        not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
+        reason="GUI tests require DISPLAY or WAYLAND_DISPLAY",
     )
-    def test_cluster_dialog_creation(self) -> None:
-        """Test creating a cluster dialog."""
-        pass
+    def test_cluster_dialog_creation(self, tmp_path: Path) -> None:
+        """The dialog constructs without crashing (audit regression guard)."""
+        import gi
+
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Gtk
+
+        from pac_manager.core.config import ConfigStore
+        from pac_manager.ui.editor.cluster_editor import ClusterEditor
+
+        store = ConfigStore(tmp_path / "pac.yml")
+        store.load()
+        parent = Gtk.Window()
+        editor = ClusterEditor(parent, store, clusters=[], connections=[])
+        assert editor.get_title() == "Clusters"
+        parent.destroy()
+        store.close()
 
 
 if __name__ == "__main__":

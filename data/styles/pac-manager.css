@@ -213,7 +213,6 @@ window.pac-manager-window button.suggested-action:active {
 
 /* Dialogs */
 window.pac-manager-window .dialog-content {
-  spacing: 16px;
   margin: 16px;
 }
 
@@ -229,12 +228,7 @@ window.pac-manager-window .dialog-subtitle {
 
 /* Preferences window */
 window.pac-manager-window .preferences-page {
-  spacing: 12px;
   padding: 16px;
-}
-
-window.pac-manager-window .preferences-group {
-  spacing: 8px;
 }
 
 window.pac-manager-window .preferences-row {
@@ -376,7 +370,6 @@ toast {
 /* Empty state */
 .empty-state {
   padding: 48px 24px;
-  text-align: center;
 }
 
 .empty-state .icon {
@@ -395,8 +388,7 @@ toast {
 
 .empty-state .description {
   color: @secondary_text_color;
-  max-width: 400px;
-  margin: 0 auto 24px;
+  margin-bottom: 24px;
 }
 
 /* High contrast mode adjustments */
@@ -421,14 +413,14 @@ toast {
   }
 }
 
-/* Reduced motion */
+/* Reduced motion. Notes: GTK CSS has no ::before/::after pseudo-elements,
+ * and this GTK version's parser rejects !important (a GTK3 feature), so the
+ * overrides rely on cascade order instead. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  * {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
   }
 }
 

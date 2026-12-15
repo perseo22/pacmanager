@@ -342,21 +342,27 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         self._summary_grid.set_margin_end(12)
         box.append(self._summary_grid)
 
-        # Warnings expander
+        # Warnings / failed secrets expanders. Adw.ExpanderRow is a
+        # GtkListBoxRow subclass and must live inside a ListBox — bare rows
+        # in a plain box misrender and warn at startup.
+        expander_list = Gtk.ListBox()
+        expander_list.set_selection_mode(Gtk.SelectionMode.NONE)
+
         self._warnings_expander = Adw.ExpanderRow.new()
         self._warnings_expander.set_title(_("Warnings"))
         self._warnings_expander.set_subtitle(_("Click to expand"))
         self._warnings_expander.set_enable_expansion(True)
         self._warnings_expander.set_expanded(False)
-        box.append(self._warnings_expander)
+        expander_list.append(self._warnings_expander)
 
-        # Failed secrets expander
         self._secrets_expander = Adw.ExpanderRow.new()
         self._secrets_expander.set_title(_("Failed Secrets"))
         self._secrets_expander.set_subtitle(_("Click to expand"))
         self._secrets_expander.set_enable_expansion(True)
         self._secrets_expander.set_expanded(False)
-        box.append(self._secrets_expander)
+        expander_list.append(self._secrets_expander)
+
+        box.append(expander_list)
 
         # Backup notice
         self._backup_notice = Adw.Banner.new(_("Backup Created"))

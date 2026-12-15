@@ -87,6 +87,13 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         desc.set_wrap(True)
         content.append(desc)
 
+        # Connection type and the type-specific fields live in one
+        # preferences group: Adw rows are GtkListBoxRow subclasses and must
+        # never sit in a plain box (bare rows misrender and trip focus
+        # assertions). Rows that do not apply to the current type are hidden.
+        self._fields_group = Adw.PreferencesGroup()
+        content.append(self._fields_group)
+
         # Connection type
         self._type_combo = Adw.ComboRow()
         self._type_combo.set_title(_("Connection Type"))
@@ -101,20 +108,25 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         self._type_combo.set_model(type_model)
         self._type_combo.set_selected(0)  # SSH by default
         self._type_combo.connect("notify::selected", self._on_type_changed)
+        self._fields_group.add(self._type_combo)
 
-        content.append(self._type_combo)
-
-        # Stack for type-specific fields
-        self._stack = Gtk.Stack()
-        self._stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
-        self._stack.set_vexpand(True)
-        content.append(self._stack)
+        # Rows keyed by the field set they belong to, for visibility toggling
+        self._type_rows: dict[str, list[Adw.PreferencesRow]] = {
+            "ssh": [],
+            "rdp": [],
+            "vnc": [],
+            "command": [],
+        }
 
         # SSH/Local/MOSH/Telnet/Command fields
         self._build_ssh_fields()
         self._build_rdp_fields()
         self._build_vnc_fields()
         self._build_command_fields()
+
+        # Apply the initial type's visibility (set_selected above happened
+        # before the signal was connected).
+        self._update_type_row_visibility()
 
         # Save as connection checkbox
         self._save_check = Gtk.CheckButton()
@@ -151,29 +163,29 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
 
     def _build_ssh_fields(self) -> None:
         """Build fields for SSH/Local/MOSH/Telnet connections."""
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.set_margin_top(12)
-        box.set_margin_bottom(12)
-        box.set_margin_start(12)
-        box.set_margin_end(12)
+        rows = self._type_rows["ssh"]
+
+        def add(row: Adw.PreferencesRow) -> None:
+            self._fields_group.add(row)
+            rows.append(row)
 
         # Host
         self._host_entry = Adw.EntryRow()
         self._host_entry.set_title(_("Host"))
         set_placeholder(self._host_entry, _("e.g., example.com or 192.168.1.1"))
-        box.append(self._host_entry)
+        add(self._host_entry)
 
         # Port
         self._port_entry = Adw.EntryRow()
         self._port_entry.set_title(_("Port"))
         set_placeholder(self._port_entry, _("22"))
-        box.append(self._port_entry)
+        add(self._port_entry)
 
         # User
         self._user_entry = Adw.EntryRow()
         self._user_entry.set_title(_("User"))
         set_placeholder(self._user_entry, _("e.g., ubuntu"))
-        box.append(self._user_entry)
+        add(self._user_entry)
 
         # Auth method
         self._auth_combo = Adw.ComboRow()
@@ -183,121 +195,120 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
             auth_model.append(auth.value.capitalize())
         self._auth_combo.set_model(auth_model)
         self._auth_combo.set_selected(0)  # Password by default
-        box.append(self._auth_combo)
+        add(self._auth_combo)
 
         # Key file (only for key auth)
         self._key_file_entry = Adw.EntryRow()
         self._key_file_entry.set_title(_("Key File"))
         set_placeholder(self._key_file_entry, _("e.g., ~/.ssh/id_ed25519"))
-        box.append(self._key_file_entry)
-
-        self._stack.add_titled(box, "ssh", "SSH")
+        add(self._key_file_entry)
 
     def _build_rdp_fields(self) -> None:
         """Build fields for RDP connections."""
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.set_margin_top(12)
-        box.set_margin_bottom(12)
-        box.set_margin_start(12)
-        box.set_margin_end(12)
+        rows = self._type_rows["rdp"]
+
+        def add(row: Adw.PreferencesRow) -> None:
+            self._fields_group.add(row)
+            rows.append(row)
 
         # Host
         self._rdp_host_entry = Adw.EntryRow()
         self._rdp_host_entry.set_title(_("Host"))
         set_placeholder(self._rdp_host_entry, _("e.g., 192.168.1.100"))
-        box.append(self._rdp_host_entry)
+        add(self._rdp_host_entry)
 
         # Port
         self._rdp_port_entry = Adw.EntryRow()
         self._rdp_port_entry.set_title(_("Port"))
         set_placeholder(self._rdp_port_entry, _("3389"))
-        box.append(self._rdp_port_entry)
+        add(self._rdp_port_entry)
 
         # User
         self._rdp_user_entry = Adw.EntryRow()
         self._rdp_user_entry.set_title(_("User"))
         set_placeholder(self._rdp_user_entry, _("e.g., Administrator"))
-        box.append(self._rdp_user_entry)
+        add(self._rdp_user_entry)
 
-        # Password (for RDP)
-        self._rdp_password_entry = Adw.EntryRow()
+        # Password (for RDP) — masked entry, matching the connection editor
+        self._rdp_password_entry = Adw.PasswordEntryRow()
         self._rdp_password_entry.set_title(_("Password"))
         set_placeholder(self._rdp_password_entry, _("Enter password"))
-        self._rdp_password_entry.set_show_apply_button(False)
-        # Note: GTK4 doesn't have set_visibility on EntryRow, we'd need a custom widget
-        box.append(self._rdp_password_entry)
-
-        self._stack.add_titled(box, "rdp", "RDP")
+        if hasattr(self._rdp_password_entry, "set_show_peek_icon"):
+            self._rdp_password_entry.set_show_peek_icon(True)
+        add(self._rdp_password_entry)
 
     def _build_vnc_fields(self) -> None:
         """Build fields for VNC connections."""
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.set_margin_top(12)
-        box.set_margin_bottom(12)
-        box.set_margin_start(12)
-        box.set_margin_end(12)
+        rows = self._type_rows["vnc"]
+
+        def add(row: Adw.PreferencesRow) -> None:
+            self._fields_group.add(row)
+            rows.append(row)
 
         # Host
         self._vnc_host_entry = Adw.EntryRow()
         self._vnc_host_entry.set_title(_("Host"))
         set_placeholder(self._vnc_host_entry, _("e.g., 192.168.1.50"))
-        box.append(self._vnc_host_entry)
+        add(self._vnc_host_entry)
 
         # Port
         self._vnc_port_entry = Adw.EntryRow()
         self._vnc_port_entry.set_title(_("Port"))
         set_placeholder(self._vnc_port_entry, _("5900"))
-        box.append(self._vnc_port_entry)
+        add(self._vnc_port_entry)
 
-        # Password (optional)
-        self._vnc_password_entry = Adw.EntryRow()
+        # Password (optional) — masked entry
+        self._vnc_password_entry = Adw.PasswordEntryRow()
         self._vnc_password_entry.set_title(_("Password (optional)"))
         set_placeholder(self._vnc_password_entry, _("Leave empty if no password"))
-        box.append(self._vnc_password_entry)
-
-        self._stack.add_titled(box, "vnc", "VNC")
+        if hasattr(self._vnc_password_entry, "set_show_peek_icon"):
+            self._vnc_password_entry.set_show_peek_icon(True)
+        add(self._vnc_password_entry)
 
     def _build_command_fields(self) -> None:
         """Build fields for Custom Command connections."""
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.set_margin_top(12)
-        box.set_margin_bottom(12)
-        box.set_margin_start(12)
-        box.set_margin_end(12)
+        rows = self._type_rows["command"]
+
+        def add(row: Adw.PreferencesRow) -> None:
+            self._fields_group.add(row)
+            rows.append(row)
 
         # Command
         self._command_entry = Adw.EntryRow()
         self._command_entry.set_title(_("Command"))
         set_placeholder(self._command_entry, _("e.g., docker exec -it mycontainer /bin/bash"))
-        box.append(self._command_entry)
+        add(self._command_entry)
 
-        self._stack.add_titled(box, "command", "Command")
+    def _update_type_row_visibility(self) -> None:
+        """Show only the rows that apply to the current connection type."""
+        selected = self._type_combo.get_selected()
+        conn_types = list(ConnectionType)
+        if selected >= len(conn_types):
+            return
+        conn_type = conn_types[selected]
+        if conn_type in (
+            ConnectionType.SSH,
+            ConnectionType.LOCAL,
+            ConnectionType.TELNET,
+            ConnectionType.MOSH,
+        ):
+            active = "ssh"
+        elif conn_type == ConnectionType.RDP:
+            active = "rdp"
+        elif conn_type == ConnectionType.VNC:
+            active = "vnc"
+        elif conn_type == ConnectionType.COMMAND:
+            active = "command"
+        else:
+            active = "ssh"
+        for key, rows in self._type_rows.items():
+            visible = key == active
+            for row in rows:
+                row.set_visible(visible)
 
     def _on_type_changed(self, _combo: Adw.ComboRow, _param: GObject.ParamSpec | None) -> None:
         """Handle connection type change."""
-        selected = self._type_combo.get_selected()
-
-        # Build proper mapping
-        conn_types = list(ConnectionType)
-        if selected < len(conn_types):
-            conn_type = conn_types[selected]
-            if conn_type in (
-                ConnectionType.SSH,
-                ConnectionType.LOCAL,
-                ConnectionType.TELNET,
-                ConnectionType.MOSH,
-            ):
-                page = "ssh"
-            elif conn_type == ConnectionType.RDP:
-                page = "rdp"
-            elif conn_type == ConnectionType.VNC:
-                page = "vnc"
-            elif conn_type == ConnectionType.COMMAND:
-                page = "command"
-            else:
-                page = "ssh"
-
-            self._stack.set_visible_child_name(page)
+        self._update_type_row_visibility()
 
     def _on_connect(self, _button: Gtk.Button) -> None:
         """Handle connect button click."""

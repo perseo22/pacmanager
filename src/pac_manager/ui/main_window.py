@@ -23,6 +23,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.core.errors import ConfigConflictError, ConfigLockError  # noqa: E402
 from pac_manager.sessions import SessionManager  # noqa: E402
 from pac_manager.ui import actions, menus  # noqa: E402
 from pac_manager.ui.dialog_utils import EntryDialog, configure_dialog  # noqa: E402
@@ -60,6 +61,9 @@ DEFAULT_WIDTH = 1100
 DEFAULT_HEIGHT = 720
 MIN_SIDEBAR_WIDTH = 180
 MAX_SIDEBAR_WIDTH = 480
+# External-modification check interval (plan P5-12): how often the window
+# asks the store whether the config file changed on disk.
+CONFIG_CONFLICT_CHECK_SECONDS = 10
 
 
 def style_file() -> Path:
@@ -202,6 +206,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         # Save window geometry on close
         self.connect("close-request", self._on_close_request)
+
+        # Periodic external-modification check (P5-12): the config file can
+        # change on disk while the app runs; surface a conflict dialog once
+        # per conflict state instead of silently clobbering on the next save.
+        self._conflict_dialog_shown = False
+        self._conflict_check_id: int | None = GLib.timeout_add_seconds(
+            CONFIG_CONFLICT_CHECK_SECONDS, self._on_config_check_timeout
+        )
 
     def _connect_action_handlers(self) -> None:
         """Connect window action callbacks and publish app-action targets.
@@ -2411,9 +2423,131 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._config_store.save()
 
     def _on_close_request(self, _window: Adw.ApplicationWindow) -> bool:
-        """Handle window close request - save geometry."""
+        """Handle window close request - save config and geometry (P5-12)."""
+        if self._conflict_check_id is not None:
+            GLib.source_remove(self._conflict_check_id)
+            self._conflict_check_id = None
+        # Save on close per plan §5.6. No dialogs here: the window is going
+        # away, so conflicts/lock errors are logged instead of interrupting.
+        if self._config_store is not None and self._config_store.dirty:
+            try:
+                self._config_store.save()
+            except ConfigConflictError:
+                log.warning("config changed on disk; unsaved changes dropped at close")
+            except ConfigLockError:
+                log.warning("config locked by another instance; changes dropped at close")
+            except Exception:
+                log.exception("config save on close failed")
         self._save_window_geometry()
         return False  # Allow close (False = don't prevent close)
+
+    # -- External modification guard (P5-12) ---------------------------------
+
+    def _save_config(self, *, force: bool = False) -> None:
+        """Save the config, routing conflicts/lock errors to dialogs."""
+        if self._config_store is None:
+            return
+        try:
+            self._config_store.save(force=force)
+            self._conflict_dialog_shown = False
+        except ConfigConflictError:
+            self._show_config_conflict_dialog()
+        except ConfigLockError:
+            self._show_config_locked_error()
+
+    def _on_config_check_timeout(self) -> bool:
+        """Periodic hook: keep firing until the window closes."""
+        self._check_config_conflict()
+        return True
+
+    def _check_config_conflict(self) -> bool:
+        """Show the conflict dialog once if the file changed on disk."""
+        if self._config_store is None or not self._config_store.check_conflict():
+            self._conflict_dialog_shown = False
+            return False
+        if not self._conflict_dialog_shown:
+            self._show_config_conflict_dialog()
+        return True
+
+    def _show_config_conflict_dialog(self) -> None:
+        """Reload / Overwrite / Save As… dialog for an external change."""
+        if self._conflict_dialog_shown:
+            return
+        self._conflict_dialog_shown = True
+        dialog = Adw.MessageDialog.new(
+            self,
+            _("Configuration changed on disk"),
+            _(
+                "The configuration file was modified outside PAC Manager.\n"
+                "Reload to discard your unsaved changes, overwrite the file "
+                "with your changes, or save your changes to a new file."
+            ),
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("reload", _("Reload"))
+        dialog.add_response("overwrite", _("Overwrite"))
+        dialog.add_response("save_as", _("Save As…"))
+        dialog.set_response_appearance("overwrite", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_response(_dialog: Adw.MessageDialog, response: str) -> None:
+            if response == "reload":
+                self._reload_config()
+            elif response == "overwrite":
+                self._save_config(force=True)
+            elif response == "save_as":
+                self._save_config_as_dialog()
+
+        dialog.connect("response", on_response)
+        dialog.present()
+
+    def _show_config_locked_error(self) -> None:
+        """Tell the user another instance holds the config lock."""
+        self._show_error(
+            _(
+                "The configuration is locked by another running instance. "
+                "Your changes cannot be saved until it exits."
+            )
+        )
+
+    def _reload_config(self) -> None:
+        """Discard in-memory changes and reload from disk (P5-12)."""
+        if self._config_store is None:
+            return
+        try:
+            self._config_store.load()
+        except Exception:
+            log.exception("config reload failed")
+            self._show_error(_("The configuration could not be reloaded."))
+            return
+        self._conflict_dialog_shown = False
+        self._show_toast(_("Configuration reloaded from disk"))
+
+    def _save_config_as_dialog(self) -> None:
+        """Let the user choose a new file for the current state (P5-12)."""
+        if self._config_store is None:
+            return
+        dialog = Gtk.FileDialog.new()
+        dialog.set_title(_("Save Configuration As"))
+        dialog.set_default_name(self._config_store.path.name)
+        dialog.save(self, None, self._on_save_as_dialog_response)
+
+    def _on_save_as_dialog_response(self, dialog: Gtk.FileDialog, result: Gio.Task) -> None:
+        """Handle the Save As… file dialog response."""
+        try:
+            file = dialog.save_finish(result)
+        except GLib.Error:
+            return  # user cancelled
+        if file is None or not file.get_path() or self._config_store is None:
+            return
+        try:
+            self._config_store.save_as(Path(file.get_path()))
+            self._conflict_dialog_shown = False
+            self._show_toast(_("Configuration saved to {path}").format(path=file.get_path()))
+        except Exception as exc:
+            log.error("Save As failed: %s", exc)
+            self._show_error(_("Save failed: {error}").format(error=str(exc)))
 
     def _build_header(self) -> Adw.HeaderBar:
         header = Adw.HeaderBar()

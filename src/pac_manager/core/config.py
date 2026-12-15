@@ -355,6 +355,7 @@ class ConfigStore:
         """Serialize and atomically replace the primary configuration."""
         ensure_dir(self._path.parent, 0o700)
         self._acquire_lock()
+        self._clean_stale_temp()
         if self._loaded and not force:
             self._check_conflict()
 
@@ -419,6 +420,38 @@ class ConfigStore:
                 str(self._path),
                 "configuration changed on disk since it was loaded",
             )
+
+    def check_conflict(self) -> bool:
+        """Return ``True`` when the file changed on disk since load/save.
+
+        Non-raising variant of :meth:`_check_conflict` for UI conflict
+        detection (plan P5-12). Returns ``False`` before the first load.
+        """
+        if not self._loaded:
+            return False
+        return self._signature_of(self._path) != self._signature
+
+    def save_as(self, path: Path) -> None:
+        """Save the current state to *path* and make it the working file.
+
+        Used by the "Save As…" conflict-resolution path (plan P5-12): the
+        lock is released, the working path switches, and the new file is
+        written without a conflict check (it is a new location).
+        """
+        self._release_lock()
+        self._path = path.expanduser()
+        self.save(force=True)
+
+    def _clean_stale_temp(self) -> None:
+        """Remove a ``.tmp`` leftover from a crashed earlier run.
+
+        Safe because the advisory lock is held: no other process can be
+        mid-save on this path.
+        """
+        stale = Path(str(self._path) + ".tmp")
+        if stale.exists():
+            log.warning("removing stale temp file %s", stale)
+            stale.unlink(missing_ok=True)
 
     @staticmethod
     def _signature_of(path: Path) -> tuple[int, int] | None:

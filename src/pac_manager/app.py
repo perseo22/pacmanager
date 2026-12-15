@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import io
 import logging
+from gettext import gettext as _
 from pathlib import Path
 
 import gi
@@ -23,6 +24,7 @@ from gi.repository import Adw, Gio  # noqa: E402  (require_version must run firs
 
 from pac_manager import cli, constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.core.errors import ConfigError, ConfigLockError  # noqa: E402
 from pac_manager.ui import actions  # noqa: E402
 from pac_manager.ui.import_dialog import ImportWizardResult, show_import_dialog  # noqa: E402
 from pac_manager.ui.main_window import PacManagerWindow  # noqa: E402
@@ -64,9 +66,26 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         self._config_store = ConfigStore(config_path)
         self._accel_overrides: dict[str, str] = {}
         self._first_run_handled = False
-        load_result = self._config_store.load()
-        if load_result.created:
-            self._config_store.save()
+        self._startup_error: str | None = None
+        try:
+            load_result = self._config_store.load()
+            if load_result.created:
+                self._config_store.save()
+        except ConfigLockError:
+            # Another instance holds the config lock (plan P5-12). A normal
+            # secondary launch forwards its command line and exits without
+            # activating; for --new-instance runs do_activate shows the error
+            # dialog instead of crashing in the constructor.
+            self._startup_error = _(
+                "The configuration is locked by another running instance.\n"
+                "Close the other instance, or wait for it to exit and try again."
+            )
+            log.error("configuration lock held by another instance; deferring error to activate")
+        except ConfigError as exc:
+            self._startup_error = _("The configuration could not be loaded:\n{error}").format(
+                error=exc
+            )
+            log.exception("configuration load failed")
 
         # Load accelerator overrides from config
         self._load_accelerator_overrides()
@@ -163,6 +182,10 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         return status
 
     def do_activate(self) -> None:
+        if self._startup_error is not None:
+            self._show_startup_error(self._startup_error)
+            return
+
         window = self.get_active_window()
         if window is None:
             window = PacManagerWindow(
@@ -178,6 +201,19 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
 
         window.present()
         self._drain_pending_commands(window)
+
+    def _show_startup_error(self, message: str) -> None:
+        """Show a fatal startup error dialog; quit when it is dismissed."""
+        dialog = Adw.AlertDialog.new(_("PAC Manager — Configuration Error"), message)
+        dialog.add_response("close", _("Close"))
+        dialog.set_default_response("close")
+        dialog.set_close_response("close")
+
+        def on_response(_dialog: Adw.AlertDialog, _response: str) -> None:
+            self.quit()
+
+        dialog.connect("response", on_response)
+        dialog.present()
 
     def _drain_pending_commands(self, window: PacManagerWindow) -> None:
         """Open connections/clusters requested before the window existed."""

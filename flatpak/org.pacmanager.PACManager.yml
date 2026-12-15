@@ -1,0 +1,119 @@
+# PAC Manager Flatpak Manifest
+# This manifest builds PAC Manager as a Flatpak application.
+# Run: flatpak-builder --user --install --force-clean build-dir flatpak/org.pacmanager.PACManager.yml
+
+app-id: org.pacmanager.PACManager
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: pac
+finish-args:
+  # Network access for SSH, RDP, VNC connections
+  - --share=network
+  # Wayland support (primary)
+  - --socket=wayland
+  # X11 fallback for legacy apps
+  - --socket=fallback-x11
+  # SSH agent forwarding
+  - --socket=ssh-auth
+  # Home directory access for SSH keys, config, logs
+  - --filesystem=home
+  # Secret storage via portal
+  - --talk-name=org.freedesktop.secrets
+  # Desktop notifications
+  - --talk-name=org.freedesktop.Notifications
+  # For flatpak-spawn --host (if needed for external clients)
+  - --talk-name=org.freedesktop.Flatpak
+  # GPU acceleration for VTE
+  - --device=dri
+  # Disable D-Bus activation (we handle activation ourselves)
+  - --dbus-name=org.pacmanager.PACManager
+  # Required for the terminal to work properly
+  - --socket=cups
+  - --socket=pulseaudio
+  # For accessing SSH keys and config
+  - --filesystem=xdg-run/ssh-agent
+  # Access to /tmp for socket files
+  - --filesystem=/tmp
+  # For accessing system-wide SSH config
+  - --filesystem=/etc/ssh:ro
+
+build-options:
+  # Strip binaries
+  strip: true
+
+modules:
+  # OpenSSH client - for SSH connections inside the sandbox
+  - name: openssh
+    buildsystem: simple
+    build-commands:
+      - ./configure --without-openssl-header-check --with-md5-passwords --prefix=/app --disable-strip
+      - make -j$(nproc)
+      - make install
+    sources:
+      - type: archive
+        url: https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-9.8p1.tar.gz
+        sha256: dd8bd002a379b5d499dfb050dd1fa9af8029e80461f4bb6c523c49973f5a39f3
+        dest: openssh-9.8p1
+    cleanup:
+      - /bin/scp
+      - /bin/sftp
+      - /bin/ssh-add
+      - /bin/ssh-agent
+      - /bin/ssh-keygen
+      - /bin/ssh-keyscan
+      - /libexec
+      - /share/man
+
+  # Mosh (mobile shell) - for MOSH connections
+  - name: mosh
+    buildsystem: simple
+    build-commands:
+      - ./configure --prefix=/app --disable-strip
+      - make -j$(nproc)
+      - make install
+    sources:
+      - type: archive
+        url: https://github.com/mobile-shell/mosh/releases/download/mosh-1.4.0/mosh-1.4.0.tar.gz
+        sha256: 872e4b134e5df29c8933dff12350785054d2fd2839b5ae6b5587b14db1465ddd
+    cleanup:
+      - /bin/mosh-client
+      - /share/man
+
+  # PyYAML - not in GNOME runtime
+  - name: pyyaml
+    buildsystem: simple
+    build-commands:
+      - pip install --no-index --prefix=/app pyyaml
+    sources:
+      - type: file
+        url: https://files.pythonhosted.org/packages/source/P/PyYAML/PyYAML-6.0.1.tar.gz
+        sha256: bfdf460b1736c775f2ba9f6a92bca30bc2095067b8a9d77876d1fad6cc3b4a43
+
+  # Main PAC Manager application
+  - name: pac-manager
+    buildsystem: meson
+    builddir: true
+    build-options:
+      env:
+        PYTHONPATH: /app/lib/python3.12/site-packages
+    sources:
+      - type: dir
+        path: /home/david/Projects/pac-manager
+      - type: patch
+        path: ../flatpak-patches/0001-flatpak-specific-adjustments.patch
+    # Install the AppStream metainfo
+    post-install:
+      - install -Dm644 data/org.pacmanager.PACManager.metainfo.xml /app/share/metainfo/org.pacmanager.PACManager.metainfo.xml
+      - install -Dm644 data/org.pacmanager.PACManager.desktop /app/share/applications/org.pacmanager.PACManager.desktop
+      - install -Dm644 data/styles/pac-manager.css /app/share/pac-manager/styles/pac-manager.css
+      - install -Dm644 data/icons/hicolor/scalable/apps/org.pacmanager.PACManager.svg /app/share/icons/hicolor/scalable/apps/org.pacmanager.PACManager.svg
+      - install -Dm644 data/icons/hicolor/symbolic/apps/org.pacmanager.PACManager-symbolic.svg /app/share/icons/hicolor/symbolic/apps/org.pacmanager.PACManager-symbolic.svg
+      - |
+        for size in 16 32 48 64 128 256; do
+          install -Dm644 data/icons/hicolor/${size}x${size}/apps/org.pacmanager.PACManager.png /app/share/icons/hicolor/${size}x${size}/apps/org.pacmanager.PACManager.png
+          install -Dm644 data/icons/hicolor/${size}x${size}/apps/org.pacmanager.PACManager-symbolic.png /app/share/icons/hicolor/${size}x${size}/apps/org.pacmanager.PACManager-symbolic.png
+        done
+
+# Patches for Flatpak-specific adjustments
+# This patch file will be created separately

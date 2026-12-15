@@ -8,6 +8,7 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from pac_manager.constants import is_flatpak
 from pac_manager.secrets.base import SecretStore
 from pac_manager.secrets.memory_store import AskEveryTimeStore, MemoryStore
 
@@ -117,6 +118,35 @@ class SecretService:
 
         # Auto-detect
         if backend == "auto":
+            # Flatpak-specific: prefer portal for secrets
+            if is_flatpak():
+                # In Flatpak, prefer the portal for secrets
+                # The portal is available via --talk-name=org.freedesktop.secrets
+                libsecret = self._try_libsecret()
+                if libsecret is not None and libsecret.available():
+                    self._backend_name_resolved = "libsecret"
+                    log.info("Auto-selected libsecret secret store (Flatpak portal)")
+                    return libsecret
+
+                # Fallback to KeePass if configured
+                keepass = self._try_keepass()
+                if keepass is not None and keepass.available():
+                    self._backend_name_resolved = "keepass"
+                    log.info("Auto-selected KeePass secret store (Flatpak)")
+                    return keepass
+
+                # Final fallback to memory store
+                self._backend_name_resolved = "memory"
+                if not self._warning_emitted:
+                    log.warning(
+                        "No secret backend available (libsecret/KeePass), "
+                        "falling back to in-memory store. "
+                        "Secrets will not persist across sessions."
+                    )
+                    self._warning_emitted = True
+                return MemoryStore()
+
+            # Non-Flatpak: standard auto-detection
             # Try libsecret first
             libsecret = self._try_libsecret()
             if libsecret is not None and libsecret.available():

@@ -22,6 +22,7 @@ from pac_manager.backends.external import ExternalHandle
 from pac_manager.backends.external import launch as launch_external
 from pac_manager.backends.external import terminate as terminate_external
 from pac_manager.backends.protocol import LogConfig
+from pac_manager.constants import is_flatpak
 from pac_manager.core.broadcast import ClusterCoordinator
 from pac_manager.core.commands import build
 from pac_manager.core.errors import CommandError
@@ -120,6 +121,16 @@ class SessionManager:
             backend_name="auto",
             config_store=config_store,
         )
+
+        # Flatpak detection
+        self._is_flatpak = is_flatpak()
+        if self._is_flatpak:
+            logger.info("Running inside Flatpak sandbox")
+            # RDP/VNC are not supported in Flatpak
+            self._flatpak_unsupported_msg = (
+                "RDP and VNC connections are not supported inside the Flatpak sandbox. "
+                "Please use the native package for RDP/VNC support."
+            )
 
         # Registry: session_id -> SessionRecord
         self._sessions: dict[str, SessionRecord] = {}
@@ -768,6 +779,10 @@ class SessionManager:
         ask_values: dict[str, str] | None = None,
     ) -> SessionRecord | None:
         """Open an external connection (RDP/VNC) using the external process launcher."""
+        # Block RDP/VNC in Flatpak
+        if self._is_flatpak and connection.type in (ConnectionType.RDP, ConnectionType.VNC):
+            raise CommandError(self._flatpak_unsupported_msg)
+
         session_id = uuid.uuid4().hex[:12]
 
         # Resolve secrets for this connection

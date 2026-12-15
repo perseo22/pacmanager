@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
+from pac_manager.constants import get_bundled_binary, is_flatpak
+
 logger = logging.getLogger(__name__)
 
 
@@ -377,6 +379,35 @@ class DependencyChecker:
                 status=BinaryStatus.ERROR,
                 error=f"Unknown binary: {binary_name}",
             )
+
+        # In Flatpak, check bundled binaries first
+        if is_flatpak():
+            bundled = get_bundled_binary(binary_name)
+            if bundled and bundled.exists():
+                # Probe version of bundled binary
+                try:
+                    proc = subprocess.run(
+                        [str(bundled), *binary_info.version_args],
+                        capture_output=True,
+                        text=True,
+                        timeout=self._timeout,
+                    )
+                    version_output = proc.stdout.strip() or proc.stderr.strip()
+                    version = version_output.split("\n")[0] if version_output else "unknown"
+                    return BinaryCheckResult(
+                        binary=binary_info,
+                        status=BinaryStatus.AVAILABLE,
+                        path=str(bundled),
+                        version=version,
+                    )
+                except Exception:
+                    # If version probe fails, still report as available
+                    return BinaryCheckResult(
+                        binary=binary_info,
+                        status=BinaryStatus.AVAILABLE,
+                        path=str(bundled),
+                        version="unknown",
+                    )
 
         with self._lock:
             if use_cache and binary_name in self._cache:

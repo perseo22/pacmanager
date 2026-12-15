@@ -26,8 +26,7 @@ finish-args:
   - --talk-name=org.freedesktop.Flatpak
   # GPU acceleration for VTE
   - --device=dri
-  # Disable D-Bus activation (we handle activation ourselves)
-  - --dbus-name=org.pacmanager.PACManager
+
   # Required for the terminal to work properly
   - --socket=cups
   - --socket=pulseaudio
@@ -35,8 +34,9 @@ finish-args:
   - --filesystem=xdg-run/ssh-agent
   # Access to /tmp for socket files
   - --filesystem=/tmp
-  # For accessing system-wide SSH config
-  - --filesystem=/etc/ssh:ro
+
+  # Python path for bundled packages
+  - --env=PYTHONPATH=/app/lib/python3.14/site-packages
 
 build-options:
   # Strip binaries
@@ -47,9 +47,10 @@ modules:
   - name: openssh
     buildsystem: simple
     build-commands:
-      - ./configure --without-openssl-header-check --with-md5-passwords --prefix=/app --disable-strip
-      - make -j$(nproc)
-      - make install
+      - cd openssh-9.8p1 && autoreconf -fiv
+      - cd openssh-9.8p1 && ./configure --without-openssl-header-check --with-md5-passwords --prefix=/app --disable-strip
+      - cd openssh-9.8p1 && make -j$(nproc)
+      - cd openssh-9.8p1 && make install
     sources:
       - type: archive
         url: https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-9.8p1.tar.gz
@@ -65,12 +66,44 @@ modules:
       - /libexec
       - /share/man
 
+  # Protobuf - required by mosh
+  - name: protobuf
+    buildsystem: cmake
+    builddir: true
+    config-opts:
+      - -DCMAKE_INSTALL_PREFIX=/app
+      - -Dprotobuf_BUILD_TESTS=OFF
+      - -Dprotobuf_BUILD_SHARED_LIBS=ON
+      - -Dprotobuf_ABSL_PROVIDER=package
+    sources:
+      - type: archive
+        url: https://github.com/protocolbuffers/protobuf/releases/download/v21.12/protobuf-all-21.12.tar.gz
+        sha256: 2c6a36c7b5a55accae063667ef3c55f2642e67476d96d355ff0acb13dbb47f09
+    cleanup:
+      - /bin/protoc
+      - /share/man
+
+  # VTE - terminal widget (not in GNOME SDK 51)
+  - name: vte
+    buildsystem: meson
+    builddir: true
+    config-opts:
+      - -Ddocs=false
+      - -Dgir=true
+      - -Dvapi=true
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/vte/0.76/vte-0.76.2.tar.xz
+        sha256: e3dc6082d5bd70f8aafaaad2cdfcaf7e51da6ba00a919b11ddac6efa09c72847
+    cleanup:
+      - /share/gtk-doc
+
   # Mosh (mobile shell) - for MOSH connections
   - name: mosh
     buildsystem: simple
     build-commands:
       - ./configure --prefix=/app --disable-strip
-      - make -j$(nproc)
+      - make -j2
       - make install
     sources:
       - type: archive
@@ -79,29 +112,74 @@ modules:
     cleanup:
       - /bin/mosh-client
       - /share/man
-
-  # PyYAML - not in GNOME runtime
   - name: pyyaml
     buildsystem: simple
+    builddir: true
     build-commands:
-      - pip install --no-index --prefix=/app pyyaml
+      - mkdir -p /app/lib/python3.14/site-packages/yaml
+      - cp -r lib/yaml/* /app/lib/python3.14/site-packages/yaml/
+      - mkdir -p /app/lib/python3.14/site-packages/_yaml
+      - cp -r lib/_yaml/* /app/lib/python3.14/site-packages/_yaml/ || true
     sources:
-      - type: file
+      - type: archive
         url: https://files.pythonhosted.org/packages/source/P/PyYAML/PyYAML-6.0.1.tar.gz
         sha256: bfdf460b1736c775f2ba9f6a92bca30bc2095067b8a9d77876d1fad6cc3b4a43
 
   # Main PAC Manager application
   - name: pac-manager
-    buildsystem: meson
-    builddir: true
-    build-options:
-      env:
-        PYTHONPATH: /app/lib/python3.12/site-packages
+    buildsystem: simple
+    build-commands:
+      - rm -rf .venv .flatpak-builder build-dir
+      - mkdir -p po/de/LC_MESSAGES po/es/LC_MESSAGES po/fr/LC_MESSAGES po/it/LC_MESSAGES po/ja/LC_MESSAGES po/zh_CN/LC_MESSAGES
+      - |
+        cat > po/de/LC_MESSAGES/pac-manager.po << 'EOF'
+        msgid ""
+        msgstr ""
+        "Content-Type: text/plain; charset=UTF-8\n"
+        EOF
+      - |
+        cat > po/es/LC_MESSAGES/pac-manager.po << 'EOF'
+        msgid ""
+        msgstr ""
+        "Content-Type: text/plain; charset=UTF-8\n"
+        EOF
+      - |
+        cat > po/fr/LC_MESSAGES/pac-manager.po << 'EOF'
+        msgid ""
+        msgstr ""
+        "Content-Type: text/plain; charset=UTF-8\n"
+        EOF
+      - |
+        cat > po/it/LC_MESSAGES/pac-manager.po << 'EOF'
+        msgid ""
+        msgstr ""
+        "Content-Type: text/plain; charset=UTF-8\n"
+        EOF
+      - |
+        cat > po/ja/LC_MESSAGES/pac-manager.po << 'EOF'
+        msgid ""
+        msgstr ""
+        "Content-Type: text/plain; charset=UTF-8\n"
+        EOF
+      - |
+        cat > po/zh_CN/LC_MESSAGES/pac-manager.po << 'EOF'
+        msgid ""
+        msgstr ""
+        "Content-Type: text/plain; charset=UTF-8\n"
+        EOF
+      - msgfmt -o po/de/LC_MESSAGES/pac-manager.mo po/de/LC_MESSAGES/pac-manager.po
+      - msgfmt -o po/es/LC_MESSAGES/pac-manager.mo po/es/LC_MESSAGES/pac-manager.po
+      - msgfmt -o po/fr/LC_MESSAGES/pac-manager.mo po/fr/LC_MESSAGES/pac-manager.po
+      - msgfmt -o po/it/LC_MESSAGES/pac-manager.mo po/it/LC_MESSAGES/pac-manager.po
+      - msgfmt -o po/ja/LC_MESSAGES/pac-manager.mo po/ja/LC_MESSAGES/pac-manager.po
+      - msgfmt -o po/zh_CN/LC_MESSAGES/pac-manager.mo po/zh_CN/LC_MESSAGES/pac-manager.po
+      - meson setup build --prefix=/app
+      - meson compile -C build
+      - meson install -C build
     sources:
-      - type: dir
-        path: /home/david/Projects/pac-manager
-      - type: patch
-        path: ../flatpak-patches/0001-flatpak-specific-adjustments.patch
+      - type: git
+        url: /home/david/Projects/pac-manager
+        tag: HEAD
     # Install the AppStream metainfo
     post-install:
       - install -Dm644 data/org.pacmanager.PACManager.metainfo.xml /app/share/metainfo/org.pacmanager.PACManager.metainfo.xml

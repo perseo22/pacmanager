@@ -26,6 +26,7 @@ STATE_DIR_ENV_VAR = "PAC_MANAGER_STATE_DIR"
 CACHE_DIR_ENV_VAR = "PAC_MANAGER_CACHE_DIR"
 DATA_DIR_ENV_VAR = "PAC_MANAGER_DATA_DIR"
 DEBUG_ENV_VAR = "PAC_MANAGER_DEBUG"
+FLATPAK_ENV_VAR = "FLATPAK_ID"
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
 LOG_MAX_BYTES = 2 * 1024 * 1024
@@ -79,3 +80,17 @@ def app_log_file() -> Path:
 def crash_log_file() -> Path:
     """Return the local crash-report path (``<state>/crash.log``)."""
     return state_dir() / CRASH_LOG_FILE_NAME
+
+
+def is_flatpak() -> bool:
+    """Check if running inside a Flatpak sandbox."""
+    import os
+
+    return os.environ.get(FLATPAK_ENV_VAR) == APP_ID
+
+
+def get_bundled_binary(name: str) -> Path | None:
+    """Get path to a bundled binary (openssh, mosh) in Flatpak."""
+    if is_flatpak():
+        return Path(f"/app/bin/{name}")
+    return None

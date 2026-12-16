@@ -709,6 +709,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if not config_store:
             return
 
+        # Runtime import: Connection/Group are TYPE_CHECKING-only at module
+        # level, so the isinstance() below needs it in scope (NameError otherwise).
+        from pac_manager.core.model import Connection
+
         def on_save(expect_settings: ExpectSettings) -> None:
             """Handle save callback from editor."""
             with config_store.transaction():
@@ -728,6 +732,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if not config_store:
             return
 
+        # Runtime import: Connection is TYPE_CHECKING-only at module level (the
+        # isinstance() in on_save needs it; NameError otherwise).
+        from pac_manager.core.model import Connection
+
         def on_save(edited_connection: Connection) -> None:
             """Handle save callback from editor."""
             with config_store.transaction():
@@ -735,30 +743,34 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 # Find and replace in tree
                 old_entity = config_store.tree.get(connection.id)
                 if old_entity and isinstance(old_entity, Connection):
-                    # Update all fields
-                    old_entity.name = connection.name
-                    old_entity.parent = connection.parent
-                    old_entity.position = connection.position
-                    old_entity.description = connection.description
-                    old_entity.icon = connection.icon
-                    old_entity.color = connection.color
-                    old_entity.type = connection.type
-                    old_entity.host = connection.host
-                    old_entity.port = connection.port
-                    old_entity.user = connection.user
-                    old_entity.auth = connection.auth
-                    old_entity.terminal = connection.terminal
-                    old_entity.expect = connection.expect
-                    old_entity.commands = connection.commands
-                    old_entity.proxy = connection.proxy
-                    old_entity.logging = connection.logging
-                    old_entity.wol = connection.wol
-                    old_entity.cluster_ids = connection.cluster_ids
-                    old_entity.options = connection.options
-                    old_entity.variables = connection.variables
+                    # Copy from the EDITED copy the callback received, not the
+                    # original `connection` — the editor works on a copy, so
+                    # copying from `connection` wrote the original values back
+                    # (a no-op self-assignment) and silently discarded every
+                    # edit. (Desktop 2026-12-16: saved edits did not persist.)
+                    old_entity.name = edited_connection.name
+                    old_entity.parent = edited_connection.parent
+                    old_entity.position = edited_connection.position
+                    old_entity.description = edited_connection.description
+                    old_entity.icon = edited_connection.icon
+                    old_entity.color = edited_connection.color
+                    old_entity.type = edited_connection.type
+                    old_entity.host = edited_connection.host
+                    old_entity.port = edited_connection.port
+                    old_entity.user = edited_connection.user
+                    old_entity.auth = edited_connection.auth
+                    old_entity.terminal = edited_connection.terminal
+                    old_entity.expect = edited_connection.expect
+                    old_entity.commands = edited_connection.commands
+                    old_entity.proxy = edited_connection.proxy
+                    old_entity.logging = edited_connection.logging
+                    old_entity.wol = edited_connection.wol
+                    old_entity.cluster_ids = edited_connection.cluster_ids
+                    old_entity.options = edited_connection.options
+                    old_entity.variables = edited_connection.variables
 
             self._save_config()
-            log.info("Connection %s updated", connection.name)
+            log.info("Connection %s updated", edited_connection.name)
 
         show_connection_editor(self, config_store, connection, on_save=on_save)
 
@@ -768,25 +780,31 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if not config_store:
             return
 
+        # Runtime import: Group is TYPE_CHECKING-only at module level (the
+        # isinstance() in on_save needs it; NameError otherwise).
+        from pac_manager.core.model import Group
+
         def on_save(edited_group: Group) -> None:
             """Handle save callback from editor."""
             with config_store.transaction():
                 # Update the existing group
                 old_entity = config_store.tree.get(group.id)
                 if old_entity and isinstance(old_entity, Group):
-                    # Update all fields
-                    old_entity.name = group.name
-                    old_entity.parent = group.parent
-                    old_entity.position = group.position
-                    old_entity.description = group.description
-                    old_entity.icon = group.icon
-                    old_entity.color = group.color
-                    old_entity.expanded = group.expanded
-                    old_entity.variables = group.variables
-                    old_entity.defaults = group.defaults
+                    # Copy from the EDITED copy (the editor works on one); the
+                    # original `group` would be a no-op self-assignment that
+                    # discards every edit.
+                    old_entity.name = edited_group.name
+                    old_entity.parent = edited_group.parent
+                    old_entity.position = edited_group.position
+                    old_entity.description = edited_group.description
+                    old_entity.icon = edited_group.icon
+                    old_entity.color = edited_group.color
+                    old_entity.expanded = edited_group.expanded
+                    old_entity.variables = edited_group.variables
+                    old_entity.defaults = edited_group.defaults
 
             self._save_config()
-            log.info("Group %s updated", group.name)
+            log.info("Group %s updated", edited_group.name)
 
         from pac_manager.ui.editor.group_editor import show_group_editor
 
@@ -1111,6 +1129,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         config_store = self._config_store
         if not config_store:
             return
+
+        # Runtime import: Connection is TYPE_CHECKING-only at module level; the
+        # isinstance() checks below need it (NameError otherwise — same bug class
+        # as the editor on_save closures).
+        from pac_manager.core.model import Connection
 
         entities = [config_store.tree.get(eid) for eid in selected_ids]
         entities = [e for e in entities if e is not None]

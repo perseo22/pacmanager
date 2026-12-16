@@ -114,6 +114,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                 logging=connection.logging,
                 wol=connection.wol,
                 cluster_ids=list(connection.cluster_ids),
+                variables=list(connection.variables),
                 options=ConnectionOptions(
                     extra_args=list(connection.options.extra_args),
                     env=dict(connection.options.env),

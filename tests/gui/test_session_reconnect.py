@@ -171,6 +171,58 @@ def test_initial_focus_selects_first_connection(tmp_path: Path) -> None:
     assert tv._get_selected_entity_ids() == [first.id]
 
 
+@needs_display
+def test_group_collapsible_and_expand_collapse_all(tmp_path: Path) -> None:
+    """Regression (desktop 2026-12-16): 'group not collapsible'.
+
+    _toggle_expand / expand_all / collapse_all wrote a transient TreeItem
+    field that the next _refresh discarded — _add_children recomputed
+    expansion from `_expanded_groups OR entity.expanded`, and a persisted
+    group (expanded defaults True) could never collapse. Expansion now lives
+    in _expanded_groups (the single source of truth _add_children renders).
+    """
+    Adw.init()
+    from pac_manager.core.model import Group
+    from pac_manager.ui.tree_view import ConnectionTreeView
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    group = Group(id=uuid.uuid4().hex, name="g")
+    store.add_group(group)
+    conn = Connection(
+        id=uuid.uuid4().hex, name="c", type=ConnectionType.SSH, host="h", parent=group.id
+    )
+    store.add_connection(conn)
+
+    tv = ConnectionTreeView(store.tree, Gio.SimpleActionGroup(), store)
+
+    def ids_in_store() -> list[str]:
+        return [tv._store.get_item(i).entity.id for i in range(tv._store.get_n_items())]
+
+    def group_pos() -> int:
+        for i in range(tv._store.get_n_items()):
+            if tv._store.get_item(i).entity.id == group.id:
+                return i
+        return -1
+
+    # Group starts expanded (entity.expanded defaults True) -> child visible.
+    assert conn.id in ids_in_store()
+
+    # Collapse via the toggle -> the child disappears from the flattened store.
+    tv._toggle_expand(group_pos())
+    assert conn.id not in ids_in_store(), "group did not collapse"
+
+    # Expand again -> the child returns.
+    tv._toggle_expand(group_pos())
+    assert conn.id in ids_in_store(), "group did not re-expand"
+
+    # collapse_all / expand_all act on the real state too.
+    tv.collapse_all()
+    assert conn.id not in ids_in_store(), "collapse_all did not collapse"
+    tv.expand_all()
+    assert conn.id in ids_in_store(), "expand_all did not expand"
+
+
 def _pump_idle(seconds: float = 0.3) -> None:
     """Spin the main context so deferred (idle) callbacks run."""
     import time

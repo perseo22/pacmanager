@@ -136,8 +136,15 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         self._selection_model = Gtk.MultiSelection.new(self._filter_model)
         self._factory = Gtk.SignalListItemFactory()
 
-        # Store expanded state per group id
+        # Store expanded state per group id. _expanded_groups is the SINGLE
+        # source of truth for what _add_children renders; it is lazily seeded
+        # from each group's persisted `entity.expanded` the first time that
+        # group is visited (tracked in _seeded_groups), so user collapses are
+        # not undone by a refresh. (Before, _add_children OR'd entity.expanded
+        # in and the toggles wrote a transient TreeItem field that the next
+        # refresh discarded — groups could not be collapsed at all.)
         self._expanded_groups: set[str] = set()
+        self._seeded_groups: set[str] = set()
         self._expand_persist_id: int | None = None
 
         # Filter state
@@ -228,13 +235,11 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
 
     def _incremental_refresh(self) -> bool:
         """Refresh the tree incrementally, preserving expansion and selection."""
-        # Save current expanded state
-        expanded = {
-            item.entity.id
-            for item in self._store
-            if isinstance(item, TreeItem) and item.is_group and item.expanded
-        }
-        self._expanded_groups = expanded
+        # _expanded_groups is the persistent source of truth for expansion
+        # (maintained by the toggle paths + lazy seeding in _add_children).
+        # Do NOT rebuild it from the visible store: groups nested under a
+        # collapsed parent are not in the store, so a rebuild would drop them
+        # and lose their expansion state when the parent is reopened.
 
         # Save selection
         selected_ids = self._get_selected_entity_ids()
@@ -318,11 +323,15 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         children = self._tree.children(parent_id)
         for child in children:
             if isinstance(child, Group):
-                expanded = child.id in self._expanded_groups or child.expanded
-                if expanded:
-                    self._expanded_groups.add(child.id)
-                else:
-                    self._expanded_groups.discard(child.id)
+                # Seed from the persisted entity.expanded the first time this
+                # group is seen; thereafter _expanded_groups (which the toggle
+                # paths mutate) is the SOLE source of truth, so a user collapse
+                # survives the refresh instead of being OR'd back open.
+                if child.id not in self._seeded_groups:
+                    self._seeded_groups.add(child.id)
+                    if child.expanded:
+                        self._expanded_groups.add(child.id)
+                expanded = child.id in self._expanded_groups
             else:
                 expanded = False
 
@@ -342,11 +351,17 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         box.set_margin_start(6)
         box.set_margin_end(6)
 
-        # Expander arrow (for groups)
+        # Expander arrow (for groups). Clickable: a single click collapses /
+        # expands the group. It used to be a plain Gtk.Image, so clicking the
+        # arrow did nothing (the only toggles were a group double-click or the
+        # arrow keys) — "group not collapsible".
         expander = Gtk.Image()
         expander.set_from_icon_name("pan-down-symbolic")
         expander.set_pixel_size(16)
         expander.add_css_class("tree-expander")
+        expander_gesture = Gtk.GestureClick.new()
+        expander_gesture.connect("released", self._on_expander_clicked, expander)
+        expander.add_controller(expander_gesture)
         box.append(expander)
 
         # Indentation for depth
@@ -571,18 +586,14 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         self._auto_expand_group_id = None
 
     def _do_auto_expand(self, group_id: str) -> bool:
-        """Execute auto-expand of a group."""
+        """Execute auto-expand of a group (DnD hover)."""
         self._auto_expand_id = None
         self._auto_expand_group_id = None
 
-        # Find the group in the store and expand it
-        for i in range(self._store.get_n_items()):
-            item = self._store.get_item(i)
-            if isinstance(item, TreeItem) and item.is_group and item.entity.id == group_id:
-                if not item.expanded:
-                    item.set_expanded(True)
-                    self._refresh()
-                break
+        # Expand via the source of truth _add_children renders.
+        if group_id not in self._expanded_groups:
+            self._expanded_groups.add(group_id)
+            self._refresh()
         return False  # Remove timeout
 
     def _can_move(self, entity_ids: list[str], target_id: str) -> bool:
@@ -904,9 +915,41 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         item = self._get_item_at(position)
         if not item or not item.is_group:
             return
+        self._toggle_group(item.entity.id)
 
-        item.set_expanded(not item.expanded)
+    def _toggle_group(self, group_id: str) -> None:
+        """Flip a group's membership in _expanded_groups and refresh.
+
+        _expanded_groups is what _add_children renders, so this is the state
+        that actually collapses/expands (the old TreeItem.set_expanded was a
+        transient field the next refresh discarded).
+        """
+        if group_id in self._expanded_groups:
+            self._expanded_groups.discard(group_id)
+        else:
+            self._expanded_groups.add(group_id)
         self._refresh()
+
+    def _on_expander_clicked(
+        self,
+        _gesture: Gtk.GestureClick,
+        _n_press: int,
+        _x: float,
+        _y: float,
+        expander: Gtk.Image,
+    ) -> None:
+        """A click on a group's expander arrow toggles that group.
+
+        Resolves the row's TreeItem by walking expander -> row box -> Gtk
+        .ListItem, so it works for the recycled row under the click.
+        """
+        box = expander.get_parent()
+        list_item = box.get_parent() if box is not None else None
+        if not isinstance(list_item, Gtk.ListItem):
+            return
+        item = list_item.get_item()
+        if isinstance(item, TreeItem) and item.is_group:
+            self._toggle_group(item.entity.id)
 
     def _refresh(self) -> None:
         """Refresh the tree view preserving selection."""
@@ -1211,18 +1254,23 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                 break
 
     def expand_all(self) -> None:
-        """Expand all groups."""
-        for item in self._store:
-            if isinstance(item, TreeItem) and item.is_group:
-                item.set_expanded(True)
+        """Expand all groups (walks the tree, so nested groups count too)."""
+        self._expand_all_group_ids(None)
         self._refresh()
 
     def collapse_all(self) -> None:
         """Collapse all groups."""
-        for item in self._store:
-            if isinstance(item, TreeItem) and item.is_group:
-                item.set_expanded(False)
+        # Clear the source of truth; the groups stay in _seeded_groups so the
+        # next refresh does not re-seed them open from entity.expanded.
+        self._expanded_groups.clear()
         self._refresh()
+
+    def _expand_all_group_ids(self, parent_id: str | None) -> None:
+        for child in self._tree.children(parent_id):
+            if isinstance(child, Group):
+                self._seeded_groups.add(child.id)
+                self._expanded_groups.add(child.id)
+                self._expand_all_group_ids(child.id)
 
 
 class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]

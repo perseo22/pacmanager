@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from pac_manager.secrets.base import (
     ResolvedSecrets,
     SecretError,
@@ -59,11 +61,14 @@ def _try_import_keepass() -> type[SecretStore] | None:
     return cast(type[SecretStore], KeepassStore)
 
 
-def get_secret_store(backend_name: str = "auto") -> SecretStore:
+def get_secret_store(backend_name: str = "auto", *, path: str | Path | None = None) -> SecretStore:
     """Get a SecretStore instance by name.
 
     Args:
-        backend_name: One of "auto", "libsecret", "keepass", "memory", "none", "ask"
+        backend_name: One of "auto", "libsecret", "keepass", "encrypted",
+            "memory", "none", "ask"
+        path: For "encrypted", the secrets file location. Defaults to
+            ``secrets.enc`` beside the effective config.
 
     Returns:
         A SecretStore instance.
@@ -72,6 +77,15 @@ def get_secret_store(backend_name: str = "auto") -> SecretStore:
         ValueError: If the backend is unknown or unavailable (for non-auto).
     """
     backend_name = backend_name.lower()
+
+    if backend_name == "encrypted":
+        from pac_manager.secrets.encrypted_store import get_encrypted_store
+
+        if path is None:
+            from pac_manager import constants
+
+            path = constants.config_dir() / "secrets.enc"
+        return get_encrypted_store(path)
 
     if backend_name in ("memory", "none"):
         return MemoryStore()

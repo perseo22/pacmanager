@@ -181,3 +181,46 @@ def test_corrupt_file_raises_secret_error(tmp_path: Path) -> None:
     other = _store(tmp_path)
     with pytest.raises(SecretError):
         other.unlock(PW)
+
+
+# -- backend registration (factory / service / enum) ----------------------
+
+
+def test_secret_backend_enum_has_encrypted() -> None:
+    from pac_manager.core.model import SecretBackend
+
+    assert SecretBackend.ENCRYPTED.value == "encrypted"
+
+
+def test_factory_returns_shared_encrypted_store(tmp_path: Path) -> None:
+    from pac_manager.secrets import get_secret_store
+    from pac_manager.secrets.encrypted_store import reset_encrypted_stores
+
+    reset_encrypted_stores()
+    path = tmp_path / "secrets.enc"
+    store = get_secret_store("encrypted", path=path)
+    assert isinstance(store, EncryptedConfigStore)
+    # Same path -> the *same* shared instance (one unlock state everywhere).
+    assert get_secret_store("encrypted", path=path) is store
+    reset_encrypted_stores()
+
+
+def test_service_selects_encrypted_store(tmp_path: Path) -> None:
+    from pac_manager.core.config import ConfigStore
+    from pac_manager.secrets.encrypted_store import (
+        EncryptedConfigStore,
+        get_encrypted_store,
+        reset_encrypted_stores,
+    )
+    from pac_manager.secrets.service import SecretService
+
+    reset_encrypted_stores()
+    cfg = ConfigStore(tmp_path / "pac.yml")
+    cfg.load()
+    svc = SecretService(backend_name="encrypted", config_store=cfg)
+    assert isinstance(svc.store, EncryptedConfigStore)
+    assert svc.backend_name == "encrypted"
+    # The service store is the shared per-path instance (beside the config),
+    # so unlocking it anywhere unlocks it everywhere.
+    assert svc.store is get_encrypted_store(tmp_path / "secrets.enc")
+    reset_encrypted_stores()

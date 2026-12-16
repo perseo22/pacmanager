@@ -116,6 +116,18 @@ class SecretService:
                 return store
             raise ValueError("keepass backend requested but unavailable")
 
+        if backend == "encrypted":
+            from pac_manager.secrets.encrypted_store import get_encrypted_store
+
+            if self._config_store is not None:
+                store_path = self._config_store.path.parent / "secrets.enc"
+            else:
+                from pac_manager import constants
+
+                store_path = constants.config_dir() / "secrets.enc"
+            self._backend_name_resolved = "encrypted"
+            return get_encrypted_store(store_path)
+
         # Auto-detect
         if backend == "auto":
             # Flatpak-specific: prefer portal for secrets

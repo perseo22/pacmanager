@@ -263,4 +263,37 @@ class EncryptedConfigStore(SecretStore):
         return f"EncryptedConfigStore(path={self._path!r}, {state}, secrets={count})"
 
 
-__all__ = ["EncryptedConfigStore", "SecretStoreLocked", "cryptography_available"]
+_STORE_REGISTRY: dict[Path, EncryptedConfigStore] = {}
+
+
+def get_encrypted_store(
+    path: Path | str, *, iterations: int = _DEFAULT_ITERATIONS
+) -> EncryptedConfigStore:
+    """Return the *shared* :class:`EncryptedConfigStore` for ``path``.
+
+    One instance per path so the unlock state is consistent everywhere the
+    store is used — the connection resolver, the :class:`SecretService` cache,
+    and the editor all see the same locked/unlocked state. Without this each
+    caller would hold its own locked copy and unlocking one would not unlock
+    the others.
+    """
+    key = Path(path)
+    store = _STORE_REGISTRY.get(key)
+    if store is None:
+        store = EncryptedConfigStore(key, iterations=iterations)
+        _STORE_REGISTRY[key] = store
+    return store
+
+
+def reset_encrypted_stores() -> None:
+    """Drop the per-path registry (testing only)."""
+    _STORE_REGISTRY.clear()
+
+
+__all__ = [
+    "EncryptedConfigStore",
+    "SecretStoreLocked",
+    "cryptography_available",
+    "get_encrypted_store",
+    "reset_encrypted_stores",
+]

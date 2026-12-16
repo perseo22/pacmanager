@@ -102,6 +102,7 @@ class SecretBackend(StrEnum):
     AUTO = "auto"
     LIBSECRET = "libsecret"
     KEEPASS = "keepass"
+    ENCRYPTED = "encrypted"
     NONE = "none"
 
 

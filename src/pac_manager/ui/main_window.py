@@ -434,8 +434,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         tm = self._tab_manager
         pane_actions = {
-            "split-right": lambda a, p: tm.split_right(),
-            "split-down": lambda a, p: tm.split_down(),
+            # Splits also attach a live session to the new pane (#9) — a bare
+            # split terminal would be dead.
+            "split-right": lambda a, p: self._on_split(horizontal=True),
+            "split-down": lambda a, p: self._on_split(horizontal=False),
             "close-pane": lambda a, p: tm.close_pane(),
             "focus-next-pane": lambda a, p: tm.focus_next_pane(),
             "focus-prev-pane": lambda a, p: tm.focus_prev_pane(),
@@ -1441,14 +1443,26 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         return None
 
     def _restore_leaf_session(self, tab_page: Any, leaf: Any, connection_id: str) -> None:
-        """Re-attach a saved connection to a restored pane's terminal.
+        """Re-attach a saved connection to a restored pane's terminal."""
+        self._attach_session_to_leaf(tab_page, leaf, connection_id)
 
-        Best-effort by design (startup must never block or prompt): a
-        connection that no longer exists, needs ASK prompts, or fails to
-        open falls back to a fresh local shell so the restored pane is a
-        working terminal instead of a dead one.
+    def _attach_session_to_leaf(self, tab_page: Any, leaf: Any, connection_id: str | None) -> None:
+        """Open a live session in *leaf*'s terminal.
+
+        Uses the connection *connection_id* when it resolves in the config and
+        needs no ASK prompts; otherwise (missing connection, prompts required,
+        open failure, or *connection_id* is None) falls back to a fresh local
+        shell so the pane is a working terminal instead of a dead one.
+
+        Best-effort and never prompts — safe to call at startup (session
+        restore) and mid-session (splitting a pane, proposal #9).
         """
-        if self._session_manager is None or self._config_store is None:
+        if (
+            self._session_manager is None
+            or self._config_store is None
+            or leaf is None
+            or leaf.terminal is None
+        ):
             return
 
         import uuid
@@ -1456,7 +1470,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         from pac_manager.core.model import Connection, ConnectionType
 
         connection: Connection | None = None
-        if connection_id in self._config_store.tree:
+        if connection_id is not None and connection_id in self._config_store.tree:
             entity = self._config_store.tree.get(connection_id)
             if isinstance(entity, Connection):
                 connection = entity
@@ -1471,7 +1485,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             if record is not None:
                 setattr(tab_page, "_pac_session_record", record)  # noqa: B010
                 return
-            log.warning("could not re-open connection %r on restore", connection_id)
+            log.warning("could not open connection %r; using a local shell", connection_id)
 
         # Fallback: a fresh local shell keeps the pane usable.
         local = Connection(
@@ -1487,7 +1501,37 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         )
         if record is not None:
             setattr(tab_page, "_pac_session_record", record)  # noqa: B010
-        log.info("restored pane for %r fell back to a local shell", connection_id)
+        if connection_id is not None:
+            log.info("pane for %r fell back to a local shell", connection_id)
+
+    def _on_split(self, horizontal: bool) -> None:
+        """Split the focused pane and give the new pane a live session (#9).
+
+        ``PaneController.split_*`` creates a bare terminal with no backend, so
+        without this the new pane is a dead terminal. The new pane mirrors the
+        focused pane's connection when it has one (a second session of the same
+        host), otherwise it gets a fresh local shell.
+        """
+        tm = self._tab_manager
+        if tm is None:
+            return
+        controller = tm.get_pane_controller()
+
+        # Remember the focused pane's connection before the split moves focus.
+        old_leaf = controller.focused_leaf if controller is not None else None
+        old_conn_id: str | None = None
+        if old_leaf is not None and old_leaf.terminal is not None:
+            old_conn_id = self._terminal_connection_id(old_leaf.terminal)
+
+        split_ok = tm.split_right() if horizontal else tm.split_down()
+        if not split_ok or controller is None:
+            return
+
+        page = tm._tab_view.get_selected_page()
+        if page is None:
+            return
+        # After a split the controller focuses the new leaf.
+        self._attach_session_to_leaf(page, controller.focused_leaf, old_conn_id)
 
     def _close_session_tab(self, tab_page: Any) -> None:
         """Close a tab and its session."""

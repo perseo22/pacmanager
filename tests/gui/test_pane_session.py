@@ -14,6 +14,7 @@ import json
 import os
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -21,9 +22,10 @@ gi = pytest.importorskip("gi")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, Gtk  # noqa: E402
 
 from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.ui import main_window as main_window_module  # noqa: E402
 from pac_manager.ui import tab_view as tab_view_module  # noqa: E402
 from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
 
@@ -344,3 +346,64 @@ def test_restore_tab_without_layout_falls_back_to_terminal(
     ctrl = tm.get_pane_controller(page)
     assert ctrl is not None
     assert len(ctrl.get_all_terminals()) == 1
+
+
+# --------------------------------------------------------------------------
+# Split panes get a live session (proposal #9)
+# --------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def application() -> Iterator[Adw.Application]:
+    Adw.init()
+    app = Adw.Application(
+        application_id=f"org.pacmanager.PACManagerSplitTest{os.getpid()}",
+        flags=Gio.ApplicationFlags.NON_UNIQUE,
+    )
+    app.register(None)
+    yield app
+
+
+@needs_display
+def test_split_attaches_session_to_new_leaf(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``_on_split`` must hand the NEW leaf to the session-attach hook.
+
+    Regression guard for proposal #9: a manual split used to leave the new
+    pane a bare terminal with no backend (dead). The hook is spied here so
+    the test stays process-free; the live-session behaviour is covered by
+    /tmp/opencode/split-e2e.py.
+    """
+    store = ConfigStore(tmp_path / "pac.yml")
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        tm = window._tab_manager
+        assert tm is not None
+        page = tm.append_page("terminal")  # selected by append_page
+        ctrl = tm.get_pane_controller(page)
+        assert ctrl is not None
+        assert len(ctrl.get_all_terminals()) == 1
+
+        attached: list[tuple[Any, Any, str | None]] = []
+        monkeypatch.setattr(
+            window,
+            "_attach_session_to_leaf",
+            lambda tab_page, leaf, connection_id: attached.append((tab_page, leaf, connection_id)),
+        )
+
+        window._on_split(horizontal=True)
+
+        # The split happened and the new leaf is focused.
+        assert len(ctrl.get_all_terminals()) == 2
+        assert ctrl.focused_leaf is not None
+        assert ctrl.focused_leaf.terminal is not None
+        # The attach hook ran exactly once, on the new (focused) leaf, with no
+        # prior connection (the bare pane had no session) -> local-shell path.
+        assert len(attached) == 1
+        attached_page, attached_leaf, attached_conn = attached[0]
+        assert attached_page is page
+        assert attached_leaf is ctrl.focused_leaf
+        assert attached_conn is None
+    finally:
+        window.destroy()

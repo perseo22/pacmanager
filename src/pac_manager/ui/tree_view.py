@@ -181,11 +181,45 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         # Focus handling
         self.connect("notify::focus-within", self._on_focus_changed)
 
+        # One-shot initial focus: on first map, select the first connection and
+        # focus the tree so Enter (and a visible selection) work from launch.
+        # Before this the tree had neither focus nor a selection at startup, so
+        # Enter did nothing until the user happened to click a row first.
+        self._initial_focus_done = False
+        self.connect("map", self._on_first_map_initial_focus)
+
         # Subscribe to config store changes
         if self._config_store is not None:
             self._unsubscribe = self._config_store.subscribe(self._on_config_changed)
         else:
             self._unsubscribe = lambda: None
+
+    def _on_first_map_initial_focus(self, _widget: Gtk.Widget) -> None:
+        """First map: defer the initial select+focus to an idle (see __init__)."""
+        if self._initial_focus_done:
+            return
+        self._initial_focus_done = True
+        GLib.idle_add(self._do_initial_focus)
+
+    def _do_initial_focus(self) -> bool:
+        """Select the first connection row and focus the tree (one-shot).
+
+        Gives Enter a target and a visible selection from launch. Skipped
+        silently when there are no connections; never re-runs, so a later
+        focus change (e.g. a terminal grabbing focus) is not overridden.
+        """
+        try:
+            n = self._selection_model.get_n_items()
+            for pos in range(n):
+                item = self._get_item_at(pos)
+                if item is not None and item.is_connection:
+                    self._selection_model.unselect_all()
+                    self._selection_model.select_item(pos, True)
+                    break
+            self.grab_focus()
+        except Exception:
+            log.debug("initial tree focus/selection failed", exc_info=True)
+        return False
 
     def _on_config_changed(self, store: ConfigStore) -> None:
         """Handle configuration changes - refresh tree incrementally."""
@@ -657,9 +691,13 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         if n_items == 0:
             return False
 
-        # Get current selection
-        selected = list(selection.get_selection())
-        current = selected[-1] if selected else -1
+        # Get current selection. NB: selection.get_selection() returns a
+        # non-iterable Bitset — list() raised TypeError on EVERY keypress, so
+        # Enter/arrow navigation silently did nothing (the handler exception was
+        # swallowed by GTK; desktop report 2026-12-16). Read the selected
+        # position per-row with is_selected() instead (single selection is the
+        # norm here; this matches _get_selected_position's semantics).
+        current = self._get_selected_position()
 
         # Check for Ctrl modifier
         ctrl_pressed = bool(state & Gdk.ModifierType.CONTROL_MASK)

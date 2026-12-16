@@ -110,6 +110,68 @@ def test_exit_page_shown_when_close_tab_on_exit_false(
 
 
 @needs_display
+def test_tree_enter_key_emits_entity_activated(tmp_path: Path) -> None:
+    """Regression (desktop 2026-12-16): Enter did not connect.
+
+    ``_on_key_pressed`` raised ``TypeError: 'Bitset' object is not iterable``
+    on EVERY keypress — ``list(selection.get_selection())`` on the non-iterable
+    Bitset — so it died before emitting ``entity-activated``. GTK swallows the
+    handler exception (logs to stderr), so it looked like "Enter does nothing".
+    No test exercised this handler, which is why it survived.
+    """
+    Adw.init()
+    from gi.repository import Gdk
+
+    from pac_manager.ui.tree_view import ConnectionTreeView
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    conn = Connection(id=uuid.uuid4().hex, name="c", type=ConnectionType.SSH, host="h")
+    store.add_connection(conn)
+
+    tv = ConnectionTreeView(store.tree, Gio.SimpleActionGroup(), store)
+
+    # Find the connection's row and select it (as a click would).
+    model = tv._selection_model.get_model()
+    sel_pos = -1
+    for i in range(model.get_n_items()):
+        item = model.get_item(i)
+        if getattr(item, "entity", None) is not None and item.entity.id == conn.id:
+            sel_pos = i
+            break
+    assert sel_pos >= 0, "connection row not in the tree model"
+    tv._selection_model.select_item(sel_pos, True)
+
+    activated: list[str] = []
+    tv.connect("entity-activated", lambda _t, eid: activated.append(eid))
+
+    # Must not raise (the regression) and must emit entity-activated.
+    tv._on_key_pressed(None, Gdk.KEY_Return, 0, 0)
+    assert activated == [conn.id], f"Enter did not connect: {activated!r}"
+
+
+@needs_display
+def test_initial_focus_selects_first_connection(tmp_path: Path) -> None:
+    """The tree selects the first connection on first map so Enter works from
+    launch (before: no focus and no selection at startup)."""
+    Adw.init()
+    from pac_manager.ui.tree_view import ConnectionTreeView
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    first = Connection(id=uuid.uuid4().hex, name="first", type=ConnectionType.SSH, host="h")
+    store.add_connection(first)
+
+    tv = ConnectionTreeView(store.tree, Gio.SimpleActionGroup(), store)
+    # Nothing selected before the one-shot runs.
+    assert tv._get_selected_position() == -1
+
+    tv._do_initial_focus()
+
+    assert tv._get_selected_entity_ids() == [first.id]
+
+
+@needs_display
 def test_should_confirm_close_tracks_session_record(
     application: Adw.Application, tmp_path: Path
 ) -> None:

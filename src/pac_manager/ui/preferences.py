@@ -444,11 +444,18 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         self._secret_backend_row = Adw.ComboRow.new()
         self._secret_backend_row.set_title(_("Backend"))
         self._secret_backend_row.set_subtitle(_("Where to store passwords and passphrases"))
-        backends = [_("Auto"), _("libsecret"), _("KeePassXC"), _("None (ask each time)")]
+        backends = [
+            _("Auto"),
+            _("Encrypted file (master password)"),
+            _("libsecret"),
+            _("KeePassXC"),
+            _("None (ask each time)"),
+        ]
         self._secret_backend_row.set_model(Gtk.StringList.new(backends))
         self._secret_backend_row.set_selected(
             [
                 SecretBackend.AUTO,
+                SecretBackend.ENCRYPTED,
                 SecretBackend.LIBSECRET,
                 SecretBackend.KEEPASS,
                 SecretBackend.NONE,
@@ -771,6 +778,7 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
     def _on_secret_backend_changed(self, row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
         backends = [
             SecretBackend.AUTO,
+            SecretBackend.ENCRYPTED,
             SecretBackend.LIBSECRET,
             SecretBackend.KEEPASS,
             SecretBackend.NONE,

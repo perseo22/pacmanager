@@ -67,7 +67,8 @@ def _locked_store(tmp_path: Path) -> EncryptedConfigStore:
 def test_get_encrypted_store_for_only_when_backend_encrypted(tmp_path: Path) -> None:
     cfg = ConfigStore(tmp_path / "pac.yml")
     cfg.load()
-    assert mp.get_encrypted_store_for(cfg) is None  # default backend is not encrypted
+    cfg.config.settings.secrets.backend = SecretBackend.AUTO
+    assert mp.get_encrypted_store_for(cfg) is None  # non-encrypted backend -> None
     cfg.config.settings.secrets.backend = SecretBackend.ENCRYPTED
     store = mp.get_encrypted_store_for(cfg)
     assert isinstance(store, EncryptedConfigStore)

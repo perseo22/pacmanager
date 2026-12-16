@@ -66,6 +66,7 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         self._config_store = ConfigStore(config_path)
         self._accel_overrides: dict[str, str] = {}
         self._first_run_handled = False
+        self._secrets_unlock_prompted = False
         self._startup_error: str | None = None
         try:
             load_result = self._config_store.load()
@@ -200,7 +201,22 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
             self._maybe_show_first_run_wizard(window)
 
         window.present()
+        self._maybe_unlock_secrets(window)
         self._drain_pending_commands(window)
+
+    def _maybe_unlock_secrets(self, window: PacManagerWindow) -> None:
+        """Prompt once at startup to unlock the encrypted secret store.
+
+        Only when the store exists and is locked; the master password is
+        *created* on first password save (not here), per the user's choice.
+        No-op for other backends or when the cryptography extra is absent.
+        """
+        if self._secrets_unlock_prompted:
+            return
+        self._secrets_unlock_prompted = True
+        from pac_manager.ui.master_password import get_encrypted_store_for, startup_unlock
+
+        startup_unlock(window, get_encrypted_store_for(self._config_store))
 
     def create_window(self) -> PacManagerWindow:
         """Create an additional window sharing this app's config store.

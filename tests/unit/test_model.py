@@ -268,7 +268,7 @@ def test_defaults_match_plan_section_5_2() -> None:
     assert settings.local_shell.binary == "/bin/bash"
     assert settings.local_shell.options == ["-login"]
     assert settings.logging.filename_pattern == "%n_%Y%m%d_%H%M%S.log"
-    assert settings.secrets.backend is SecretBackend.AUTO
+    assert settings.secrets.backend is SecretBackend.ENCRYPTED
     assert settings.ui.window.width == 1100
     assert settings.cluster.show_badge_on_tabs is True
 

@@ -494,7 +494,11 @@ class MigrationSettings(_Model):
 class SecretsSettings(_Model):
     """Secret backend selection and configuration."""
 
-    backend: SecretBackend = SecretBackend.AUTO
+    # Default to the master-password encrypted store (user decision 2026-12-16:
+    # "encrypted-in-config by default"). Requires the `cryptography` extra to
+    # *save* passwords; without it the app still runs and connections fall back
+    # to interactive prompts (see SecretResolver's guard).
+    backend: SecretBackend = SecretBackend.ENCRYPTED
     keepass: KeepassSettings = field(default_factory=KeepassSettings)
     migration: MigrationSettings = field(default_factory=MigrationSettings)
 

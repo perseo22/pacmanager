@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from abc import abstractmethod
 from typing import TYPE_CHECKING, Protocol
 
 from pac_manager.core.errors import SecretError
+
+log = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from pac_manager.core.model import Connection
@@ -75,9 +78,17 @@ class SecretResolver:
         # For now, we assume the caller passes the effective variables
         # and we fetch based on the connection ID + variable name
 
-        # 2. SSH auth secrets
-        if connection.type.value == "ssh":
-            self._resolve_ssh_secrets(connection, secrets)
+        # 2. SSH auth secrets. A locked/unavailable store (e.g. the encrypted
+        # backend before the master password is entered) must NOT break the
+        # connection: fall back to interactive prompts (the ASK flow) for any
+        # secret. The startup unlock is the primary path; this is the safety net.
+        try:
+            if connection.type.value == "ssh":
+                self._resolve_ssh_secrets(connection, secrets)
+        except SecretError as e:
+            log.warning(
+                "Secret store unavailable (%s); prompting instead of using saved secrets", e
+            )
 
         # 3. RDP/VNC passwords (if stored in secret backend)
         # TODO: When RDP/VNC connection types support secret passwords

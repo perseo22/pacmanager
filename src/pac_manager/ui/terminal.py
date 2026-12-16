@@ -61,7 +61,22 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         overlay = Gtk.Overlay()
         overlay.set_child(self.terminal)
         overlay.add_overlay(self._search_revealer)
-        self.set_child(overlay)
+
+        # Vertical scrollbar for the VTE scrollback. VTE manages its scrollback
+        # buffer internally, so this ScrolledWindow never overflows and its own
+        # scrollbar never appeared ("why is there no vertical scrollbar?").
+        # VTE exposes the live scroll state through get_vadjustment() (it
+        # updates it as the buffer scrolls — probe-verified); sharing that
+        # adjustment with a real Gtk.Scrollbar makes the thumb follow wheel /
+        # keyboard scrolling and lets dragging scroll the buffer.
+        container = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        container.append(overlay)
+        self._scrollbar = Gtk.Scrollbar(orientation=Gtk.Orientation.VERTICAL)
+        v_adjustment = self.terminal.get_vadjustment()
+        if v_adjustment is not None:
+            self._scrollbar.set_adjustment(v_adjustment)
+        container.append(self._scrollbar)
+        self.set_child(container)
 
         # Focus on click (GTK 4 uses GestureClick)
         click_gesture = Gtk.GestureClick.new()

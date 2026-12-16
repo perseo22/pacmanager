@@ -178,10 +178,15 @@ _APP_ACTIONS: tuple[ActionDef, ...] = (
 
 # Window actions (plan §7.4)
 _WIN_ACTIONS: tuple[ActionDef, ...] = (
-    ActionDef(
-        "connect", ActionScope.WIN, _("Connect"), _("Open the selected connection"), "Return"
-    ),
-    ActionDef("edit", ActionScope.WIN, _("Edit"), _("Edit the selected connection or group"), "F4"),
+    # connect/edit/delete/rename deliberately have NO global accelerator.
+    # The tree handles Return/F2/Delete itself when it has focus
+    # (tree_view._on_key_pressed), and a *global* bare-key accelerator is also
+    # fired by GTK over whatever widget has focus — including a terminal — so
+    # "Return"/"Delete" here stole Enter/Delete from the shell (the desktop
+    # "terminal not responding to keystrokes" bug). These actions stay
+    # reachable via double-click, the context menu, and the command palette.
+    ActionDef("connect", ActionScope.WIN, _("Connect"), _("Open the selected connection")),
+    ActionDef("edit", ActionScope.WIN, _("Edit"), _("Edit the selected connection or group")),
     ActionDef(
         "edit-expect",
         ActionScope.WIN,
@@ -199,11 +204,8 @@ _WIN_ACTIONS: tuple[ActionDef, ...] = (
         ActionScope.WIN,
         _("Delete"),
         _("Delete the selected connection or group"),
-        "Delete",
     ),
-    ActionDef(
-        "rename", ActionScope.WIN, _("Rename"), _("Rename the selected connection or group"), "F2"
-    ),
+    ActionDef("rename", ActionScope.WIN, _("Rename"), _("Rename the selected connection or group")),
     ActionDef(
         "split-right",
         ActionScope.WIN,

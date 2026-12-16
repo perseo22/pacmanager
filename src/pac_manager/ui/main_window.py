@@ -767,8 +767,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         """Handle new connection action."""
         if not self._config_store:
             return
-        # Get parent group from parameter or use None
-        group_id = param.get_string() if param else None
+        # Parent group: explicit parameter (context menu on a group), else the
+        # tree selection (selected group / selected connection's parent), else
+        # root.
+        if param is not None:
+            group_id = param.get_string()
+        else:
+            group_id = self._parent_group_id_for_new_entity()
         self._show_new_connection_editor(group_id)
 
     def _show_new_connection_editor(self, group_id: str | None = None) -> None:
@@ -789,8 +794,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         """Handle new group action (app.new-group)."""
         if not self._config_store:
             return
-        # Get parent group from parameter or use current selection/None
-        group_id = param.get_string() if param else None
+        # Parent group: explicit parameter, else the tree selection, else root.
+        if param is not None:
+            group_id = param.get_string()
+        else:
+            group_id = self._parent_group_id_for_new_entity()
         self._show_new_group_editor(group_id)
 
     def _show_new_group_editor(self, parent_group_id: str | None = None) -> None:
@@ -817,6 +825,33 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return None
         selected_ids = self._sidebar.tree_view.get_selected_entity_ids()
         return selected_ids[0] if selected_ids else None
+
+    def _parent_group_id_for_new_entity(self) -> str | None:
+        """Parent group for a new connection/group created from the menu,
+        toolbar, or accelerator (those pass no action parameter).
+
+        Returns the selected group's id (the new entity lands *inside* it), or
+        the selected connection's parent (the new entity becomes a *sibling*),
+        or None (root). Without this, "New Connection"/"New Group" always
+        created at the root and ignored the tree selection — the desktop
+        report "creating a new connection doesn't put it inside the selected
+        group".
+        """
+        if not self._config_store:
+            return None
+        entity_id = self._get_selected_entity_id()
+        if not entity_id:
+            return None
+        entity = self._config_store.tree.get(entity_id)
+        if entity is None:
+            return None
+        from pac_manager.core.model import Connection, Group
+
+        if isinstance(entity, Group):
+            return entity.id
+        if isinstance(entity, Connection):
+            return entity.parent
+        return None
 
     def _on_duplicate_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
         """Handle duplicate action (win.duplicate)."""

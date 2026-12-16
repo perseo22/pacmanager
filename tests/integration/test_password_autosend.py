@@ -161,6 +161,35 @@ def test_no_password_rule_for_key_auth(tmp_path: Path, monkeypatch: pytest.Monke
     assert captured["expect_rules"] == [], "key auth must not add a password rule"
 
 
+def test_start_variables_survive_wire_round_trip() -> None:
+    """The Start payload's ``variables`` must be serialized to the wire.
+
+    Regression (desktop 2026-12-16 — "the password sent is not working"):
+    ``_payload_to_dict`` omitted ``variables``, so the backend always decoded
+    ``state.variables = {}`` and its writer skipped ``<V:...>`` expansion — the
+    saved SSH password went out as the literal text ``<V:PASSWORD>`` and ssh
+    rejected it. The decoder already read ``variables``; only the encoder was
+    missing it.
+    """
+    msg = P.make_start(
+        session_id="s",
+        argv=["ssh"],
+        env={},
+        cwd="/",
+        rows=24,
+        cols=80,
+        expect=[],
+        log=_log_config(),
+        redact=[],
+        close_on_child_exit=True,
+        variables={"PASSWORD": "s3cr3t", "HOST": "example.com"},
+    )
+    back = P.decode(P.encode(msg))
+    assert back.payload.variables == {"PASSWORD": "s3cr3t", "HOST": "example.com"}, (
+        f"variables lost on the wire: {back.payload.variables!r}"
+    )
+
+
 def test_expect_engine_sends_expanded_password() -> None:
     """Feeding the ssh prompt makes the engine send password + CR.
 

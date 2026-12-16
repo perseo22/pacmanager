@@ -422,6 +422,11 @@ def _payload_to_dict(payload: Payload) -> dict[str, Any]:
             },
             "redact": payload.redact,
             "close_on_child_exit": payload.close_on_child_exit,
+            # variables MUST be serialized: the backend expands <V:...> tokens
+            # in expect sends from state.variables. This was omitted, so the
+            # backend always saw {} and sent the literal token (e.g. the saved
+            # SSH password went out as the text "<V:PASSWORD>" and was rejected).
+            "variables": payload.variables,
         }
     if isinstance(payload, Write):
         return {"data": base64.b64encode(payload.data).decode("ascii")}

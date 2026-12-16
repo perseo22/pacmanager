@@ -364,10 +364,20 @@ def _process_pty_output(state: SessionState) -> None:
             # Call tick to handle delayed sends and timeouts
             state.expect_engine.tick()
 
-        # Emit output to UI (base64 encoded, coalesced into ≤64 KiB chunks)
-        # For simplicity, emit immediately - in practice could batch
+        # Emit output to UI (base64 encoded, coalesced into ≤64 KiB chunks).
+        # Redact secrets first: a password echoed by the program must not leak
+        # into the terminal scrollback. The expect engine already consumed the
+        # RAW data above (it must match the real prompt), and the log is
+        # redacted separately in _write_log — so only the UI copy is masked
+        # here. No-op when there are no resolved secrets for the connection.
         state.output_seq += 1
-        _send_message(make_output(state.session_id, data, state.output_seq))
+        _send_message(
+            make_output(
+                state.session_id,
+                _redact_data(data, state.redact_strings or []),
+                state.output_seq,
+            )
+        )
 
     except OSError as e:
         if e.errno != 5:  # EIO - PTY closed

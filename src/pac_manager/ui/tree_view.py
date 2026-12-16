@@ -711,7 +711,12 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             if current >= 0:
                 item = self._get_item_at(current)
                 if item and item.is_connection:
+                    log.debug("Enter on connection %s", item.entity.id)
                     self.emit("entity-activated", item.entity.id)
+                else:
+                    log.debug("Enter on row %d: not a connection; ignoring", current)
+            else:
+                log.debug("Enter pressed: no row selected; ignoring")
             return True
         elif keyval == Gdk.KEY_Space:
             if current >= 0:
@@ -992,13 +997,19 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         """Handle double-click to connect/edit."""
         if n_press == 2:
             pos = self._get_position_at(x, y)
-            if pos >= 0:
-                item = self._get_item_at(pos)
-                if item:
-                    if item.is_connection:
-                        self.emit("entity-activated", item.entity.id)
-                    elif item.is_group:
-                        self._toggle_expand(pos)
+            if pos < 0:
+                # The hit-test found no row (e.g. click below the last row, or
+                # rows not realised). Log it: a silent no-op here is exactly
+                # what "double-click does nothing" reports look like.
+                log.debug("Double-click at (%.0f, %.0f): no row hit", x, y)
+                return
+            item = self._get_item_at(pos)
+            if item:
+                if item.is_connection:
+                    log.debug("Double-click on connection %s", item.entity.id)
+                    self.emit("entity-activated", item.entity.id)
+                elif item.is_group:
+                    self._toggle_expand(pos)
 
     def _get_position_at(self, x: float, y: float) -> int:
         """Best-effort row index at widget coordinates (x, y).

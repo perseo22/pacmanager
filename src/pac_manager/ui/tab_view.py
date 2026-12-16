@@ -20,7 +20,7 @@ import gi
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 
-from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
 
@@ -397,6 +397,25 @@ class TabViewManager:
 
         controller.on_root_changed = sync_root
 
+        # GTK does not move focus into a newly selected tab's content, so a
+        # fresh terminal would not receive keystrokes until clicked (and a tab
+        # switch left the same gap). Grab focus as soon as the terminal is
+        # mapped: in an Adw.TabView only the selected page's child is mapped,
+        # so this targets exactly the visible terminal — new tabs and tab
+        # switches alike — with no focus fighting over background tabs.
+        #
+        # CRITICAL ordering: Adw.TabView maps a page's children synchronously
+        # inside append()/set_selected_page(), so this handler must be
+        # connected BEFORE those calls. Connected afterwards it misses the
+        # initial map and the new terminal never receives focus until the user
+        # switches tabs and back (which re-maps) — the exact desktop bug this
+        # fixes. Probe-verified (focus-timing-probe.py): a handler attached
+        # before append fires on the initial add; one attached after does not.
+        # VTE's "map" handler receives (widget).
+        leaf = controller.focused_leaf
+        if leaf is not None and leaf.terminal is not None:
+            leaf.terminal.get_terminal().connect("map", lambda widget: widget.grab_focus())
+
         page = self._tab_view.append(container)
         self._pane_controllers[page] = controller
         # Adw.TabView keeps the previous selection when pages are appended,
@@ -404,16 +423,18 @@ class TabViewManager:
         # page — select the page we just created.
         self._tab_view.set_selected_page(page)
 
-        # GTK does not move focus into a newly selected tab's content, so a
-        # fresh terminal would not receive keystrokes until clicked (and a
-        # tab switch left the same gap). Grab focus as soon as the terminal is
-        # mapped: in an Adw.TabView only the selected page's child is mapped,
-        # so this targets exactly the visible terminal — new tabs and tab
-        # switches alike — with no focus fighting over background tabs.
-        # Probe-verified: VTE's "map" handler receives (widget).
-        leaf = controller.focused_leaf
-        if leaf is not None and leaf.terminal is not None:
-            leaf.terminal.get_terminal().connect("map", lambda widget: widget.grab_focus())
+        # Safety net for desktop WM timing I cannot reproduce headlessly: if
+        # the map hook did not land focus, grab it once the main loop settles
+        # — but only while this page is still the selected one, so a fast tab
+        # switch is never overridden.
+        def _idle_focus() -> bool:
+            if self._tab_view.get_selected_page() is page:
+                focused = controller.focused_leaf
+                if focused is not None and focused.terminal is not None:
+                    focused.terminal.get_terminal().grab_focus()
+            return False
+
+        GLib.idle_add(_idle_focus)
         return page
 
     def get_pane_controller(self, page: Adw.TabPage | None = None) -> PaneController | None:
@@ -761,7 +782,3 @@ def _item(label: str, action: str, *, parameter: str | None = None) -> Gio.MenuI
         item.set_parameter(GLib.Variant("s", parameter))
         return item
     return Gio.MenuItem.new(label, action)
-
-
-# Import GLib here
-from gi.repository import GLib  # noqa: E402

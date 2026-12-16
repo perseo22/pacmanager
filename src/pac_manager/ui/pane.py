@@ -16,7 +16,7 @@ from uuid import uuid4
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk  # noqa: E402
+from gi.repository import GLib, Gtk  # noqa: E402
 
 from pac_manager.ui.terminal import TerminalWidget  # noqa: E402
 
@@ -284,21 +284,36 @@ class PaneController:
                 child2.unparent()
             paned.set_end_child(child2)
 
-        # Set initial position (will be refined on realize)
-        paned.connect("realize", self._on_paned_realize, split)
+        # NOTE: do NOT set the divider position at `realize`. At realize the
+        # Paned's allocation is still 0x0, so a proportional position computed
+        # there is 0 and collapses the start child to ~0px — the desktop
+        # "split shows no second pane" bug. Gtk.Paned's own default is an even
+        # split, which matches split.position's default (500 = center); a
+        # proportional position is applied once allocated via
+        # _position_paned_when_allocated, and equalize_panes() sets one
+        # explicitly while the panes are visible.
+        self._position_paned_when_allocated(paned, split)
 
-    def _on_paned_realize(self, paned: Gtk.Paned, split: PaneNode) -> None:
-        """Handle paned realize to set initial position."""
-        # Set position based on stored ratio (0-1000)
-        # For now, use center. Later we can persist/restore actual pixel position.
-        allocation = paned.get_allocation()
-        if split.orientation == PaneOrientation.HORIZONTAL:
-            width = allocation.width
-            pos = int(width * split.position / 1000)
-        else:
-            height = allocation.height
-            pos = int(height * split.position / 1000)
-        paned.set_position(pos)
+    @staticmethod
+    def _position_paned_when_allocated(
+        paned: Gtk.Paned, split: PaneNode, _attempt: int = 0
+    ) -> None:
+        """Set the divider proportionally once the Paned has a real allocation.
+
+        ``realize`` fires before the first allocation (allocation is 0x0), so
+        positioning there collapses a pane. Poll briefly via a timeout until
+        the Paned is allocated, then place the divider at ``split.position``
+        (a 0-1000 ratio). Giving up just leaves Gtk.Paned's even default.
+        """
+        horizontal = split.orientation == PaneOrientation.HORIZONTAL
+        size = paned.get_allocated_width() if horizontal else paned.get_allocated_height()
+        if size > 0:
+            paned.set_position(int(size * split.position / 1000))
+            return
+        if _attempt < 60:
+            GLib.timeout_add(
+                10, PaneController._position_paned_when_allocated, paned, split, _attempt + 1
+            )
 
     def close_focused_pane(self) -> bool:
         """Close the currently focused pane.
@@ -597,16 +612,6 @@ class PaneController:
                 child2.unparent()
             paned.set_end_child(child2)
 
-        paned.connect("realize", PaneController._on_paned_realize_static, split)
-
-    @staticmethod
-    def _on_paned_realize_static(paned: Gtk.Paned, split: PaneNode) -> None:
-        """Handle paned realize to set initial position."""
-        allocation = paned.get_allocation()
-        if split.orientation == PaneOrientation.HORIZONTAL:
-            width = allocation.width
-            pos = int(width * split.position / 1000)
-        else:
-            height = allocation.height
-            pos = int(height * split.position / 1000)
-        paned.set_position(pos)
+        # See _build_split_widget: position once allocated, not at realize
+        # (realize-time allocation is 0x0 and would collapse a pane).
+        PaneController._position_paned_when_allocated(paned, split)

@@ -104,6 +104,12 @@ class PaneController:
         self._root: PaneNode | None = None
         self._focused_leaf: PaneNode | None = None
         self._leaf_nodes: list[PaneNode] = []  # All leaf nodes in order
+        #: Optional callback invoked whenever the tree root widget changes
+        #: (split at root, closing the root pane). Owners use it to reparent
+        #: the new root into whatever container displays the tree — an
+        #: ``Adw.TabPage`` cannot swap its child, so a stable container is
+        #: required and this is the hook that keeps it in sync.
+        self.on_root_changed: Callable[[], None] | None = None
 
     @property
     def root(self) -> PaneNode | None:
@@ -114,9 +120,19 @@ class PaneController:
         return self._focused_leaf
 
     @property
+    def leaves(self) -> list[PaneNode]:
+        """All leaf nodes, in tree order."""
+        return list(self._leaf_nodes)
+
+    @property
     def widget(self) -> Gtk.Widget | None:
         """Return the root GTK widget for this pane tree."""
         return self._root.widget if self._root else None
+
+    def _notify_root_changed(self) -> None:
+        """Tell the owner that ``widget`` may now be a different widget."""
+        if self.on_root_changed is not None:
+            self.on_root_changed()
 
     def create_initial_leaf(
         self,
@@ -207,6 +223,7 @@ class PaneController:
         # Replace focused leaf with split in the tree
         old_leaf = self._focused_leaf
         parent = old_leaf.parent
+        root_before = self._root
 
         if parent is None:
             # Focused leaf was root
@@ -224,6 +241,11 @@ class PaneController:
 
         # Build GTK widget for the split
         self._build_split_widget(split)
+
+        if self._root is not root_before:
+            # Splitting the root reparents the old root widget into the new
+            # Paned, so the displaying container must adopt the new root.
+            self._notify_root_changed()
 
         # Update leaf nodes list
         self._rebuild_leaf_list()
@@ -248,11 +270,19 @@ class PaneController:
         # We'll set the actual pixel position when the widget is realized
         split.widget = paned
 
-        # Add children
+        # Add children. The widgets may already be parented (the old root
+        # lives in the page's display container); Gtk.Paned requires
+        # parentless children, so unparent first.
         if split.child1 and split.child1.widget:
-            paned.set_start_child(split.child1.widget)
+            child1 = split.child1.widget
+            if child1.get_parent():
+                child1.unparent()
+            paned.set_start_child(child1)
         if split.child2 and split.child2.widget:
-            paned.set_end_child(split.child2.widget)
+            child2 = split.child2.widget
+            if child2.get_parent():
+                child2.unparent()
+            paned.set_end_child(child2)
 
         # Set initial position (will be refined on realize)
         paned.connect("realize", self._on_paned_realize, split)
@@ -285,6 +315,7 @@ class PaneController:
 
         leaf_to_close = self._focused_leaf
         parent = leaf_to_close.parent
+        root_before = self._root
 
         if parent is None:
             # Should not happen (checked above)
@@ -309,6 +340,11 @@ class PaneController:
                 grandparent.set_child1(sibling)
             else:
                 grandparent.set_child2(sibling)
+
+        if self._root is not root_before:
+            # The sibling's widget is still parented inside the discarded
+            # Paned; reparent it before focusing so focus can land.
+            self._notify_root_changed()
 
         # Clean up
         self._rebuild_leaf_list()

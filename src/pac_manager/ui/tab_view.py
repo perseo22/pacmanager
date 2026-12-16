@@ -64,11 +64,10 @@ class TabViewManager:
         # Track PaneController for each tab page (key = page, value = PaneController)
         self._pane_controllers: dict[Adw.TabPage, PaneController] = {}
 
-        # Register default page factory
+        # Register default page factory. Terminal pages are special-cased in
+        # append_page()/_append_terminal_page(): they need a PaneController
+        # registered alongside the page, which a plain widget factory cannot do.
         self.register_page_factory("placeholder", self._create_placeholder_page)
-
-        # Register terminal page factory (creates a PaneController with initial terminal)
-        self.register_page_factory("terminal", self._create_terminal_page)
 
         # Setup tab view
         self._setup_tab_view()
@@ -120,29 +119,6 @@ class TabViewManager:
         placeholder.set_description(_("Open a connection to get started."))
         placeholder.set_vexpand(True)
         return placeholder
-
-    def _create_terminal_page(self, *, settings: TerminalSettings | None = None) -> Gtk.Widget:
-        """Create a terminal page with PaneController.
-
-        Args:
-            settings: Optional TerminalSettings for the initial terminal
-
-        Returns:
-            The root GTK widget of the PaneController
-        """
-        from pac_manager.core.model import TerminalSettings
-        from pac_manager.ui.pane import PaneController
-
-        terminal_settings = settings or TerminalSettings()
-        controller = PaneController(config_store=self._config_store)
-        controller.create_initial_leaf(terminal_settings)
-
-        # Store the controller for this page (the page is created after the widget)
-        # We'll link it when the page is appended in append_page()
-        root_widget = controller.widget
-        if root_widget is None:
-            raise RuntimeError("PaneController failed to create widget")
-        return root_widget
 
     def _on_middle_click(self, gesture: Gtk.GestureClick, n_press: int, x: float, y: float) -> None:
         """Handle middle-click on tab bar to close tab."""
@@ -350,6 +326,9 @@ class TabViewManager:
 
     def append_page(self, page_type: str = "placeholder", **kwargs: Any) -> Adw.TabPage:
         """Append a new page of the given type."""
+        if page_type == "terminal":
+            return self._append_terminal_page(kwargs.get("settings"))
+
         factory = self._page_factories.get(page_type)
         if not factory:
             factory = self._page_factories.get("placeholder")
@@ -358,17 +337,68 @@ class TabViewManager:
 
         widget = factory(**kwargs)
         page = self._tab_view.append(widget)
+        self._tab_view.set_selected_page(page)
+        return page
 
-        # If this is a terminal page, create and associate a PaneController
-        if page_type == "terminal":
-            from pac_manager.core.model import TerminalSettings
-            from pac_manager.ui.pane import PaneController
+    def _append_terminal_page(
+        self,
+        settings: TerminalSettings | None = None,
+        *,
+        controller: PaneController | None = None,
+    ) -> Adw.TabPage:
+        """Append a terminal page backed by exactly one PaneController.
 
-            terminal_settings = kwargs.get("settings") or TerminalSettings()
+        The page's child is a container box whose child tracks
+        ``controller.widget``. An ``Adw.TabPage`` cannot swap its child once
+        appended, and splits/close replace the controller root with a new
+        ``Gtk.Paned`` (reparenting the old widget), so a stable wrapper is
+        required; ``PaneController.on_root_changed`` keeps it in sync.
+
+        Args:
+            settings: Terminal settings for the initial leaf; ignored when
+                *controller* is provided.
+            controller: Pre-built controller (e.g. from
+                ``PaneController.deserialize_layout``); a fresh controller
+                with one terminal leaf is created otherwise.
+        """
+        from pac_manager.core.model import TerminalSettings
+        from pac_manager.ui.pane import PaneController
+
+        if controller is None:
             controller = PaneController(config_store=self._config_store)
-            controller.create_initial_leaf(terminal_settings)
-            self._pane_controllers[page] = controller
+            controller.create_initial_leaf(settings or TerminalSettings())
 
+        widget = controller.widget
+        if widget is None:
+            raise RuntimeError("PaneController failed to create widget")
+
+        container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        container.set_hexpand(True)
+        container.set_vexpand(True)
+        container.append(widget)
+
+        def sync_root() -> None:
+            root = controller.widget
+            if root is None or container.get_first_child() is root:
+                return
+            current = container.get_first_child()
+            if current is not None:
+                container.remove(current)
+            # *root* may still be parented inside a widget being discarded
+            # (e.g. the sibling terminal lives in the Paned that close-pane
+            # just dropped). Gtk containers require parentless children.
+            if root.get_parent() is not None:
+                root.unparent()
+            container.append(root)
+
+        controller.on_root_changed = sync_root
+
+        page = self._tab_view.append(container)
+        self._pane_controllers[page] = controller
+        # Adw.TabView keeps the previous selection when pages are appended,
+        # but pane actions (split, focus, close pane) act on the selected
+        # page — select the page we just created.
+        self._tab_view.set_selected_page(page)
         return page
 
     def get_pane_controller(self, page: Adw.TabPage | None = None) -> PaneController | None:
@@ -415,36 +445,27 @@ class TabViewManager:
 
         # Check if the current tab has a PaneController to duplicate its layout
         controller = self.get_pane_controller(page)
-        if controller:
-            # Create new tab with terminal, then deserialize the layout
-            new_page = self.append_page("terminal")
-            new_page.set_title(title)
-            if tooltip:
-                new_page.set_tooltip(tooltip)
+        if controller is not None:
+            # Rebuild the same layout in a fresh controller, then append the
+            # page around it. (The old code appended a page with its own
+            # terminal and then swapped private controller state, which left
+            # the displayed widget orphaned and the deserialized tree
+            # detached — the duplicate showed an empty terminal.)
+            from pac_manager.ui.pane import PaneController
 
-            # Deserialize the layout into the new tab
-            new_controller = self.get_pane_controller(new_page)
-            if new_controller:
-                layout = controller.serialize_layout()
-                # Replace the new controller's root with deserialized layout
-                from pac_manager.ui.pane import PaneController
-
-                deserialized = PaneController.deserialize_layout(
-                    layout,
-                    config_store=self._config_store,
-                )
-                # We need to swap the internal state
-                new_controller._root = deserialized._root
-                new_controller._rebuild_leaf_list()
-                if new_controller._leaf_nodes:
-                    new_controller._focused_leaf = new_controller._leaf_nodes[0]
-                return new_page
+            layout = controller.serialize_layout()
+            new_controller = PaneController.deserialize_layout(
+                layout,
+                config_store=self._config_store,
+            )
+            new_page = self._append_terminal_page(controller=new_controller)
         else:
             # No pane controller (placeholder page), create a simple duplicate
             new_page = self.append_page("placeholder")
-            new_page.set_title(title)
-            if tooltip:
-                new_page.set_tooltip(tooltip)
+
+        new_page.set_title(title)
+        if tooltip:
+            new_page.set_tooltip(tooltip)
 
         return new_page
 

@@ -380,7 +380,9 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
 
     def copy_selection(self) -> None:
         """Copy current selection to clipboard."""
-        self.terminal.copy_clipboard_format(Vte.CopyFormat.TEXT)
+        # VTE's enum is ``Vte.Format`` (TEXT/HTML); ``Vte.CopyFormat`` does
+        # not exist and raised AttributeError on every copy.
+        self.terminal.copy_clipboard_format(Vte.Format.TEXT)
 
     def paste_clipboard(self) -> None:
         """Paste clipboard contents to terminal."""

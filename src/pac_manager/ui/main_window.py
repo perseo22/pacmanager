@@ -117,8 +117,16 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         application: Adw.Application,
         config_store: ConfigStore | None = None,
         accelerator_overrides: dict[str, str] | None = None,
+        is_secondary: bool = False,
     ) -> None:
         super().__init__(application=application, title=constants.APP_NAME)
+        # Secondary windows (created via PacManagerApplication.create_window:
+        # "open in new window", "move tab to new window") are runtime-only:
+        # they must not RESTORE the previous session (they would duplicate
+        # every tab on top of themselves) and must not SAVE it (they would
+        # clobber the primary window's layout in the single session.json —
+        # last-closed-window-wins). Set before _build_content runs.
+        self._is_secondary = is_secondary
         self._config_store = config_store
         self._sidebar_width = DEFAULT_WIDTH // 4  # default fraction ~0.25
         self._sidebar_visible = True
@@ -1425,11 +1433,83 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         show_ask_dialog(self, prompts, on_submit=on_submit, on_cancel=on_cancel)
 
-    def _open_connection_impl(
+    def _open_connection_in_new_window(
         self, connection: Connection, ask_values: dict[str, str] | None = None
+    ) -> bool:
+        """Open *connection* in its own dedicated window.
+
+        Used for connections with ``open_in: window`` (the editor's "Open
+        In" option) and for the CLI's ``--separate-window``. The new window
+        owns the session through its own SessionManager, so closing that
+        window terminates the session — unlike a moved tab, which the
+        original window still owns.
+
+        Returns False when no separate window can be created; the caller
+        then falls back to a tab in this window.
+        """
+        app = self.get_application()
+        create_window = getattr(app, "create_window", None)
+        if create_window is None:
+            log.warning(
+                "application does not support create_window(); opening %s in a tab instead",
+                connection.name,
+            )
+            return False
+        try:
+            new_window = create_window()
+        except Exception:
+            log.exception("failed to create a separate window for %s", connection.name)
+            return False
+
+        new_window.present()
+        # The new window must not spawn yet another window for the same
+        # connection, so hand it the impl directly with the dedicated-window
+        # guard. ASK prompts (if any) were already collected by the caller.
+        new_window._open_connection_impl(connection, ask_values, in_dedicated_window=True)
+        return True
+
+    def open_connection_in_new_window_by_id(self, entity_id: str) -> bool:
+        """Resolve *entity_id* to a connection and open it in its own window.
+
+        Used by the CLI's ``--separate-window`` (app drains pending
+        commands). Returns False when the id is unknown or no separate
+        window can be created, so the caller can fall back to the normal
+        open path.
+        """
+        if self._config_store is None:
+            return False
+        from pac_manager.core.model import Connection
+
+        if entity_id not in self._config_store.tree:
+            return False
+        entity = self._config_store.tree.get(entity_id)
+        if not isinstance(entity, Connection):
+            return False
+        return self._open_connection_in_new_window(entity)
+
+    def _open_connection_impl(
+        self,
+        connection: Connection,
+        ask_values: dict[str, str] | None = None,
+        *,
+        in_dedicated_window: bool = False,
     ) -> None:
         """Open a connection in a new tab with a real session (internal implementation)."""
         if not self._tab_manager or not self._session_manager:
+            return
+
+        # "Open In: Window" (and --separate-window): give the session its
+        # own window. The option existed in the model and the editor but
+        # nothing read it, so selecting "Window" silently opened a tab.
+        # The guard stops the dedicated window from recursing into yet
+        # another window; failure falls back to a tab here.
+        from pac_manager.core.model import OpenIn
+
+        if (
+            connection.options.open_in == OpenIn.WINDOW
+            and not in_dedicated_window
+            and self._open_connection_in_new_window(connection, ask_values)
+        ):
             return
 
         # Add to recent connections
@@ -2849,7 +2929,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         Called on window close and as an application-shutdown safety net.
         Never raises: a failed session save must not block teardown.
+        Secondary windows skip it: session.json is a single global file and
+        the last window to close would otherwise win, clobbering the
+        primary window's layout with the extra window's (usually empty) one.
         """
+        if self._is_secondary:
+            log.debug("secondary window: skipping session save")
+            return
         if self._tab_manager is None:
             return
         try:
@@ -3153,7 +3239,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # overlay empty state shows until the first connection opens.)
 
         # Restore the previous session now that everything is wired.
-        self._tab_manager.restore_session()
+        # Secondary windows skip it (see __init__): restoring would
+        # duplicate the whole previous session in every extra window.
+        if not self._is_secondary:
+            self._tab_manager.restore_session()
         self._refresh_content_empty_state()
 
         return content

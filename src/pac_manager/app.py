@@ -221,15 +221,18 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
     def create_window(self) -> PacManagerWindow:
         """Create an additional window sharing this app's config store.
 
-        Used by "move tab to new window". Each window owns its own
-        SessionManager; sessions started in one window are owned by that
-        window (a transferred tab keeps working until its original window
-        closes — documented limitation).
+        Used by "open in new window", "move tab to new window" and the CLI's
+        --separate-window. Each window owns its own SessionManager; sessions
+        started in one window are owned by that window (a transferred tab
+        keeps working until its original window closes — documented
+        limitation). Secondary windows are runtime-only: they neither
+        restore nor save the session layout (see PacManagerWindow).
         """
         window = PacManagerWindow(
             application=self,
             config_store=self._config_store,
             accelerator_overrides=self._accel_overrides,
+            is_secondary=True,
         )
         return window
 
@@ -261,7 +264,14 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
                         cluster,
                         identifier,
                     )
-                window.run_app_action("open-connection", GLib.Variant("s", identifier))
+                # --separate-window: give the session its own window. It
+                # used to be parsed, forwarded and then dropped; fall back
+                # to a tab in the main window when it cannot be honoured.
+                if not (
+                    command.separate_window
+                    and window.open_connection_in_new_window_by_id(identifier)
+                ):
+                    window.run_app_action("open-connection", GLib.Variant("s", identifier))
             elif command.open_cluster:
                 window.run_app_action("open-cluster", GLib.Variant("s", command.open_cluster))
 

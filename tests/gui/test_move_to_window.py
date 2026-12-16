@@ -80,7 +80,7 @@ def test_move_tab_to_new_window(
 
     def create_window() -> Adw.ApplicationWindow:
         new_window = main_window_module.PacManagerWindow(
-            application=application, config_store=store
+            application=application, config_store=store, is_secondary=True
         )
         created.append(new_window)
         return new_window

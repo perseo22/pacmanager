@@ -111,6 +111,11 @@ class TargetRow(Adw.ActionRow):  # type: ignore[misc]
     def is_selected(self) -> bool:
         return bool(self._check.get_active())
 
+    def set_selected(self, value: bool) -> None:
+        """Set the checkbox state (restores the user's selection across the
+        periodic target-list rebuild)."""
+        self._check.set_active(value)
+
     def set_status(self, status: str) -> None:
         """Update the status label."""
         self._status_label.set_label(status)
@@ -137,6 +142,10 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         self._config_store = config_store
         self._history: list[PCCHistoryEntry] = []
         self._target_rows: list[TargetRow] = []
+        # Cluster ids in combo order (index 0 of this list == combo index 1;
+        # combo index 0 is "All Clusters"). _get_selected_cluster_id maps the
+        # selected combo index through this instead of reading the model back.
+        self._cluster_ids: list[str] = []
 
         self._build_ui()
         self._populate_targets()
@@ -301,6 +310,11 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         # Cluster combo change
         self._cluster_combo.connect("notify::selected", self._on_cluster_changed)
 
+        # Stop the 5s update timer when the window closes. _close_request did
+        # this but was never connected, so a closed window's timer kept firing
+        # _populate_targets on a destroyed widget.
+        self.connect("close-request", self._close_request)
+
     def _on_key_pressed(
         self,
         _controller: Gtk.EventControllerKey,
@@ -315,15 +329,27 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         return False
 
     def _populate_targets(self) -> bool:
-        """Populate the targets list with current sessions."""
+        """Populate the targets list with current sessions.
+
+        Runs on a 5s timer, so it MUST preserve the user's state across
+        rebuilds: the selected cluster filter and each target's checkbox. It
+        used to reset the combo to "All Clusters" (before reading it back, so
+        the filter was always "All") and re-create every checkbox at its
+        default (checked) — the selection vanished within seconds of making
+        it, including right after sending commands.
+        """
         # Get current sessions
         sessions = self._session_manager.get_all_sessions()
 
         # Build cluster map
         clusters = {c.id: c for c in self._config_store.config.clusters}
 
-        # Update cluster combo
-        self._update_cluster_combo(clusters, sessions)
+        # Snapshot the user's state BEFORE the rebuild wipes it.
+        prev_cluster_id = self._get_selected_cluster_id()
+        prev_checked = {row.session.session_id: row.is_selected for row in self._target_rows}
+
+        # Update cluster combo (restoring the user's selection)
+        self._update_cluster_combo(clusters, sessions, prev_cluster_id)
 
         # Clear existing rows
         for child in iter_children(self._targets_list):
@@ -354,12 +380,15 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
 
         filtered_sessions.sort(key=sort_key)
 
-        # Add target rows
+        # Add target rows, restoring each checkbox the user had set (a session
+        # never seen before defaults to checked).
         for session in filtered_sessions:
             cluster = None
             if session.connection.cluster_ids:
                 cluster = clusters.get(session.connection.cluster_ids[0])
             row = TargetRow(session, cluster, on_status_change=self._on_target_status_change)
+            if session.session_id in prev_checked:
+                row.set_selected(prev_checked[session.session_id])
             self._targets_list.append(row)
             self._target_rows.append(row)
 
@@ -369,18 +398,33 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         return True  # Continue the timer
 
     def _update_cluster_combo(
-        self, clusters: dict[str, Cluster], sessions: list[SessionRecord]
+        self,
+        clusters: dict[str, Cluster],
+        sessions: list[SessionRecord],
+        prev_cluster_id: str | None = None,
     ) -> None:
-        """Update the cluster selector combo."""
+        """Update the cluster selector combo, preserving the user's selection.
+
+        ``prev_cluster_id`` is the cluster the user had selected (snapshotted
+        before this rebuild); without it the combo snapped back to "All
+        Clusters" on every 5s tick.
+        """
         model = Gtk.StringList()
         model.append(_("All Clusters"))
+        cluster_ids: list[str] = []  # ids for model indices 1..N, in order
         for cluster in clusters.values():
             # Only show clusters that have active sessions
             has_sessions = any(cluster.id in s.connection.cluster_ids for s in sessions)
             if has_sessions:
                 model.append(cluster.name)
+                cluster_ids.append(cluster.id)
         self._cluster_combo.set_model(model)
-        self._cluster_combo.set_selected(0)
+        self._cluster_ids = cluster_ids  # combo index i+1 == cluster_ids[i]
+        # Restore the user's cluster selection (index 0 = "All Clusters").
+        if prev_cluster_id is not None and prev_cluster_id in cluster_ids:
+            self._cluster_combo.set_selected(cluster_ids.index(prev_cluster_id) + 1)
+        else:
+            self._cluster_combo.set_selected(0)
 
     def _on_cluster_changed(self, _combo: Adw.ComboRow, _param: object) -> None:
         """Cluster filter changed: refresh the scripts list for it.
@@ -395,16 +439,22 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         self._populate_scripts(cluster_id, clusters)
 
     def _get_selected_cluster_id(self) -> str | None:
-        """Get the selected cluster ID from the combo."""
-        selected = self._cluster_combo.get_selected()
+        """Get the selected cluster ID from the combo.
+
+        Maps the selected combo index through ``_cluster_ids`` (kept in sync
+        with the combo model by ``_update_cluster_combo``). It used to read the
+        model back via ``ComboRow.get_item()``, which does not exist on
+        Adw.ComboRow — selecting any cluster but "All" raised AttributeError
+        inside the 5s timer.
+        """
+        selected: int = self._cluster_combo.get_selected()
         if selected == 0:
             return None
-        # Find cluster by name (skip "All Clusters" at index 0)
-        cluster_name = self._cluster_combo.get_item(selected).get_string()
-        for c in self._config_store.config.clusters:
-            if c.name == cluster_name:
-                return c.id
-        return None
+        idx = selected - 1  # combo index 0 is "All Clusters"
+        cluster_id: str | None = None
+        if 0 <= idx < len(self._cluster_ids):
+            cluster_id = self._cluster_ids[idx]
+        return cluster_id
 
     def _populate_scripts(self, cluster_id: str | None, clusters: dict[str, Cluster]) -> None:
         """Populate the scripts list for the selected cluster."""
@@ -437,8 +487,6 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
             row.add_suffix(run_btn)
 
             self._scripts_list.append(row)
-        """Handle cluster selection change."""
-        self._populate_targets()
 
     def _on_select_all(self, _btn: Gtk.Button) -> None:
         """Select all targets."""
@@ -667,10 +715,14 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         if parent and hasattr(parent, "feedback"):
             parent.feedback.toast(message)
 
-    def _close_request(self) -> bool:
-        """Handle window close request."""
+    def _close_request(self, *_args: object) -> bool:
+        """Handle window close request: stop the update timer, allow close.
+
+        Takes *args because the close-request signal passes the window.
+        """
         if self._update_timer:
             GLib.source_remove(self._update_timer)
+            self._update_timer = 0
         return False  # Allow close
 
 

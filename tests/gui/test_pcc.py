@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import sys
+import uuid
 from pathlib import Path
 
 import pytest
@@ -10,12 +12,41 @@ import pytest
 PROJECT_ROOT = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
+gi = pytest.importorskip("gi")
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+
+from gi.repository import Adw, GLib  # noqa: E402
+
+from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.core.model import Cluster, Connection, ConnectionType  # noqa: E402
 from pac_manager.ui.pcc import (  # noqa: E402
     PCCHistoryEntry,
     PCCWindow,
     TargetRow,
     is_dangerous_command,
 )
+
+needs_display = pytest.mark.skipif(
+    not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
+    reason="GUI tests require DISPLAY or WAYLAND_DISPLAY",
+)
+
+
+class _FakeSession:
+    """Minimal stand-in for a SessionRecord (PCC only reads these fields)."""
+
+    def __init__(self, session_id: str, connection: Connection) -> None:
+        self.session_id = session_id
+        self.connection = connection
+
+
+class _StubSessionManager:
+    def __init__(self, sessions: list) -> None:
+        self._sessions = sessions
+
+    def get_all_sessions(self) -> list:
+        return self._sessions
 
 
 class TestPCC:
@@ -62,6 +93,55 @@ class TestPCC:
     def test_target_row_creation(self) -> None:
         """Test TargetRow can be instantiated (requires display)."""
         assert TargetRow is not None
+
+
+@needs_display
+def test_pcc_preserves_selection_across_rebuild(tmp_path: Path) -> None:
+    """Regression: the 5s _populate_targets tick rebuilt the checklist with
+    default-checked boxes AND reset the cluster combo to "All Clusters",
+    wiping the user's selection seconds after they set it (and right after
+    sending a command — "the PCC window gets reset and the checkboxes return
+    to their default values"). Selection + cluster filter must survive a
+    rebuild.
+    """
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    cluster = Cluster(id=uuid.uuid4().hex, name="clust1")
+    store.config.clusters.append(cluster)
+    conn = Connection(
+        id=uuid.uuid4().hex,
+        name="c1",
+        type=ConnectionType.SSH,
+        host="h",
+        user="u",
+        cluster_ids=[cluster.id],
+    )
+    store.add_connection(conn)
+    sm = _StubSessionManager([_FakeSession("sess1", conn)])
+
+    parent = Adw.Window()
+    win = PCCWindow(parent, sm, store)  # type: ignore[arg-type]
+    try:
+        # Construction ran _populate_targets once -> one target row.
+        assert len(win._target_rows) == 1
+        # The user deselects the target and picks the cluster.
+        win._target_rows[0].set_selected(False)
+        win._cluster_combo.set_selected(1)  # 0 = All Clusters, 1 = clust1
+        assert not win._target_rows[0].is_selected
+
+        # Simulate the 5s tick.
+        win._populate_targets()
+
+        # State must survive the rebuild.
+        assert len(win._target_rows) == 1
+        assert not win._target_rows[0].is_selected, "checkbox selection was reset by the rebuild"
+        assert win._cluster_combo.get_selected() == 1, "cluster combo was reset by the rebuild"
+    finally:
+        if win._update_timer:
+            GLib.source_remove(win._update_timer)
+        win.destroy()
+        parent.destroy()
 
 
 if __name__ == "__main__":

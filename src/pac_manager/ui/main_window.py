@@ -597,7 +597,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 if old_entity and isinstance(old_entity, Connection):
                     old_entity.expect = expect_settings
 
-            config_store.save()
+            self._save_config()
             log.info("Expect settings updated for %s", connection.name)
 
         show_expect_editor(self, config_store, connection.expect, on_save=on_save)
@@ -637,7 +637,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                     old_entity.options = connection.options
                     old_entity.variables = connection.variables
 
-            config_store.save()
+            self._save_config()
             log.info("Connection %s updated", connection.name)
 
         show_connection_editor(self, config_store, connection, on_save=on_save)
@@ -665,7 +665,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                     old_entity.variables = group.variables
                     old_entity.defaults = group.defaults
 
-            config_store.save()
+            self._save_config()
             log.info("Group %s updated", group.name)
 
         from pac_manager.ui.editor.group_editor import show_group_editor
@@ -691,7 +691,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         def on_save(connection: Connection) -> None:
             with config_store.transaction():
                 config_store.add_connection(connection)
-            config_store.save()
+            self._save_config()
             log.info("Connection %s created", connection.name)
 
         show_connection_editor(self, config_store, None, group_id, on_save)
@@ -713,7 +713,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         def on_save(group: Group) -> None:
             with config_store.transaction():
                 config_store.add_group(group)
-            config_store.save()
+            self._save_config()
             log.info("Group %s created", group.name)
 
         from pac_manager.ui.editor.group_editor import show_group_editor
@@ -745,7 +745,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         # Duplicate the entity
         new_id = config_store.duplicate(entity_id, copy_secrets=False)
-        config_store.save()
+        self._save_config()
 
         # Show toast with undo option
         self._show_undo_toast(
@@ -762,7 +762,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         with config_store.transaction():
             config_store.delete(new_id, recursive=True)
-        config_store.save()
+        self._save_config()
         log.info("Undo duplicate of %s", new_id)
 
     def _on_delete_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
@@ -872,7 +872,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         # Perform delete
         config_store.delete(entity_id, recursive=True)
-        config_store.save()
+        self._save_config()
 
         log.info("Deleted %s (%s)", entity_name, entity_id)
 
@@ -898,7 +898,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             # Restore position
             if entity.parent != parent_id:
                 config_store.move(entity.id, parent_id, position)
-        config_store.save()
+        self._save_config()
 
         log.info("Undo delete of %s", entity.name)
 
@@ -934,7 +934,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 if new_name and new_name != entity.name:
                     with config_store.transaction():
                         entity.name = new_name
-                    config_store.save()
+                    self._save_config()
                     log.info("Renamed %s to %s", entity_id, new_name)
                     self._show_toast(_("Renamed to {name}").format(name=new_name))
             dialog.destroy()
@@ -1021,7 +1021,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                     config_store.delete(eid, recursive=True)
                 except Exception as e:
                     log.warning("Failed to delete %s: %s", eid, e)
-        config_store.save()
+        self._save_config()
 
         log.info("Deleted %d items", len(entity_ids))
 
@@ -1044,7 +1044,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                     config_store.add_connection(cast("Connection", entity))
                 else:
                     config_store.add_group(cast("Group", entity))
-        config_store.save()
+        self._save_config()
 
         log.info("Undo multi-delete of %d items", len(entities))
 
@@ -1168,7 +1168,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
             # Import the subtree
             report = config_store.import_subtree(Path(path), parent_id)
-            config_store.save()
+            self._save_config()
 
             imported_count = len(report.imported)
             self._show_toast(_("Imported {count} item(s)").format(count=imported_count))
@@ -1438,7 +1438,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if self._config_store is None:
             return
         self._config_store.config.settings.ui.keybindings = bindings
-        self._config_store.save()
+        self._save_config()
         # Update accelerator overrides for current session
         self._accel_overrides = {k: v for k, v in bindings.items() if isinstance(v, str)}
         # Re-register actions with new accelerators
@@ -1686,7 +1686,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         ui = self._config_store.config.settings.ui
         ui.recent = []
-        self._config_store.save()
+        self._save_config()
         self._refresh_menus()
         self._show_toast(_("Recent connections cleared"))
 
@@ -1713,7 +1713,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if self._config_store is None:
             return
         self._config_store.config.macros = macros
-        self._config_store.save()
+        self._save_config()
         self._refresh_menus()
         self._show_toast(_("Macros saved"))
 
@@ -1869,7 +1869,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 for conn_id in conn_ids:
                     if conn_id not in cluster.members:
                         cluster.members.append(conn_id)
-                config_store.save()
+                self._save_config()
                 self._show_toast(
                     _("Assigned {count} connection(s) to cluster '{name}'").format(
                         count=len(conn_ids), name=cluster.name
@@ -1906,7 +1906,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if self._config_store is None:
             return
         self._config_store.config.clusters = clusters
-        self._config_store.save()
+        self._save_config()
         self._refresh_menus()
         self._show_toast(_("Clusters saved"))
 
@@ -2371,7 +2371,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         recent.insert(0, conn_id)
         # Limit to 10
         ui.recent = recent[:10]
-        self._config_store.save()
+        self._save_config()
         # Rebuild menus to reflect changes
         self._refresh_menus()
 
@@ -2407,7 +2407,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             ui = self._config_store.config.settings.ui
             ui.window.sidebar_width = self._sidebar_width
             ui.window.sidebar_visible = self._sidebar_visible
-            self._config_store.save()
+            self._save_config()
 
     def _on_sidebar_width_changed(self, *args: object) -> None:
         """Debounced handler for sidebar width changes."""
@@ -2453,7 +2453,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 ui.window.width = width
             if height > 0:
                 ui.window.height = height
-            self._config_store.save()
+            self._save_config()
 
     def _on_close_request(self, _window: Adw.ApplicationWindow) -> bool:
         """Handle window close request - save config and geometry (P5-12)."""

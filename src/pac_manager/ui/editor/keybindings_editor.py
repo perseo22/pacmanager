@@ -176,16 +176,29 @@ class KeybindingsEditor(Adw.Dialog):  # type: ignore[misc]
         self._wayland_banner.set_revealed(False)
         content.append(self._wayland_banner)
 
-        # Bindings list grouped by scope
+        # Bindings list grouped by scope. With ~60 actions the two groups are
+        # far taller than the dialog, so they live in a ScrolledWindow —
+        # otherwise the Adw.Dialog content overflows its breakpoint bin
+        # (Adwaita "exceeds height" warning) and the list cannot be scrolled.
+        list_scroll = Gtk.ScrolledWindow()
+        list_scroll.set_vexpand(True)
+        list_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        list_scroll.set_margin_top(6)
+        list_scroll.set_margin_bottom(6)
+        list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+
         self._app_group = Adw.PreferencesGroup()
         self._app_group.set_title(_("Application Actions"))
         self._app_group.set_description(_("Global application-wide shortcuts"))
-        content.append(self._app_group)
+        list_box.append(self._app_group)
 
         self._win_group = Adw.PreferencesGroup()
         self._win_group.set_title(_("Window Actions"))
         self._win_group.set_description(_("Shortcuts active when a window is focused"))
-        content.append(self._win_group)
+        list_box.append(self._win_group)
+
+        list_scroll.set_child(list_box)
+        content.append(list_scroll)
 
         # Conflict warning (Adw.Banner has a single text slot: "title")
         self._conflict_banner = Adw.Banner()

@@ -69,8 +69,6 @@ class SessionState:
     redact_strings: list[bytes] | None = None
     close_on_child_exit: bool = True
     output_seq: int = 0
-    last_output_time: float = 0.0
-    backpressure_warned: bool = False
     start_time: float = 0.0
     stdin_closed: bool = False
     stdin_closed_time: float | None = None
@@ -370,7 +368,6 @@ def _process_pty_output(state: SessionState) -> None:
         # For simplicity, emit immediately - in practice could batch
         state.output_seq += 1
         _send_message(make_output(state.session_id, data, state.output_seq))
-        state.last_output_time = time.monotonic()
 
     except OSError as e:
         if e.errno != 5:  # EIO - PTY closed
@@ -437,21 +434,6 @@ def _finalize_session(state: SessionState, code: int | None, sig: int | None) ->
     if state.pty:
         close(state.pty.fd)
         state.pty = None
-
-
-def _check_backpressure(state: SessionState) -> None:
-    """Check for output backpressure and warn if needed."""
-    if state.last_output_time > 0:
-        elapsed = time.monotonic() - state.last_output_time
-        if elapsed > 5.0 and not state.backpressure_warned:
-            _send_message(
-                make_error(
-                    state.session_id,
-                    "output_backpressure",
-                    "Output not consumed for >5s, PTY flow control active",
-                )
-            )
-            state.backpressure_warned = True
 
 
 def main() -> int:
@@ -538,9 +520,6 @@ def main() -> int:
             # Call expect engine tick if it exists
             if state.expect_engine:
                 state.expect_engine.tick()
-
-            # Check backpressure
-            _check_backpressure(state)
 
             # Fallback: if stdin closed and child still running after grace period, send SIGHUP
             if state.stdin_closed and state.pty:

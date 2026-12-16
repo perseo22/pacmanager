@@ -242,8 +242,7 @@ class MacroEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _on_remove_macro(self, macro: Macro) -> None:
         """Remove a macro with confirmation."""
-        dialog = Adw.MessageDialog.new(
-            self,
+        dialog = Adw.AlertDialog.new(
             _("Remove Macro"),
             _("Are you sure you want to remove this macro?"),
         )
@@ -253,15 +252,14 @@ class MacroEditor(Adw.Dialog):  # type: ignore[misc]
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+        def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "remove":
                 self._macros.remove(macro)
                 self._populate_macros()
                 self._mark_dirty()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        dialog.present(self)
 
     def _on_move_macro_up(self, macro: Macro) -> None:
         """Move a macro up in the list."""
@@ -462,11 +460,11 @@ class MacroDialog(Adw.Dialog):  # type: ignore[misc]
 
     def _show_error(self, message: str) -> None:
         """Show an error dialog."""
-        dialog = Adw.MessageDialog.new(self, _("Error"), message)
+        dialog = Adw.AlertDialog.new(_("Error"), message)
         dialog.add_response("ok", _("OK"))
         dialog.set_default_response("ok")
         dialog.set_close_response("ok")
-        dialog.present()
+        dialog.present(self)
 
 
 def show_macro_editor(

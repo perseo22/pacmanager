@@ -928,22 +928,21 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _show_reveal_dialog(self, title: str, password: str) -> None:
         """Show a dialog with the revealed password."""
-        dialog = Adw.MessageDialog.new(self, title, password)
+        dialog = Adw.AlertDialog.new(title, password)
         dialog.add_response("ok", _("OK"))
         dialog.add_response("copy", _("Copy"))
         dialog.set_response_appearance("copy", Adw.ResponseAppearance.SUGGESTED)
         dialog.set_default_response("ok")
         dialog.set_close_response("ok")
 
-        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+        def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "copy":
                 clipboard = self.get_clipboard()
                 clipboard.set_text(password)
                 self._show_toast(_("Password copied to clipboard"))
-            dialog.destroy()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        dialog.present(self)
 
     def _update_type_row_visibility(self) -> None:
         """Show only the rows that apply to the current connection type."""
@@ -1527,7 +1526,6 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                     self._connection.variables.append(new_var)
                     self._add_variable_row(new_var)
                     self._mark_dirty()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
         dialog.present()
@@ -1551,7 +1549,6 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                 var.value = value
                 self._refresh_variables_list()
                 self._mark_dirty()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
         dialog.present()
@@ -1573,7 +1570,6 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                 self._connection.variables = [v for v in self._connection.variables if v != var]
                 self._refresh_variables_list()
                 self._mark_dirty()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
         dialog.present(self)
@@ -1641,7 +1637,6 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                     target.append(command)
                     repopulate()
                     self._mark_dirty()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
         dialog.present(self)
@@ -1670,7 +1665,6 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                 target[index] = dialog.get_text().strip()
                 repopulate()
                 self._mark_dirty()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
         dialog.present(self)
@@ -1687,7 +1681,6 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "remove":
                 action()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
         dialog.present(self)
@@ -1720,7 +1713,6 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                     self._connection.expect.rules.append(ExpectRule(expect=pattern, send=""))
                     self._populate_expect_rules()
                     self._mark_dirty()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
         dialog.present(self)
@@ -1917,7 +1909,6 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                         self._connection.options.env[key] = value.strip()
                         self._populate_env_vars()
                         self._mark_dirty()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
         dialog.present(self)
@@ -1959,7 +1950,6 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                         env[key] = value.strip()
                         self._populate_env_vars()
                         self._mark_dirty()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
         dialog.present(self)
@@ -2013,8 +2003,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _show_discard_changes_dialog(self) -> None:
         """Show dialog to confirm discarding unsaved changes."""
-        dialog = Adw.MessageDialog.new(
-            self,
+        dialog = Adw.AlertDialog.new(
             _("Discard unsaved changes?"),
             _("You have unsaved changes. Do you want to discard them?"),
         )
@@ -2025,7 +2014,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+        def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "discard":
                 self._dirty = False
                 self.close()
@@ -2035,10 +2024,9 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                 if self._on_save_callback:
                     self._on_save_callback(self._connection)
                 self.close()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        dialog.present(self)
 
     def _on_save(self, _button: Gtk.Button) -> None:
         """Handle save button click.

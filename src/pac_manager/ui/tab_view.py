@@ -277,8 +277,8 @@ class TabViewManager:
             if not isinstance(window, Gtk.Window):
                 return False  # Allow close
 
-            dialog = Adw.MessageDialog.new(
-                window, _("Close Tab?"), _("Are you sure you want to close this tab?")
+            dialog = Adw.AlertDialog.new(
+                _("Close Tab?"), _("Are you sure you want to close this tab?")
             )
             dialog.add_response("cancel", _("Cancel"))
             dialog.add_response("close", _("Close"))
@@ -286,16 +286,15 @@ class TabViewManager:
             dialog.set_default_response("cancel")
             dialog.set_close_response("cancel")
 
-            def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+            def on_response(dialog: Adw.AlertDialog, response: str) -> None:
                 if response == "close":
                     tab_view.close_page_finish(page, True)
                     self._on_page_closed(page)
                 else:
                     tab_view.close_page_finish(page, False)
-                dialog.destroy()
 
             dialog.connect("response", on_response)
-            dialog.present()
+            dialog.present(window)
             return True  # Handled asynchronously
 
         # No confirmation needed, close immediately and clean up

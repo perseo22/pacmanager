@@ -313,8 +313,7 @@ class ExpectEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _on_remove_rule(self, rule: ExpectRule) -> None:
         """Remove a rule with confirmation."""
-        dialog = Adw.MessageDialog.new(
-            self,
+        dialog = Adw.AlertDialog.new(
             _("Remove Rule"),
             _("Are you sure you want to remove this rule?"),
         )
@@ -324,15 +323,14 @@ class ExpectEditor(Adw.Dialog):  # type: ignore[misc]
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+        def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "remove":
                 self._settings.rules.remove(rule)
                 self._populate_rules()
                 self._mark_dirty()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        dialog.present(self)
 
     def _on_move_rule_up(self, rule: ExpectRule) -> None:
         """Move a rule up in the list."""
@@ -415,11 +413,11 @@ class ExpectEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _show_error(self, message: str) -> None:
         """Show an error dialog."""
-        dialog = Adw.MessageDialog.new(self, _("Error"), message)
+        dialog = Adw.AlertDialog.new(_("Error"), message)
         dialog.add_response("ok", _("OK"))
         dialog.set_default_response("ok")
         dialog.set_close_response("ok")
-        dialog.present()
+        dialog.present(self)
 
 
 class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
@@ -610,11 +608,11 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
         self.close()
 
     def _show_error(self, message: str) -> None:
-        dialog = Adw.MessageDialog.new(self, _("Error"), message)
+        dialog = Adw.AlertDialog.new(_("Error"), message)
         dialog.add_response("ok", _("OK"))
         dialog.set_default_response("ok")
         dialog.set_close_response("ok")
-        dialog.present()
+        dialog.present(self)
 
 
 def show_expect_editor(

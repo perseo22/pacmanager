@@ -1041,7 +1041,6 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                     if self._config_store is not None:
                         self._config_store.save()
                     self._incremental_refresh()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
         dialog.present(window)
@@ -1060,8 +1059,8 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             return
 
         count = len(selected_ids)
-        dialog = Adw.MessageDialog.new(
-            window, _("Delete %d item(s)?") % count, _("This action cannot be undone.")
+        dialog = Adw.AlertDialog.new(
+            _("Delete %d item(s)?") % count, _("This action cannot be undone.")
         )
         dialog.add_response("cancel", _("Cancel"))
         dialog.add_response("delete", _("Delete"))
@@ -1069,13 +1068,12 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+        def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "delete":
                 self._perform_delete(selected_ids)
-            dialog.destroy()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        dialog.present(window)
 
     def _perform_delete(self, entity_ids: list[str]) -> None:
         """Actually perform the deletion."""

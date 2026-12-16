@@ -1001,8 +1001,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 if isinstance(child, Connection)
             )
 
-        dialog = Adw.MessageDialog.new(
-            self,
+        dialog = Adw.AlertDialog.new(
             _("Delete {name}?").format(name=name),
             self._build_delete_message(
                 count, has_secrets, has_auth_secret, isinstance(entity, Group)
@@ -1014,13 +1013,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+        def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "delete":
                 self._perform_delete_with_undo(entity)
-            dialog.destroy()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        dialog.present(self)
 
     def _build_delete_message(
         self, count: int, has_secrets: bool, has_auth_secret: bool, is_group: bool
@@ -1126,7 +1124,6 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                     self._save_config()
                     log.info("Renamed %s to %s", entity_id, new_name)
                     self._show_toast(_("Renamed to {name}").format(name=new_name))
-            dialog.destroy()
 
         dialog.connect("response", on_response)
         dialog.present()
@@ -1176,8 +1173,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                             has_auth_secret = True
 
         count = len(selected_ids)
-        dialog = Adw.MessageDialog.new(
-            self,
+        dialog = Adw.AlertDialog.new(
             _("Delete {count} item(s)?").format(count=count),
             self._build_delete_message(count, has_secrets, has_auth_secret, True),
         )
@@ -1187,13 +1183,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+        def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "delete":
                 self._perform_multi_delete(selected_ids)
-            dialog.destroy()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        dialog.present(self)
 
     def _perform_multi_delete(self, entity_ids: list[str]) -> None:
         """Delete multiple entities and show undo toast."""
@@ -1379,11 +1374,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _show_error(self, message: str) -> None:
         """Show an error dialog."""
-        dialog = Adw.MessageDialog.new(self, _("Error"), message)
+        dialog = Adw.AlertDialog.new(_("Error"), message)
         dialog.add_response("ok", _("OK"))
         dialog.set_default_response("ok")
         dialog.set_close_response("ok")
-        dialog.present()
+        dialog.present(self)
 
     def _show_undo_toast(
         self, message: str, action_label: str, callback: Callable[[], None]
@@ -2124,15 +2119,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._show_toast(_("No clusters available. Create one first."))
             return
 
-        # Build a simple dialog with cluster selection
-        dialog = Adw.MessageDialog.new(
-            self,
-            _("Assign to Cluster"),
-            _("Select a cluster to assign the selected connection(s) to:"),
-        )
-        dialog.add_response("cancel", _("Cancel"))
-
-        # Add cluster selection via a custom widget
+        # Add cluster selection via a custom widget. (A MessageDialog was
+        # built here once but never presented — dead code, removed while
+        # converting the remaining dialogs off the deprecated MessageDialog.)
         # For simplicity, use a basic approach - in a real implementation
         # we'd use a proper list selection dialog
         combo = Adw.ComboRow()
@@ -2378,8 +2367,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _confirm_macro_execution(self, macro: Macro, expanded_command: str, terminal: Any) -> None:
         """Show confirmation dialog before executing macro."""
-        dialog = Adw.MessageDialog.new(
-            self,
+        dialog = Adw.AlertDialog.new(
             _("Run Macro"),
             _(
                 "Are you sure you want to run macro '{name}'?\n\nExpanded command:\n{command}"
@@ -2391,13 +2379,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+        def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "run":
                 self._send_macro_to_terminal(terminal, expanded_command)
-            dialog.destroy()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        dialog.present(self)
 
     def _send_macro_to_terminal(self, terminal: Any, command: str) -> None:
         """Send the expanded macro command to the terminal."""
@@ -2621,7 +2608,6 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 new_title = dialog.get_text().strip()
                 if new_title:
                     self._tab_manager.rename_tab(page, new_title)
-            dialog.destroy()
 
         dialog.connect("response", on_response)
         dialog.present()
@@ -2890,8 +2876,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if self._conflict_dialog_shown:
             return
         self._conflict_dialog_shown = True
-        dialog = Adw.MessageDialog.new(
-            self,
+        dialog = Adw.AlertDialog.new(
             _("Configuration changed on disk"),
             _(
                 "The configuration file was modified outside PAC Manager.\n"
@@ -2907,7 +2892,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
 
-        def on_response(_dialog: Adw.MessageDialog, response: str) -> None:
+        def on_response(_dialog: Adw.AlertDialog, response: str) -> None:
             if response == "reload":
                 self._reload_config()
             elif response == "overwrite":
@@ -2916,7 +2901,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 self._save_config_as_dialog()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        dialog.present(self)
 
     def _show_config_locked_error(self) -> None:
         """Tell the user another instance holds the config lock."""

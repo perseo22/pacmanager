@@ -376,8 +376,7 @@ class KeybindingsEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _on_reset_all(self, _btn: Gtk.Button) -> None:
         """Reset all bindings to defaults."""
-        dialog = Adw.MessageDialog.new(
-            self,
+        dialog = Adw.AlertDialog.new(
             _("Reset All Shortcuts"),
             _("Are you sure you want to reset all keyboard shortcuts to their default values?"),
         )
@@ -387,14 +386,13 @@ class KeybindingsEditor(Adw.Dialog):  # type: ignore[misc]
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+        def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "reset":
                 self._bindings.clear()
                 self._populate_bindings()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        dialog.present(self)
 
     def _on_save(self, _btn: Gtk.Button) -> None:
         """Save keybindings."""

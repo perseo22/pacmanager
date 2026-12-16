@@ -551,11 +551,11 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
 
     def _show_error(self, message: str) -> None:
         """Show an error dialog."""
-        dialog = Adw.MessageDialog.new(self, _("Error"), message)
+        dialog = Adw.AlertDialog.new(_("Error"), message)
         dialog.add_response("ok", _("OK"))
         dialog.set_default_response("ok")
         dialog.set_close_response("ok")
-        dialog.present()
+        dialog.present(self)
 
 
 def show_pipe_view(

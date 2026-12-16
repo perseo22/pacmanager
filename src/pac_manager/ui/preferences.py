@@ -826,8 +826,7 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
             log.warning("Failed to open config folder: %s", e)
 
     def _on_reset_all(self, _row: Adw.ActionRow) -> None:
-        dialog = Adw.MessageDialog.new(
-            self,
+        dialog = Adw.AlertDialog.new(
             _("Reset All Preferences?"),
             _(
                 "This will restore all settings to their default values. "
@@ -840,7 +839,7 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+        def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "reset":
                 with self._config_store.transaction():
                     # Reset all settings to defaults
@@ -848,7 +847,6 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
                     self._config_store.save()
                 # Close and reopen to refresh
                 self.close()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        dialog.present(self)

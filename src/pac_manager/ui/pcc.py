@@ -626,8 +626,7 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
 
     def _show_danger_confirmation(self, command: str, targets: list[TargetRow]) -> None:
         """Confirm a dangerous command before sending it (plan §7.8)."""
-        dialog = Adw.MessageDialog.new(
-            self,
+        dialog = Adw.AlertDialog.new(
             _("Dangerous Command Detected"),
             _(
                 "The command matches a dangerous pattern. "
@@ -640,12 +639,12 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
 
-        def on_response(_dialog: Adw.MessageDialog, response: str) -> None:
+        def on_response(_dialog: Adw.AlertDialog, response: str) -> None:
             if response == "send_anyway" and targets:
                 self._execute_send(targets, command)
 
         dialog.connect("response", on_response)
-        dialog.present()
+        dialog.present(self)
 
     def _execute_send(self, targets: list[TargetRow], command: str) -> None:
         """Execute the send to targets."""

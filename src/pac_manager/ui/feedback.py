@@ -209,10 +209,12 @@ class FeedbackManager:
             destructive=destructive,
         )
 
-        def on_response(dialog: Adw.AlertDialog, response: str) -> None:
+        def on_response(_dialog: Adw.AlertDialog, response: str) -> None:
+            # No explicit close: Adw.AlertDialog closes itself when a response
+            # is activated (and closing inside the response handler re-enters
+            # it — see tests/gui/test_alert_dialogs.py).
             if response == "confirm":
                 on_confirm()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
         dialog.present(self._window)

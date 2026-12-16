@@ -207,8 +207,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
 
     def _show_discard_changes_dialog(self) -> None:
         """Show dialog to confirm discarding unsaved changes."""
-        dialog = Adw.MessageDialog.new(
-            self,
+        dialog = Adw.AlertDialog.new(
             _("Discard unsaved changes?"),
             _("You have unsaved changes. Do you want to discard them?"),
         )
@@ -219,7 +218,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
 
-        def on_response(dialog: Adw.MessageDialog, response: str) -> None:
+        def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "discard":
                 self._dirty = False
                 self.close()
@@ -229,10 +228,9 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
                 if self._on_save_callback:
                     self._on_save_callback(self._group)
                 self.close()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        dialog.present(self)
 
     def _build_general_page(self) -> None:
         """Build the General page."""
@@ -781,7 +779,6 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
                     self._group.variables.append(new_var)
                     self._add_variable_row(new_var, editable=True)
                     self._mark_dirty()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
         dialog.present()
@@ -810,7 +807,6 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
                 var.value = new_value
                 self._populate_variables()  # Refresh to update subtitle
                 self._mark_dirty()
-            dialog.destroy()
 
         dialog.connect("response", on_response)
         dialog.present()
@@ -916,11 +912,11 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         window = self.get_root()
         if not isinstance(window, Gtk.Window):
             return
-        dialog = Adw.MessageDialog.new(window, _("Error"), message)
+        dialog = Adw.AlertDialog.new(_("Error"), message)
         dialog.add_response("ok", _("OK"))
         dialog.set_default_response("ok")
         dialog.set_close_response("ok")
-        dialog.present()
+        dialog.present(window)
 
     def get_group(self) -> Group:
         """Return the group being edited."""

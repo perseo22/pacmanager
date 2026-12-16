@@ -90,6 +90,13 @@ def spawn(
     # Resolve executable in parent to fail fast
     executable = _resolve_executable(argv)
 
+    # Prepare the child environment in the PARENT, before the fork: Python
+    # allocations between fork() and exec() in a multi-threaded process can
+    # deadlock (the child would inherit a possibly-held malloc lock), so the
+    # fork->exec window is kept to syscalls + signal resets + exec.
+    child_env = os.environ.copy()
+    child_env.update(env)
+
     # Open PTY master/slave pair
     master_fd, slave_fd = os.openpty()
 
@@ -131,11 +138,7 @@ def spawn(
             # Change to working directory
             os.chdir(cwd)
 
-            # Prepare environment
-            child_env = os.environ.copy()
-            child_env.update(env)
-
-            # Exec
+            # Exec (child_env was prepared in the parent before the fork)
             os.execvpe(executable, argv, child_env)
         except Exception as e:
             # If exec fails, print error and exit with 127-like code

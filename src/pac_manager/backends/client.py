@@ -123,10 +123,12 @@ class SessionClient:
         self._running = True
         self._stdin_fd = self._process.stdin.fileno() if self._process.stdin else None
 
-        # Set up GLib I/O watch for stdout
+        # Set up GLib I/O watch for stdout. The priority is the second
+        # positional argument (PyGObject deprecated the priority-less form).
         if self._process.stdout:
             self._stdout_source = GLib.io_add_watch(
                 self._process.stdout.fileno(),
+                GLib.PRIORITY_DEFAULT,
                 GLib.IOCondition.IN | GLib.IOCondition.HUP | GLib.IOCondition.ERR,
                 self._on_stdout_ready,
             )
@@ -135,6 +137,7 @@ class SessionClient:
         if self._process.stderr:
             self._stderr_source = GLib.io_add_watch(
                 self._process.stderr.fileno(),
+                GLib.PRIORITY_DEFAULT,
                 GLib.IOCondition.IN | GLib.IOCondition.HUP | GLib.IOCondition.ERR,
                 self._on_stderr_ready,
             )

@@ -350,10 +350,12 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         if not self._process:
             return
 
-        # Read stdout
+        # Read stdout (priority is the second positional argument: PyGObject
+        # deprecated the priority-less io_add_watch form)
         if self._process.stdout:
             GLib.io_add_watch(
                 self._process.stdout.fileno(),
+                GLib.PRIORITY_DEFAULT,
                 GLib.IOCondition.IN | GLib.IOCondition.HUP,
                 self._on_stdout_ready,
             )
@@ -362,6 +364,7 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         if self._process.stderr:
             GLib.io_add_watch(
                 self._process.stderr.fileno(),
+                GLib.PRIORITY_DEFAULT,
                 GLib.IOCondition.IN | GLib.IOCondition.HUP,
                 self._on_stderr_ready,
             )

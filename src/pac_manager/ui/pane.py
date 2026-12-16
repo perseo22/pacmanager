@@ -306,7 +306,9 @@ class PaneController:
         (a 0-1000 ratio). Giving up just leaves Gtk.Paned's even default.
         """
         horizontal = split.orientation == PaneOrientation.HORIZONTAL
-        size = paned.get_allocated_width() if horizontal else paned.get_allocated_height()
+        # get_width()/get_height() return the allocated size (-1 before the
+        # first allocation); get_allocated_* is deprecated in GTK4.
+        size = paned.get_width() if horizontal else paned.get_height()
         if size > 0:
             paned.set_position(int(size * split.position / 1000))
             return
@@ -470,13 +472,12 @@ class PaneController:
             if split.widget:
                 paned = split.widget
                 if isinstance(paned, Gtk.Paned):
-                    allocation = paned.get_allocation()
+                    # get_width()/get_height() are the GTK4 replacements for
+                    # the deprecated get_allocation(); -1 before allocation.
                     if split.orientation == PaneOrientation.HORIZONTAL:
-                        width = allocation.width
-                        pos = width // 2
+                        pos = max(0, paned.get_width()) // 2
                     else:
-                        height = allocation.height
-                        pos = height // 2
+                        pos = max(0, paned.get_height()) // 2
                     paned.set_position(pos)
 
     def _find_splits(self, node: PaneNode | None) -> list[PaneNode]:

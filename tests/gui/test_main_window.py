@@ -47,7 +47,10 @@ def window(application: Adw.Application) -> Iterator[main_window.PacManagerWindo
 def test_window_title_and_two_panes(window: main_window.PacManagerWindow) -> None:
     assert window.get_title() == constants.APP_NAME == "PAC Manager"
     assert isinstance(window.split_view, Adw.OverlaySplitView)
-    assert window.split_view.get_sidebar() is window.sidebar
+    # The split view's sidebar is the host box wrapping the ConnectionSidebar
+    # and its drag-to-resize grip (OverlaySplitView has no built-in resize).
+    assert window.split_view.get_sidebar() is window._sidebar_host
+    assert window._sidebar_host.get_first_child() is window.sidebar
     assert window.split_view.get_content() is window.content
     assert window.split_view.get_show_sidebar()
 

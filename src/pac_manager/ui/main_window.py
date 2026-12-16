@@ -7,6 +7,7 @@ menu models. Uses ConnectionSidebar with tree view.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 from collections.abc import Callable
@@ -61,6 +62,11 @@ DEFAULT_WIDTH = 1100
 DEFAULT_HEIGHT = 720
 MIN_SIDEBAR_WIDTH = 180
 MAX_SIDEBAR_WIDTH = 480
+# Width of the drag-to-resize grip on the sidebar's right edge. Adw.
+# OverlaySplitView has NO built-in sidebar resize (and no sidebar-width
+# property in libadwaita 1.10), so a grip adjusting sidebar-width-fraction is
+# how the connection list becomes resizable.
+SIDEBAR_GRIP_WIDTH = 6
 # External-modification check interval (plan P5-12): how often the window
 # asks the store whether the config file changed on disk.
 CONFIG_CONFLICT_CHECK_SECONDS = 10
@@ -164,7 +170,17 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         self.sidebar = self._build_sidebar()
         self.content = self._build_content()
-        self.split_view.set_sidebar(self.sidebar)
+        # Wrap the sidebar with a drag-to-resize grip on its right edge.
+        # Adw.OverlaySplitView has no built-in resize, so the grip adjusts
+        # sidebar-width-fraction. self.sidebar / self._sidebar stay the
+        # ConnectionSidebar (callers use .tree_view); the split view gets the
+        # host box.
+        self._sidebar_host = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        if hasattr(self.sidebar, "set_hexpand"):
+            self.sidebar.set_hexpand(True)
+        self._sidebar_host.append(self.sidebar)
+        self._sidebar_host.append(self._build_sidebar_resize_grip())
+        self.split_view.set_sidebar(self._sidebar_host)
         self.split_view.set_content(self.content)
 
         # Connect sidebar tree view entity-activated signal (after sidebar is built)
@@ -2720,6 +2736,57 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         """Handler for sidebar visibility changes."""
         self._sidebar_visible = self.split_view.get_show_sidebar()
         self._persist_ui_state()
+
+    def _build_sidebar_resize_grip(self) -> Gtk.Widget:
+        """A thin drag handle on the sidebar's right edge to resize it.
+
+        Adw.OverlaySplitView has NO built-in sidebar resize (and libadwaita
+        1.10 has no sidebar-width property), so this grip adjusts
+        sidebar-width-fraction while dragging; min/max-sidebar-width clamp it.
+        """
+        grip = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        grip.set_size_request(SIDEBAR_GRIP_WIDTH, -1)
+        grip.add_css_class("sidebar-resize-grip")
+        with contextlib.suppress(Exception):  # cursor name is best-effort
+            grip.set_cursor(Gtk.Cursor.new_from_name("col-resize"))
+        drag = Gtk.GestureDrag.new()
+        drag.connect("drag-begin", self._on_sidebar_grip_drag_begin)
+        drag.connect("drag-update", self._on_sidebar_grip_drag_update)
+        drag.connect("drag-end", self._on_sidebar_grip_drag_end)
+        grip.add_controller(drag)
+        return grip
+
+    def _on_sidebar_grip_drag_begin(
+        self, _gesture: Gtk.GestureDrag, _bx: float, _by: float
+    ) -> None:
+        total = self.split_view.get_width()
+        frac = self.split_view.get_sidebar_width_fraction()
+        self._sidebar_drag_start_px = frac * total if total > 0 else float(self._sidebar_width)
+
+    def _on_sidebar_grip_drag_update(
+        self, _gesture: Gtk.GestureDrag, offset_x: float, _offset_y: float
+    ) -> None:
+        total = self.split_view.get_width()
+        if total <= 0:
+            return
+        start = getattr(self, "_sidebar_drag_start_px", None)
+        if start is None:
+            start = self.split_view.get_sidebar_width_fraction() * total
+        new_px = max(MIN_SIDEBAR_WIDTH, min(MAX_SIDEBAR_WIDTH, start + offset_x))
+        self.split_view.set_sidebar_width_fraction(new_px / total)
+
+    def _on_sidebar_grip_drag_end(
+        self, _gesture: Gtk.GestureDrag, _offset_x: float, _offset_y: float
+    ) -> None:
+        # Persist the final width. The old notify::sidebar-width handler never
+        # fired (that property does not exist in libadwaita 1.10), so the grip
+        # persists directly.
+        total = self.split_view.get_width()
+        if total > 0:
+            frac = self.split_view.get_sidebar_width_fraction()
+            self._sidebar_width = max(MIN_SIDEBAR_WIDTH, min(MAX_SIDEBAR_WIDTH, int(frac * total)))
+            self._persist_ui_state()
+        self._sidebar_drag_start_px = None
 
     def _should_collapse_sidebar(self) -> bool:
         """Determine if sidebar should be collapsed based on window width."""

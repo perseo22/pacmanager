@@ -223,6 +223,41 @@ def test_group_collapsible_and_expand_collapse_all(tmp_path: Path) -> None:
     assert conn.id in ids_in_store(), "expand_all did not expand"
 
 
+@needs_display
+def test_sidebar_resize_grip(application: Adw.Application, tmp_path: Path) -> None:
+    """The sidebar has a drag grip that resizes it (OverlaySplitView has no
+    built-in resize). Simulates the grip's drag handlers and checks the width
+    fraction actually changes, clamped to [MIN, MAX]."""
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    window.present()
+    _pump_idle(0.4)
+    try:
+        sv = window.split_view
+        host = window._sidebar_host
+        assert host is not None and host.get_first_child() is not None
+        # The grip is the host's second child, carrying the css class.
+        grip = host.get_first_child().get_next_sibling()
+        assert grip is not None and "sidebar-resize-grip" in grip.get_css_classes()
+
+        total = sv.get_width()
+        assert total > 0, "window not allocated"
+        sv.set_sidebar_width_fraction(0.25)
+        before = sv.get_sidebar_width_fraction()
+
+        window._on_sidebar_grip_drag_begin(None, 0.0, 0.0)
+        window._on_sidebar_grip_drag_update(None, 120.0, 0.0)  # drag +120px
+        after = sv.get_sidebar_width_fraction()
+        assert after > before, f"grip did not widen the sidebar: {before} -> {after}"
+
+        window._on_sidebar_grip_drag_end(None, 120.0, 0.0)
+        assert window._sidebar_width > 0
+    finally:
+        window.destroy()
+
+
 def _pump_idle(seconds: float = 0.3) -> None:
     """Spin the main context so deferred (idle) callbacks run."""
     import time

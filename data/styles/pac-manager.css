@@ -21,6 +21,19 @@ window.pac-manager-window .pac-sidebar .search-entry {
   margin-bottom: 8px;
 }
 
+/* Sidebar resize grip (drag its right edge to resize the connection list).
+ * Adw.OverlaySplitView has no built-in resize; the grip adjusts the width
+ * fraction. Subtle, highlighting on hover/drag like the pane separator. */
+window.pac-manager-window .sidebar-resize-grip {
+  background-color: transparent;
+  min-width: 6px;
+}
+
+window.pac-manager-window .sidebar-resize-grip:hover,
+window.pac-manager-window .sidebar-resize-grip:active {
+  background-color: alpha(@accent_bg_color, 0.5);
+}
+
 /* Content area */
 window.pac-manager-window .pac-content {
   background-color: @window_bg_color;

@@ -64,7 +64,7 @@ def test_constants() -> None:
 def test_default_settings_matches_plan_section_5_2() -> None:
     settings = default_settings()
     assert settings == Settings()
-    assert settings.terminal.font == "Monospace 11"
+    assert settings.terminal.font == "Monospace 10"
     assert settings.terminal.scrollback == 10000
     assert settings.behavior.auto_save_interval_seconds == 30
     assert settings.logging.filename_pattern == "%n_%Y%m%d_%H%M%S.log"

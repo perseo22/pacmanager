@@ -425,7 +425,7 @@ def test_group_terminal_with_inherit_false_resets_outer_values() -> None:
     )
     profile = resolve(store, C1)
 
-    assert profile.terminal.font == "Monospace 11"
+    assert profile.terminal.font == "Monospace 10"
     assert profile.terminal.theme == "Middle Theme"
     assert profile.terminal_sources == {
         "font": "global",
@@ -438,7 +438,7 @@ def test_terminal_falls_back_to_global_without_group_overrides() -> None:
     store = config(entities=[conn(parent=None)], settings=Settings())
     profile = resolve(store, C1)
 
-    assert profile.terminal.font == "Monospace 11"
+    assert profile.terminal.font == "Monospace 10"
     assert profile.terminal_sources == {
         "font": "global",
         "theme": "global",

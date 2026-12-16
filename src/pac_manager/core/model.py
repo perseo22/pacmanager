@@ -391,7 +391,10 @@ def _model_list(values: Any, model_type: type, path: str) -> None:
 class TerminalSettings(_Model):
     """Global terminal appearance and interaction defaults."""
 
-    font: str = "Monospace 11"
+    # Default lowered from "Monospace 11" at the user's request ("reduce the
+    # default font size 1 or 2 points"). Existing configs that explicitly
+    # stored a font keep theirs.
+    font: str = "Monospace 10"
     scrollback: int = 10000
     cursor_shape: CursorShape = CursorShape.BLOCK
     cursor_blink: bool = True

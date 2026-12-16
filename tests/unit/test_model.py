@@ -260,7 +260,7 @@ def test_group_round_trip_and_kind() -> None:
 def test_defaults_match_plan_section_5_2() -> None:
     settings = Settings()
 
-    assert settings.terminal.font == "Monospace 11"
+    assert settings.terminal.font == "Monospace 10"
     assert settings.terminal.scrollback == 10000
     assert settings.terminal.cursor_shape is CursorShape.BLOCK
     assert settings.behavior.double_click_action is DoubleClickAction.CONNECT

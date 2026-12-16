@@ -239,7 +239,6 @@ def build_menubar(
 
 
 def build_tree_context_menu(
-    selected_ids: list[str],
     *,
     is_group: bool,
     is_connection: bool,
@@ -247,8 +246,12 @@ def build_tree_context_menu(
 ) -> Gio.Menu:
     """Build the right-click context menu for the connection tree.
 
+    The right-click handler selects the row under the cursor before the menu
+    opens, so these actions operate on the current selection and need no
+    target value (a parameterized action cannot be activated without one —
+    GLib asserts and drops the activation).
+
     Args:
-        selected_ids: List of selected entity IDs (length 1 for single).
         is_group: Whether the (single) selection is a group.
         is_connection: Whether the (single) selection is a connection.
         multi_select: Whether multiple items are selected.
@@ -258,24 +261,18 @@ def build_tree_context_menu(
     if not multi_select:
         # Single selection actions
         if is_connection:
-            menu.append_item(_item(_("Connect"), "win.connect", parameter=selected_ids[0]))
-        menu.append_item(_item(_("Edit…"), "win.edit", parameter=selected_ids[0]))
-        menu.append_item(
-            _item(_("Edit Expect Rules…"), "win.edit-expect", parameter=selected_ids[0])
-        )
-        menu.append_item(_item(_("Duplicate"), "win.duplicate", parameter=selected_ids[0]))
-        menu.append_item(_item(_("Rename"), "win.rename", parameter=selected_ids[0]))
-        menu.append_item(_item(_("Delete"), "win.delete", parameter=selected_ids[0]))
+            menu.append_item(_item(_("Connect"), "win.connect"))
+        menu.append_item(_item(_("Edit…"), "win.edit"))
+        menu.append_item(_item(_("Edit Expect Rules…"), "win.edit-expect"))
+        menu.append_item(_item(_("Duplicate"), "win.duplicate"))
+        menu.append_item(_item(_("Rename"), "win.rename"))
+        menu.append_item(_item(_("Delete"), "win.delete"))
         if is_group:
-            menu.append_item(
-                _item(_("Export Group…"), "win.export-group", parameter=selected_ids[0])
-            )
+            menu.append_item(_item(_("Export Group…"), "win.export-group"))
         else:
-            menu.append_item(
-                _item(_("Assign to Cluster…"), "win.assign-cluster", parameter=selected_ids[0])
-            )
-            menu.append_item(_item(_("Export…"), "win.export", parameter=selected_ids[0]))
-            menu.append_item(_item(_("Copy ID"), "win.copy-id", parameter=selected_ids[0]))
+            menu.append_item(_item(_("Assign to Cluster…"), "win.assign-cluster"))
+            menu.append_item(_item(_("Export…"), "win.export"))
+            menu.append_item(_item(_("Copy ID"), "win.copy-id"))
     else:
         # Multi-select actions
         menu.append_item(_item(_("Delete Selected"), "win.delete-selected"))

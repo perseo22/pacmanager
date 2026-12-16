@@ -1968,9 +1968,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self, action: Gio.SimpleAction, param: GLib.Variant | None
     ) -> None:
         """Handle assign cluster action for single connection."""
-        if self._config_store is None or param is None:
+        if self._config_store is None:
             return
-        conn_id = param.get_string()
+        # Param or selection: the action is also reachable via the context
+        # menu / palette without a target value (GLib forbids activating a
+        # parameterized action without one), so fall back to the selection.
+        conn_id = param.get_string() if param else self._get_selected_entity_id()
+        if not conn_id:
+            return
         self._show_assign_cluster_dialog([conn_id])
 
     def _on_assign_cluster_multi_action(

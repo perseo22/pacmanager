@@ -1038,7 +1038,6 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                 is_connection = item.is_connection
 
         menu = menus.build_tree_context_menu(
-            selected_ids,
             is_group=is_group,
             is_connection=is_connection,
             multi_select=multi_select,

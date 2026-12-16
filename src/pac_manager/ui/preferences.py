@@ -34,6 +34,19 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+#: (display name, locale code) for the Language selector. "" = follow the
+#: system locale. Codes match the compiled translations in po/LINGUAS.
+_LANGUAGES: list[tuple[str, str]] = [
+    ("System (default)", ""),
+    ("English", "en"),
+    ("Español", "es"),
+    ("Français", "fr"),
+    ("Italiano", "it"),
+    ("Deutsch", "de"),
+    ("中文 (Zhōngwén)", "zh_CN"),
+    ("日本語 (Nihongo)", "ja"),
+]
+
 
 class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
     """Application preferences dialog."""
@@ -100,11 +113,20 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         self._theme_row.connect("notify::selected", self._on_theme_changed)
         theme_group.add(self._theme_row)
 
-        # Language
-        self._language_row = Adw.EntryRow.new()
+        # Language — a selector, not free text. NOTE: the chosen value is
+        # stored in ui.language but is not yet applied to the UI locale
+        # (setup_gettext uses the environment LANG/LC_ALL); wiring that up
+        # (apply-on-restart) is a separate follow-up.
+        self._language_row = Adw.ComboRow.new()
         self._language_row.set_title(_("Language"))
-        self._language_row.set_text(ui.language or "")
-        self._language_row.connect("notify::text", self._on_language_changed)
+        self._language_row.set_subtitle(_("Interface language (applied after restart)"))
+        self._language_row.set_model(Gtk.StringList.new([name for name, _code in _LANGUAGES]))
+        current_code = ui.language or ""
+        selected = next(
+            (i for i, (_name, code) in enumerate(_LANGUAGES) if code == current_code), 0
+        )
+        self._language_row.set_selected(selected)
+        self._language_row.connect("notify::selected", self._on_language_changed)
         theme_group.add(self._language_row)
 
         # Show recent
@@ -595,10 +617,11 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
             self._config_store.config.settings.ui.theme = themes[row.get_selected()]
             self._config_store.save()
 
-    def _on_language_changed(self, row: Adw.EntryRow, _pspec: GObject.ParamSpec) -> None:
+    def _on_language_changed(self, row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
         with self._config_store.transaction():
-            text = row.get_text().strip()
-            self._config_store.config.settings.ui.language = text if text else None
+            idx = row.get_selected()
+            code = _LANGUAGES[idx][1] if 0 <= idx < len(_LANGUAGES) else ""
+            self._config_store.config.settings.ui.language = code if code else None
             self._config_store.save()
 
     def _on_show_recent_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:

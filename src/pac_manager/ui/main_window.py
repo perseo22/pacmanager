@@ -2326,7 +2326,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if result.get("save") and self._config_store:
             import uuid
 
-            from pac_manager.core.model import AuthMethod, AuthSettings
+            from pac_manager.core.model import AuthMethod, AuthSettings, Connection
 
             conn_id = uuid.uuid4().hex
             host = result.get("host")

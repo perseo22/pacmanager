@@ -309,6 +309,68 @@ def test_connection_editor_has_icon_color_pick_buttons(
     store.close()
 
 
+def _pump_gui(seconds: float) -> None:
+    """Pump the main context, silencing the asyncio-policy deprecation spam."""
+    import time
+    import warnings
+
+    from gi.repository import GLib
+
+    ctx = GLib.MainContext.default()
+    end = time.monotonic() + seconds
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        while time.monotonic() < end:
+            ctx.iteration(False)
+
+
+@needs_display
+def test_terminal_hyperlink_setup_and_detection(adw_initialized: None) -> None:
+    """Hyperlinks are enabled at construction and OSC 8 links are detected.
+
+    Regression guard: the setup once ended up orphaned inside
+    hide_search_bar(), so allow_hyperlink was never set at construction.
+    """
+    from pac_manager.ui.terminal import TerminalWidget
+
+    tw = TerminalWidget()
+    # Construction-time setup (the regression this guards).
+    assert tw.terminal.get_allow_hyperlink() is True
+
+    win = Adw.ApplicationWindow()
+    win.set_content(tw)
+    win.present()
+    _pump_gui(0.5)
+
+    # Feed an OSC 8 hyperlink around the word "link" (row 0).
+    tw.feed(b"\x1b]8;;https://example.com\x07link\x1b]8;;\x07\nplain line\n")
+    _pump_gui(0.5)
+
+    assert tw._link_at(10, 10) == "https://example.com"
+    assert tw._link_at(2, 40) is None  # second row has no link
+
+    win.destroy()
+
+
+@needs_display
+def test_terminal_hyperlink_scheme_filtering(adw_initialized: None) -> None:
+    """Only safe URI schemes are offered (VTE does not validate returned strings)."""
+    from pac_manager.ui.terminal import TerminalWidget
+
+    tw = TerminalWidget()
+    tw.terminal.check_hyperlink_at = lambda x, y: "https://ok.example"  # type: ignore[method-assign]
+    assert tw._link_at(0, 0) == "https://ok.example"
+
+    tw.terminal.check_hyperlink_at = lambda x, y: "javascript:alert(1)"  # type: ignore[method-assign]
+    assert tw._link_at(0, 0) is None
+
+    tw.terminal.check_hyperlink_at = lambda x, y: "not a uri at all"  # type: ignore[method-assign]
+    assert tw._link_at(0, 0) is None
+
+    tw.terminal.check_hyperlink_at = lambda x, y: ""  # type: ignore[method-assign]
+    assert tw._link_at(0, 0) is None
+
+
 @needs_display
 def test_terminal_search_bar(adw_initialized: None) -> None:
     """The floating search bar reveals, searches incrementally, and closes."""

@@ -18,7 +18,7 @@ gi.require_version("Vte", "3.91")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 
-from gi.repository import Gdk, Gtk, Vte  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Gtk, Vte  # noqa: E402
 
 from pac_manager.core.model import TerminalSettings  # noqa: E402
 from pac_manager.ui.terminal_themes import apply_theme  # noqa: E402
@@ -67,6 +67,21 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         click_gesture = Gtk.GestureClick.new()
         click_gesture.connect("pressed", self._on_button_press)
         self.terminal.add_controller(click_gesture)
+
+        # Hyperlinks (plan §3.3): detect them, show a pointer cursor on
+        # hover, open with Ctrl+click via Gtk.UriLauncher.
+        self._over_link = False
+        self.terminal.set_allow_hyperlink(True)
+        link_click = Gtk.GestureClick.new()
+        link_click.set_button(1)
+        link_click.connect("pressed", self._on_link_click)
+        self.terminal.add_controller(link_click)
+        link_motion = Gtk.EventControllerMotion.new()
+        link_motion.connect("motion", self._on_link_motion)
+        self.terminal.add_controller(link_motion)
+
+        # Selection clipboard
+        self.terminal.set_mouse_autohide(True)
 
     def _build_search_bar(self) -> None:
         """Build the floating incremental-search bar (hidden by default)."""
@@ -143,12 +158,6 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         self.search_clear()
         self.terminal.grab_focus()
 
-        # Hyperlink handling - VTE 3.91 API changed, skip for now
-        # TODO: Implement hyperlink handling for VTE 3.91
-
-        # Selection clipboard
-        self.terminal.set_mouse_autohide(True)
-
     def _apply_settings(self) -> None:
         """Apply all terminal settings from the settings object."""
         # Font
@@ -215,12 +224,58 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         """Focus terminal on click (GTK 4 GestureClick)."""
         self.terminal.grab_focus()
 
-    def _on_hyperlink_hover(self, _terminal: Vte.Terminal, uri: str | None) -> None:
-        """Handle hyperlink hover - could show tooltip or change cursor."""
-        if uri:
-            self.terminal.set_cursor(Gdk.Cursor.new_from_name("pointer", None))
-        else:
-            self.terminal.set_cursor(None)
+    #: URI schemes Ctrl+click will open (VTE does not validate returned
+    #: strings, so filter to schemes a desktop can handle safely).
+    _SAFE_URI_SCHEMES = ("http://", "https://", "file://", "mailto:")
+
+    def _link_at(self, x: float, y: float) -> str | None:
+        """Return the safe hyperlink URI at terminal coords, else None."""
+        try:
+            uri = self.terminal.check_hyperlink_at(x, y)
+        except Exception:
+            return None
+        if not uri:
+            return None
+        if not uri.lower().startswith(self._SAFE_URI_SCHEMES):
+            return None
+        return str(uri)
+
+    def _on_link_click(
+        self,
+        gesture: Gtk.GestureClick,
+        _n_press: int,
+        x: float,
+        y: float,
+    ) -> None:
+        """Open the hyperlink under the cursor on Ctrl+click."""
+        state = gesture.get_current_event_state()
+        if state & Gdk.ModifierType.CONTROL_MASK:
+            uri = self._link_at(x, y)
+            if uri:
+                self._open_uri(uri)
+
+    def _on_link_motion(self, _controller: Gtk.EventControllerMotion, x: float, y: float) -> None:
+        """Pointer-cursor feedback while hovering a hyperlink."""
+        over_link = self._link_at(x, y) is not None
+        if over_link != self._over_link:
+            self._over_link = over_link
+            self.terminal.set_cursor(
+                Gdk.Cursor.new_from_name("pointer", None) if over_link else None
+            )
+
+    def _open_uri(self, uri: str) -> None:
+        """Open *uri* with the desktop default handler."""
+        launcher = Gtk.UriLauncher.new(uri)
+        root = self.get_root()
+        parent = root if isinstance(root, Gtk.Window) else None
+
+        def on_result(_launcher: Gtk.UriLauncher, result: Gio.AsyncResult) -> None:
+            try:
+                _launcher.launch_finish(result)
+            except GLib.Error as exc:
+                log.warning("could not open hyperlink %r: %s", uri, exc)
+
+        launcher.launch(parent, None, on_result)
 
     # -----------------------------------------------------------------------
     # Public API

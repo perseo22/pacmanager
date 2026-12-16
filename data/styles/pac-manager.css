@@ -21,6 +21,17 @@ window.pac-manager-window .pac-sidebar .search-entry {
   margin-bottom: 8px;
 }
 
+/* The group expander is a flat Button (so a single click toggles the group —
+ * a GestureClick on a bare Image did not fire inside a ListView row). Keep it
+ * image-sized so the row height is unchanged. */
+window.pac-manager-window button.tree-expander {
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0;
+  margin: 0;
+  border-radius: 4px;
+}
+
 /* Sidebar resize grip (drag its right edge to resize the connection list).
  * Adw.OverlaySplitView has no built-in resize; the grip adjusts the width
  * fraction. Subtle, highlighting on hover/drag like the pane separator. */

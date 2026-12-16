@@ -1207,6 +1207,16 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
             self._user_entry.set_text(conn.user or "")
             self._auth_combo.set_selected(list(AuthMethod).index(conn.auth.method))
             self._key_file_entry.set_text(conn.auth.key_file or "")
+            # Indicate a STORED password. The field itself stays empty (the
+            # secret is never loaded into the UI) and Adw.EntryRow in
+            # libadwaita 1.10 has no subtitle/placeholder-text, so the title
+            # carries the indicator: "Password (saved)". Without it the user
+            # can't tell a password is stored ("doesn't show any ****").
+            # Saving empty keeps the stored password; typing replaces it.
+            if conn.auth.password_secret:
+                self._ssh_password_row.set_title(_("Password (saved)"))
+            else:
+                self._ssh_password_row.set_title(_("Password"))
 
         elif conn.type == ConnectionType.RDP:
             self._rdp_host_entry.set_text(conn.host or "")

@@ -294,6 +294,71 @@ def test_sidebar_resize_grip(application: Adw.Application, tmp_path: Path) -> No
         window.destroy()
 
 
+@needs_display
+def test_expander_button_toggles_group(application: Adw.Application, tmp_path: Path) -> None:
+    """The group expander is a clickable Button (a GestureClick on a bare
+    Image did not fire inside a ListView row); clicking it collapses/expands."""
+    Adw.init()
+    from pac_manager.core.model import Group
+    from pac_manager.ui import main_window as main_window_module
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    group = Group(id=uuid.uuid4().hex, name="g")
+    store.add_group(group)
+    conn = Connection(
+        id=uuid.uuid4().hex, name="c", type=ConnectionType.SSH, host="h", parent=group.id
+    )
+    store.add_connection(conn)
+
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    window.present()
+    _pump_idle(0.4)
+    try:
+        tv = window._sidebar.tree_view
+        row = tv.get_first_child()  # row 0 = the group (expanded by default)
+        assert row is not None
+        box = row.get_first_child()  # GtkListItemWidget -> the row's Box
+        expander = box.get_first_child()
+        assert isinstance(expander, Gtk.Button), f"expander is {type(expander).__name__}"
+
+        def ids() -> list[str]:
+            return [tv._store.get_item(i).entity.id for i in range(tv._store.get_n_items())]
+
+        assert conn.id in ids(), "group should start expanded"
+        expander.emit("clicked")  # a real click fires this
+        _pump_idle(0.2)
+        assert conn.id not in ids(), "expander click did not collapse the group"
+    finally:
+        window.destroy()
+
+
+@needs_display
+def test_editor_password_saved_indicator(tmp_path: Path) -> None:
+    """A connection with a stored password shows 'Password (saved)' so the user
+    can tell one exists — the field itself stays empty (Adw.EntryRow in
+    libadwaita 1.10 has no subtitle/placeholder-text, so the title carries it)."""
+    Adw.init()
+    from pac_manager.core.model import AuthMethod, AuthSettings
+    from pac_manager.ui.editor.connection_editor import ConnectionEditor
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    conn = Connection(
+        id=uuid.uuid4().hex,
+        name="c",
+        type=ConnectionType.SSH,
+        host="h",
+        auth=AuthSettings(method=AuthMethod.PASSWORD, password_secret=True),
+    )
+    store.add_connection(conn)
+    parent = Gtk.Window()
+    editor = ConnectionEditor(parent, store, connection=conn)
+    title = editor._ssh_password_row.get_title()
+    assert "saved" in title.lower(), f"title does not indicate saved: {title!r}"
+    parent.destroy()
+
+
 def _pump_idle(seconds: float = 0.3) -> None:
     """Spin the main context so deferred (idle) callbacks run."""
     import time

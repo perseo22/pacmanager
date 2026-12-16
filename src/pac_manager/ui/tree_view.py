@@ -351,17 +351,22 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         box.set_margin_start(6)
         box.set_margin_end(6)
 
-        # Expander arrow (for groups). Clickable: a single click collapses /
-        # expands the group. It used to be a plain Gtk.Image, so clicking the
-        # arrow did nothing (the only toggles were a group double-click or the
-        # arrow keys) — "group not collapsible".
-        expander = Gtk.Image()
-        expander.set_from_icon_name("pan-down-symbolic")
-        expander.set_pixel_size(16)
+        # Expander arrow (for groups). A flat, non-focusable Gtk.Button so a
+        # SINGLE click collapses/expands the group. A GestureClick on a bare
+        # Gtk.Image did not fire reliably inside a ListView row (the row's
+        # selection gesture competes for the press); a Button is the reliable
+        # pattern for a clickable element within a row. focusable=False keeps
+        # the row itself selectable.
+        expander = Gtk.Button()
+        expander.add_css_class("flat")
         expander.add_css_class("tree-expander")
-        expander_gesture = Gtk.GestureClick.new()
-        expander_gesture.connect("released", self._on_expander_clicked, expander)
-        expander.add_controller(expander_gesture)
+        expander.set_focusable(False)
+        expander.set_valign(Gtk.Align.CENTER)
+        _expander_img = Gtk.Image()
+        _expander_img.set_from_icon_name("pan-down-symbolic")
+        _expander_img.set_pixel_size(16)
+        expander.set_child(_expander_img)
+        expander.connect("clicked", self._on_expander_clicked)
         box.append(expander)
 
         # Indentation for depth
@@ -418,11 +423,17 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         # Update indentation
         indent.set_size_request(item.depth * 16, -1)
 
-        # Update expander
+        # Update expander (a flat Button whose child is the arrow Image).
+        # Stash the bound TreeItem on the button: navigating UP from the button
+        # hits an opaque GtkListItemWidget (not a Gtk.ListItem, no get_item()),
+        # so this stash is the reliable button->item link for the click handler.
+        setattr(expander, "_pac_tree_item", item)  # noqa: B010
         if item.is_group:
             expander.set_visible(True)
             icon_name = "pan-down-symbolic" if item.expanded else "pan-end-symbolic"
-            expander.set_from_icon_name(icon_name)
+            expander_img = expander.get_child()
+            if isinstance(expander_img, Gtk.Image):
+                expander_img.set_from_icon_name(icon_name)
         else:
             expander.set_visible(False)
 
@@ -946,24 +957,14 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             self._expanded_groups.add(group_id)
         self._refresh()
 
-    def _on_expander_clicked(
-        self,
-        _gesture: Gtk.GestureClick,
-        _n_press: int,
-        _x: float,
-        _y: float,
-        expander: Gtk.Image,
-    ) -> None:
-        """A click on a group's expander arrow toggles that group.
+    def _on_expander_clicked(self, button: Gtk.Button) -> None:
+        """A single click on a group's expander button toggles that group.
 
-        Resolves the row's TreeItem by walking expander -> row box -> Gtk
-        .ListItem, so it works for the recycled row under the click.
+        The factory's bind stashes the bound TreeItem on the button
+        (``_pac_tree_item``); navigating up from the button instead hits an
+        opaque GtkListItemWidget that exposes no get_item().
         """
-        box = expander.get_parent()
-        list_item = box.get_parent() if box is not None else None
-        if not isinstance(list_item, Gtk.ListItem):
-            return
-        item = list_item.get_item()
+        item = getattr(button, "_pac_tree_item", None)
         if isinstance(item, TreeItem) and item.is_group:
             self._toggle_group(item.entity.id)
 

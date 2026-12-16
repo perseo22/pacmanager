@@ -403,6 +403,17 @@ class TabViewManager:
         # but pane actions (split, focus, close pane) act on the selected
         # page — select the page we just created.
         self._tab_view.set_selected_page(page)
+
+        # GTK does not move focus into a newly selected tab's content, so a
+        # fresh terminal would not receive keystrokes until clicked (and a
+        # tab switch left the same gap). Grab focus as soon as the terminal is
+        # mapped: in an Adw.TabView only the selected page's child is mapped,
+        # so this targets exactly the visible terminal — new tabs and tab
+        # switches alike — with no focus fighting over background tabs.
+        # Probe-verified: VTE's "map" handler receives (widget).
+        leaf = controller.focused_leaf
+        if leaf is not None and leaf.terminal is not None:
+            leaf.terminal.get_terminal().connect("map", lambda widget: widget.grab_focus())
         return page
 
     def get_pane_controller(self, page: Adw.TabPage | None = None) -> PaneController | None:

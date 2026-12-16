@@ -88,6 +88,7 @@ def build_app_menu(
 
     # Tools section
     tools_items = [
+        _item(_("Command Palette"), "win.command-palette"),
         _item(_("Power Cluster Controller…"), "app.pcc"),
         _item(_("Pipe Output…"), "app.pipe"),
     ]
@@ -196,6 +197,7 @@ def build_menubar_model(
 
     # Tools menu
     tools_menu = Gio.Menu()
+    tools_menu.append_item(_item(_("Command Palette"), "win.command-palette"))
     tools_menu.append_item(_item(_("Power Cluster Controller…"), "app.pcc"))
     tools_menu.append_item(_item(_("Pipe Output…"), "app.pipe"))
     if macros:

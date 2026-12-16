@@ -253,6 +253,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         win_handlers: dict[str, Callable[..., None]] = {
             "connect": self._on_connect_action,
             "search": self._on_search_toggle,
+            "command-palette": self._on_command_palette,
             "edit": self._on_edit_action,
             "edit-expect": self._on_edit_expect_action,
             "duplicate": self._on_duplicate_action,
@@ -302,6 +303,92 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             log.warning("Application action 'app.%s' has no handler", name)
             return
         handler(None, param)
+
+    # -- Command palette (proposal #1) ---------------------------------------
+
+    def _on_command_palette(
+        self, _action: Gio.SimpleAction | None, _param: GLib.Variant | None
+    ) -> None:
+        """Open the command palette (``win.command-palette``, Ctrl+Shift+P)."""
+        from pac_manager.ui.command_palette import CommandPaletteDialog
+
+        dialog = CommandPaletteDialog(
+            parent=self,
+            items=self._palette_items(),
+            on_activate=self._palette_activate,
+        )
+        dialog.present()
+
+    def _palette_items(self) -> list[Any]:
+        """Build the palette entries: every parameterless action + entities.
+
+        Parameterized actions need a target (a sidebar selection or an id)
+        the palette cannot supply, so they are skipped; connections and
+        clusters cover the main parameterized flows (open-connection /
+        open-cluster) directly.
+        """
+        from pac_manager.ui.actions import ALL_ACTIONS
+        from pac_manager.ui.command_palette import PaletteItem
+
+        items: list[PaletteItem] = []
+        for defn in ALL_ACTIONS:
+            if defn.parameter_type is not None:
+                continue
+            items.append(
+                PaletteItem(
+                    label=defn.label,
+                    kind="action",
+                    payload=f"{defn.scope.value}.{defn.name}",
+                    subtitle=defn.tooltip or "",
+                    accelerator=defn.accelerator or "",
+                )
+            )
+        if self._config_store is not None:
+            for entity in self._config_store.tree:
+                if entity.kind != "connection":
+                    continue
+                host = getattr(entity, "host", None) or ""
+                items.append(
+                    PaletteItem(
+                        label=entity.name,
+                        kind="connection",
+                        payload=entity.id,
+                        subtitle=host,
+                    )
+                )
+            for cluster in self._config_store.config.clusters:
+                items.append(
+                    PaletteItem(
+                        label=cluster.name,
+                        kind="cluster",
+                        payload=cluster.id,
+                        subtitle=f"{_('Cluster')} · {len(cluster.members)}",
+                    )
+                )
+        return items
+
+    def _palette_activate(self, item: Any) -> None:
+        """Run the palette entry: entity opens, action activates on this window.
+
+        App-scoped actions go through :meth:`run_app_action` so the handler
+        runs against *this* window even when the palette (a separate, modal
+        window) is the active one.
+        """
+        kind, payload = item.kind, item.payload
+        if kind == "connection":
+            self.run_app_action("open-connection", GLib.Variant("s", payload))
+        elif kind == "cluster":
+            self.run_app_action("open-cluster", GLib.Variant("s", payload))
+        elif kind == "action":
+            scope, _, name = payload.partition(".")
+            if scope == "app":
+                self.run_app_action(name, None)
+            else:
+                action = self.lookup_action(name)
+                if action is not None:
+                    action.activate(None)
+                else:
+                    log.warning("palette: unknown window action %r", name)
 
     def _connect_tab_actions(self) -> set[str]:
         """Connect tab-specific action handlers and return their names."""

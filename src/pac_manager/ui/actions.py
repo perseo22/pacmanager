@@ -280,6 +280,13 @@ _WIN_ACTIONS: tuple[ActionDef, ...] = (
         "<Primary><Shift>f",
     ),
     ActionDef(
+        "command-palette",
+        ActionScope.WIN,
+        _("Command Palette"),
+        _("Search and run any command, connection or cluster"),
+        "<Primary><Shift>p",
+    ),
+    ActionDef(
         "copy",
         ActionScope.WIN,
         _("Copy"),

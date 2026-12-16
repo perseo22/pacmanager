@@ -473,11 +473,22 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
     ) -> Gdk.ContentProvider | None:
         """Prepare drag data for the selected items."""
         selected_ids = self._get_selected_entity_ids()
+        pos = self._get_position_at(x, y)
+
+        # If the user started dragging a row that is not selected yet, select
+        # it first. GtkListView's selection may not have committed by the time
+        # the drag source prepares (the drag can take over the press), which
+        # left the selection empty -> prepare returned None -> NO drag at all
+        # ("no drag and drop"). Drag the pressed row in that case.
+        if not selected_ids and pos >= 0:
+            self._selection_model.unselect_all()
+            self._selection_model.select_item(pos, True)
+            selected_ids = self._get_selected_entity_ids()
+
         if not selected_ids:
             return None
 
         # Store the position where drag started
-        pos = self._get_position_at(x, y)
         self._drag_pos = pos
 
         # Create content with entity IDs as JSON
@@ -619,6 +630,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                 if entity is None:
                     continue
 
+                new_parent: str | None
                 if is_group:
                     # Moving into a group - make it a child
                     new_parent = target_id
@@ -626,8 +638,12 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                     children = self._tree.children(new_parent)
                     new_pos = len(children)
                 else:
-                    # Moving relative to another item - get its parent
-                    new_parent = target_entity.parent or ""
+                    # Moving relative to another item - join its parent.
+                    # NB: root parent is None, NOT "" — Tree.move(entity, "", …)
+                    # does get("") and raises TreeError, which the except below
+                    # swallowed, so dropping onto a root-level item silently
+                    # did nothing ("no drag and drop").
+                    new_parent = target_entity.parent
                     # Determine position based on drop position
                     siblings = self._tree.children(new_parent)
                     target_idx = next((i for i, s in enumerate(siblings) if s.id == target_id), 0)

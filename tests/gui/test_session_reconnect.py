@@ -224,6 +224,42 @@ def test_group_collapsible_and_expand_collapse_all(tmp_path: Path) -> None:
 
 
 @needs_display
+def test_dnd_move_reorders_and_prepare_provides_data(tmp_path: Path) -> None:
+    """Drag-and-drop: _perform_move reorders the tree, and _on_drag_prepare
+    produces drag data for the selection (it also now selects the pressed row
+    when the drag starts on an unselected one, so the drag isn't lost)."""
+    Adw.init()
+    from pac_manager.ui.tree_view import ConnectionTreeView
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    a = Connection(id=uuid.uuid4().hex, name="A", type=ConnectionType.SSH, host="a")
+    b = Connection(id=uuid.uuid4().hex, name="B", type=ConnectionType.SSH, host="b")
+    store.add_connection(a)
+    store.add_connection(b)
+    tv = ConnectionTreeView(store.tree, Gio.SimpleActionGroup(), store)
+
+    # Baseline order: A, B.
+    assert [c.id for c in tv._tree.children(None)] == [a.id, b.id]
+
+    # Drag A onto B -> A lands after B (config_store.move updates the tree).
+    tv._perform_move([a.id], b.id, drop_pos=1)
+    assert [c.id for c in tv._tree.children(None)] == [b.id, a.id], "move did not reorder"
+
+    # With a selection, prepare yields drag data (the drag can start).
+    tv._selection_model.select_item(0, True)
+    assert tv._on_drag_prepare(None, 0.0, 0.0) is not None
+
+    # Robustness: a drag starting on an UNSELECTED row selects it (the drag is
+    # not lost). With nothing selected, prepare at a row selects it and yields
+    # data instead of returning None.
+    tv._selection_model.unselect_all()
+    assert tv._get_selected_entity_ids() == []
+    assert tv._on_drag_prepare(None, 0.0, 0.0) is not None
+    assert tv._get_selected_entity_ids(), "prepare did not select the dragged row"
+
+
+@needs_display
 def test_sidebar_resize_grip(application: Adw.Application, tmp_path: Path) -> None:
     """The sidebar has a drag grip that resizes it (OverlaySplitView has no
     built-in resize). Simulates the grip's drag handlers and checks the width

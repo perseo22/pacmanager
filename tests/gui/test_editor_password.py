@@ -108,3 +108,63 @@ def test_editor_does_not_save_empty_password(adw_initialized: None, tmp_path: Pa
 
     parent.destroy()
     cfg.close()
+
+
+def test_editor_saves_theme_as_name_not_index(adw_initialized: None, tmp_path: Path) -> None:
+    """Regression: _collect_form_data stored the theme combo's raw INDEX (an
+    int) instead of its name. That int failed config validation on reload and
+    quarantined the whole config — a data-loss loop on every connection save.
+    """
+    from pac_manager.ui.editor.connection_editor import ConnectionEditor
+
+    cfg = ConfigStore(tmp_path / "pac.yml")
+    cfg.load()
+    cid = uuid.uuid4().hex
+    conn = Connection(id=cid, name="c", type=ConnectionType.SSH, host="h")
+    cfg.add_connection(conn)
+
+    parent = Gtk.Window()
+    editor = ConnectionEditor(parent, cfg, connection=conn)
+    editor._type_combo.set_selected(list(ConnectionType).index(ConnectionType.SSH))
+    editor._terminal_theme_combo.set_selected(4)  # "Dracula"
+    editor._collect_form_data()
+
+    theme = editor._connection.terminal.theme
+    assert theme == "Dracula", f"theme must be a name, got {theme!r}"
+    assert isinstance(theme, str)
+
+    # It must survive a config round-trip (the validation that quarantined it).
+    # The editor works on a copy, so replace the stored entity with it (as the
+    # main-window save callback does) before saving.
+    cfg.delete(cid)
+    cfg.add_connection(editor._connection)
+    cfg.save()
+    # Release the flock before reopening the same path (a second load while
+    # this store is open raises BlockingIOError).
+    cfg.close()
+    reloaded = ConfigStore(tmp_path / "pac.yml")
+    reloaded.load()
+    assert reloaded.tree.get(cid).terminal.theme == "Dracula"
+    reloaded.close()
+
+    parent.destroy()
+
+
+def test_editor_reflects_saved_theme(adw_initialized: None, tmp_path: Path) -> None:
+    """Editing a connection loads its saved theme into the combo (reverse map)."""
+    from pac_manager.ui.editor.connection_editor import ConnectionEditor
+
+    cfg = ConfigStore(tmp_path / "pac.yml")
+    cfg.load()
+    cid = uuid.uuid4().hex
+    conn = Connection(id=cid, name="c", type=ConnectionType.SSH, host="h")
+    conn.terminal.theme = "Nord"
+    cfg.add_connection(conn)
+
+    parent = Gtk.Window()
+    editor = ConnectionEditor(parent, cfg, connection=conn)
+    idx = editor._terminal_theme_combo.get_selected()
+    assert editor._terminal_theme_names[idx] == "Nord"
+
+    parent.destroy()
+    cfg.close()

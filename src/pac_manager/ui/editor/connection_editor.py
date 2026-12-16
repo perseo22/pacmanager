@@ -538,6 +538,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
             "Nord",
             "One Dark",
         ]
+        self._terminal_theme_names = themes
         for theme in themes:
             theme_model.append(theme)
         self._terminal_theme_combo.set_model(theme_model)
@@ -1250,7 +1251,12 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Terminal page
         self._terminal_inherit_switch.set_active(conn.terminal.inherit)
         self._terminal_font_entry.set_text(conn.terminal.font or "")
-        self._terminal_theme_combo.set_selected(0)  # Default to first theme
+        # Reflect the connection's saved theme (map name -> combo index).
+        theme = conn.terminal.theme
+        if isinstance(theme, str) and theme in self._terminal_theme_names:
+            self._terminal_theme_combo.set_selected(self._terminal_theme_names.index(theme))
+        else:
+            self._terminal_theme_combo.set_selected(0)
         scrollback = conn.terminal.scrollback
         self._terminal_scrollback_entry.set_text(str(scrollback) if scrollback else "")
         self._terminal_overrides_group.set_sensitive(not conn.terminal.inherit)
@@ -2188,7 +2194,10 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         # Terminal
         conn.terminal.inherit = self._terminal_inherit_switch.get_active()
         conn.terminal.font = self._terminal_font_entry.get_text().strip() or None
-        conn.terminal.theme = self._terminal_theme_combo.get_selected()
+        # Map the combo index back to a theme NAME. It used to store the raw
+        # index (an int), which failed validation on reload and quarantined the
+        # whole config — a data-loss loop on every connection save.
+        conn.terminal.theme = self._terminal_theme_names[self._terminal_theme_combo.get_selected()]
         scrollback_text = self._terminal_scrollback_entry.get_text().strip()
         conn.terminal.scrollback = int(scrollback_text) if scrollback_text else None
 

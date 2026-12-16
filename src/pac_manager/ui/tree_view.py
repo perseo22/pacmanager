@@ -1045,7 +1045,15 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
 
         popover = Gtk.PopoverMenu.new_from_model(menu)
         popover.set_parent(self)
-        popover.set_pointing_to(Gdk.Rectangle.new(int(x), int(y), 1, 1))
+        # Gdk.Rectangle is a Boxed struct: Gdk.Rectangle.new() does not exist
+        # (AttributeError) and passing args to the constructor is deprecated and
+        # ignored. Build it empty and set the fields.
+        pointing = Gdk.Rectangle()
+        pointing.x = int(x)
+        pointing.y = int(y)
+        pointing.width = 1
+        pointing.height = 1
+        popover.set_pointing_to(pointing)
         popover.popup()
 
     def _show_context_menu_at_cursor(self) -> None:

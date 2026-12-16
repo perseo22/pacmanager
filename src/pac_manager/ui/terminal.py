@@ -83,6 +83,13 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         # Selection clipboard
         self.terminal.set_mouse_autohide(True)
 
+        # PRIMARY selection (middle-click paste): VTE pastes
+        # GDK_SELECTION_PRIMARY when the user clicks the middle mouse button,
+        # but leaves *populating* PRIMARY to the application — so without this
+        # the middle-click paste finds an empty PRIMARY and nothing happens.
+        # Mirror the selection into PRIMARY as it changes (and in other apps).
+        self.terminal.connect("selection-changed", self._on_selection_changed_primary)
+
     def _build_search_bar(self) -> None:
         """Build the floating incremental-search bar (hidden by default)."""
         self._search_revealer = Gtk.Revealer()
@@ -377,6 +384,17 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
                 color.parse(color_hex)
                 colors.append(color)
             self.terminal.set_colors(None, None, colors)
+
+    def _on_selection_changed_primary(self, _terminal: Vte.Terminal) -> None:
+        """Mirror the current selection into the PRIMARY clipboard.
+
+        VTE pastes PRIMARY on a middle-click (``vte_terminal_paste_primary``)
+        but does not populate PRIMARY from the terminal's own selection, so
+        middle-click paste would find it empty. Copying on selection makes
+        middle-click paste work in the terminal and in other applications.
+        """
+        if self.terminal.get_has_selection():
+            self.terminal.copy_primary()
 
     def copy_selection(self) -> None:
         """Copy current selection to clipboard."""

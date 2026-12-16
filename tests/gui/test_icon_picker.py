@@ -297,8 +297,9 @@ def test_connection_editor_has_icon_color_pick_buttons(
     assert editor._color_entry.get_text() == "#e01b24"
 
     # Presenting used to crash (embedded Adw.PreferencesWindow tripped a
-    # gtk_widget_root assertion); guard against regressions.
-    editor.present(parent)
+    # gtk_widget_root assertion); guard against regressions. The editor is
+    # an Adw.Window now (resizable), so present() takes no parent.
+    editor.present()
     _pump()
     assert editor.get_mapped()
     assert _stack_child_count(editor._pages_stack) == 8
@@ -497,7 +498,7 @@ def test_group_editor_constructs_and_presents(adw_initialized: None, tmp_path: P
     assert editor._icon_entry.get_text() == "folder-symbolic"
     assert editor._color_entry.get_text() == "#3584e4"
 
-    editor.present(parent)
+    editor.present()  # Adw.Window: present() takes no parent
     _pump()
     assert editor.get_mapped()
     assert _stack_child_count(editor._pages_stack) == 3

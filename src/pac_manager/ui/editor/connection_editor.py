@@ -38,7 +38,6 @@ from pac_manager.core.model import (  # noqa: E402
 from pac_manager.ui.dialog_utils import (  # noqa: E402
     EntryDialog,
     clear_row_error,
-    configure_dialog,
     show_row_error,
 )
 from pac_manager.ui.master_password import ensure_for_save  # noqa: E402
@@ -58,8 +57,14 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
-class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
-    """Connection editor dialog for creating/editing connections."""
+class ConnectionEditor(Adw.Window):  # type: ignore[misc]
+    """Connection editor window for creating/editing connections.
+
+    A regular (resizable) ``Adw.Window`` rather than an ``Adw.Dialog``:
+    libadwaita dialogs are fixed-size by design and users could not resize
+    the editor ("sometimes I can't resize, and that's weird"). It is shown
+    modal and transient-for the parent window by ``show_connection_editor``.
+    """
 
     def __init__(
         self,
@@ -71,8 +76,12 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         secret_service: SecretService | None = None,
     ) -> None:
         super().__init__()
-        configure_dialog(self, 600, 700)
+        self.set_default_size(600, 700)
         self.set_title(_("Connection Editor"))
+        # A Gtk.Window has close-request (the titlebar X / wm close fire it);
+        # the Adw.Dialog this replaced did not, so the dirty check that used
+        # to live only on the Cancel button must also run here.
+        self.connect("close-request", self._on_close_request)
 
         self._config_store = config_store
         self._original_connection = connection
@@ -226,7 +235,7 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         self._build_advanced_page()
         self._add_page(self._advanced_page, "advanced")
 
-        self.set_child(content)
+        self.set_content(content)
 
         # Initialize form with connection data
         self._populate_form()
@@ -243,15 +252,24 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         self._pages_stack.add_titled(page, name, page.get_title() or name)
 
     def _on_cancel_clicked(self, _button: Gtk.Button) -> None:
-        """Cancel button: confirm before discarding unsaved changes.
-
-        ``Adw.Dialog`` has no ``close-request`` signal, so the dirty check
-        lives on the Cancel button (the only user-initiated close path).
-        """
+        """Cancel button: confirm before discarding unsaved changes."""
         if self._dirty:
             self._show_discard_changes_dialog()
             return
         self.close()
+
+    def _on_close_request(self, _window: Adw.Window) -> bool:
+        """Window close request (titlebar X, wm close): same dirty guard.
+
+        Returning True prevents the close so the discard dialog can run;
+        confirming there clears ``_dirty`` and closes, which passes this
+        check. Saved-then-closed paths clear ``_dirty`` too, so a clean
+        editor never prompts.
+        """
+        if self._dirty:
+            self._show_discard_changes_dialog()
+            return True  # prevent close
+        return False  # allow close
 
     def _build_general_page(self) -> None:
         """Build the General page."""
@@ -2023,6 +2041,9 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                 self._collect_form_data()
                 if self._on_save_callback:
                     self._on_save_callback(self._connection)
+                # Clear dirty BEFORE close(): close() now runs the window's
+                # close-request dirty guard, which would re-prompt otherwise.
+                self._dirty = False
                 self.close()
 
         dialog.connect("response", on_response)
@@ -2055,6 +2076,9 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         self._collect_form_data()
         if self._on_save_callback:
             self._on_save_callback(self._connection)
+        # Clear dirty BEFORE close(): close() runs the close-request dirty
+        # guard (the window X / wm close), which would re-prompt otherwise.
+        self._dirty = False
         self.close()
 
     def _password_store(self) -> Any:
@@ -2295,6 +2319,8 @@ def show_connection_editor(
     group_id: str | None = None,
     on_save: Callable[[Connection], None] | None = None,
 ) -> None:
-    """Show the connection editor dialog."""
-    dialog = ConnectionEditor(parent, config_store, connection, group_id, on_save)
-    dialog.present(parent)
+    """Show the connection editor window (modal, transient for *parent*)."""
+    editor = ConnectionEditor(parent, config_store, connection, group_id, on_save)
+    editor.set_transient_for(parent)
+    editor.set_modal(True)
+    editor.present()

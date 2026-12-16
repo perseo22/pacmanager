@@ -24,7 +24,7 @@ from pac_manager.core.model import (  # noqa: E402
     MacroScope,
 )
 from pac_manager.ui.dialog_utils import configure_dialog  # noqa: E402
-from pac_manager.ui.widgets import iter_children  # noqa: E402
+from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -101,8 +101,8 @@ class MacroRow(Adw.ActionRow):  # type: ignore[misc]
         return self._macro
 
 
-class MacroEditor(Adw.Dialog):  # type: ignore[misc]
-    """Macro editor dialog."""
+class MacroEditor(Adw.Window):  # type: ignore[misc]
+    """Macro editor window (regular, resizable; was a fixed-size dialog)."""
 
     def __init__(
         self,
@@ -112,7 +112,7 @@ class MacroEditor(Adw.Dialog):  # type: ignore[misc]
         on_save: Callable[[list[Macro]], None] | None = None,
     ) -> None:
         super().__init__()
-        configure_dialog(self, 700, 500)
+        self.set_default_size(700, 500)
         self.set_title(_("Macros"))
 
         self._config_store = config_store
@@ -198,7 +198,7 @@ class MacroEditor(Adw.Dialog):  # type: ignore[misc]
 
         content.append(buttons)
 
-        self.set_child(content)
+        self.set_content(content)
 
     def _connect_signals(self) -> None:
         """Connect signals for dirty tracking."""
@@ -340,20 +340,20 @@ class MacroDialog(Adw.Dialog):  # type: ignore[misc]
         # ID (only for new macros)
         self._id_entry = Adw.EntryRow()
         self._id_entry.set_title(_("ID"))
-        self._id_entry.set_subtitle(_("Unique identifier (auto-generated if empty)"))
+        set_placeholder(self._id_entry, _("Unique identifier (auto-generated if empty)"))
         group.add(self._id_entry)
 
         # Name
         self._name_entry = Adw.EntryRow()
         self._name_entry.set_title(_("Name"))
-        self._name_entry.set_subtitle(_("Display name in the menu"))
+        set_placeholder(self._name_entry, _("Display name in the menu"))
         group.add(self._name_entry)
 
         # Command
         self._command_entry = Adw.EntryRow()
         self._command_entry.set_title(_("Command"))
-        self._command_entry.set_subtitle(
-            _("Command to send to the terminal (supports variable expansion)")
+        set_placeholder(
+            self._command_entry, _("Command to send to the terminal (supports variable expansion)")
         )
         group.add(self._command_entry)
 
@@ -371,8 +371,9 @@ class MacroDialog(Adw.Dialog):  # type: ignore[misc]
         self._keybinding_entry = Adw.EntryRow()
         self._keybinding_entry.set_title(_("Keybinding"))
         # Angle brackets escaped: libadwaita parses row subtitles as markup.
-        self._keybinding_entry.set_subtitle(
-            _("Optional accelerator (e.g. &lt;Primary&gt;F1, &lt;Shift&gt;F2)")
+        set_placeholder(
+            self._keybinding_entry,
+            _("Optional accelerator (e.g. &lt;Primary&gt;F1, &lt;Shift&gt;F2)"),
         )
         group.add(self._keybinding_entry)
 
@@ -474,5 +475,7 @@ def show_macro_editor(
     on_save: Callable[[list[Macro]], None] | None = None,
 ) -> None:
     """Show the Macro editor dialog."""
-    dialog = MacroEditor(parent, config_store, macros, on_save)
-    dialog.present(parent)
+    editor = MacroEditor(parent, config_store, macros, on_save)
+    editor.set_transient_for(parent)
+    editor.set_modal(True)
+    editor.present()

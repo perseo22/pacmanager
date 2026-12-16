@@ -102,8 +102,9 @@ class KeybindingRow(Adw.ActionRow):  # type: ignore[misc]
             self.add_suffix(self._wayland_banner)
 
 
-class KeybindingsEditor(Adw.Dialog):  # type: ignore[misc]
-    """Keybindings editor dialog."""
+class KeybindingsEditor(Adw.Window):  # type: ignore[misc]
+    """Keybindings editor window (regular, resizable; was a fixed-size
+    dialog)."""
 
     def __init__(
         self,
@@ -112,7 +113,7 @@ class KeybindingsEditor(Adw.Dialog):  # type: ignore[misc]
         on_save: Callable[[dict[str, str]], None] | None = None,
     ) -> None:
         super().__init__()
-        configure_dialog(self, 800, 600)
+        self.set_default_size(800, 600)
         self.set_title(_("Keyboard Shortcuts"))
 
         self._config_store = config_store
@@ -232,7 +233,7 @@ class KeybindingsEditor(Adw.Dialog):  # type: ignore[misc]
 
         content.append(buttons)
 
-        self.set_child(content)
+        self.set_content(content)
 
     def _connect_signals(self) -> None:
         """Connect signals."""
@@ -583,5 +584,7 @@ def show_keybindings_editor(
     on_save: Callable[[dict[str, str]], None] | None = None,
 ) -> None:
     """Show the keybindings editor dialog."""
-    dialog = KeybindingsEditor(parent, config_store, on_save)
-    dialog.present(parent)
+    editor = KeybindingsEditor(parent, config_store, on_save)
+    editor.set_transient_for(parent)
+    editor.set_modal(True)
+    editor.present()

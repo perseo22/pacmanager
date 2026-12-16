@@ -26,7 +26,7 @@ from pac_manager.core.model import (  # noqa: E402
     TimeoutAction,
 )
 from pac_manager.ui.dialog_utils import configure_dialog  # noqa: E402
-from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
+from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -116,8 +116,9 @@ class ExpectRuleRow(Adw.ActionRow):  # type: ignore[misc]
         return self._rule
 
 
-class ExpectEditor(Adw.Dialog):  # type: ignore[misc]
-    """Expect rules editor dialog."""
+class ExpectEditor(Adw.Window):  # type: ignore[misc]
+    """Expect rules editor window (regular, resizable; was a fixed-size
+    dialog)."""
 
     def __init__(
         self,
@@ -127,7 +128,7 @@ class ExpectEditor(Adw.Dialog):  # type: ignore[misc]
         on_save: Callable[[ExpectSettings], None] | None = None,
     ) -> None:
         super().__init__()
-        configure_dialog(self, 700, 500)
+        self.set_default_size(700, 500)
         self.set_title(_("Expect Rules Editor"))
 
         self._config_store = config_store
@@ -264,7 +265,7 @@ class ExpectEditor(Adw.Dialog):  # type: ignore[misc]
 
         content.append(buttons)
 
-        self.set_child(content)
+        self.set_content(content)
 
     def _connect_signals(self) -> None:
         """Connect signals for dirty tracking."""
@@ -451,7 +452,10 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
                 expand=rule.expand,
             )
         else:
-            self._rule = ExpectRule(expect="", send="")
+            # Draft placeholder: ExpectRule requires a non-empty expect
+            # pattern, so expect="" crashed the dialog on open. _on_save reads
+            # the form and validates.
+            self._rule = ExpectRule(expect=_("New pattern"), send="")
 
         self._build_ui()
         self._populate_form()
@@ -471,14 +475,14 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
         # Expect pattern
         self._expect_entry = Adw.EntryRow()
         self._expect_entry.set_title(_("Expect Pattern"))
-        self._expect_entry.set_subtitle(_("Regular expression to match"))
+        set_placeholder(self._expect_entry, _("Regular expression to match"))
         self._expect_entry.connect("notify::text", self._on_expect_changed)
         group.add(self._expect_entry)
 
         # Send text
         self._send_entry = Adw.EntryRow()
         self._send_entry.set_title(_("Send Text"))
-        self._send_entry.set_subtitle(_("Text to send when pattern matches"))
+        set_placeholder(self._send_entry, _("Text to send when pattern matches"))
         group.add(self._send_entry)
 
         # Delay
@@ -486,7 +490,12 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
         self._delay_spin.set_title(_("Delay (ms)"))
         self._delay_spin.set_subtitle(_("Delay before sending"))
         self._delay_spin.set_range(0, 60000)
-        self._delay_spin.set_increments(100, 1000)
+        # Adw.SpinRow has no set_increments (that is Gtk.SpinButton API);
+        # set the steps on its adjustment instead — the default step is 0,
+        # which would leave the arrow keys doing nothing.
+        _adj = self._delay_spin.get_adjustment()
+        _adj.set_step_increment(100)
+        _adj.set_page_increment(1000)
         group.add(self._delay_spin)
 
         # Timeout
@@ -494,7 +503,9 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
         self._timeout_spin.set_title(_("Timeout (ms)"))
         self._timeout_spin.set_subtitle(_("Timeout for this rule (0 = default)"))
         self._timeout_spin.set_range(0, 300000)
-        self._timeout_spin.set_increments(1000, 10000)
+        _adj = self._timeout_spin.get_adjustment()
+        _adj.set_step_increment(1000)
+        _adj.set_page_increment(10000)
         group.add(self._timeout_spin)
 
         # Once
@@ -622,5 +633,7 @@ def show_expect_editor(
     on_save: Callable[[ExpectSettings], None] | None = None,
 ) -> None:
     """Show the Expect rules editor dialog."""
-    dialog = ExpectEditor(parent, config_store, expect_settings, on_save)
-    dialog.present(parent)
+    editor = ExpectEditor(parent, config_store, expect_settings, on_save)
+    editor.set_transient_for(parent)
+    editor.set_modal(True)
+    editor.present()

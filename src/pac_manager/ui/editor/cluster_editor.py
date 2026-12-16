@@ -25,7 +25,7 @@ from pac_manager.core.model import (  # noqa: E402
     Variable,
 )
 from pac_manager.ui.dialog_utils import configure_dialog  # noqa: E402
-from pac_manager.ui.widgets import iter_children  # noqa: E402
+from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -41,8 +41,8 @@ class ClusterEditData:
     is_new: bool = False
 
 
-class ClusterEditor(Adw.Dialog):  # type: ignore[misc]
-    """Cluster editor dialog."""
+class ClusterEditor(Adw.Window):  # type: ignore[misc]
+    """Cluster editor window (regular, resizable; was a fixed-size dialog)."""
 
     def __init__(
         self,
@@ -53,7 +53,7 @@ class ClusterEditor(Adw.Dialog):  # type: ignore[misc]
         on_save: Callable[[list[Cluster]], None] | None = None,
     ) -> None:
         super().__init__()
-        configure_dialog(self, 700, 500)
+        self.set_default_size(700, 500)
         self.set_title(_("Clusters"))
 
         self._config_store = config_store
@@ -146,7 +146,7 @@ class ClusterEditor(Adw.Dialog):  # type: ignore[misc]
 
         content.append(buttons)
 
-        self.set_child(content)
+        self.set_content(content)
 
     def _connect_signals(self) -> None:
         """Connect signals for dirty tracking."""
@@ -208,12 +208,16 @@ class ClusterEditor(Adw.Dialog):  # type: ignore[misc]
     def _on_add_cluster(self, _button: Gtk.Button) -> None:
         """Add a new cluster."""
         dialog = ClusterDialog(self, _("Add Cluster"), self._connections)
-        dialog.present(self)
+        dialog.set_transient_for(self)
+        dialog.set_modal(True)
+        dialog.present()
 
     def _on_edit_cluster(self, cluster: Cluster) -> None:
         """Edit an existing cluster."""
         dialog = ClusterDialog(self, _("Edit Cluster"), self._connections, cluster)
-        dialog.present(self)
+        dialog.set_transient_for(self)
+        dialog.set_modal(True)
+        dialog.present()
 
     def _on_remove_cluster(self, cluster: Cluster) -> None:
         """Remove a cluster with confirmation."""
@@ -261,8 +265,13 @@ class ClusterEditor(Adw.Dialog):  # type: ignore[misc]
         self.close()
 
 
-class ClusterDialog(Adw.Dialog):  # type: ignore[misc]
-    """Dialog for adding/editing a single cluster."""
+class ClusterDialog(Adw.Window):  # type: ignore[misc]
+    """Window for adding/editing a single cluster (resizable; was a dialog).
+
+    Shown transient-for the ClusterEditor window by ``_on_add_cluster`` /
+    ``_on_edit_cluster`` (set_transient_for needs a real window parent, which
+    the editor now is).
+    """
 
     def __init__(
         self,
@@ -272,7 +281,7 @@ class ClusterDialog(Adw.Dialog):  # type: ignore[misc]
         cluster: Cluster | None = None,
     ) -> None:
         super().__init__()
-        configure_dialog(self, 600, 500)
+        self.set_default_size(600, 500)
         self.set_title(title)
 
         self._connections = connections
@@ -298,8 +307,16 @@ class ClusterDialog(Adw.Dialog):  # type: ignore[misc]
         else:
             import uuid
 
+            # Draft starts with a translatable placeholder the user replaces;
+            # Cluster requires a non-empty name, so name="" raised
+            # ValidationError and "Add Cluster" crashed on open (the sibling
+            # Connection/Group editors use the same placeholder pattern).
             self._cluster = Cluster(
-                id=uuid.uuid4().hex, name="", variables=[], members=[], scripts=[]
+                id=uuid.uuid4().hex,
+                name=_("New Cluster"),
+                variables=[],
+                members=[],
+                scripts=[],
             )
 
         self._build_ui()
@@ -315,7 +332,7 @@ class ClusterDialog(Adw.Dialog):  # type: ignore[misc]
         # Name
         self._name_entry = Adw.EntryRow()
         self._name_entry.set_title(_("Name"))
-        self._name_entry.set_subtitle(_("Display name for the cluster"))
+        set_placeholder(self._name_entry, _("Display name for the cluster"))
         content.append(self._name_entry)
 
         # Members selection
@@ -396,7 +413,7 @@ class ClusterDialog(Adw.Dialog):  # type: ignore[misc]
 
         content.append(buttons)
 
-        self.set_child(content)
+        self.set_content(content)
 
     def _populate_form(self) -> None:
         """Populate form with cluster data."""
@@ -608,7 +625,11 @@ class VariableDialog(Adw.Dialog):  # type: ignore[misc]
                 description=var.description,
             )
         else:
-            self._var = Variable(name="", value="", secret=False, description="")
+            # Draft placeholder (the model requires a non-empty name, so
+            # name="" crashed the dialog on open — same fix as the
+            # Connection/Group/Cluster editors). _on_save reads the form and
+            # validates, so the placeholder is only a seed for the entry.
+            self._var = Variable(name=_("New Variable"), value="", secret=False, description="")
 
         self._build_ui()
         self._populate_form()
@@ -628,13 +649,13 @@ class VariableDialog(Adw.Dialog):  # type: ignore[misc]
         # Name
         self._name_entry = Adw.EntryRow()
         self._name_entry.set_title(_("Name"))
-        self._name_entry.set_subtitle(_("Variable name"))
+        set_placeholder(self._name_entry, _("Variable name"))
         group.add(self._name_entry)
 
         # Value
         self._value_entry = Adw.EntryRow()
         self._value_entry.set_title(_("Value"))
-        self._value_entry.set_subtitle(_("Variable value"))
+        set_placeholder(self._value_entry, _("Variable value"))
         group.add(self._value_entry)
 
         # Secret
@@ -646,7 +667,7 @@ class VariableDialog(Adw.Dialog):  # type: ignore[misc]
         # Description
         self._desc_entry = Adw.EntryRow()
         self._desc_entry.set_title(_("Description"))
-        self._desc_entry.set_subtitle(_("Optional description"))
+        set_placeholder(self._desc_entry, _("Optional description"))
         group.add(self._desc_entry)
 
         # Buttons
@@ -728,7 +749,13 @@ class ScriptDialog(Adw.Dialog):  # type: ignore[misc]
                 send_on_open=script.send_on_open,
             )
         else:
-            self._script = ClusterScript(name="", command="", send_on_open=False)
+            # Draft placeholders: ClusterScript requires non-empty name AND
+            # command, so empty drafts crashed the dialog on open. "echo TODO"
+            # is a harmless shell no-op if saved unedited; _on_save reads the
+            # form and validates both fields.
+            self._script = ClusterScript(
+                name=_("New Script"), command="echo TODO", send_on_open=False
+            )
 
         self._build_ui()
         self._populate_form()
@@ -748,13 +775,13 @@ class ScriptDialog(Adw.Dialog):  # type: ignore[misc]
         # Name
         self._name_entry = Adw.EntryRow()
         self._name_entry.set_title(_("Name"))
-        self._name_entry.set_subtitle(_("Script name"))
+        set_placeholder(self._name_entry, _("Script name"))
         group.add(self._name_entry)
 
         # Command
         self._command_entry = Adw.EntryRow()
         self._command_entry.set_title(_("Command"))
-        self._command_entry.set_subtitle(_("Command to send to cluster members"))
+        set_placeholder(self._command_entry, _("Command to send to cluster members"))
         group.add(self._command_entry)
 
         # Send on open
@@ -828,6 +855,8 @@ def show_cluster_editor(
     connections: list[Any],
     on_save: Callable[[list[Cluster]], None] | None = None,
 ) -> None:
-    """Show the Cluster editor dialog."""
-    dialog = ClusterEditor(parent, config_store, clusters, connections, on_save)
-    dialog.present(parent)
+    """Show the Cluster editor window (modal, transient for *parent*)."""
+    editor = ClusterEditor(parent, config_store, clusters, connections, on_save)
+    editor.set_transient_for(parent)
+    editor.set_modal(True)
+    editor.present()

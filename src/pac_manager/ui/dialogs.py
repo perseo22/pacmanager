@@ -25,10 +25,7 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
-from pac_manager.ui.dialog_utils import (  # noqa: E402
-    configure_dialog,
-    present_dialog,
-)
+from pac_manager.ui.dialog_utils import present_dialog  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -170,8 +167,13 @@ class ShortcutsWindow(Gtk.ShortcutsWindow):  # type: ignore[misc]
         dialog.present()
 
 
-class DiagnosticsDialog(Adw.Dialog):  # type: ignore[misc]
-    """Diagnostics dialog showing system and application information."""
+class DiagnosticsDialog(Adw.Window):  # type: ignore[misc]
+    """Diagnostics window showing system and application information.
+
+    A regular (resizable) ``Adw.Window`` — libadwaita dialogs are fixed-size
+    by design; shown modal and transient-for the parent window when one is
+    given.
+    """
 
     def __init__(
         self,
@@ -180,7 +182,7 @@ class DiagnosticsDialog(Adw.Dialog):  # type: ignore[misc]
     ) -> None:
         super().__init__()
         self._config_store = config_store
-        configure_dialog(self, 700, 500)
+        self.set_default_size(700, 500)
         self.set_title(_("Diagnostics"))
 
         self._build_content()
@@ -198,7 +200,7 @@ class DiagnosticsDialog(Adw.Dialog):  # type: ignore[misc]
         scrolled.set_child(content)
         scrolled.set_vexpand(True)
         scrolled.set_hexpand(True)
-        self.set_child(scrolled)
+        self.set_content(scrolled)
 
         # Application info
         self._add_section(
@@ -384,15 +386,20 @@ class DiagnosticsDialog(Adw.Dialog):  # type: ignore[misc]
         clipboard = self.get_clipboard()
         clipboard.set_text("\n".join(lines))
 
-        # Show toast
+        # Show toast on the parent window. (get_root() returned the dialog
+        # itself, which is never a PacManagerWindow, so the toast never
+        # showed; the transient-for parent is the window that owns this.)
         from pac_manager.ui.main_window import PacManagerWindow
 
-        window = self.get_root()
-        if isinstance(window, PacManagerWindow):
-            window.toast(_("Diagnostics copied to clipboard"))
+        parent = self.get_transient_for()
+        if isinstance(parent, PacManagerWindow):
+            parent.toast(_("Diagnostics copied to clipboard"))
 
     @staticmethod
     def show(config_store: ConfigStore, parent: Gtk.Window | None = None) -> None:
-        """Create and show the diagnostics dialog."""
+        """Create and show the diagnostics window (modal when parented)."""
         dialog = DiagnosticsDialog(config_store, parent)
-        present_dialog(dialog, parent)
+        if parent is not None:
+            dialog.set_transient_for(parent)
+            dialog.set_modal(True)
+        dialog.present()

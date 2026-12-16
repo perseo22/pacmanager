@@ -1,0 +1,110 @@
+"""GUI tests for the editor windows (Adw.Dialog -> Adw.Window migration).
+
+The editors used to be ``Adw.Dialog`` subclasses, which libadwaita renders
+fixed-size by design — users could not resize them ("sometimes I can't
+resize, and that's weird"). They are regular ``Adw.Window`` subclasses now.
+
+The tests also guard the draft-construction crashes found while converting:
+the Add-* dialogs built model drafts with empty required fields
+(``ValidationError``) and used APIs that do not exist on
+``Adw.EntryRow``/``Adw.SpinRow`` (``set_subtitle``/``set_increments``), so
+they crashed on open.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import pytest
+
+gi = pytest.importorskip("gi")
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+
+from gi.repository import Adw, Gtk  # noqa: E402
+
+from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.core.model import (  # noqa: E402
+    Connection,
+    ConnectionType,
+    ExpectSettings,
+)
+from pac_manager.ui.dialogs import DiagnosticsDialog  # noqa: E402
+from pac_manager.ui.editor.cluster_editor import (  # noqa: E402
+    ClusterDialog,
+    ClusterEditor,
+    ScriptDialog,
+    VariableDialog,
+)
+from pac_manager.ui.editor.connection_editor import ConnectionEditor  # noqa: E402
+from pac_manager.ui.editor.expect_editor import ExpectEditor, ExpectRuleDialog  # noqa: E402
+from pac_manager.ui.editor.group_editor import GroupEditor  # noqa: E402
+from pac_manager.ui.editor.keybindings_editor import KeybindingsEditor  # noqa: E402
+from pac_manager.ui.editor.macro_editor import MacroDialog, MacroEditor  # noqa: E402
+
+needs_display = pytest.mark.skipif(
+    not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
+    reason="GUI tests require DISPLAY or WAYLAND_DISPLAY",
+)
+
+
+@needs_display
+def test_editors_are_resizable_adw_windows(tmp_path: Path) -> None:
+    """Every converted editor is an Adw.Window with a default size — an
+    Adw.Dialog regression (fixed-size, not user-resizable) fails here."""
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    import uuid
+
+    conn = Connection(id=uuid.uuid4().hex, name="c", type=ConnectionType.SSH, host="h")
+    store.add_connection(conn)
+    parent = Gtk.Window()
+
+    editors = [
+        ConnectionEditor(parent, store, connection=conn),
+        GroupEditor(parent, store),
+        ClusterEditor(parent, store, [], []),
+        ClusterDialog(parent, "Add Cluster", []),
+        MacroEditor(parent, store, []),
+        KeybindingsEditor(parent, store),
+        ExpectEditor(parent, store, ExpectSettings()),
+        DiagnosticsDialog(store, parent),
+    ]
+    try:
+        for editor in editors:
+            name = type(editor).__name__
+            assert isinstance(editor, Adw.Window), f"{name} is not an Adw.Window"
+            width, height = editor.get_default_size()
+            assert width > 0 and height > 0, f"{name} has no default size"
+    finally:
+        for editor in editors:
+            editor.close()
+        parent.destroy()
+
+
+@needs_display
+def test_add_dialogs_construct_without_draft_crashes(tmp_path: Path) -> None:
+    """The Add-* dialogs open: their model drafts use placeholder values
+    (empty required fields raised ValidationError) and no removed row/spin
+    APIs (EntryRow.set_subtitle, SpinRow.set_increments)."""
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    parent = Gtk.Window()
+
+    dialogs = [
+        VariableDialog(parent, "Add Variable"),
+        ScriptDialog(parent, "Add Script"),
+        MacroDialog(parent, "Add Macro"),
+        ExpectRuleDialog(parent, "Add Rule"),
+    ]
+    try:
+        for dialog in dialogs:
+            # Construction is where every one of these used to crash.
+            assert dialog is not None
+    finally:
+        for dialog in dialogs:
+            dialog.close()  # Adw.Dialog has close(), not destroy()
+        parent.destroy()

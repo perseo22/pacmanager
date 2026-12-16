@@ -28,7 +28,6 @@ from pac_manager.core.model import (  # noqa: E402
 from pac_manager.ui.dialog_utils import (  # noqa: E402
     EntryDialog,
     clear_row_error,
-    configure_dialog,
     show_row_error,
 )
 from pac_manager.ui.widgets import (  # noqa: E402
@@ -47,8 +46,12 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
-class GroupEditor(Adw.Dialog):  # type: ignore[misc]
-    """Group editor dialog for creating/editing groups."""
+class GroupEditor(Adw.Window):  # type: ignore[misc]
+    """Group editor window for creating/editing groups.
+
+    A regular (resizable) ``Adw.Window`` — libadwaita dialogs are fixed-size
+    by design; shown modal and transient-for the parent window.
+    """
 
     def __init__(
         self,
@@ -59,7 +62,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         on_save: Callable[[Group], None] | None = None,
     ) -> None:
         super().__init__()
-        configure_dialog(self, 600, 700)
+        self.set_default_size(600, 700)
         self.set_title(_("Group Editor"))
 
         self._config_store = config_store
@@ -178,7 +181,7 @@ class GroupEditor(Adw.Dialog):  # type: ignore[misc]
         self._build_defaults_page()
         self._add_page(self._defaults_page, "defaults")
 
-        self.set_child(content)
+        self.set_content(content)
 
         # Initialize form with group data
         self._populate_form()
@@ -930,6 +933,8 @@ def show_group_editor(
     parent_group_id: str | None = None,
     on_save: Callable[[Group], None] | None = None,
 ) -> None:
-    """Show the group editor dialog."""
-    dialog = GroupEditor(parent, config_store, group, parent_group_id, on_save)
-    dialog.present(parent)
+    """Show the group editor window (modal, transient for *parent*)."""
+    editor = GroupEditor(parent, config_store, group, parent_group_id, on_save)
+    editor.set_transient_for(parent)
+    editor.set_modal(True)
+    editor.present()

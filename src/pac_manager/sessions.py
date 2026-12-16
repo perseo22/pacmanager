@@ -26,7 +26,14 @@ from pac_manager.constants import is_flatpak
 from pac_manager.core.broadcast import ClusterCoordinator
 from pac_manager.core.commands import build
 from pac_manager.core.errors import CommandError
-from pac_manager.core.model import Connection, ConnectionType, TerminalSettings
+from pac_manager.core.model import (
+    AuthMethod,
+    Connection,
+    ConnectionType,
+    ExpectRule,
+    TerminalSettings,
+    TimeoutAction,
+)
 from pac_manager.core.profiles import EffectiveProfile, resolve
 from pac_manager.core.variables import ExpansionContext
 from pac_manager.secrets import ResolvedSecrets, SecretResolver, SecretService, get_secret_store
@@ -658,26 +665,59 @@ class SessionManager:
         rows = terminal.get_row_count() if terminal.get_row_count() > 0 else 24
         cols = terminal.get_column_count() if terminal.get_column_count() > 0 else 80
 
-        # Expect rules from connection
-        expect_rules = []
+        # Expect rules from the connection. These MUST be ExpectRule *model
+        # objects*: the wire encoder (_expect_rule_to_dict) reads attributes and
+        # the decoder requires every field (case_sensitive, on_timeout included).
+        # Plain dicts raised AttributeError on encode / KeyError on decode, which
+        # open_connection's except swallowed -> the session silently never opened.
+        # <V:...> tokens in send are expanded by the backend's writer.
+        expect_rules: list[ExpectRule] = []
         if connection.expect and connection.expect.enabled:
             for rule in connection.expect.rules:
-                # Expand variables in expect/send using resolved secrets
-                send_expanded = rule.send
-                # Note: Full variable expansion with secret values happens in the backend
-                # via the ExpectEngine. We pass the secret values in redact for logging.
-                # The actual substitution of <V:SECRET_NAME> happens when the backend
-                # processes the expect rules.
                 expect_rules.append(
-                    {
-                        "expect": rule.expect,
-                        "send": send_expanded,
-                        "delay_ms": rule.delay_ms,
-                        "timeout_ms": rule.timeout_ms,
-                        "once": rule.once,
-                        "enabled": rule.enabled,
-                    }
+                    ExpectRule(
+                        expect=rule.expect,
+                        send=rule.send,
+                        delay_ms=rule.delay_ms,
+                        timeout_ms=rule.timeout_ms,
+                        once=rule.once,
+                        case_sensitive=rule.case_sensitive,
+                        on_timeout=rule.on_timeout,
+                        enabled=rule.enabled,
+                        expand=rule.expand,
+                    )
                 )
+
+        # Auto-send a saved password for SSH password authentication. The
+        # resolved secret was only exposed to the backend as a <V:PASSWORD>
+        # variable — nothing ever sent it, so ssh still prompted interactively
+        # ("the password I saved is not used"). This rule matches the ssh
+        # password challenge and sends the password (expanded by the backend's
+        # writer) followed by CR — exactly like typing it and pressing Enter.
+        # Skipped when the user already configured a rule for a password prompt
+        # (avoid a double send) or when no password is stored.
+        if (
+            connection.type == ConnectionType.SSH
+            and connection.auth.method == AuthMethod.PASSWORD
+            and getattr(resolved_secrets, "password", None)
+            and not any(
+                "assword" in r.expect.lower() or "password" in r.expect.lower()
+                for r in expect_rules
+            )
+        ):
+            expect_rules.append(
+                ExpectRule(
+                    expect="assword:",
+                    send="<V:PASSWORD>\r",
+                    delay_ms=0,
+                    timeout_ms=0,
+                    once=True,
+                    case_sensitive=False,
+                    on_timeout=TimeoutAction.NOTIFY,
+                    enabled=True,
+                    expand=True,
+                )
+            )
 
         # Logging config - resolve path from connection and global settings
         log_config = self._build_log_config(connection, profile, config_store)
@@ -719,6 +759,18 @@ class SessionManager:
                 backend_variables["PASSWORD"] = resolved_secrets.password
             if hasattr(resolved_secrets, "key_passphrase") and resolved_secrets.key_passphrase:
                 backend_variables["KEY_PASSPHRASE"] = resolved_secrets.key_passphrase
+
+        # Resolved secrets must be available for <V:...> expansion even when no
+        # profile was resolved (e.g. the auto password rule above), so set them
+        # unconditionally when present. Strictly additive — never overwrites.
+        if "PASSWORD" not in backend_variables:
+            _pw = getattr(resolved_secrets, "password", None)
+            if _pw:
+                backend_variables["PASSWORD"] = _pw
+        if "KEY_PASSPHRASE" not in backend_variables:
+            _kp = getattr(resolved_secrets, "key_passphrase", None)
+            if _kp:
+                backend_variables["KEY_PASSPHRASE"] = _kp
 
         try:
             client.start(

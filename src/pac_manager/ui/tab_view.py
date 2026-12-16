@@ -77,6 +77,11 @@ class TabViewManager:
         #: invoked for each restored leaf that had a saved connection
         self.on_restore_leaf: Callable[[Adw.TabPage, PaneNode, str], None] | None = None
 
+        # Set while an automatic (non-user) close runs, so the close-page
+        # handler skips the confirmation dialog — see
+        # close_page_without_confirmation().
+        self._suppress_close_confirm = False
+
         # Setup tab view
         self._setup_tab_view()
 
@@ -254,6 +259,13 @@ class TabViewManager:
 
     def _on_close_page(self, tab_view: Adw.TabView, page: Adw.TabPage) -> bool:
         """Handle tab close request with confirmation."""
+        # Automatic closes (a session ended, or an empty tab after a failed
+        # open) skip confirmation: nothing is running, and vetoing the close
+        # would strand the page waiting for a response the user never gave.
+        if self._suppress_close_confirm:
+            self._on_page_closed(page)
+            return False  # Allow close
+
         # Check if we should confirm
         if self._should_confirm_close(page):
             # Show confirmation dialog
@@ -327,6 +339,24 @@ class TabViewManager:
     # -----------------------------------------------------------------------
     # Public API
     # -----------------------------------------------------------------------
+
+    def close_page_without_confirmation(self, page: Adw.TabPage) -> None:
+        """Close a page, skipping the confirmation dialog.
+
+        For *automatic* closes where nothing is running (the tab's session
+        already ended, or an empty tab after a failed open). The confirmation
+        exists to protect running sessions; firing it here would veto the
+        close (the close-page handler returns True while the dialog waits)
+        and strand the page — the exact "tab will not close / cannot
+        reconnect" failure mode. The close-page signal is emitted
+        synchronously by ``close_page``, so the flag is safe around the call.
+        """
+        previous = self._suppress_close_confirm
+        self._suppress_close_confirm = True
+        try:
+            self._tab_view.close_page(page)
+        finally:
+            self._suppress_close_confirm = previous
 
     def append_page(self, page_type: str = "placeholder", **kwargs: Any) -> Adw.TabPage:
         """Append a new page of the given type."""

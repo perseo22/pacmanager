@@ -550,10 +550,37 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if self._sidebar and hasattr(self._sidebar, "tree_view"):
             self._sidebar.tree_view.set_running(record.connection_id, False, 0)
 
-        # Show exit page if configured
+        # Honor "Close Tab on Exit" (default True). Before this, the True case
+        # did *nothing*: the tab stayed as a dead terminal with zero feedback,
+        # which read as "the app froze / I cannot reconnect after disconnecting"
+        # (desktop report 2026-12-16). The record is already cleaned up by the
+        # session manager, so closing the tab is a no-op for the session.
         behavior = self._config_store.config.settings.behavior if self._config_store else None
-        if behavior and not behavior.close_tab_on_exit:
-            self._show_exit_page(record)
+        close_on_exit = behavior.close_tab_on_exit if behavior else True
+        page = record.tab_page
+        if page is not None:
+            # The session is over: the page's record attribute is stale. Clear
+            # it so the tab-close heuristic — which protects *running* sessions
+            # with a confirmation dialog — does not treat this dead tab as live
+            # and veto its close.
+            setattr(page, "_pac_session_record", None)  # noqa: B010
+        if close_on_exit and page is not None:
+            # A split tab can host other live sessions — only close when this
+            # was the last one on the page.
+            others_live = any(
+                r.tab_page is page
+                for r in (self._session_manager.get_all_sessions() if self._session_manager else [])
+            )
+            if not others_live and self._tab_manager is not None:
+                # Defer out of the exit dispatch (we are inside a GLib callback
+                # fired by the backend client); closing widgets mid-dispatch is
+                # safer once the stack has unwound. Bypass confirmation: the
+                # session is already gone, so there is nothing to protect.
+                GLib.idle_add(self._tab_manager.close_page_without_confirmation, page)
+            return
+
+        # Tab kept open: show the exit page (Reconnect/Close).
+        self._show_exit_page(record)
 
     def _on_session_error(self, record: SessionRecord, code: str, message: str) -> None:
         """Handle session error callback."""
@@ -569,17 +596,21 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _on_entity_activated(self, _tree_view: Any, entity_id: str) -> None:
         """Handle entity activated (double-click/Enter on connection)."""
+        log.debug("Entity activated: %s", entity_id)
         if not self._config_store:
+            log.debug("Entity activated: no config store; ignoring")
             return
 
         entity = self._config_store.tree.get(entity_id)
         if not entity:
+            log.debug("Entity activated: %s not found in config; ignoring", entity_id)
             return
 
         # Only connections can be activated
         from pac_manager.core.model import Connection
 
         if not isinstance(entity, Connection):
+            log.debug("Entity activated: %s is not a connection; ignoring", entity_id)
             return
 
         self._open_connection(entity)
@@ -1377,6 +1408,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # Get the terminal widget for this tab
         controller = self._tab_manager.get_pane_controller(page)
         if not controller or not controller.focused_leaf:
+            log.warning(
+                "No pane controller/focused leaf for the new tab of %s; "
+                "closing it instead of opening a dead session",
+                connection.name,
+            )
+            self._tab_manager.close_page_without_confirmation(page)
             return
 
         terminal_widget = controller.focused_leaf.terminal
@@ -1391,8 +1428,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         )
 
         if not record:
-            # Session couldn't be opened (max sessions reached, etc.)
-            self._tab_manager._tab_view.close_page(page)
+            # Session couldn't be opened (max sessions reached, profile/command
+            # error, pre-command failure, start failure — the manager logged
+            # the specific reason). Close the empty tab instead of leaving a
+            # dead one behind (bypass confirmation: nothing ran in it).
+            log.warning("Could not open a session for %s; closing the empty tab", connection.name)
+            self._tab_manager.close_page_without_confirmation(page)
             return
 
         # Store the session record in the tab page for later reference

@@ -1,0 +1,239 @@
+"""Reconnect after a session ends (desktop report 2026-12-16).
+
+Flow under test: connect -> the shell exits (Ctrl+D, exit code 0) ->
+double-click / Enter on the connection again. The ended session must be
+cleaned up and the second activation must open a fresh tab + session.
+
+The backend is mocked (``start`` is a no-op) so the test exercises the
+window/session-manager lifecycle without PTY timing; the real-process exit
+path is covered by the integration tests.
+"""
+
+from __future__ import annotations
+
+import os
+import uuid
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+gi = pytest.importorskip("gi")
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+
+from pac_manager.backends.client import SessionClient  # noqa: E402
+from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.core.model import Connection, ConnectionType  # noqa: E402
+from pac_manager.ui import main_window as main_window_module  # noqa: E402
+
+needs_display = pytest.mark.skipif(
+    not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
+    reason="GUI tests require DISPLAY or WAYLAND_DISPLAY",
+)
+
+
+@pytest.fixture(scope="module")
+def application() -> Iterator[Adw.Application]:
+    Adw.init()
+    app = Adw.Application(
+        application_id=f"org.pacmanager.ReconnectTest{os.getpid()}",
+        flags=Gio.ApplicationFlags.NON_UNIQUE,
+    )
+    yield app
+
+
+@needs_display
+def test_reconnect_after_session_exit(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A second activation after the shell exited opens a new session."""
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    conn = Connection(id=uuid.uuid4().hex, name="local-test", type=ConnectionType.LOCAL)
+    store.add_connection(conn)
+
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        sm = window._session_manager
+        assert sm is not None
+
+        # First connect (what a double-click/Enter on the connection does).
+        window._open_connection(conn)
+        assert sm.session_count == 1, "first connection did not open a session"
+        record1 = sm.get_all_sessions()[0]
+        first_page = record1.tab_page
+
+        # The shell exits (Ctrl+D -> exit code 0): the backend fires on_exit,
+        # which must clean the record up and notify the window.
+        record1.client.on_exit(0, None, 100)
+        assert sm.session_count == 0, "ended session was not cleaned up"
+
+        # Reconnect: the same code path as a double-click.
+        window._open_connection(conn)
+        assert sm.session_count == 1, "reconnect failed: no new session opened"
+        record2 = sm.get_all_sessions()[0]
+        assert record2.session_id != record1.session_id
+        assert record2.tab_page is not first_page, "reconnect reused the dead tab"
+    finally:
+        window.destroy()
+
+
+@needs_display
+def test_exit_page_shown_when_close_tab_on_exit_false(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The exit path must not crash when the tab is kept open (close_tab_on_exit
+    is False): _show_exit_page reads record.client._process, which is None on a
+    client whose process already exited."""
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.config.settings.behavior.close_tab_on_exit = False
+    conn = Connection(id=uuid.uuid4().hex, name="local-test", type=ConnectionType.LOCAL)
+    store.add_connection(conn)
+
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        sm = window._session_manager
+        assert sm is not None
+        window._open_connection(conn)
+        record1 = sm.get_all_sessions()[0]
+        # Must not raise (AttributeError on _process, etc.).
+        record1.client.on_exit(0, None, 100)
+        assert sm.session_count == 0
+    finally:
+        window.destroy()
+
+
+@needs_display
+def test_should_confirm_close_tracks_session_record(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """The close-confirmation heuristic keys on the page's session record.
+
+    A stale record (session ended but attribute never cleared) made dead tabs
+    demand "session running" confirmation — and with confirm_close_multiple_tabs
+    (default True) even record-free tabs were vetoed. The exit path now clears
+    the record and closes via close_page_without_confirmation().
+    """
+    from pac_manager.ui.tab_view import TabViewManager
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.config.settings.behavior.confirm_close_multiple_tabs = False
+    tab_view = Adw.TabView()
+    tab_bar = Adw.TabBar()
+    tm = TabViewManager(tab_view=tab_view, tab_bar=tab_bar, config_store=store)
+    page = tab_view.append(Gtk.Box())
+
+    setattr(page, "_pac_session_record", object())  # noqa: B010
+    assert tm._should_confirm_close(page) is True
+
+    setattr(page, "_pac_session_record", None)  # noqa: B010
+    assert tm._should_confirm_close(page) is False
+
+
+def _pump(cond, timeout: float = 5.0) -> bool:
+    """Spin the default main context until *cond* (or timeout)."""
+    import time
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if cond():
+            return True
+        ctx = GLib.MainContext.default()
+        while ctx.pending():
+            ctx.iteration(False)
+        time.sleep(0.005)
+    return cond()
+
+
+def _page_in_view(window, page) -> bool:
+    tm = window._tab_manager
+    assert tm is not None
+    view = tm._tab_view
+    return any(view.get_nth_page(i) is page for i in range(view.get_n_pages()))
+
+
+@needs_display
+def test_tab_closed_on_session_exit_when_configured(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """close_tab_on_exit (default True) must actually close the tab.
+
+    Regression: the True case used to do nothing — the tab stayed as a dead
+    terminal with zero feedback, which read as "I cannot reconnect after
+    disconnecting" (desktop report 2026-12-16).
+    """
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.config.settings.behavior.close_tab_on_exit = True
+    conn = Connection(id=uuid.uuid4().hex, name="local-test", type=ConnectionType.LOCAL)
+    store.add_connection(conn)
+
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        sm = window._session_manager
+        assert sm is not None
+        window._open_connection(conn)
+        record1 = sm.get_all_sessions()[0]
+        page = record1.tab_page
+        assert page is not None
+        assert _page_in_view(window, page)
+
+        # The shell exits; the tab close is deferred (idle_add) out of the
+        # exit dispatch — pump the loop and wait for it.
+        record1.client.on_exit(0, None, 100)
+        assert _pump(lambda: not _page_in_view(window, page)), "tab was not closed on exit"
+    finally:
+        window.destroy()
+
+
+@needs_display
+def test_tab_kept_when_split_sibling_still_live(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A split tab hosting another live session must NOT be closed when one
+    of its sessions ends (closing it would kill the sibling too)."""
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.config.settings.behavior.close_tab_on_exit = True
+    conn = Connection(id=uuid.uuid4().hex, name="local-test", type=ConnectionType.LOCAL)
+    store.add_connection(conn)
+
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        sm = window._session_manager
+        assert sm is not None
+        window._open_connection(conn)
+        record1 = sm.get_all_sessions()[0]
+        page = record1.tab_page
+        tm = window._tab_manager
+        assert tm is not None
+        controller = tm.get_pane_controller(page)
+        assert controller is not None and controller.focused_leaf is not None
+
+        # A second session on the SAME tab (as a split pane would have).
+        record2 = sm.open_connection(
+            conn,
+            terminal_widget=controller.focused_leaf.terminal,
+            tab_page=page,
+            config_store=store,
+        )
+        assert record2 is not None
+
+        # One session ends: the tab must stay (the sibling is still live).
+        record1.client.on_exit(0, None, 100)
+        _pump(lambda: sm.session_count == 1)
+        assert _page_in_view(window, page), "tab was closed while a sibling session is live"
+
+        # The last session ends: now the tab closes.
+        record2.client.on_exit(0, None, 100)
+        assert _pump(lambda: not _page_in_view(window, page)), "tab not closed after last session"
+    finally:
+        window.destroy()

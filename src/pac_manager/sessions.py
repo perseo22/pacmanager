@@ -738,10 +738,16 @@ class SessionManager:
             self._notify_error(connection.id, "start_failed", str(e))
             return None
 
-        # Connect terminal commit signal to send user input to backend and broadcast
+        # Connect terminal commit signal to send user input to backend and broadcast.
+        # VTE's "commit" signal hands the handler (terminal, text, size) — the
+        # instance first, then the utf8 text and its length. The old 2-arg
+        # handler raised "takes 2 positional arguments but 3 were given" on
+        # every keystroke, so nothing reached the shell; ``text`` is a ``str``
+        # and both write/broadcast_input want bytes.
         vte_terminal = terminal_widget.get_terminal()
 
-        def _on_commit(_term: Any, data: bytes) -> None:
+        def _on_commit(_term: Any, text: str, _size: int) -> None:
+            data = text.encode("utf-8")
             client.write(data)
             self._cluster_coordinator.broadcast_input(session_id, data)
 

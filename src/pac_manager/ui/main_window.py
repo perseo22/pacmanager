@@ -1342,6 +1342,66 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             # See _open_connection_impl: setattr for the same reason.
             setattr(record.tab_page, "_pac_session_record", new_record)  # noqa: B010
 
+    # -- Session restore (proposal #2) ---------------------------------------
+
+    def _terminal_connection_id(self, terminal: TerminalWidget) -> str | None:
+        """Return the connection id of the live session on *terminal*, if any."""
+        if self._session_manager is None:
+            return None
+        for record in self._session_manager.get_all_sessions():
+            if record.terminal_widget is terminal:
+                return record.connection_id
+        return None
+
+    def _restore_leaf_session(self, tab_page: Any, leaf: Any, connection_id: str) -> None:
+        """Re-attach a saved connection to a restored pane's terminal.
+
+        Best-effort by design (startup must never block or prompt): a
+        connection that no longer exists, needs ASK prompts, or fails to
+        open falls back to a fresh local shell so the restored pane is a
+        working terminal instead of a dead one.
+        """
+        if self._session_manager is None or self._config_store is None:
+            return
+
+        import uuid
+
+        from pac_manager.core.model import Connection, ConnectionType
+
+        connection: Connection | None = None
+        if connection_id in self._config_store.tree:
+            entity = self._config_store.tree.get(connection_id)
+            if isinstance(entity, Connection):
+                connection = entity
+
+        if connection is not None and not collect_all_ask_prompts(connection):
+            record = self._session_manager.open_connection(
+                connection,
+                terminal_widget=leaf.terminal,
+                tab_page=tab_page,
+                config_store=self._config_store,
+            )
+            if record is not None:
+                setattr(tab_page, "_pac_session_record", record)  # noqa: B010
+                return
+            log.warning("could not re-open connection %r on restore", connection_id)
+
+        # Fallback: a fresh local shell keeps the pane usable.
+        local = Connection(
+            id=uuid.uuid4().hex,
+            name=_("Local Shell"),
+            type=ConnectionType.LOCAL,
+        )
+        record = self._session_manager.open_connection(
+            local,
+            terminal_widget=leaf.terminal,
+            tab_page=tab_page,
+            config_store=self._config_store,
+        )
+        if record is not None:
+            setattr(tab_page, "_pac_session_record", record)  # noqa: B010
+        log.info("restored pane for %r fell back to a local shell", connection_id)
+
     def _close_session_tab(self, tab_page: Any) -> None:
         """Close a tab and its session."""
         if self._tab_manager and tab_page:
@@ -1354,16 +1414,19 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         pass
 
     def _on_tab_page_closed(self, page: Any) -> None:
-        """Terminate the session attached to a closing tab (golden rule 12).
+        """Terminate every session attached to a closing tab (golden rule 12).
 
         Without this, closing a tab orphaned the backend process and leaked
-        the session record.
+        the session record. A tab can host more than one session (split panes
+        restored from a session), so scan all sessions rather than relying on
+        the single ``_pac_session_record`` attribute.
         """
-        record = getattr(page, "_pac_session_record", None)
-        if record is None or self._session_manager is None:
+        if self._session_manager is None:
             return
-        log.info("tab closed; terminating session %s", record.session_id)
-        self._session_manager.close_session(record.session_id)
+        for record in self._session_manager.get_all_sessions():
+            if record.tab_page is page:
+                log.info("tab closed; terminating session %s", record.session_id)
+                self._session_manager.close_session(record.session_id)
 
     def _on_toggle_sidebar_state(
         self, action: Gio.SimpleAction, value: GLib.Variant | None
@@ -2460,6 +2523,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if self._conflict_check_id is not None:
             GLib.source_remove(self._conflict_check_id)
             self._conflict_check_id = None
+        # Persist the tab layout for session restore (proposal #2). No
+        # dialogs: the window is going away.
+        self.save_session()
         # Save on close per plan §5.6. No dialogs here: the window is going
         # away, so conflicts/lock errors are logged instead of interrupting.
         if self._config_store is not None and self._config_store.dirty:
@@ -2487,6 +2553,19 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._show_config_conflict_dialog()
         except ConfigLockError:
             self._show_config_locked_error()
+
+    def save_session(self) -> None:
+        """Persist the tab layout for session restore (best-effort).
+
+        Called on window close and as an application-shutdown safety net.
+        Never raises: a failed session save must not block teardown.
+        """
+        if self._tab_manager is None:
+            return
+        try:
+            self._tab_manager.save_session()
+        except Exception:
+            log.exception("failed to save session")
 
     def _on_config_check_timeout(self) -> bool:
         """Periodic hook: keep firing until the window closes."""
@@ -2754,7 +2833,16 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             on_page_closed=self._on_tab_page_closed,
         )
 
+        # Session-restore hooks (proposal #2): the tab manager stays free of
+        # session knowledge; the window supplies the terminal->connection
+        # lookup for saves and re-attaches connections on restore.
+        self._tab_manager.connection_for_terminal = self._terminal_connection_id
+        self._tab_manager.on_restore_leaf = self._restore_leaf_session
+
         # Initial welcome page
         self._tab_manager.append_page("placeholder").set_title(_("Welcome"))
+
+        # Restore the previous session now that everything is wired.
+        self._tab_manager.restore_session()
 
         return content

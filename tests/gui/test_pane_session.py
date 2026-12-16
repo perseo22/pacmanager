@@ -10,8 +10,10 @@ Widget tests require a display, per plan §13.4.
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
@@ -21,6 +23,8 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gtk  # noqa: E402
 
+from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.ui import tab_view as tab_view_module  # noqa: E402
 from pac_manager.ui.tab_view import TabViewManager  # noqa: E402
 
 needs_display = pytest.mark.skipif(
@@ -35,11 +39,11 @@ def adw_initialized() -> Iterator[None]:
     yield
 
 
-def _make_manager() -> TabViewManager:
+def _make_manager(config_store: ConfigStore | None = None) -> TabViewManager:
     tab_view = Adw.TabView()
     tab_bar = Adw.TabBar()
     tab_bar.set_view(tab_view)
-    return TabViewManager(tab_view=tab_view, tab_bar=tab_bar, config_store=None)
+    return TabViewManager(tab_view=tab_view, tab_bar=tab_bar, config_store=config_store)
 
 
 def _has_ancestor(widget: Gtk.Widget, ancestor: Gtk.Widget) -> bool:
@@ -185,3 +189,158 @@ def test_duplicate_tab_rebuilds_layout_in_tree(adw_initialized: None) -> None:
     assert isinstance(original_container, Gtk.Box)
     for terminal in ctrl.get_all_terminals():
         assert _has_ancestor(terminal, original_container)
+
+
+# --------------------------------------------------------------------------
+# Session save / restore round-trip
+# --------------------------------------------------------------------------
+
+
+def _make_store(tmp_path: Path, *, restore: bool = True) -> ConfigStore:
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.config.settings.behavior.restore_last_session = restore
+    return store
+
+
+@needs_display
+def test_session_roundtrip_preserves_titles_and_layout(
+    adw_initialized: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Saved tabs (including a split) come back with titles and live trees."""
+    session_file = tmp_path / "session.json"
+    monkeypatch.setattr(tab_view_module, "SESSION_FILE", session_file)
+    store = _make_store(tmp_path)
+
+    # -- save side --
+    tm1 = _make_manager(store)
+    tm1.append_page("placeholder").set_title("Welcome")  # skipped on save
+    p1 = tm1.append_page("terminal")
+    p1.set_title("Tab One")
+    p1.set_tooltip("one@example.com")
+    ctrl1 = tm1.get_pane_controller(p1)
+    assert ctrl1 is not None
+    tm1.split_right()  # two leaves in tab one
+    p2 = tm1.append_page("terminal")
+    p2.set_title("Tab Two")
+
+    tm1.save_session()
+    assert session_file.exists()
+    data = json.loads(session_file.read_text())
+    assert data["version"] == 1
+    assert len(data["tabs"]) == 2  # Welcome placeholder skipped
+    assert data["tabs"][0]["title"] == "Tab One"
+    assert data["tabs"][0]["layout"]["type"] == "split"
+
+    # -- restore side --
+    tm2 = _make_manager(store)
+    tm2.append_page("placeholder").set_title("Welcome")
+    tm2.restore_session()
+
+    view = tm2._tab_view
+    assert view.get_n_pages() == 2  # Welcome closed, two tabs restored
+    titles = [view.get_nth_page(i).get_title() for i in range(view.get_n_pages())]
+    assert titles == ["Tab One", "Tab Two"]
+
+    restored_ctrl = tm2.get_pane_controller(view.get_nth_page(0))
+    assert restored_ctrl is not None
+    assert len(restored_ctrl.get_all_terminals()) == 2  # split preserved
+    assert isinstance(restored_ctrl.widget, Gtk.Paned)
+    container = restored_ctrl.widget.get_parent()
+    assert isinstance(container, Gtk.Box)
+    for terminal in restored_ctrl.get_all_terminals():
+        assert _has_ancestor(terminal, container)
+
+    second_ctrl = tm2.get_pane_controller(view.get_nth_page(1))
+    assert second_ctrl is not None
+    assert len(second_ctrl.get_all_terminals()) == 1
+
+
+@needs_display
+def test_save_session_writes_empty_when_no_terminal_tabs(
+    adw_initialized: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fully-placeholder session saves an empty tab list (no stale restore)."""
+    session_file = tmp_path / "session.json"
+    monkeypatch.setattr(tab_view_module, "SESSION_FILE", session_file)
+    store = _make_store(tmp_path)
+
+    tm = _make_manager(store)
+    tm.append_page("placeholder").set_title("Welcome")
+    tm.save_session()
+
+    data = json.loads(session_file.read_text())
+    assert data["tabs"] == []
+
+
+@needs_display
+def test_save_session_noop_when_restore_disabled(
+    adw_initialized: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session_file = tmp_path / "session.json"
+    monkeypatch.setattr(tab_view_module, "SESSION_FILE", session_file)
+    store = _make_store(tmp_path, restore=False)
+
+    tm = _make_manager(store)
+    tm.append_page("terminal")
+    tm.save_session()
+
+    assert not session_file.exists()
+
+
+@needs_display
+def test_restore_invokes_hook_per_leaf_with_connection(
+    adw_initialized: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Leaf connection ids survive the round-trip and reach the restore hook."""
+    session_file = tmp_path / "session.json"
+    monkeypatch.setattr(tab_view_module, "SESSION_FILE", session_file)
+    store = _make_store(tmp_path)
+
+    tm1 = _make_manager(store)
+    tm1.connection_for_terminal = lambda terminal: "cid-42"
+    p1 = tm1.append_page("terminal")
+    p1.set_title("Split Tab")
+    ctrl1 = tm1.get_pane_controller(p1)
+    assert ctrl1 is not None
+    tm1.split_right()
+    tm1.save_session()
+
+    data = json.loads(session_file.read_text())
+    connections = data["tabs"][0].get("connections", {})
+    assert len(connections) == 2  # one entry per leaf
+    assert set(connections.values()) == {"cid-42"}
+
+    calls: list[tuple[str, str]] = []
+    tm2 = _make_manager(store)
+    tm2.on_restore_leaf = lambda page, leaf, cid: calls.append((leaf.id, cid))
+    tm2.restore_session()
+
+    assert len(calls) == 2
+    assert {cid for _lid, cid in calls} == {"cid-42"}
+    # Leaf ids are preserved across the round-trip.
+    restored_ctrl = tm2.get_pane_controller(tm2._tab_view.get_nth_page(0))
+    assert restored_ctrl is not None
+    assert {leaf.id for leaf in restored_ctrl.leaves} == {lid for lid, _ in calls}
+
+
+@needs_display
+def test_restore_tab_without_layout_falls_back_to_terminal(
+    adw_initialized: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Legacy/corrupt entries (no layout) restore as bare terminal tabs."""
+    session_file = tmp_path / "session.json"
+    session_file.write_text(json.dumps({"tabs": [{"title": "Legacy", "page_type": "terminal"}]}))
+    monkeypatch.setattr(tab_view_module, "SESSION_FILE", session_file)
+    store = _make_store(tmp_path)
+
+    tm = _make_manager(store)
+    tm.restore_session()
+
+    view = tm._tab_view
+    assert view.get_n_pages() == 1
+    page = view.get_nth_page(0)
+    assert page is not None
+    assert page.get_title() == "Legacy"
+    ctrl = tm.get_pane_controller(page)
+    assert ctrl is not None
+    assert len(ctrl.get_all_terminals()) == 1

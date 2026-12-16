@@ -315,7 +315,18 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         self.pending_commands.append(command)
 
     def do_shutdown(self) -> None:
-        """Save configuration on shutdown."""
+        """Save configuration and sessions on shutdown."""
+        # Session-restore safety net (proposal #2): windows save their tab
+        # layout on close-request, but a direct quit() may destroy windows
+        # without emitting it. Best-effort; never blocks shutdown.
+        for window in self.get_windows():
+            save_session = getattr(window, "save_session", None)
+            if callable(save_session):
+                try:
+                    save_session()
+                except Exception:
+                    log.exception("failed to save session on shutdown")
+
         if self._config_store.dirty:
             try:
                 self._config_store.save()

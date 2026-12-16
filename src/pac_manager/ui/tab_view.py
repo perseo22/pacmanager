@@ -27,7 +27,7 @@ from pac_manager import constants  # noqa: E402
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
     from pac_manager.core.model import TerminalSettings
-    from pac_manager.ui.pane import PaneController
+    from pac_manager.ui.pane import PaneController, PaneNode
     from pac_manager.ui.terminal import TerminalWidget
 
 log = logging.getLogger(__name__)
@@ -69,12 +69,16 @@ class TabViewManager:
         # registered alongside the page, which a plain widget factory cannot do.
         self.register_page_factory("placeholder", self._create_placeholder_page)
 
+        # Session-restore hooks, set by the window owner after construction.
+        # Restore re-attaches live sessions, so it runs from the owner once
+        # everything is wired (see PacManagerWindow._build_content), not here.
+        #: terminal -> connection_id lookup used when saving; None to skip
+        self.connection_for_terminal: Callable[[TerminalWidget], str | None] | None = None
+        #: invoked for each restored leaf that had a saved connection
+        self.on_restore_leaf: Callable[[Adw.TabPage, PaneNode, str], None] | None = None
+
         # Setup tab view
         self._setup_tab_view()
-
-        # Load session if enabled
-        if self._config_store and self._config_store.config.settings.behavior.restore_last_session:
-            self.restore_session()
 
     def _setup_tab_view(self) -> None:
         """Configure the tab view and bar."""
@@ -609,7 +613,14 @@ class TabViewManager:
     # -----------------------------------------------------------------------
 
     def save_session(self) -> None:
-        """Save current session to disk."""
+        """Save the current tab layout to disk for session restore.
+
+        Writes even when no tabs remain, so a fully-closed app does not
+        resurrect a stale session on the next start. Placeholder pages (the
+        initial "Welcome" tab) are skipped — only real terminal tabs are
+        persisted. Window geometry is deliberately not stored here: the
+        window persists its real geometry through the config store.
+        """
         if not self._config_store:
             return
 
@@ -617,55 +628,119 @@ class TabViewManager:
         if not behavior.restore_last_session:
             return
 
-        session_data: dict[str, Any] = {
-            "tabs": [],
-            "window_geometry": {
-                "width": 1100,
-                "height": 720,
-            },
-        }
-
+        tabs: list[dict[str, Any]] = []
         for i in range(self._tab_view.get_n_pages()):
             page = self._tab_view.get_nth_page(i)
-            if page:
-                session_data["tabs"].append(
-                    {
-                        "title": page.get_title(),
-                        "tooltip": page.get_tooltip() or "",
-                        "page_type": "placeholder",  # TODO: store actual type
-                    }
-                )
+            if page is None:
+                continue
+            controller = self._pane_controllers.get(page)
+            if controller is None:
+                continue  # placeholder page (Welcome) — not restorable
+            entry: dict[str, Any] = {
+                "title": page.get_title() or "",
+                "tooltip": page.get_tooltip() or "",
+                "layout": controller.serialize_layout(),
+            }
+            connections = self._collect_leaf_connections(controller)
+            if connections:
+                entry["connections"] = connections
+            tabs.append(entry)
 
+        session_data: dict[str, Any] = {"version": 1, "tabs": tabs}
         try:
             SESSION_FILE.parent.mkdir(parents=True, exist_ok=True)
             SESSION_FILE.write_text(json.dumps(session_data, indent=2))
         except Exception as e:
             log.warning("Failed to save session: %s", e)
 
+    def _collect_leaf_connections(self, controller: PaneController) -> dict[str, str]:
+        """Map leaf id -> connection_id for leaves with a live session."""
+        if self.connection_for_terminal is None:
+            return {}
+        result: dict[str, str] = {}
+        for leaf in controller.leaves:
+            if leaf.terminal is None:
+                continue
+            try:
+                connection_id = self.connection_for_terminal(leaf.terminal)
+            except Exception:
+                log.exception("connection_for_terminal hook failed")
+                continue
+            if connection_id:
+                result[leaf.id] = connection_id
+        return result
+
     def restore_session(self) -> None:
-        """Restore session from disk."""
+        """Restore tabs from the saved session, re-attaching sessions.
+
+        Called by the window owner after hooks are wired. No-op unless
+        ``behavior.restore_last_session`` is set and a session file exists.
+        """
+        if not self._config_store:
+            return
+        behavior = self._config_store.config.settings.behavior
+        if not behavior.restore_last_session:
+            return
         if not SESSION_FILE.exists():
             return
 
         try:
             data = json.loads(SESSION_FILE.read_text())
             tabs = data.get("tabs", [])
+            if not tabs:
+                return
 
-            # Remove initial placeholder page if we have tabs to restore
-            if tabs:
-                initial_page = self._tab_view.get_nth_page(0)
-                if initial_page and initial_page.get_title() == _("Welcome"):
-                    self._tab_view.close_page(initial_page)
+            # Drop the initial "Welcome" placeholder now that real tabs exist.
+            for i in range(self._tab_view.get_n_pages()):
+                page = self._tab_view.get_nth_page(i)
+                if page is not None and page.get_title() == _("Welcome"):
+                    self._tab_view.close_page(page)
+                    break
 
+            restored = 0
             for tab_data in tabs:
-                page = self.append_page(tab_data.get("page_type", "placeholder"))
-                page.set_title(tab_data.get("title", _("Untitled")))
-                if tab_data.get("tooltip"):
-                    page.set_tooltip(tab_data["tooltip"])
-
-            log.info("Restored %d tabs from session", len(tabs))
+                try:
+                    self._restore_tab(tab_data)
+                    restored += 1
+                except Exception:
+                    log.exception("Failed to restore a session tab; skipping")
+            log.info("Restored %d tabs from session", restored)
         except Exception as e:
             log.warning("Failed to restore session: %s", e)
+
+    def _restore_tab(self, tab_data: dict[str, Any]) -> None:
+        """Rebuild one saved tab: layout, title, then re-attached sessions."""
+        from pac_manager.ui.pane import PaneController
+
+        controller: PaneController | None
+        layout = tab_data.get("layout")
+        if layout:
+            controller = PaneController.deserialize_layout(
+                layout,
+                config_store=self._config_store,
+            )
+            page = self._append_terminal_page(controller=controller)
+        else:
+            # No layout (legacy/corrupt entry): fall back to a bare terminal.
+            page = self.append_page("terminal")
+            controller = self.get_pane_controller(page)
+
+        page.set_title(tab_data.get("title") or _("Untitled"))
+        tooltip = tab_data.get("tooltip")
+        if tooltip:
+            page.set_tooltip(tooltip)
+
+        if controller is None or self.on_restore_leaf is None:
+            return
+        connections: dict[str, str] = tab_data.get("connections") or {}
+        for leaf in controller.leaves:
+            connection_id = connections.get(leaf.id)
+            if not connection_id:
+                continue
+            try:
+                self.on_restore_leaf(page, leaf, connection_id)
+            except Exception:
+                log.exception("Failed to re-attach session for leaf %s", leaf.id)
 
 
 def _item(label: str, action: str, *, parameter: str | None = None) -> Gio.MenuItem:

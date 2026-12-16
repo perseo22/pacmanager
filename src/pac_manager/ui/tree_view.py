@@ -473,9 +473,17 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         else:
             badge.set_visible(False)
 
-        # Accessibility
+        # Accessibility / selection.
         list_item.set_selectable(True)
-        list_item.set_activatable(item.is_connection)
+        # Do NOT mark rows activatable. Activation is handled by the custom
+        # double-click gesture (_on_double_click) and Enter (_on_key_pressed),
+        # which emit "entity-activated". When connection rows were marked
+        # activatable, GtkListView took over their press/key for its own
+        # (unwired) activation, so the click/Enter never reached the custom
+        # handlers — a connection double-click or Enter did nothing, while
+        # group rows (never activatable) double-clicked fine. This is the
+        # asymmetry behind "Enter/double-click on a conn doesn't start it".
+        list_item.set_activatable(False)
 
     # -- Drag and drop handlers ------------------------------------------
 

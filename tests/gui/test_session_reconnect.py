@@ -171,6 +171,56 @@ def test_initial_focus_selects_first_connection(tmp_path: Path) -> None:
     assert tv._get_selected_entity_ids() == [first.id]
 
 
+def _pump_idle(seconds: float = 0.3) -> None:
+    """Spin the main context so deferred (idle) callbacks run."""
+    import time
+
+    ctx = GLib.MainContext.default()
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        while ctx.pending():
+            ctx.iteration(False)
+        time.sleep(0.01)
+
+
+@needs_display
+def test_welcome_tab_removed_and_empty_state_tracks_tabs(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """The Welcome tab is gone; a NON-tab empty state shows iff there are 0 tabs.
+
+    The user asked to "remove the welcome tab completely". The app now starts
+    with zero tabs and floats a StatusPage over the empty tab view, toggled by
+    TabViewManager.on_pages_changed (idle-deferred so the close path sees the
+    post-removal count).
+    """
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        tm = window._tab_manager
+        assert tm is not None
+        # No tabs at startup — the Welcome tab was removed.
+        assert tm._tab_view.get_n_pages() == 0
+        titles = [
+            tm._tab_view.get_nth_page(i).get_title() for i in range(tm._tab_view.get_n_pages())
+        ]
+        assert "Welcome" not in titles
+        # Empty state visible at 0 tabs.
+        assert window._content_empty_state.get_visible() is True
+        # Adding a tab hides it (refresh is idle-deferred; pump).
+        tm.append_page("terminal")
+        _pump_idle()
+        assert window._content_empty_state.get_visible() is False
+        # Closing the last tab shows it again.
+        page = tm._tab_view.get_nth_page(0)
+        tm.close_page_without_confirmation(page)
+        _pump_idle()
+        assert window._content_empty_state.get_visible() is True
+    finally:
+        window.destroy()
+
+
 @needs_display
 def test_should_confirm_close_tracks_session_record(
     application: Adw.Application, tmp_path: Path

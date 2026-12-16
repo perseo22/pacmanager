@@ -3057,8 +3057,26 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self.tab_bar = Adw.TabBar()
         self.tab_view = Adw.TabView()
         self.tab_bar.set_view(self.tab_view)
+
+        # Empty state shown when there are NO tabs. The "Welcome" tab was
+        # removed at the user's request; this is NOT a tab — it floats over the
+        # (empty) tab view via an overlay and hides as soon as a tab exists.
+        self._content_empty_state = Adw.StatusPage()
+        self._content_empty_state.set_icon_name("utilities-terminal-symbolic")
+        self._content_empty_state.set_title(_("No sessions"))
+        self._content_empty_state.set_description(
+            _("Open a connection from the sidebar to get started.")
+        )
+        self._content_empty_state.set_hexpand(True)
+        self._content_empty_state.set_vexpand(True)
+        self._content_empty_state.set_visible(False)
+
+        tab_overlay = Gtk.Overlay()
+        tab_overlay.set_child(self.tab_view)
+        tab_overlay.add_overlay(self._content_empty_state)
+
         content.append(self.tab_bar)
-        content.append(self.tab_view)
+        content.append(tab_overlay)
 
         # Create TabViewManager for full tab lifecycle management
         self._tab_manager = TabViewManager(
@@ -3076,10 +3094,26 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._tab_manager.connection_for_terminal = self._terminal_connection_id
         self._tab_manager.on_restore_leaf = self._restore_leaf_session
 
-        # Initial welcome page
-        self._tab_manager.append_page("placeholder").set_title(_("Welcome"))
+        # Keep the no-tabs empty state in sync with the tab count.
+        self._tab_manager.on_pages_changed = self._refresh_content_empty_state
+
+        # (No initial Welcome tab — the app starts with zero tabs and the
+        # overlay empty state shows until the first connection opens.)
 
         # Restore the previous session now that everything is wired.
         self._tab_manager.restore_session()
+        self._refresh_content_empty_state()
 
         return content
+
+    def _refresh_content_empty_state(self) -> None:
+        """Show the no-tabs empty-state overlay iff there are zero tabs.
+
+        The Welcome *tab* was removed; this is a non-tab StatusPage floating
+        over the (empty) tab view. Wired to TabViewManager.on_pages_changed so
+        it tracks every add/close from one place.
+        """
+        empty = getattr(self, "_content_empty_state", None)
+        if empty is None or self.tab_view is None:
+            return
+        empty.set_visible(self.tab_view.get_n_pages() == 0)

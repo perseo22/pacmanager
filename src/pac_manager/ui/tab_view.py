@@ -57,6 +57,10 @@ class TabViewManager:
         # the owner can clean up attached resources — e.g. terminate the
         # session backend instead of orphaning it (plan golden rule 12).
         self.on_page_closed = on_page_closed
+        # Optional hook fired whenever the page COUNT changes (a page is added
+        # or closed), so the owner can react (e.g. show/hide a no-tabs empty
+        # state). Fired from the central append/close paths.
+        self.on_pages_changed: Callable[[], None] | None = None
 
         # Page factory for different content types
         self._page_factories: dict[str, Callable[..., Gtk.Widget]] = {}
@@ -320,6 +324,25 @@ class TabViewManager:
         # Could persist tab order here if needed
         pass
 
+    def _fire_pages_changed(self) -> None:
+        """Notify the owner that the page count may have changed.
+
+        Deferred to an idle: on the CLOSE path this runs inside the close-page
+        signal handler, i.e. *before* Adw.TabView actually removes the page, so
+        ``get_n_pages()`` would still be stale. By the next idle the add/remove
+        has completed and the count is correct.
+        """
+        if self.on_pages_changed is not None:
+            GLib.idle_add(self._invoke_pages_changed)
+
+    def _invoke_pages_changed(self) -> bool:
+        if self.on_pages_changed is not None:
+            try:
+                self.on_pages_changed()
+            except Exception:
+                log.exception("on_pages_changed callback failed")
+        return False
+
     def _on_page_closed(self, page: Adw.TabPage) -> None:
         """Clean up when a page is closed."""
         # Notify the owner first (e.g. terminate the attached session) so the
@@ -335,6 +358,7 @@ class TabViewManager:
             for terminal in controller.get_all_terminals():
                 if terminal.get_parent():
                     terminal.unparent()
+        self._fire_pages_changed()
 
     # -----------------------------------------------------------------------
     # Public API
@@ -372,6 +396,7 @@ class TabViewManager:
         widget = factory(**kwargs)
         page = self._tab_view.append(widget)
         self._tab_view.set_selected_page(page)
+        self._fire_pages_changed()
         return page
 
     def _append_terminal_page(
@@ -465,6 +490,7 @@ class TabViewManager:
             return False
 
         GLib.idle_add(_idle_focus)
+        self._fire_pages_changed()
         return page
 
     def get_pane_controller(self, page: Adw.TabPage | None = None) -> PaneController | None:
@@ -752,7 +778,9 @@ class TabViewManager:
             if not tabs:
                 return
 
-            # Drop the initial "Welcome" placeholder now that real tabs exist.
+            # Drop any leftover placeholder page (e.g. a "Welcome" tab from an
+            # older session) now that real tabs are being restored. The window
+            # no longer adds one at startup, but a saved session might.
             for i in range(self._tab_view.get_n_pages()):
                 page = self._tab_view.get_nth_page(i)
                 if page is not None and page.get_title() == _("Welcome"):

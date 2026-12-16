@@ -2290,7 +2290,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             # Ensure command ends with newline
             if not command.endswith("\n"):
                 command += "\n"
-            terminal.get_terminal().feed_child(command.encode("utf-8"), -1)
+            # VTE 0.84's feed_child takes a single argument (the old
+            # (data, length) signature was removed); bytes marshal fine.
+            terminal.get_terminal().feed_child(command.encode("utf-8"))
             self._show_toast(_("Macro executed: {}").format(command.strip()))
 
     def _on_quick_connect_result(self, result: dict[str, Any] | None) -> None:

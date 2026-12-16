@@ -397,14 +397,21 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         self.terminal.reset(False, True)
 
     def get_selection(self) -> str:
-        """Get current text selection."""
-        has_selection, text = self.terminal.get_selection()
-        return text if has_selection else ""
+        """Get current text selection.
+
+        VTE 0.84 has no ``get_selection()`` (that was the old API); the
+        selection is read via ``get_has_selection()`` + ``get_text_selected()``
+        (which takes a ``Vte.Format``). Calling the old method raised
+        ``AttributeError``.
+        """
+        if not self.terminal.get_has_selection():
+            return ""
+        text = self.terminal.get_text_selected(Vte.Format.TEXT)
+        return text or ""
 
     def has_selection(self) -> bool:
         """Check if there's a text selection."""
-        has_selection, _ = self.terminal.get_selection()
-        return bool(has_selection)
+        return bool(self.terminal.get_has_selection())
 
     # -----------------------------------------------------------------------
     # Search (P3-09)

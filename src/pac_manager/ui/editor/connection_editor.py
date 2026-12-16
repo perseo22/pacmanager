@@ -41,6 +41,7 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     configure_dialog,
     show_row_error,
 )
+from pac_manager.ui.master_password import ensure_for_save  # noqa: E402
 from pac_manager.ui.widgets import (  # noqa: E402
     clear_string_list,
     iter_children,
@@ -385,6 +386,16 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         self._key_file_entry.set_title(_("Key File"))
         set_placeholder(self._key_file_entry, _("e.g., ~/.ssh/id_ed25519"))
         add(self._key_file_entry)
+
+        # Password (for password/ask/keepass auth) — stored encrypted in the
+        # secret store, never in the config.
+        self._ssh_password_entry = Adw.PasswordEntryRow()
+        self._ssh_password_entry.set_title(_("Password"))
+        set_placeholder(self._ssh_password_entry, _("Stored encrypted — leave empty for none"))
+        if hasattr(self._ssh_password_entry, "set_show_peek_icon"):
+            self._ssh_password_entry.set_show_peek_icon(True)
+        add(self._ssh_password_entry)
+        self._ssh_password_row = self._ssh_password_entry
 
     def _build_rdp_fields(self) -> None:
         """Build fields for RDP connections."""
@@ -2013,16 +2024,70 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
         dialog.present()
 
     def _on_save(self, _button: Gtk.Button) -> None:
-        """Handle save button click."""
+        """Handle save button click.
+
+        If a password was entered and the encrypted store is locked (or not yet
+        created), the master-password dialog runs first; the save completes in
+        its callback. Cancelling the dialog aborts the save (edits are kept).
+        """
         if not self._validate_form():
             return
 
-        self._collect_form_data()
+        if self._needs_master_password():
+            store = self._password_store()
 
+            def on_ready(ok: bool) -> None:
+                if ok:
+                    self._finalize_save()
+                # not ok: master password cancelled/wrong — abort, keep edits
+
+            ensure_for_save(self, store, on_ready)
+            return
+
+        self._finalize_save()
+
+    def _finalize_save(self) -> None:
+        self._collect_form_data()
         if self._on_save_callback:
             self._on_save_callback(self._connection)
-
         self.close()
+
+    def _password_store(self) -> Any:
+        """The store passwords are saved to (encrypted backend only, else None).
+
+        For the encrypted backend this is the shared per-path instance the
+        connection resolver reads from, so a saved password is found at connect.
+        """
+        from pac_manager.ui.master_password import get_encrypted_store_for
+
+        return get_encrypted_store_for(self._config_store)
+
+    def _active_password(self) -> str:
+        """The password entered for the current connection type (if any)."""
+        for attr in ("_ssh_password_entry", "_rdp_password_entry", "_vnc_password_entry"):
+            entry = getattr(self, attr, None)
+            if entry is not None:
+                try:
+                    text = entry.get_text()
+                except Exception:
+                    text = ""
+                if text:
+                    return str(text)
+        return ""
+
+    def _needs_master_password(self) -> bool:
+        store = self._password_store()
+        return bool(store is not None and not store.is_unlocked() and self._active_password())
+
+    def _save_password(self, conn_id: str, password: str) -> None:
+        """Persist a connection password to the (unlocked) secret store."""
+        store = self._password_store()
+        if store is None or not store.is_unlocked():
+            return
+        try:
+            store.set(f"pac-manager/{conn_id}/password", password)
+        except Exception:
+            log.warning("Failed to save password for %s", conn_id, exc_info=True)
 
     def _validate_form(self) -> bool:
         """Validate form data."""
@@ -2077,6 +2142,13 @@ class ConnectionEditor(Adw.Dialog):  # type: ignore[misc]
                 conn.auth.method = list(AuthMethod)[self._auth_combo.get_selected()]
                 key_file = self._key_file_entry.get_text().strip()
                 conn.auth.key_file = key_file if key_file else None
+                # Password: stored encrypted in the secret store (never the
+                # config). The store is already unlocked by _on_save's
+                # master-password step when a password was entered.
+                ssh_password = self._ssh_password_entry.get_text()
+                if ssh_password:
+                    self._save_password(conn.id, ssh_password)
+                    conn.auth.password_secret = True
 
             elif conn_type == ConnectionType.RDP:
                 conn.host = self._rdp_host_entry.get_text().strip()

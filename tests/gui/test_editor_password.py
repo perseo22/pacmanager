@@ -1,0 +1,110 @@
+"""The connection editor persists an SSH password to the encrypted store.
+
+Regression for the desktop report "the password I enter is not saved": the
+editor had no SSH password field, and its ``secret_service`` was never passed
+by ``show_connection_editor`` (so the RDP/VNC ``set`` was dead code). The SSH
+password now goes to the encrypted store via ``_save_password``, which the
+master-password step in ``_on_save`` unlocks first.
+"""
+
+from __future__ import annotations
+
+import os
+import uuid
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+gi = pytest.importorskip("gi")
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+
+from gi.repository import Adw, Gtk  # noqa: E402
+
+from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.core.model import Connection, ConnectionType, SecretBackend  # noqa: E402
+from pac_manager.secrets.encrypted_store import (  # noqa: E402
+    cryptography_available,
+    get_encrypted_store,
+    reset_encrypted_stores,
+)
+
+pytestmark = [
+    pytest.mark.skipif(
+        not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
+        reason="GUI tests require DISPLAY or WAYLAND_DISPLAY",
+    ),
+    pytest.mark.skipif(not cryptography_available(), reason="cryptography extra not installed"),
+]
+
+
+@pytest.fixture(scope="module")
+def adw_initialized() -> Iterator[None]:
+    Adw.init()
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _reset_stores():
+    reset_encrypted_stores()
+    yield
+    reset_encrypted_stores()
+
+
+def test_editor_saves_ssh_password_to_encrypted_store(
+    adw_initialized: None, tmp_path: Path
+) -> None:
+    from pac_manager.ui.editor.connection_editor import ConnectionEditor
+
+    cfg = ConfigStore(tmp_path / "pac.yml")
+    cfg.load()
+    cfg.config.settings.secrets.backend = SecretBackend.ENCRYPTED
+    cid = uuid.uuid4().hex
+    conn = Connection(id=cid, name="ssh-conn", type=ConnectionType.SSH, host="localhost")
+    cfg.add_connection(conn)
+
+    # Pre-create the encrypted store (low KDF cost for speed) and unlock it.
+    sec = get_encrypted_store(tmp_path / "secrets.enc", iterations=1000)
+    sec.setup("master-pw")
+
+    parent = Gtk.Window()
+    editor = ConnectionEditor(parent, cfg, connection=conn)
+    types = list(ConnectionType)
+    editor._type_combo.set_selected(types.index(ConnectionType.SSH))
+    editor._ssh_password_entry.set_text("s3cr3t-password")
+
+    editor._collect_form_data()
+
+    assert sec.get(f"pac-manager/{cid}/password") == "s3cr3t-password"
+    assert editor._connection.auth.password_secret is True
+
+    parent.destroy()
+    cfg.close()
+
+
+def test_editor_does_not_save_empty_password(adw_initialized: None, tmp_path: Path) -> None:
+    from pac_manager.ui.editor.connection_editor import ConnectionEditor
+
+    cfg = ConfigStore(tmp_path / "pac.yml")
+    cfg.load()
+    cfg.config.settings.secrets.backend = SecretBackend.ENCRYPTED
+    cid = uuid.uuid4().hex
+    conn = Connection(id=cid, name="ssh-conn", type=ConnectionType.SSH, host="localhost")
+    cfg.add_connection(conn)
+
+    sec = get_encrypted_store(tmp_path / "secrets.enc", iterations=1000)
+    sec.setup("master-pw")
+
+    parent = Gtk.Window()
+    editor = ConnectionEditor(parent, cfg, connection=conn)
+    types = list(ConnectionType)
+    editor._type_combo.set_selected(types.index(ConnectionType.SSH))
+    # password field left empty
+
+    editor._collect_form_data()
+
+    assert sec.get(f"pac-manager/{cid}/password") is None
+
+    parent.destroy()
+    cfg.close()

@@ -166,3 +166,38 @@ def test_toggle_sidebar_action_reopens_after_closing(tmp_path: Path) -> None:
         win.destroy()
         sys.modules.pop("pac_manager.app", None)
         _pump()
+
+
+def test_dialog_cancel_is_not_an_error(
+    window: main_window.PacManagerWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Dismissing a file chooser (ESC/Cancel) must not raise an error popup.
+
+    Regression: open_finish/save_finish raise GLib.Error("Dismissed by
+    user") on cancel; the handlers treated it as a failure, logging
+    "Import failed: gtk-dialog-error-quark: Dismissed by user (2)" and
+    popping an error dialog on every ESC (desktop report 2026-12-17).
+    """
+    shown: list[str] = []
+    monkeypatch.setattr(window, "_show_error", lambda msg: shown.append(msg))
+
+    class CancelStub:
+        def open_finish(self, _result: object) -> object:
+            raise GLib.Error("Dismissed by user", "gtk-dialog-error-quark", 2)
+
+        def save_finish(self, _result: object) -> object:
+            raise GLib.Error("Dismissed by user", "gtk-dialog-error-quark", 2)
+
+    class RealFailureStub:
+        def open_finish(self, _result: object) -> object:
+            raise ValueError("boom")
+
+    # Cancel: silent no-op …
+    window._on_import_dialog_response(CancelStub(), None, None)  # type: ignore[arg-type]
+    window._on_export_dialog_response(CancelStub(), None, [])  # type: ignore[arg-type]
+    window._on_export_all_dialog_response(CancelStub(), None)  # type: ignore[arg-type]
+    assert shown == []
+
+    # … but real failures still surface.
+    window._on_import_dialog_response(RealFailureStub(), None, None)  # type: ignore[arg-type]
+    assert shown and "Import failed" in shown[0]

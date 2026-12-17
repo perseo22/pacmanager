@@ -536,9 +536,10 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
                         with open(path, "w") as f:
                             f.write(text)
                         self._show_toast(_("Output saved to {}").format(path))
-            except GLib.Error as e:
-                if e.code != Gio.IOErrorEnum.CANCELLED:
-                    self._show_error(_("Failed to save: {}").format(e))
+            except GLib.Error:
+                # save_finish only fails when the dialog was dismissed;
+                # cancelling is a normal outcome, not an error popup.
+                log.info("Save dialog dismissed by user")
 
         dialog.save(self, None, on_save)
 

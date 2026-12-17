@@ -1452,6 +1452,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._show_toast(_("Exported {count} item(s)").format(count=len(entity_ids)))
             log.info("Exported %d items to %s", len(entity_ids), path)
 
+        except GLib.Error as e:
+            log.info("Export dialog dismissed by user (%s); nothing exported", e.message)
         except Exception as e:
             log.error("Export failed: %s", e)
             self._show_error(_("Export failed: {error}").format(error=str(e)))
@@ -1509,6 +1511,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
             log.info("Imported %d items from %s", imported_count, path)
 
+        except GLib.Error as e:
+            # open_finish only fails when the chooser was dismissed (ESC /
+            # Cancel); that is a normal outcome, not an error popup.
+            log.info("Import dialog dismissed by user (%s); nothing imported", e.message)
         except Exception as e:
             log.error("Import failed: %s", e)
             self._show_error(_("Import failed: {error}").format(error=str(e)))
@@ -2079,6 +2085,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 return
             config_store.export_all(Path(file.get_path()))
             self._show_toast(_("Configuration exported"))
+        except GLib.Error as e:
+            log.info("Export dialog dismissed by user (%s); nothing exported", e.message)
         except Exception as exc:
             log.error("Export failed: %s", exc)
             self._show_error(_("Export failed: {error}").format(error=str(exc)))

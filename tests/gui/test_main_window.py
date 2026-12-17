@@ -270,16 +270,6 @@ def test_failed_session_keeps_tab_and_explains(
     conn = Connection(id=uuid.uuid4().hex, name="c", type=ConnectionType.SSH, host="h")
     page = SimpleNamespace()
 
-    class Client:
-        def __init__(self, code: int) -> None:
-            self._process = self
-
-            class _Proc:
-                def poll(self):
-                    return code
-
-            self._process = _Proc()
-
     # Backend error: tab kept + dialog, no close; stale record cleared.
     rec = SessionRecord(session_id="s1", connection_id=conn.id, connection=conn, tab_page=page)
     window._on_session_error(rec, "start", "boom")
@@ -288,12 +278,13 @@ def test_failed_session_keeps_tab_and_explains(
     assert closed == []
     assert getattr(page, "_pac_session_record", "unset") is None
 
-    # Non-zero exit without an error message: same treatment.
+    # Non-zero exit (client process already dropped) without an error
+    # message: same treatment — the exit code lives on the record.
     rec2 = SessionRecord(
         session_id="s2",
         connection_id=conn.id,
         connection=conn,
-        client=Client(255),
+        exit_code=255,
         tab_page=SimpleNamespace(),
     )
     window._on_session_ended(rec2)
@@ -305,7 +296,7 @@ def test_failed_session_keeps_tab_and_explains(
         session_id="s3",
         connection_id=conn.id,
         connection=conn,
-        client=Client(0),
+        exit_code=0,
         tab_page=SimpleNamespace(),
     )
     window._on_session_ended(rec3)
@@ -317,3 +308,22 @@ def test_failed_session_keeps_tab_and_explains(
             break
     assert len(closed) == 1
     assert len(dialogs) == 2
+
+    # A deliberate close (killed with a non-zero code) is not a failure.
+    rec4 = SessionRecord(
+        session_id="s4",
+        connection_id=conn.id,
+        connection=conn,
+        exit_code=-15,
+        user_closed=True,
+        tab_page=SimpleNamespace(),
+    )
+    window._on_session_ended(rec4)
+    for _ in range(20):
+        while GLib.MainContext.default().pending():
+            GLib.MainContext.default().iteration(False)
+        time.sleep(0.005)
+        if len(closed) == 2:
+            break
+    assert len(dialogs) == 2
+    assert len(closed) == 2

@@ -79,6 +79,13 @@ class SessionRecord:
     # and explain a failed connection instead of vanishing (desktop report
     # 2026-12-17: "the tab gets closed immediately ... shouldn't happen").
     error_message: str | None = None
+    # Exit code captured at cleanup time: the client drops its process object
+    # on exit, so the UI cannot poll it any more (desktop report 2026-12-17:
+    # failed sessions still closed their tab without a word).
+    exit_code: int | None = None
+    # True when the user (or shutdown) closed the session on purpose: a
+    # killed session must not be reported as a connection failure.
+    user_closed: bool = False
 
 
 class SessionManager:
@@ -944,6 +951,8 @@ class SessionManager:
 
         # Cancel any pending reconnect - user explicitly closed
         self.cancel_reconnect(session_id)
+        # A deliberate close is not a connection failure.
+        record.user_closed = True
 
         if record.is_external and record.external_handle:
             # External process - use external terminate
@@ -963,6 +972,10 @@ class SessionManager:
         record = self._sessions.pop(session_id, None)
         if not record:
             return
+        # Preserve the exit code for the UI: the client clears its process
+        # object on exit, so poll() is unavailable by the time the ended
+        # callback runs.
+        record.exit_code = code
 
         # Run post-commands after session ends
         if record.profile and record.expansion_context and self._config_store:

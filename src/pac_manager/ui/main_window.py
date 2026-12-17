@@ -727,10 +727,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # terminal still shows the client's stderr and a dialog explains the
         # failure. Auto-closing hid errors from the user entirely (desktop
         # report 2026-12-17).
-        exit_code = None
-        if record.client and record.client._process:
-            exit_code = record.client._process.poll()
-        failed = bool(record.error_message) or (exit_code is not None and exit_code != 0)
+        exit_code = record.exit_code
+        failed = (
+            bool(record.error_message) or (exit_code is not None and exit_code != 0)
+        ) and not record.user_closed
         if failed:
             log.info("session %s failed (exit=%s); keeping tab open", record.session_id, exit_code)
             self._show_session_failure_dialog(record)
@@ -767,9 +767,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         be read; this dialog plus the kept tab (whose terminal still shows the
         client's own stderr) make the failure visible.
         """
-        exit_code = "unknown"
-        if record.client and record.client._process:
-            exit_code = str(record.client._process.poll() or "unknown")
+        exit_code = record.exit_code if record.exit_code is not None else "unknown"
         detail = record.error_message or _("The session exited with code {code}.").format(
             code=exit_code
         )

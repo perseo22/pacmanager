@@ -20,7 +20,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gio  # noqa: E402  (require_version must run first)
+from gi.repository import Adw, Gio, GLib  # noqa: E402  (require_version must run first)
 
 from pac_manager import cli, constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
@@ -135,13 +135,22 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
     def _on_app_state_action(
         self,
         action: Gio.SimpleAction,
-        value: object,
+        value: GLib.Variant,
         name: str,
     ) -> None:
-        """Dispatch a stateful app action (toggle) to the window."""
+        """Dispatch a stateful app action (toggle) to the window.
+
+        Connecting ``change-state`` replaces ``GSimpleAction``'s default
+        handler, so this callback must also store the new state with
+        ``action.set_state()``.  Without it the action's state never moves
+        from its initial value, and every later activation requests the
+        same state again — e.g. F9 hid the sidebar once and could never
+        show it again.
+        """
         window = self._action_window()
         if window is not None:
-            window.run_app_action(name, value)
+            window.run_app_action(name, value, action=action)
+        action.set_state(value)
 
     def _on_quit_action(self, action: Gio.SimpleAction, param: object) -> None:
         """Quit the application (``app.quit``)."""

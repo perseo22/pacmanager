@@ -7,6 +7,8 @@ Skipped when no display is available, per plan §13.4. CI runs these under
 from __future__ import annotations
 
 import os
+import sys
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -16,7 +18,7 @@ gi = pytest.importorskip("gi")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gio, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
 from pac_manager.ui import main_window  # noqa: E402
@@ -119,3 +121,48 @@ def test_closing_last_window_leaves_no_windows(
     window.close()
 
     assert window not in application.get_windows()
+
+
+def _pump(seconds: float = 0.15) -> None:
+    ctx = GLib.MainContext.default()
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        while ctx.pending():
+            ctx.iteration(False)
+        time.sleep(0.005)
+
+
+def test_toggle_sidebar_action_reopens_after_closing(tmp_path: Path) -> None:
+    """F9 / View -> Toggle Sidebar must keep working after hiding the sidebar.
+
+    Regression: the stateful ``app.toggle-sidebar`` action's ``change-state``
+    handler never stored the new state (``action.set_state``), so after the
+    first activation hid the sidebar the action stayed ``true``; every later
+    activation requested ``false`` again and the sidebar could not be
+    reopened. The action state is also synced with the restored config so a
+    sidebar saved hidden opens on the first F9.
+    """
+    from pac_manager.app import PacManagerApplication
+
+    app = PacManagerApplication(new_instance=True, config_path=tmp_path / "pac.yml")
+    store = app.config_store
+    store.config.settings.ui.window.sidebar_visible = False
+    store.save()
+    app.register(None)
+    win = main_window.PacManagerWindow(application=app, config_store=store)
+    win.present()
+    try:
+        action = app.lookup_action("toggle-sidebar")
+        assert action is not None
+        assert not win.split_view.get_show_sidebar()
+        assert action.get_state().get_boolean() is False
+
+        for expected in (True, False, True):
+            app.activate_action("toggle-sidebar", None)
+            _pump()
+            assert win.split_view.get_show_sidebar() is expected
+            assert action.get_state().get_boolean() is expected
+    finally:
+        win.destroy()
+        sys.modules.pop("pac_manager.app", None)
+        _pump()

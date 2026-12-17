@@ -442,18 +442,24 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             if short_name not in connected:
                 action.connect("activate", not_implemented)
 
-    def run_app_action(self, name: str, param: GLib.Variant | None = None) -> None:
+    def run_app_action(
+        self,
+        name: str,
+        param: GLib.Variant | None = None,
+        action: Gio.SimpleAction | None = None,
+    ) -> None:
         """Execute an application action on behalf of the application.
 
         Called by :class:`PacManagerApplication` after it receives an
         ``app.*`` activation, so the handler always runs against the window on
-        which the user is working.
+        which the user is working.  Stateful actions receive the real
+        ``Gio.SimpleAction`` so their handler can store the new state.
         """
         handler = self._app_handlers.get(name)
         if handler is None:
             log.warning("Application action 'app.%s' has no handler", name)
             return
-        handler(None, param)
+        handler(action, param)
 
     # -- Command palette (proposal #1) ---------------------------------------
 
@@ -1877,13 +1883,37 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 self._session_manager.close_session(record.session_id)
 
     def _on_toggle_sidebar_state(
-        self, action: Gio.SimpleAction, value: GLib.Variant | None
+        self, action: Gio.SimpleAction | None, value: GLib.Variant | None
     ) -> None:
         """Handle toggle-sidebar state change from menu/accelerator."""
         if value is not None:
-            self.split_view.set_show_sidebar(value.get_boolean())
+            visible = value.get_boolean()
+        else:
+            visible = not self.split_view.get_show_sidebar()
+        self.split_view.set_show_sidebar(visible)
+        self._sync_sidebar_action_state(visible, action)
+
+    def _sync_sidebar_action_state(
+        self, visible: bool, action: Gio.SimpleAction | None = None
+    ) -> None:
+        """Keep ``app.toggle-sidebar``'s state in step with the sidebar.
+
+        The action is stateful and drives the F9/menu toggle: its state must
+        reflect what is actually on screen so the next activation asks for
+        the opposite.  Without this it stayed at its default ``true`` after
+        the sidebar was hidden and every F9/menu press kept requesting
+        ``false``.
+        """
+        target = action
+        if target is None:
+            app = self.get_application()
+            if app is not None:
+                target = app.lookup_action("toggle-sidebar")
+        if target is None:
             return
-        self.split_view.set_show_sidebar(not self.split_view.get_show_sidebar())
+        current = target.get_state()
+        if current is None or current.get_boolean() != visible:
+            target.set_state(GLib.Variant("b", visible))
 
     def _on_search_toggle(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
         """Toggle search entry visibility."""
@@ -2907,6 +2937,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         window = ui.window
         self._sidebar_width = max(MIN_SIDEBAR_WIDTH, min(MAX_SIDEBAR_WIDTH, window.sidebar_width))
         self._sidebar_visible = window.sidebar_visible
+        # The app action defaults to true; sync it with the restored state
+        # (e.g. sidebar_visible: false) so the very first F9 shows it.
+        self._sync_sidebar_action_state(self._sidebar_visible)
 
     def _persist_ui_state(self) -> None:
         """Save sidebar width and visibility to config store."""
@@ -2928,6 +2961,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
     def _on_sidebar_visibility_changed(self, *args: object) -> None:
         """Handler for sidebar visibility changes."""
         self._sidebar_visible = self.split_view.get_show_sidebar()
+        self._sync_sidebar_action_state(self._sidebar_visible)
         self._persist_ui_state()
 
     def _build_sidebar_resize_grip(self) -> Gtk.Widget:

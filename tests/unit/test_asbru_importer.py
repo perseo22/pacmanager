@@ -582,3 +582,65 @@ def test_convert_degrades_invalid_legacy_values() -> None:
     messages = " ".join(w.message for w in report.warnings)
     assert "port" in messages.lower()
     assert "scrollback" in messages.lower()
+
+
+def test_convert_orders_parents_before_children() -> None:
+    """Legacy key order can list a connection before its group; the emitted
+    v5 document must put parents first (import_subtree requires an existing
+    parent when inserting)."""
+    from pac_manager.importers.asbru import convert
+
+    legacy = {
+        "version": 4,
+        "environments": {
+            "11111111-1111-4111-8111-111111111111": {
+                "name": "child",
+                "method": "SSH",
+                "ip": "h",
+                "parent": "22222222-2222-4222-8222-222222222222",
+            },
+            "22222222-2222-4222-8222-222222222222": {"_is_group": 1, "name": "grp"},
+        },
+    }
+    doc, _report = convert(legacy)
+    kinds = [e["kind"] for e in doc["connections"]]
+    assert kinds[0] == "group", "group must precede its child connection"
+    conn = doc["connections"][1]
+    group = doc["connections"][0]
+    assert conn["parent"] == group["id"]
+
+
+def test_convert_detaches_non_group_parents() -> None:
+    """A legacy parent reference to a missing entity or a non-group would
+    abort Tree.add later; the converter detaches it to top level with a
+    warning instead."""
+    from pac_manager.importers.asbru import convert
+
+    legacy = {
+        "version": 4,
+        "environments": {
+            "11111111-1111-4111-8111-111111111111": {
+                "name": "orphan",
+                "method": "SSH",
+                "ip": "h",
+                "parent": "33333333-3333-4333-8333-333333333333",  # missing
+            },
+            "44444444-4444-4444-8444-444444444444": {
+                "name": "nested",
+                "method": "SSH",
+                "ip": "h",
+                "parent": "55555555-5555-4555-8555-555555555555",  # a connection
+            },
+            "55555555-5555-4555-8555-555555555555": {
+                "name": "other-conn",
+                "method": "SSH",
+                "ip": "h",
+            },
+        },
+    }
+    doc, report = convert(legacy)
+    by_name = {e["name"]: e for e in doc["connections"]}
+    assert by_name["orphan"]["parent"] is None
+    assert by_name["nested"]["parent"] is None
+    messages = " ".join(w.message for w in report.warnings)
+    assert "not a group" in messages or "missing" in messages

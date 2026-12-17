@@ -618,3 +618,37 @@ def test_to_document_tolerates_a_sparse_baseline() -> None:
     assert document["version"] == 5
     assert document["connections"] == []
     store.close()
+
+
+def test_import_subtree_handles_child_before_parent(tmp_path: Path) -> None:
+    """A document listing a connection before its group must still import:
+    import_subtree adds in parent-before-child order (Tree.add requires an
+    existing parent)."""
+    import uuid
+
+    import yaml
+
+    from pac_manager.core.config import ConfigStore
+    from pac_manager.core.schema import default_document
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+
+    gid = uuid.uuid4().hex
+    cid = uuid.uuid4().hex
+    document = default_document()
+    document["connections"] = [
+        {"kind": "connection", "id": cid, "name": "child", "parent": gid},
+        {"kind": "group", "id": gid, "name": "grp", "parent": None},
+    ]
+    path = tmp_path / "subtree.yml"
+    path.write_text(yaml.safe_dump(document), encoding="utf-8")
+
+    report = store.import_subtree(path, None)
+    assert len(report.imported) == 2
+    entities = list(store.tree.entities.values())
+    kinds = sorted(e.kind for e in entities)
+    assert kinds == ["connection", "group"]
+    group = next(e for e in entities if e.kind == "group")
+    conn = next(e for e in entities if e.kind == "connection")
+    assert conn.parent == group.id

@@ -241,7 +241,7 @@ def convert(legacy_dict: dict[str, Any]) -> tuple[dict[str, Any], ImportReport]:
         "global_variables": [v.to_dict() for v in ctx.global_variables],
         "macros": [m.to_dict() for m in ctx.macros],
         "clusters": [c.to_dict() for c in ctx.clusters],
-        "connections": [e.to_dict() for e in ctx.entities.values()],
+        "connections": [e.to_dict() for e in _ordered_entities(ctx.entities)],
     }
 
     # Update report with final counts
@@ -254,6 +254,33 @@ def convert(legacy_dict: dict[str, Any]) -> tuple[dict[str, Any], ImportReport]:
     report.uuid_map = ctx.uuid_map
 
     return config, report
+
+
+def _ordered_entities(entities: dict[str, Entity]) -> list[Entity]:
+    """Order entities parents-before-children.
+
+    v5 documents are consumed by code that requires an existing parent when
+    inserting (``ConfigStore.import_subtree``), and legacy YAML key order can
+    interleave a child before its group.
+    """
+    added: set[str] = set()
+    ordered: list[Entity] = []
+    pool = list(entities.values())
+    while pool:
+        progressed = False
+        remaining: list[Entity] = []
+        for entity in pool:
+            if entity.parent is None or entity.parent in added:
+                ordered.append(entity)
+                added.add(entity.id)
+                progressed = True
+            else:
+                remaining.append(entity)
+        pool = remaining
+        if not progressed:  # cycle guard: keep a deterministic order
+            ordered.extend(pool)
+            break
+    return ordered
 
 
 def _parse_settings(defaults: dict[str, Any], ctx: _ImportContext) -> Settings:
@@ -440,10 +467,30 @@ def _parse_environments(environments: dict[str, Any], ctx: _ImportContext) -> No
             if conn:
                 ctx.entities[new_id] = conn
 
-    # Second pass: fix parent references using remapped UUIDs
+    # Second pass: fix parent references using remapped UUIDs.  A parent
+    # that resolves to a missing entity or a non-group (legacy files do
+    # contain such references) would abort Tree.add later, so detach with a
+    # warning instead.
     for entity in ctx.entities.values():
         if entity.parent:
-            entity.parent = ctx.remap_uuid(entity.parent) or entity.parent
+            remapped = ctx.remap_uuid(entity.parent) or entity.parent
+            parent = ctx.entities.get(remapped)
+            if parent is None or not isinstance(parent, Group):
+                ctx.report.add_warning(
+                    ImportWarning(
+                        entity_id=entity.id,
+                        entity_name=entity.name,
+                        category="dropped",
+                        message=(
+                            f"parent {entity.parent!r} is missing or not a group; "
+                            "attached to top level"
+                        ),
+                        legacy_path=entity.parent,
+                    )
+                )
+                entity.parent = None
+            else:
+                entity.parent = remapped
 
 
 def _parse_group(

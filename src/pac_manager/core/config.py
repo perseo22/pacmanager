@@ -676,9 +676,28 @@ class ConfigStore:
 
         imported: list[str] = []
         with self.transaction():
-            for entity in entities:
-                self._config.tree.add(entity)
-                imported.append(entity.id)
+            # Add in parent-before-child order: documents may list a child
+            # before its parent (the asbru converter interleaves by legacy
+            # key order), and Tree.add requires an existing parent.
+            pending = list(entities)
+            while pending:
+                progressed = False
+                remaining: list[Entity] = []
+                for entity in pending:
+                    if entity.parent is None or entity.parent in self._config.tree.entities:
+                        self._config.tree.add(entity)
+                        imported.append(entity.id)
+                        progressed = True
+                    else:
+                        remaining.append(entity)
+                pending = remaining
+                if not progressed:
+                    stuck = ", ".join(e.id for e in pending)
+                    raise TreeError(
+                        f"entities have unknown parents: {stuck}",
+                        path=pending[0].id,
+                        code="not-found",
+                    )
         return ImportReport(imported=tuple(imported), warnings=tuple(warnings))
 
 

@@ -496,3 +496,11 @@ headerbar {
  * libadwaita recomputes its accent at runtime and re-adds its stylesheet
  * after this one, so only provider priority (not specificity) reliably wins
  * there. See the comment on _ACCENT_ASSERT_CSS. */
+
+/* Drop-target highlight while dragging tree rows (P2-03 drag & drop):
+ * outlines the row a drag would drop onto/into, so the move is aimable. */
+.pac-drop-target {
+  outline: 2px solid @accent_bg_color;
+  outline-offset: -2px;
+  border-radius: 8px;
+}

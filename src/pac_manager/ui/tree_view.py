@@ -157,6 +157,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         self._drag_pos: int = -1
         self._drag_data: bytes | None = None
         self._drop_highlight_pos: int = -1
+        self._drop_indicator_widget: Gtk.Widget | None = None
         self._auto_expand_id: int | None = None
         self._auto_expand_group_id: str | None = None
 
@@ -587,7 +588,11 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
 
         pos = self._get_position_at(x, y)
         if pos < 0:
-            return False
+            # Empty space inside the tree below the last row: dropping
+            # there moves the entities to the top level ("drag a
+            # connection out of its group").
+            self._perform_move(entity_ids, None, None)
+            return True
 
         target_item = self._get_item_at(pos)
         if not target_item:
@@ -635,12 +640,18 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                 return False
         return True
 
-    def _perform_move(self, entity_ids: list[str], target_id: str, drop_pos: int) -> None:
-        """Move entities to new position relative to target."""
+    def _perform_move(
+        self, entity_ids: list[str], target_id: str | None, drop_pos: int | None
+    ) -> None:
+        """Move entities to new position relative to target.
+
+        ``target_id`` is ``None`` for a drop on empty space: the entities
+        move to the top level (root), appended after the existing roots.
+        """
         if self._config_store is None:
             return
 
-        target_entity = self._tree.get(target_id)
+        target_entity = self._tree.get(target_id) if target_id is not None else None
         is_group = isinstance(target_entity, Group)
 
         with self._config_store.transaction():
@@ -650,7 +661,11 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                     continue
 
                 new_parent: str | None
-                if is_group:
+                if target_entity is None:
+                    # Drop on empty space: top level, appended at the end.
+                    new_parent = None
+                    new_pos = len(self._tree.children(None))
+                elif is_group:
                     # Moving into a group - make it a child
                     new_parent = target_id
                     # Position at end of group's children
@@ -681,15 +696,19 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         log.info("Moved %d item(s)", len(entity_ids))
 
     def _show_drop_indicator(self, pos: int, item: TreeItem) -> None:
-        """Show visual drop indicator at position."""
-        # Get the list item widget and add a CSS class for drop indicator
-        # This is a simplified implementation - in a full implementation,
-        # we'd add a separator or highlight the target row
-        pass
+        """Highlight the row the drag would drop onto/into."""
+        widget = self._get_row_widget(pos)
+        if widget is None or widget is self._drop_indicator_widget:
+            return
+        self._clear_drop_indicator()
+        widget.add_css_class("pac-drop-target")
+        self._drop_indicator_widget = widget
 
     def _clear_drop_indicator(self) -> None:
-        """Clear drop indicator."""
-        pass
+        """Remove the drop highlight (drag ended or left the tree)."""
+        if self._drop_indicator_widget is not None:
+            self._drop_indicator_widget.remove_css_class("pac-drop-target")
+            self._drop_indicator_widget = None
 
     def _highlight_matches(self, text: str, filter_text: str) -> str:
         """Highlight all occurrences of filter_text in text with Pango markup."""
@@ -935,16 +954,6 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         item = model.get_item(position)
         return item if isinstance(item, TreeItem) else None
 
-    def _get_list_item_at(self, position: int) -> Gtk.ListItem | None:
-        """Get the Gtk.ListItem widget at the given position."""
-        if position < 0:
-            return None
-        # Get the list item from the list view's factory
-        # This is a bit tricky - we need to access the list view's children
-        # For now, use a simpler approach: iterate through list view children
-        # In practice, the factory creates list items on demand
-        return None  # Placeholder - would need more complex implementation
-
     def _toggle_expand(self, position: int) -> None:
         """Toggle expansion of a group at the given position."""
         item = self._get_item_at(position)
@@ -1118,23 +1127,39 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
     def _get_position_at(self, x: float, y: float) -> int:
         """Best-effort row index at widget coordinates (x, y).
 
-        ``Gtk.ListView`` has no coordinate hit-test API (``get_position_at_coords``
-        does not exist), so walk the list item widgets — the ListView's
-        children — and accumulate their heights. Returns -1 when nothing
-        is hittable (e.g. collapsed sidebar), which callers already guard.
+        ``Gtk.ListView`` has no coordinate hit-test API, so walk the
+        realized list-item widgets (the ListView's children) and test
+        their allocations.  Accumulating ``get_height()`` instead was
+        wrong: the item widgets are allocated a few pixels taller than
+        ``get_height()`` reports (4px per row here), so the hit areas
+        drifted up one row per step — a drop aimed at row N landed on
+        row N-1 and drops near the bottom hit nothing at all ("cannot
+        drag connections in/out of groups").  Returns -1 when nothing
+        is hittable (e.g. collapsed sidebar or empty space below the
+        rows), which callers already guard.
         """
-        offset = 0.0
-        index = 0
         child = self.get_first_child()
+        index = 0
         while child is not None:
-            height = child.get_height()
-            if height <= 0:
-                height = 1.0
-            if y < offset + height:
+            alloc = child.get_allocation()
+            if alloc.y <= y < alloc.y + alloc.height:
                 return index
-            offset += height
+            child = child.get_next_sibling()
             index += 1
         return -1
+
+    def _get_row_widget(self, position: int) -> Gtk.Widget | None:
+        """The realized row widget (GtkListItemWidget) at *position*."""
+        if position < 0:
+            return None
+        child = self.get_first_child()
+        index = 0
+        while child is not None:
+            if index == position:
+                return child
+            child = child.get_next_sibling()
+            index += 1
+        return None
 
     def _show_context_menu_at(self, x: float, y: float) -> None:
         """Show context menu at the given coordinates."""

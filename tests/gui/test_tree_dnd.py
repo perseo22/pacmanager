@@ -118,6 +118,34 @@ def test_dnd_hit_test_matches_realized_row_geometry(tmp_path: Path) -> None:
 
 
 @needs_display
+def test_dnd_source_and_target_share_the_glib_bytes_gtype(tmp_path: Path) -> None:
+    """The drag source must offer a content type the drop target accepts.
+
+    ``Gtk.DropTarget.new()`` takes a **GType**; the old code passed a
+    ``Gdk.ContentFormats`` object, which silently built a target accepting
+    the gtype of that object — nothing — so every drag showed the forbidden
+    cursor and dropped nowhere.  Both sides now share the ``GLib.Bytes``
+    gtype (verified end-to-end on X11 and under nested Weston/Wayland).
+    """
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    _tree_with_group(store)
+    view = ConnectionTreeView(store.config.tree, None, store)  # type: ignore[arg-type]
+
+    target_formats = view._drop_target.get_formats()  # type: ignore[union-attr]
+    assert target_formats.contain_gtype(GLib.Bytes)
+
+    view._selection_model.select_item(0, True)
+    provider = view._on_drag_prepare(view._drag_source, 10, 0.0)
+    assert provider is not None
+    provider_formats = provider.ref_formats()
+    assert provider_formats.contain_gtype(GLib.Bytes)
+    # The target understands exactly what the source offers.
+    assert target_formats.match(provider_formats)
+
+
+@needs_display
 def test_dnd_move_into_group_and_out_to_root(tmp_path: Path) -> None:
     """Drop on a group row moves into the group; drop on empty space moves
     to the top level (the old silent no-op); dropping on a connection row

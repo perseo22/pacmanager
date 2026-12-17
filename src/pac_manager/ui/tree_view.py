@@ -34,9 +34,6 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-# MIME type for drag and drop
-DND_MIME_TYPE = "application/x-pac-entity"
-
 
 class TreeItem(GObject.Object):  # type: ignore[misc]
     """A single item in the flattened tree list store."""
@@ -295,7 +292,17 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         pass
 
     def _setup_dnd(self) -> None:
-        """Set up drag and drop for the tree view."""
+        """Set up drag and drop for the tree view.
+
+        ``Gtk.DropTarget.new()`` takes a **GType**, not a
+        ``Gdk.ContentFormats``: passing a formats object there (as this did
+        originally) silently built a target that accepts the gtype of the
+        ContentFormats *object* — i.e. nothing — so every drag showed the
+        forbidden cursor and dropped nowhere (verified end-to-end on X11 and
+        under nested Weston/Wayland).  Both sides must therefore share the
+        ``GLib.Bytes`` gtype: the source provides a ``GLib.Bytes`` value and
+        the target accepts ``GLib.Bytes``.
+        """
         # Create drag source
         self._drag_source = Gtk.DragSource.new()
         self._drag_source.set_actions(Gdk.DragAction.MOVE)
@@ -304,8 +311,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         self._drag_source.connect("drag-end", self._on_drag_end)
 
         # Create drop target
-        content_formats = Gdk.ContentFormats.new_for_gtype(GLib.Bytes)
-        self._drop_target = Gtk.DropTarget.new(content_formats, Gdk.DragAction.MOVE)
+        self._drop_target = Gtk.DropTarget.new(GLib.Bytes, Gdk.DragAction.MOVE)
         self._drop_target.connect("drop", self._on_drop)
         self._drop_target.connect("motion", self._on_drop_motion)
         self._drop_target.connect("leave", self._on_drop_leave)
@@ -510,6 +516,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
 
         # Store the position where drag started
         self._drag_pos = pos
+        log.debug("tree drag prepare: dragging %s", selected_ids)
 
         # Create content with entity IDs as JSON
         import json
@@ -587,6 +594,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             return False
 
         pos = self._get_position_at(x, y)
+        log.debug("tree drop at pos %d of rows: %s", pos, entity_ids)
         if pos < 0:
             # Empty space inside the tree below the last row: dropping
             # there moves the entities to the top level ("drag a

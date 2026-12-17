@@ -236,3 +236,84 @@ def test_app_import_pac_export_action_opens_chooser_without_error(
 ) -> None:
     """The PAC-export chooser keeps its own action (app.import-pac-export)."""
     window.run_app_action("import-pac-export", None)
+
+
+def test_failed_session_keeps_tab_and_explains(
+    window: main_window.PacManagerWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed session keeps its tab and shows a persistent explanation;
+    clean exits still honour "close tab on exit".
+
+    Regression: auto-closing the tab on failure hid the error entirely
+    (desktop report 2026-12-17: "the tab gets closed immediately").
+    """
+    import time
+    import uuid
+    from types import SimpleNamespace
+
+    from pac_manager.core.model import Connection, ConnectionType
+    from pac_manager.sessions import SessionRecord
+
+    dialogs: list = []
+    closed: list = []
+    # The fixture window has no config store, so _build_sidebar() never
+    # created the real ConnectionSidebar; treat it as absent.
+    monkeypatch.setattr(window, "_sidebar", None, raising=False)
+    monkeypatch.setattr(window, "_show_session_failure_dialog", lambda rec: dialogs.append(rec))
+
+    class FakeTabManager:
+        def close_page_without_confirmation(self, page):
+            closed.append(page)
+
+    monkeypatch.setattr(window, "_tab_manager", FakeTabManager())
+
+    conn = Connection(id=uuid.uuid4().hex, name="c", type=ConnectionType.SSH, host="h")
+    page = SimpleNamespace()
+
+    class Client:
+        def __init__(self, code: int) -> None:
+            self._process = self
+
+            class _Proc:
+                def poll(self):
+                    return code
+
+            self._process = _Proc()
+
+    # Backend error: tab kept + dialog, no close; stale record cleared.
+    rec = SessionRecord(session_id="s1", connection_id=conn.id, connection=conn, tab_page=page)
+    window._on_session_error(rec, "start", "boom")
+    window._on_session_ended(rec)
+    assert dialogs == [rec]
+    assert closed == []
+    assert getattr(page, "_pac_session_record", "unset") is None
+
+    # Non-zero exit without an error message: same treatment.
+    rec2 = SessionRecord(
+        session_id="s2",
+        connection_id=conn.id,
+        connection=conn,
+        client=Client(255),
+        tab_page=SimpleNamespace(),
+    )
+    window._on_session_ended(rec2)
+    assert len(dialogs) == 2
+    assert closed == []
+
+    # Clean exit: closed per setting (via the idle callback).
+    rec3 = SessionRecord(
+        session_id="s3",
+        connection_id=conn.id,
+        connection=conn,
+        client=Client(0),
+        tab_page=SimpleNamespace(),
+    )
+    window._on_session_ended(rec3)
+    for _ in range(20):
+        while GLib.MainContext.default().pending():
+            GLib.MainContext.default().iteration(False)
+        time.sleep(0.005)
+        if closed:
+            break
+    assert len(closed) == 1
+    assert len(dialogs) == 2

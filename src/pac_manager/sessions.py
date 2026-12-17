@@ -75,6 +75,10 @@ class SessionRecord:
     # External process tracking
     external_handle: ExternalHandle | None = None
     is_external: bool = False
+    # Set when the backend reported an error; lets the UI keep the tab open
+    # and explain a failed connection instead of vanishing (desktop report
+    # 2026-12-17: "the tab gets closed immediately ... shouldn't happen").
+    error_message: str | None = None
 
 
 class SessionManager:

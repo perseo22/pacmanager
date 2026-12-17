@@ -718,10 +718,23 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         page = record.tab_page
         if page is not None:
             # The session is over: the page's record attribute is stale. Clear
-            # it so the tab-close heuristic — which protects *running* sessions
-            # with a confirmation dialog — does not treat this dead tab as live
-            # and veto its close.
+            # it (before any early return below) so the tab-close heuristic —
+            # which protects *running* sessions with a confirmation dialog —
+            # does not treat this dead tab as live and veto its close.
             setattr(page, "_pac_session_record", None)  # noqa: B010
+
+        # A FAILED session (backend error or non-zero exit) keeps its tab: the
+        # terminal still shows the client's stderr and a dialog explains the
+        # failure. Auto-closing hid errors from the user entirely (desktop
+        # report 2026-12-17).
+        exit_code = None
+        if record.client and record.client._process:
+            exit_code = record.client._process.poll()
+        failed = bool(record.error_message) or (exit_code is not None and exit_code != 0)
+        if failed:
+            log.info("session %s failed (exit=%s); keeping tab open", record.session_id, exit_code)
+            self._show_session_failure_dialog(record)
+            return
         if close_on_exit and page is not None:
             # A split tab can host other live sessions — only close when this
             # was the last one on the page.
@@ -742,7 +755,32 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _on_session_error(self, record: SessionRecord, code: str, message: str) -> None:
         """Handle session error callback."""
+        # Remember why the session failed so _on_session_ended can keep the
+        # tab open and explain it instead of closing on the user's nose.
+        record.error_message = message
         self.feedback.show_error(f"Session error: {message}", message)
+
+    def _show_session_failure_dialog(self, record: SessionRecord) -> None:
+        """Persistent, unmissable explanation of a failed session.
+
+        A toast is gone in a second and the tab used to close before it could
+        be read; this dialog plus the kept tab (whose terminal still shows the
+        client's own stderr) make the failure visible.
+        """
+        exit_code = "unknown"
+        if record.client and record.client._process:
+            exit_code = str(record.client._process.poll() or "unknown")
+        detail = record.error_message or _("The session exited with code {code}.").format(
+            code=exit_code
+        )
+        dialog = Adw.AlertDialog.new(
+            _("Connection Failed"),
+            _("Could not start or keep the session:\n{detail}").format(detail=detail),
+        )
+        dialog.add_response("ok", _("OK"))
+        dialog.set_default_response("ok")
+        dialog.set_close_response("ok")
+        dialog.present(self)
 
     def _on_broadcast_state_changed(self, cluster_id: str, is_active: bool) -> None:
         """Handle broadcast state change for a cluster."""

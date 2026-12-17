@@ -483,12 +483,10 @@ def test_settings_validation(factory: Any, path: str, code: str) -> None:
     assert caught.value.code == code
 
 
-def test_default_open_in_is_window() -> None:
-    """Sessions open in their own independent window by default (the user's
-    "everything non-MDI" choice); ``tab`` remains an explicit per-connection
-    option in the editor."""
-    assert ConnectionOptions().open_in is OpenIn.WINDOW
-    assert make_connection().options.open_in is OpenIn.WINDOW
+def test_default_open_in_is_tab() -> None:
+    """Sessions open in a tab by default; "Open In: Window" in the editor (or
+    ``--separate-window``) opts a connection into its own independent window."""
+    assert ConnectionOptions().open_in is OpenIn.TAB
 
 
 def test_construction_coerces_enum_strings() -> None:

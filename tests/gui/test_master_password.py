@@ -126,20 +126,35 @@ def test_ensure_unlocked_prompts_and_unlocks(
     assert store.is_unlocked()
 
 
-def test_ensure_unlocked_wrong_password_stays_locked(
+def test_ensure_unlocked_wrong_password_shows_error_and_stays_locked(
     adw_initialized: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A wrong master password keeps the dialog open with an inline error.
+
+    Regression: the wrong password used to resolve the dialog silently and
+    abort the caller with no feedback — the user saw the editor stay open
+    with a greyed Save button and no explanation.
+    """
     store = _locked_store(tmp_path)
+    dialogs: list = []
 
     def fake_present(dialog, parent=None):  # type: ignore[no-untyped-def]
+        dialogs.append(dialog)
+        # First attempt: wrong password -> inline error, dialog stays open.
         dialog._password.set_text("wrong-password")
+        dialog._on_ok()
+        assert dialog._resolved is False
+        assert dialog._error.get_visible()
+        assert not store.is_unlocked()
+        # Retry with the correct password.
+        dialog._password.set_text(PW)
         dialog._on_ok()
 
     monkeypatch.setattr(mp, "present_dialog", fake_present)
     results: list[bool] = []
     mp.ensure_unlocked(None, store, results.append)
-    assert results == [False]
-    assert not store.is_unlocked()
+    assert results == [True]
+    assert store.is_unlocked()
 
 
 def test_ensure_for_save_sets_up_first_use(

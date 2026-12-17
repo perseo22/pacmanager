@@ -168,3 +168,29 @@ def test_editor_reflects_saved_theme(adw_initialized: None, tmp_path: Path) -> N
 
     parent.destroy()
     cfg.close()
+
+
+def test_ssh_password_change_marks_editor_dirty(adw_initialized: None, tmp_path: Path) -> None:
+    """Typing in the SSH password field counts as an edit.
+
+    Regression: the field was not wired to _mark_dirty, so a password-only
+    change left the form clean and the Save click's pre-validation greyed the
+    button out while the master-password flow was pending (desktop report
+    2026-12-17: greyed Save after entering the master password).
+    """
+    from pac_manager.ui.editor.connection_editor import ConnectionEditor
+
+    cfg = ConfigStore(tmp_path / "pac.yml")
+    cfg.load()
+    cfg.config.settings.secrets.backend = SecretBackend.ENCRYPTED
+    conn = Connection(id=uuid.uuid4().hex, name="ssh-conn", type=ConnectionType.SSH, host="h")
+    cfg.add_connection(conn)
+
+    editor = ConnectionEditor(None, cfg, connection=conn)  # type: ignore[arg-type]
+    try:
+        assert not editor._dirty
+        editor._ssh_password_entry.set_text("secret")
+        assert editor._dirty, "password edit did not mark the form dirty"
+        assert editor._save_btn.get_sensitive()
+    finally:
+        editor.destroy()

@@ -61,10 +61,15 @@ class MasterPasswordDialog(Adw.Dialog):  # type: ignore[misc]
         *,
         setup: bool,
         on_result: Callable[[str | None], None],
+        verify: Callable[[str], bool] | None = None,
     ) -> None:
         super().__init__()
         self._setup = setup
         self._on_result = on_result
+        # Optional password check (e.g. store.unlock): a wrong password keeps
+        # the dialog open with an inline error instead of closing silently
+        # and leaving the caller's flow aborted with no explanation.
+        self._verify = verify
         self._resolved = False
         configure_dialog(self, 380, 0)
         self.set_title(_("Set Master Password") if setup else _("Master Password"))
@@ -145,6 +150,9 @@ class MasterPasswordDialog(Adw.Dialog):  # type: ignore[misc]
         if self._setup and self._confirm is not None and password != self._confirm.get_text():
             self._show_error(_("The passwords do not match."))
             return
+        if self._verify is not None and not self._verify(password):
+            self._show_error(_("Incorrect master password."))
+            return
         self._resolve(password)
 
     def _cancel(self) -> None:
@@ -184,12 +192,13 @@ def startup_unlock(parent: Gtk.Widget | None, store: EncryptedConfigStore | None
         if password is None:
             log.info("Master password not entered at startup; secrets stay locked")
             return
-        if store.unlock(password):
-            log.info("Secret store unlocked at startup")
-        else:
-            log.warning("Incorrect master password at startup")
+        # verify=store.unlock already checked (and performed) the unlock; a
+        # wrong password keeps the dialog open with an inline error.
+        log.info("Secret store unlocked at startup")
 
-    present_dialog(MasterPasswordDialog(setup=False, on_result=_result), parent)
+    present_dialog(
+        MasterPasswordDialog(setup=False, on_result=_result, verify=store.unlock), parent
+    )
 
 
 def ensure_unlocked(
@@ -206,9 +215,12 @@ def ensure_unlocked(
         return
 
     def _result(password: str | None) -> None:
-        on_ready(False if password is None else store.unlock(password))
+        # verify=store.unlock already checked (and performed) the unlock.
+        on_ready(False if password is None else store.is_unlocked())
 
-    present_dialog(MasterPasswordDialog(setup=False, on_result=_result), parent)
+    present_dialog(
+        MasterPasswordDialog(setup=False, on_result=_result, verify=store.unlock), parent
+    )
 
 
 def ensure_for_save(
@@ -243,9 +255,13 @@ def ensure_for_save(
         return
 
     def _unlock(password: str | None) -> None:
-        on_ready(False if password is None else store.unlock(password))
+        # verify=store.unlock already checked (and performed) the unlock; a
+        # wrong password keeps the dialog open with an inline error.
+        on_ready(False if password is None else store.is_unlocked())
 
-    present_dialog(MasterPasswordDialog(setup=False, on_result=_unlock), parent)
+    present_dialog(
+        MasterPasswordDialog(setup=False, on_result=_unlock, verify=store.unlock), parent
+    )
 
 
 __all__ = [

@@ -1021,6 +1021,10 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self._user_entry.connect("notify::text", lambda *_: self._mark_dirty())
         self._auth_combo.connect("notify::selected", lambda *_: self._mark_dirty())
         self._key_file_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        # The SSH password field counts as an edit: without this, changing
+        # only the password left the form "clean", and the Save click's
+        # pre-validation greyed the button out (desktop report 2026-12-17).
+        self._ssh_password_entry.connect("notify::text", lambda *_: self._mark_dirty())
 
         # RDP fields
         self._rdp_host_entry.connect("notify::text", lambda *_: self._mark_dirty())

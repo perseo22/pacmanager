@@ -501,15 +501,19 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         selected_ids = self._get_selected_entity_ids()
         pos = self._get_position_at(x, y)
 
-        # If the user started dragging a row that is not selected yet, select
-        # it first. GtkListView's selection may not have committed by the time
-        # the drag source prepares (the drag can take over the press), which
-        # left the selection empty -> prepare returned None -> NO drag at all
-        # ("no drag and drop"). Drag the pressed row in that case.
-        if not selected_ids and pos >= 0:
-            self._selection_model.unselect_all()
-            self._selection_model.select_item(pos, True)
-            selected_ids = self._get_selected_entity_ids()
+        # The pressed row wins: if the drag started on a row that is not
+        # part of the current selection, drag that row. Without this, the
+        # one-shot initial focus (which pre-selects the first connection)
+        # or a stale selection made the drag move the *wrong* connection —
+        # grab B and A flies. Also covers an unselected pressed row whose
+        # selection has not committed yet (the drag can take over the
+        # press): selecting it here keeps the drag from being lost.
+        if pos >= 0:
+            pressed = self._get_item_at(pos)
+            if pressed is not None and pressed.entity.id not in selected_ids:
+                self._selection_model.unselect_all()
+                self._selection_model.select_item(pos, True)
+                selected_ids = self._get_selected_entity_ids()
 
         if not selected_ids:
             return None
@@ -543,9 +547,19 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         self._clear_drop_indicator()
 
     def _on_drop_motion(
-        self, _target: Gtk.DropTarget, x: float, y: float, _actions: Gdk.DragAction
+        self,
+        _target: Gtk.DropTarget,
+        x: float,
+        y: float,
+        _actions: Gdk.DragAction | None = None,
     ) -> Gdk.DragAction:
-        """Handle drag motion over the tree - show drop indicator."""
+        """Handle drag motion over the tree - show drop indicator.
+
+        ``_actions`` is unused and optional: GTK 4.24's ``motion`` signal
+        emits only (x, y) — the parameter was removed — while older GTK4
+        passes it.  A handler demanding it raised TypeError on *every*
+        motion event, which broke acceptance (forbidden cursor, no drops).
+        """
         pos = self._get_position_at(x, y)
 
         # Handle auto-expand for groups
@@ -829,7 +843,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             else:
                 log.debug("Enter pressed: no row selected; ignoring")
             return True
-        elif keyval == Gdk.KEY_Space:
+        elif keyval == Gdk.KEY_space:
             if current >= 0:
                 item = self._get_item_at(current)
                 if item and item.is_group:

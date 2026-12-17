@@ -26,7 +26,7 @@ gi = pytest.importorskip("gi")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.core.model import (  # noqa: E402
@@ -212,15 +212,76 @@ def test_dnd_drop_indicator_highlights_and_clears(tmp_path: Path) -> None:
         group_row = view._get_row_widget(rows["Servers"])
         assert group_row is not None
 
-        view._on_drop_motion(view._drop_target, 10, _row_center(view, rows["Servers"]), 0)  # type: ignore[arg-type]
+        view._on_drop_motion(view._drop_target, 10, _row_center(view, rows["Servers"]))  # type: ignore[arg-type]
         assert group_row.has_css_class("pac-drop-target")
 
-        view._on_drop_motion(view._drop_target, 10, _row_center(view, rows["root-conn"]), 0)  # type: ignore[arg-type]
+        view._on_drop_motion(view._drop_target, 10, _row_center(view, rows["root-conn"]))  # type: ignore[arg-type]
         assert group_row.has_css_class("pac-drop-target") is False
 
         view._on_drop_leave(view._drop_target)  # type: ignore[arg-type]
         root_row = view._get_row_widget(rows["root-conn"])
         assert root_row is not None
         assert root_row.has_css_class("pac-drop-target") is False
+    finally:
+        win.destroy()
+
+
+@needs_display
+def test_tree_space_toggles_group_expansion(tmp_path: Path) -> None:
+    """Space on a group row toggles expansion.
+
+    Regression: the key handler compared against ``Gdk.KEY_Space``, which
+    does not exist (the keysym is ``KEY_space``), so pressing Space raised
+    AttributeError inside the key handler (desktop report 2026-12-17).
+    """
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    group, _inside, _outside = _tree_with_group(store)
+    view = ConnectionTreeView(store.config.tree, None, store)  # type: ignore[arg-type]
+    win = Gtk.Window()
+    win.set_default_size(420, 640)
+    win.set_child(view)
+    win.present()
+    _pump(0.5)
+    try:
+        rows = _rows_by_name(view)
+        view._selection_model.unselect_all()
+        view._selection_model.select_item(rows["Servers"], True)
+        assert group.id in view._expanded_groups
+        view._on_key_pressed(None, Gdk.KEY_space, 0, 0)
+        assert group.id not in view._expanded_groups, "Space did not collapse"
+        view._on_key_pressed(None, Gdk.KEY_space, 0, 0)
+        assert group.id in view._expanded_groups, "Space did not expand"
+    finally:
+        win.destroy()
+
+
+@needs_display
+def test_dnd_drags_the_pressed_row_not_stale_selection(tmp_path: Path) -> None:
+    """The row under the press wins over the current selection.
+
+    Regression: the tree's one-shot initial focus pre-selects the first
+    connection, so dragging a *different* row used to drag the stale
+    selection — the wrong connection moved.
+    """
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    _group, _inside, outside = _tree_with_group(store)
+    view = ConnectionTreeView(store.config.tree, None, store)  # type: ignore[arg-type]
+    win = Gtk.Window()
+    win.set_default_size(420, 640)
+    win.set_child(view)
+    win.present()
+    _pump(0.5)
+    try:
+        rows = _rows_by_name(view)
+        # Stale selection: the in-group row.
+        view._selection_model.unselect_all()
+        view._selection_model.select_item(rows["in-group"], True)
+        # Press on root-conn and prepare: root-conn must be the drag.
+        view._on_drag_prepare(view._drag_source, 10, _row_center(view, rows["root-conn"]))
+        assert view._get_selected_entity_ids() == [outside.id]
     finally:
         win.destroy()

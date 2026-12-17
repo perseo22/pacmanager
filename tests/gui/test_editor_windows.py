@@ -49,6 +49,18 @@ needs_display = pytest.mark.skipif(
 )
 
 
+def _find_headerbar(widget: Gtk.Widget) -> Adw.HeaderBar | None:
+    if isinstance(widget, Adw.HeaderBar):
+        return widget
+    child = widget.get_first_child()
+    while child is not None:
+        found = _find_headerbar(child)
+        if found is not None:
+            return found
+        child = child.get_next_sibling()
+    return None
+
+
 @needs_display
 def test_editors_are_resizable_adw_windows(tmp_path: Path) -> None:
     """Every converted editor is an Adw.Window with a default size — an
@@ -78,6 +90,14 @@ def test_editors_are_resizable_adw_windows(tmp_path: Path) -> None:
             assert isinstance(editor, Adw.Window), f"{name} is not an Adw.Window"
             width, height = editor.get_default_size()
             assert width > 0 and height > 0, f"{name} has no default size"
+            # Without an Adw.ToolbarView + Adw.HeaderBar there is no client-side
+            # title bar (no border, drag area or close/minimize/maximize buttons)
+            # on GTK4/Wayland.
+            content = editor.get_content()
+            assert isinstance(content, Adw.ToolbarView), f"{name} has no toolbar view"
+            header = _find_headerbar(content)
+            assert header is not None, f"{name} has no header bar"
+            assert header.get_show_title(), f"{name}'s header bar hides the title"
     finally:
         for editor in editors:
             editor.close()

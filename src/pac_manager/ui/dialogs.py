@@ -25,7 +25,7 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
-from pac_manager.ui.dialog_utils import present_dialog  # noqa: E402
+from pac_manager.ui.dialog_utils import present_dialog, wrap_with_headerbar  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -200,7 +200,7 @@ class DiagnosticsDialog(Adw.Window):  # type: ignore[misc]
         scrolled.set_child(content)
         scrolled.set_vexpand(True)
         scrolled.set_hexpand(True)
-        self.set_content(scrolled)
+        wrap_with_headerbar(self, scrolled)
 
         # Application info
         self._add_section(

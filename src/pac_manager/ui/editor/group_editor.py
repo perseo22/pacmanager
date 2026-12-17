@@ -29,6 +29,7 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     EntryDialog,
     clear_row_error,
     show_row_error,
+    wrap_with_headerbar,
 )
 from pac_manager.ui.widgets import (  # noqa: E402
     clear_string_list,
@@ -181,7 +182,7 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
         self._build_defaults_page()
         self._add_page(self._defaults_page, "defaults")
 
-        self.set_content(content)
+        wrap_with_headerbar(self, content)
 
         # Initialize form with group data
         self._populate_form()

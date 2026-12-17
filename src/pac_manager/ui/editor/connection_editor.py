@@ -39,6 +39,7 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     EntryDialog,
     clear_row_error,
     show_row_error,
+    wrap_with_headerbar,
 )
 from pac_manager.ui.master_password import ensure_for_save  # noqa: E402
 from pac_manager.ui.widgets import (  # noqa: E402
@@ -235,7 +236,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self._build_advanced_page()
         self._add_page(self._advanced_page, "advanced")
 
-        self.set_content(content)
+        wrap_with_headerbar(self, content)
 
         # Initialize form with connection data
         self._populate_form()

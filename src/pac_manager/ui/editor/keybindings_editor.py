@@ -20,7 +20,7 @@ gi.require_version("Gdk", "4.0")
 from gi.repository import Adw, Gdk, Gtk  # noqa: E402
 
 from pac_manager.ui import actions  # noqa: E402
-from pac_manager.ui.dialog_utils import configure_dialog  # noqa: E402
+from pac_manager.ui.dialog_utils import configure_dialog, wrap_with_headerbar  # noqa: E402
 from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
 
 if TYPE_CHECKING:
@@ -233,7 +233,7 @@ class KeybindingsEditor(Adw.Window):  # type: ignore[misc]
 
         content.append(buttons)
 
-        self.set_content(content)
+        wrap_with_headerbar(self, content)
 
     def _connect_signals(self) -> None:
         """Connect signals."""

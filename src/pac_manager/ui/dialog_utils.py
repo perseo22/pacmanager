@@ -36,6 +36,24 @@ def present_dialog(dialog: Adw.Dialog, parent: Gtk.Widget | None = None) -> None
         dialog.present()
 
 
+def wrap_with_headerbar(window: Adw.Window, content: Gtk.Widget) -> None:
+    """Give *window* a standard title bar and install *content*.
+
+    ``Adw.Window.set_content()`` on its own puts the widget directly into
+    the window with no client-side decorations: GTK4/Wayland has no
+    server-side title bar, so there would be no border, drag area, title,
+    or close/minimize/maximize buttons.  Wrapping *content* in an
+    ``Adw.ToolbarView`` with a top ``Adw.HeaderBar`` supplies the standard
+    libadwaita chrome.
+    """
+    toolbar = Adw.ToolbarView()
+    header = Adw.HeaderBar()
+    header.set_show_title(True)
+    toolbar.add_top_bar(header)
+    toolbar.set_content(content)
+    window.set_content(toolbar)
+
+
 def show_row_error(row: Adw.PreferencesRow, message: str) -> None:
     """Mark *row* as carrying a validation error.
 
@@ -107,4 +125,5 @@ __all__ = [
     "configure_dialog",
     "present_dialog",
     "show_row_error",
+    "wrap_with_headerbar",
 ]

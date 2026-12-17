@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
@@ -76,6 +77,37 @@ def test_stylesheet_is_loaded_once_per_display(
     assert path.is_file()
     assert isinstance(window.style_provider, Gtk.CssProvider)
     assert main_window.install_styles(window.get_display()) is window.style_provider
+
+
+def test_kde_colors_css_none_without_plasma_colors(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert main_window.kde_colors_css() is None
+
+
+def test_kde_colors_css_maps_libadwaita_names(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    gtk_dir = tmp_path / ".config" / "gtk-4.0"
+    gtk_dir.mkdir(parents=True)
+    (gtk_dir / "colors.css").write_text(
+        "@define-color theme_bg_color_breeze #282e33;\n", encoding="utf-8"
+    )
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+    css = main_window.kde_colors_css()
+    assert css is not None
+    assert "#282e33" in css
+    # libadwaita's names are mapped onto the Breeze variables.
+    assert "@define-color window_bg_color @theme_bg_color_breeze;" in css
+    assert "@define-color accent_bg_color @theme_button_decoration_focus_breeze;" in css
+
+
+def test_accent_assert_and_app_stylesheet_parse() -> None:
+    provider = Gtk.CssProvider()
+    provider.load_from_data(main_window._ACCENT_ASSERT_CSS.encode("utf-8"))
+    assert "button.pac-primary" in main_window._ACCENT_ASSERT_CSS
 
 
 def test_closing_last_window_leaves_no_windows(

@@ -157,7 +157,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
 
         # Import button
         import_btn = Gtk.Button(label=_("Import from Ásbrú/PAC"))
-        import_btn.add_css_class("suggested-action")
+        import_btn.add_css_class("pac-primary")
         import_btn.set_size_request(280, 48)
         import_btn.connect("clicked", self._on_welcome_import)
         btn_box.append(import_btn)
@@ -212,7 +212,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
 
         # File chooser
         self._file_button = Gtk.Button(label=_("Select Configuration File"))
-        self._file_button.add_css_class("suggested-action")
+        self._file_button.add_css_class("pac-primary")
         self._file_button.set_size_request(300, 48)
         self._file_button.connect("clicked", self._on_select_file)
         box.append(self._file_button)
@@ -235,7 +235,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
 
         # Next button
         self._file_next_btn = Gtk.Button(label=_("Next"))
-        self._file_next_btn.add_css_class("suggested-action")
+        self._file_next_btn.add_css_class("pac-primary")
         self._file_next_btn.set_sensitive(False)
         self._file_next_btn.set_size_request(120, 40)
         self._file_next_btn.connect("clicked", self._on_file_next)
@@ -380,7 +380,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         btn_box.append(cancel_btn)
 
         self._import_btn = Gtk.Button(label=_("Import"))
-        self._import_btn.add_css_class("suggested-action")
+        self._import_btn.add_css_class("pac-primary")
         self._import_btn.connect("clicked", self._on_report_import)
         btn_box.append(self._import_btn)
 

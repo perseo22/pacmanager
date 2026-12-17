@@ -324,7 +324,7 @@ class IconPickerDialog(Adw.Dialog):  # type: ignore[misc]
             button.set_child(image)
             button.set_tooltip_text(name)
             if name == self._current:
-                button.add_css_class("suggested-action")
+                button.add_css_class("pac-primary")
             button.connect("clicked", self._on_icon_clicked, name)
             self.icons_flow.append(button)
 

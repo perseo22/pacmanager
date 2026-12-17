@@ -102,7 +102,7 @@ class AskDialog(Adw.Dialog):  # type: ignore[misc]
         buttons.append(cancel_btn)
 
         self._submit_btn = Gtk.Button(label=_("Connect"))
-        self._submit_btn.add_css_class("suggested-action")
+        self._submit_btn.add_css_class("pac-primary")
         self._submit_btn.connect("clicked", self._on_submit_clicked)
         buttons.append(self._submit_btn)
 

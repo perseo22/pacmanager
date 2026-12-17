@@ -227,7 +227,7 @@ class KeybindingsEditor(Adw.Window):  # type: ignore[misc]
         buttons.append(cancel_btn)
 
         self._save_btn = Gtk.Button(label=_("Save"))
-        self._save_btn.add_css_class("suggested-action")
+        self._save_btn.add_css_class("pac-primary")
         self._save_btn.connect("clicked", self._on_save)
         buttons.append(self._save_btn)
 
@@ -468,7 +468,7 @@ class AcceleratorCaptureDialog(Adw.Dialog):  # type: ignore[misc]
         buttons.append(self._clear_btn)
 
         self._assign_btn = Gtk.Button(label=_("Assign"))
-        self._assign_btn.add_css_class("suggested-action")
+        self._assign_btn.add_css_class("pac-primary")
         self._assign_btn.set_sensitive(False)
         self._assign_btn.connect("clicked", self._on_assign)
         buttons.append(self._assign_btn)

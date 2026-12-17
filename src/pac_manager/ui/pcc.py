@@ -254,7 +254,7 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         send_box.set_halign(Gtk.Align.END)
 
         self._send_selected_btn = Gtk.Button(label=_("Send to Selected"))
-        self._send_selected_btn.add_css_class("suggested-action")
+        self._send_selected_btn.add_css_class("pac-primary")
         self._send_selected_btn.connect("clicked", self._on_send_selected)
         send_box.append(self._send_selected_btn)
 
@@ -482,7 +482,7 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
 
             # Run button
             run_btn = Gtk.Button(label=_("Run"))
-            run_btn.add_css_class("suggested-action")
+            run_btn.add_css_class("pac-primary")
             run_btn.connect("clicked", lambda _, s=script: self._run_script(s))
             row.add_suffix(run_btn)
 

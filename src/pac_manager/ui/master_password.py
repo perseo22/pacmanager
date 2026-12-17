@@ -118,7 +118,7 @@ class MasterPasswordDialog(Adw.Dialog):  # type: ignore[misc]
         cancel = Gtk.Button(label=_("Cancel"))
         cancel.connect("clicked", lambda *_: self._cancel())
         ok = Gtk.Button(label=_("Set Password") if self._setup else _("Unlock"))
-        ok.add_css_class("suggested-action")
+        ok.add_css_class("pac-primary")
         ok.connect("clicked", lambda *_: self._on_ok())
         buttons.append(cancel)
         buttons.append(ok)

@@ -308,7 +308,7 @@ class DiagnosticsDialog(Adw.Window):  # type: ignore[misc]
         buttons.set_margin_top(12)
 
         copy_btn = Gtk.Button(label=_("Copy to Clipboard"))
-        copy_btn.add_css_class("suggested-action")
+        copy_btn.add_css_class("pac-primary")
         copy_btn.connect("clicked", self._on_copy_clicked)
         buttons.append(copy_btn)
 

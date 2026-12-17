@@ -191,7 +191,7 @@ class ExpectEditor(Adw.Window):  # type: ignore[misc]
 
         # Add rule button
         self._add_rule_btn = Gtk.Button(label=_("Add Rule"))
-        self._add_rule_btn.add_css_class("suggested-action")
+        self._add_rule_btn.add_css_class("pac-primary")
         self._add_rule_btn.connect("clicked", self._on_add_rule)
         self._rules_group.add(self._add_rule_btn)
 
@@ -230,7 +230,7 @@ class ExpectEditor(Adw.Window):  # type: ignore[misc]
         test_btns.set_margin_top(6)
 
         self._test_btn = Gtk.Button(label=_("Test"))
-        self._test_btn.add_css_class("suggested-action")
+        self._test_btn.add_css_class("pac-primary")
         self._test_btn.connect("clicked", self._on_test_clicked)
         test_btns.append(self._test_btn)
 
@@ -259,7 +259,7 @@ class ExpectEditor(Adw.Window):  # type: ignore[misc]
         buttons.append(cancel_btn)
 
         self._save_btn = Gtk.Button(label=_("Save"))
-        self._save_btn.add_css_class("suggested-action")
+        self._save_btn.add_css_class("pac-primary")
         self._save_btn.connect("clicked", self._on_save)
         buttons.append(self._save_btn)
 
@@ -552,7 +552,7 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
         buttons.append(cancel_btn)
 
         self._save_btn = Gtk.Button(label=_("Save"))
-        self._save_btn.add_css_class("suggested-action")
+        self._save_btn.add_css_class("pac-primary")
         self._save_btn.connect("clicked", self._on_save)
         buttons.append(self._save_btn)
 

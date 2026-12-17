@@ -216,24 +216,10 @@ window.pac-manager-window headerbar .title {
   letter-spacing: -0.01em;
 }
 
-/* Buttons */
-window.pac-manager-window button.suggested-action {
-  background-color: @accent_bg_color;
-  color: @accent_fg_color;
-  border-radius: 8px;
-  padding: 8px 16px;
-  font-weight: 500;
-  transition: background-color 100ms ease, box-shadow 100ms ease;
-}
-
-window.pac-manager-window button.suggested-action:hover {
-  background-color: shade(@accent_bg_color, 1.1);
-  box-shadow: 0 2px 8px alpha(@accent_bg_color, 0.3);
-}
-
-window.pac-manager-window button.suggested-action:active {
-  background-color: shade(@accent_bg_color, 0.9);
-}
+/* Buttons: the app's primary buttons carry the `pac-primary` class (not
+ * libadwaita's `suggested-action`) so no libadwaita rule matches them;
+ * their styling lives in main_window._ACCENT_ASSERT_CSS at USER provider
+ * priority (see the comment there). */
 
 /* Dialogs */
 window.pac-manager-window .dialog-content {
@@ -454,3 +440,59 @@ toast {
 .error {
   color: @error_color;
 }
+
+/* ------------------------------------------------------------------
+ * Neutral chrome (user request, 2026-12-17): on KDE/Plasma the stock
+ * libadwaita chrome reads as "GNOME-ish". Keep libadwaita's structure,
+ * drop the most GNOME-specific decoration — circular window buttons,
+ * very round window corners, a lifted header bar. Colors stay theme
+ * variables and follow the KDE color scheme (mapped for libadwaita in
+ * ~/.config/gtk-4.0/gtk.css). Delete this block for the stock look.
+ * ------------------------------------------------------------------ */
+
+/* Squarer window corners (Breeze-like) instead of GNOME's big radius. */
+window.csd {
+  border-radius: 7px;
+}
+
+/* Breeze-style window controls: flat and squarish with a neutral hover,
+ * instead of GNOME's circular accent-colored ones. */
+windowcontrols button {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  margin: 0 1px;
+  border-radius: 5px;
+  background-color: transparent;
+  color: alpha(@window_fg_color, 0.65);
+}
+
+windowcontrols button:hover {
+  background-color: alpha(@window_fg_color, 0.12);
+  color: @window_fg_color;
+}
+
+windowcontrols button:active,
+windowcontrols button:checked {
+  background-color: alpha(@window_fg_color, 0.22);
+  color: @window_fg_color;
+}
+
+/* Close-button hover: a muted red square instead of GNOME's bright circle. */
+windowcontrols button.close:hover {
+  background-color: alpha(@error_bg_color, 0.75);
+  color: @window_fg_color;
+}
+
+/* Flatter header bar: no lifted shadow, hairline border like Breeze's
+ * title bar. Background/foreground come from the KDE color mapping. */
+headerbar {
+  box-shadow: none;
+  border-bottom: 1px solid alpha(@borders, 0.6);
+}
+
+/* The accent-bearing widget rules (suggested-action buttons, selected rows)
+ * live in main_window._ACCENT_ASSERT_CSS and load at USER provider priority:
+ * libadwaita recomputes its accent at runtime and re-adds its stylesheet
+ * after this one, so only provider priority (not specificity) reliably wins
+ * there. See the comment on _ACCENT_ASSERT_CSS. */

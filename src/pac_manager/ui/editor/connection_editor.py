@@ -195,7 +195,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         buttons.append(cancel_btn)
 
         self._save_btn = Gtk.Button(label=_("Save"))
-        self._save_btn.add_css_class("suggested-action")
+        self._save_btn.add_css_class("pac-primary")
         self._save_btn.connect("clicked", self._on_save)
         buttons.append(self._save_btn)
 
@@ -591,7 +591,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
         # Add variable button
         self._add_var_btn = Gtk.Button(label=_("Add Variable"))
-        self._add_var_btn.add_css_class("suggested-action")
+        self._add_var_btn.add_css_class("pac-primary")
         self._add_var_btn.connect("clicked", self._on_add_variable)
         self._variables_group.add(self._add_var_btn)
 
@@ -645,7 +645,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         expect_buttons.set_halign(Gtk.Align.END)
 
         self._add_expect_btn = Gtk.Button(label=_("Add Rule"))
-        self._add_expect_btn.add_css_class("suggested-action")
+        self._add_expect_btn.add_css_class("pac-primary")
         self._add_expect_btn.connect("clicked", self._on_add_expect_rule)
         expect_buttons.append(self._add_expect_btn)
 

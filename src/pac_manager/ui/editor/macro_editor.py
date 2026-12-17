@@ -171,7 +171,7 @@ class MacroEditor(Adw.Window):  # type: ignore[misc]
 
         # Add macro button
         self._add_macro_btn = Gtk.Button(label=_("Add Macro"))
-        self._add_macro_btn.add_css_class("suggested-action")
+        self._add_macro_btn.add_css_class("pac-primary")
         self._add_macro_btn.connect("clicked", self._on_add_macro)
         self._macros_group.add(self._add_macro_btn)
 
@@ -192,7 +192,7 @@ class MacroEditor(Adw.Window):  # type: ignore[misc]
         buttons.append(cancel_btn)
 
         self._save_btn = Gtk.Button(label=_("Save"))
-        self._save_btn.add_css_class("suggested-action")
+        self._save_btn.add_css_class("pac-primary")
         self._save_btn.connect("clicked", self._on_save)
         buttons.append(self._save_btn)
 
@@ -393,7 +393,7 @@ class MacroDialog(Adw.Dialog):  # type: ignore[misc]
         buttons.append(cancel_btn)
 
         self._save_btn = Gtk.Button(label=_("Save"))
-        self._save_btn.add_css_class("suggested-action")
+        self._save_btn.add_css_class("pac-primary")
         self._save_btn.connect("clicked", self._on_save)
         buttons.append(self._save_btn)
 

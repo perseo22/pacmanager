@@ -82,6 +82,102 @@ def style_file() -> Path:
     return Path(__file__).resolve().parents[3] / "data" / "styles" / "pac-manager.css"
 
 
+# libadwaita color names -> the Breeze variables kde-gtk-config generates.
+# Mirrors the mapping in ~/.config/gtk-4.0/gtk.css; the app re-asserts it
+# because libadwaita recomputes its accent from the system at runtime and
+# overrides the user gtk.css (probe-verified: pure-libadwaita apps pick the
+# mapped accent up, but once this app adds its own provider the accent
+# reverts to libadwaita's system default).
+_KDE_ACCENT_MAPPING = """
+@define-color accent_color @theme_button_decoration_focus_breeze;
+@define-color accent_bg_color @theme_button_decoration_focus_breeze;
+@define-color accent_fg_color @theme_button_foreground_active_breeze;
+@define-color window_bg_color @theme_bg_color_breeze;
+@define-color window_fg_color @theme_fg_color_breeze;
+@define-color view_bg_color @theme_base_color_breeze;
+@define-color view_fg_color @theme_fg_color_breeze;
+@define-color headerbar_bg_color @theme_header_background_breeze;
+@define-color headerbar_fg_color @theme_header_foreground_breeze;
+@define-color headerbar_border_color @borders_breeze;
+@define-color headerbar_backdrop_color @theme_header_background_backdrop_breeze;
+@define-color popover_bg_color @tooltip_background_breeze;
+@define-color popover_fg_color @tooltip_text_breeze;
+@define-color dialog_bg_color @popover_bg_color;
+@define-color dialog_fg_color @popover_fg_color;
+@define-color card_bg_color @theme_button_background_normal_breeze;
+@define-color card_fg_color @theme_fg_color_breeze;
+@define-color sidebar_bg_color @theme_bg_color_breeze;
+@define-color sidebar_fg_color @theme_fg_color_breeze;
+@define-color sidebar_backdrop_color @theme_bg_color_breeze;
+@define-color sidebar_border_color @borders_breeze;
+"""
+
+
+def kde_colors_css() -> str | None:
+    """Return the KDE Breeze colors plus the libadwaita mapping, or None.
+
+    kde-gtk-config generates ``~/.config/gtk-4.0/colors.css`` from the
+    current Plasma color scheme. When it exists, the app re-asserts the
+    libadwaita color-name mapping on top of it (see _KDE_ACCENT_MAPPING) so
+    PAC Manager follows the Plasma scheme — accent included — on KDE.
+    Elsewhere (no colors.css) this returns None and libadwaita's defaults
+    stand.
+    """
+    colors_path = Path.home() / ".config" / "gtk-4.0" / "colors.css"
+    if not colors_path.exists():
+        return None
+    try:
+        body = colors_path.read_text(encoding="utf-8")
+    except OSError:
+        log.warning("could not read %s", colors_path)
+        return None
+    return body + _KDE_ACCENT_MAPPING
+
+
+# Accent-bearing widgets, re-asserted at USER provider priority (800 >
+# libadwaita's 600): priority dominates specificity, so these beat every
+# libadwaita rule regardless of selector order — libadwaita recomputes its
+# accent from the system at runtime and re-adds its stylesheet after ours,
+# which made plain/specificity-matched overrides lose (probe-verified:
+# selection and nav items took the mapped accent, `.suggested-action`
+# buttons did not). The app's own primary buttons therefore carry a
+# `pac-primary` class instead of libadwaita's `suggested-action`, so NO
+# libadwaita rule matches them at all and these rules apply unopposed.
+_ACCENT_ASSERT_CSS = """
+button.pac-primary {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+  border-radius: 7px;
+  font-weight: 500;
+}
+button.pac-primary:hover {
+  background-color: shade(@accent_bg_color, 1.1);
+}
+button.pac-primary:active {
+  background-color: shade(@accent_bg_color, 0.9);
+}
+button.pac-primary:disabled {
+  background-color: alpha(@accent_bg_color, 0.4);
+  color: alpha(@accent_fg_color, 0.6);
+}
+window button.suggested-action {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+}
+window button.suggested-action:hover {
+  background-color: shade(@accent_bg_color, 1.1);
+}
+window button.suggested-action:active {
+  background-color: shade(@accent_bg_color, 0.9);
+}
+row:selected,
+listview row:selected {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+}
+"""
+
+
 def install_styles(display: Gdk.Display | None = None) -> Gtk.CssProvider | None:
     """Load the application stylesheet once per display."""
     global _STYLE_PROVIDER
@@ -90,6 +186,23 @@ def install_styles(display: Gdk.Display | None = None) -> Gtk.CssProvider | None
         return None
     if _STYLE_PROVIDER is not None:
         return _STYLE_PROVIDER
+
+    # KDE/Plasma accent mapping first, so the stylesheets below resolve the
+    # theme accent names (libadwaita's runtime accent recompute would
+    # otherwise win — see _KDE_ACCENT_MAPPING).
+    kde_css = kde_colors_css()
+    if kde_css is not None:
+        kde_provider = Gtk.CssProvider()
+        try:
+            kde_provider.load_from_data(kde_css.encode("utf-8"))
+        except GLib.Error as exc:
+            log.warning("could not load KDE color mapping: %s", exc)
+        else:
+            Gtk.StyleContext.add_provider_for_display(
+                active,
+                kde_provider,
+                Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+            )
 
     path = style_file()
     provider = Gtk.CssProvider()
@@ -104,6 +217,20 @@ def install_styles(display: Gdk.Display | None = None) -> Gtk.CssProvider | None
         provider,
         Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
     )
+
+    # Accent assertions at USER priority (see _ACCENT_ASSERT_CSS).
+    accent_provider = Gtk.CssProvider()
+    try:
+        accent_provider.load_from_data(_ACCENT_ASSERT_CSS.encode("utf-8"))
+    except GLib.Error as exc:
+        log.warning("could not load accent assertions: %s", exc)
+    else:
+        Gtk.StyleContext.add_provider_for_display(
+            active,
+            accent_provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_USER,
+        )
+
     _STYLE_PROVIDER = provider
     return provider
 
@@ -1580,7 +1707,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         box.set_margin_top(12)
 
         btn_reconnect = Gtk.Button(label=_("Reconnect"))
-        btn_reconnect.add_css_class("suggested-action")
+        btn_reconnect.add_css_class("pac-primary")
         btn_reconnect.connect("clicked", lambda _: self._reconnect_session(record))
 
         btn_close = Gtk.Button(label=_("Close"))
@@ -2239,7 +2366,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         buttons.append(cancel_btn)
 
         assign_btn = Gtk.Button(label=_("Assign"))
-        assign_btn.add_css_class("suggested-action")
+        assign_btn.add_css_class("pac-primary")
         buttons.append(assign_btn)
 
         content.append(buttons)
@@ -3134,7 +3261,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         # New Connection button
         btn_new = Gtk.Button(label=_("New Connection…"))
-        btn_new.add_css_class("suggested-action")
+        btn_new.add_css_class("pac-primary")
         btn_new.set_hexpand(True)
         btn_new.connect("clicked", lambda _: self._activate_action("app.new-connection"))
         buttons_box.append(btn_new)

@@ -149,7 +149,7 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         buttons.append(test_btn)
 
         connect_btn = Gtk.Button(label=_("Connect"))
-        connect_btn.add_css_class("suggested-action")
+        connect_btn.add_css_class("pac-primary")
         connect_btn.connect("clicked", self._on_connect)
         buttons.append(connect_btn)
 

@@ -136,7 +136,7 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         button_box.set_halign(Gtk.Align.END)
 
         self._run_btn = Gtk.Button(label=_("Run"))
-        self._run_btn.add_css_class("suggested-action")
+        self._run_btn.add_css_class("pac-primary")
         self._run_btn.connect("clicked", self._on_run_clicked)
         button_box.append(self._run_btn)
 

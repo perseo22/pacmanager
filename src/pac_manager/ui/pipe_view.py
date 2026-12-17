@@ -35,6 +35,7 @@ from pac_manager.core.variables import (  # noqa: E402
     ExpansionContext,
     expand,
 )
+from pac_manager.ui.dialog_utils import close_on_escape  # noqa: E402
 from pac_manager.ui.widgets import set_placeholder  # noqa: E402
 
 if TYPE_CHECKING:
@@ -84,6 +85,7 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         self._load_last_command()
 
         self._build_ui()
+        close_on_escape(self)
         self._connect_signals()
 
     def _build_ui(self) -> None:

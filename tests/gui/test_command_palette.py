@@ -119,6 +119,44 @@ def test_dialog_keyboard_navigation_and_activation(adw_initialized: None) -> Non
 
 
 @needs_display
+def test_dialog_escape_closes(adw_initialized: None) -> None:
+    """Escape closes the palette (the key used to fall through and do
+    nothing); the window-level capture controller handles it even while the
+    search entry has focus."""
+    parent = Adw.ApplicationWindow()
+    dialog = CommandPaletteDialog(parent=parent, items=_items(), on_activate=lambda _i: None)
+    dialog.present()
+    controller = getattr(dialog, "_escape_controller", None)
+    assert controller is not None
+    controller.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
+    assert dialog.get_visible() is False
+    parent.destroy()
+
+
+@needs_display
+def test_dialog_escape_key_handler_closes(adw_initialized: None) -> None:
+    """The search entry's key handler also closes on Escape (defense in
+    depth for direct handler calls / future re-wiring)."""
+    parent = Adw.ApplicationWindow()
+    dialog = CommandPaletteDialog(parent=parent, items=_items(), on_activate=lambda _i: None)
+    assert dialog._on_key_pressed(None, Gdk.KEY_Escape, 0, 0) is True
+    assert dialog.get_visible() is False
+    parent.destroy()
+
+
+@needs_display
+def test_dialog_closes_on_focus_out(adw_initialized: None) -> None:
+    """Like a popover: losing focus dismisses the palette."""
+    parent = Adw.ApplicationWindow()
+    dialog = CommandPaletteDialog(parent=parent, items=_items(), on_activate=lambda _i: None)
+    dialog.present()
+    dialog._was_active = True
+    dialog._on_active_changed()
+    assert dialog.get_visible() is False
+    parent.destroy()
+
+
+@needs_display
 def test_dialog_row_activation_via_click_path(adw_initialized: None) -> None:
     parent = Adw.ApplicationWindow()
     activated: list[PaletteItem] = []

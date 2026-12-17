@@ -20,7 +20,7 @@ gi.require_version("Gdk", "4.0")
 from gi.repository import Adw, Gdk, Gtk  # noqa: E402
 
 from pac_manager.ui import actions  # noqa: E402
-from pac_manager.ui.dialog_utils import configure_dialog, wrap_with_headerbar  # noqa: E402
+from pac_manager.ui.dialog_utils import close_on_escape, configure_dialog, wrap_with_headerbar  # noqa: E402
 from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
 
 if TYPE_CHECKING:
@@ -129,6 +129,7 @@ class KeybindingsEditor(Adw.Window):  # type: ignore[misc]
         self._is_wayland = os.environ.get("WAYLAND_DISPLAY") is not None
 
         self._build_ui()
+        close_on_escape(self)
         self._populate_bindings()
         self._connect_signals()
 

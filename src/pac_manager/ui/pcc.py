@@ -31,6 +31,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from pac_manager.core.model import Cluster, ClusterScript  # noqa: E402
+from pac_manager.ui.dialog_utils import close_on_escape  # noqa: E402
 from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
 
 if TYPE_CHECKING:
@@ -146,6 +147,7 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         self._cluster_ids: list[str] = []
 
         self._build_ui()
+        close_on_escape(self)
         self._populate_targets()
         self._connect_signals()
 

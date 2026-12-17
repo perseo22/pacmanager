@@ -14,7 +14,7 @@ import gi
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 
-from gi.repository import Adw, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gtk  # noqa: E402
 
 
 def configure_dialog(dialog: Adw.Dialog, width: int = 0, height: int = 0) -> None:
@@ -52,6 +52,36 @@ def wrap_with_headerbar(window: Adw.Window, content: Gtk.Widget) -> None:
     toolbar.add_top_bar(header)
     toolbar.set_content(content)
     window.set_content(toolbar)
+
+
+def close_on_escape(window: Gtk.Window) -> Gtk.EventControllerKey:
+    """Close *window* when Escape is pressed.
+
+    Plain ``Gtk.Window``/``Adw.Window`` content windows have no built-in
+    Escape handling (unlike ``Adw.Dialog``/``Adw.AlertDialog``, which close on
+    Escape and on clicking the dimming).  The controller runs in the capture
+    phase so Escape still closes the window when a focused child would
+    otherwise consume it (for example a ``Gtk.SearchEntry`` clearing text).
+    """
+    controller = Gtk.EventControllerKey.new()
+    controller.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+
+    def _on_key_pressed(
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        _keycode: int,
+        _state: int,
+    ) -> bool:
+        if keyval == Gdk.KEY_Escape:
+            window.close()
+            return True
+        return False
+
+    controller.connect("key-pressed", _on_key_pressed)
+    window.add_controller(controller)
+    # Keep the Python wrapper alive; signal closures live on it.
+    window._escape_controller = controller
+    return controller
 
 
 def show_row_error(row: Adw.PreferencesRow, message: str) -> None:
@@ -122,6 +152,7 @@ class EntryDialog(Adw.AlertDialog):  # type: ignore[misc]
 __all__ = [
     "EntryDialog",
     "clear_row_error",
+    "close_on_escape",
     "configure_dialog",
     "present_dialog",
     "show_row_error",

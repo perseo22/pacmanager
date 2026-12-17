@@ -25,7 +25,7 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
-from pac_manager.ui.dialog_utils import present_dialog, wrap_with_headerbar  # noqa: E402
+from pac_manager.ui.dialog_utils import close_on_escape, present_dialog, wrap_with_headerbar  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -72,93 +72,132 @@ def show_about_dialog(parent: Gtk.Window | None = None) -> None:
     present_dialog(dialog, parent)
 
 
-class ShortcutsWindow(Gtk.ShortcutsWindow):  # type: ignore[misc]
-    """Keyboard shortcuts window generated from action definitions."""
+#: Human-readable key names for GTK accelerator tokens.
+_ACCEL_KEY_NAMES: dict[str, str] = {
+    "comma": ",",
+    "period": ".",
+    "slash": "/",
+    "backslash": "\\",
+    "plus": "+",
+    "minus": "-",
+    "space": "Space",
+    "Return": "Enter",
+    "KP_Enter": "Enter",
+    "Tab": "Tab",
+    "Page_Up": "Page Up",
+    "Page_Down": "Page Down",
+}
+
+
+def _format_accelerator(accel: str) -> str:
+    """Render a GTK accelerator string ("<Primary><Shift>n") readably."""
+    modifiers: list[str] = []
+    rest = accel
+    while rest.startswith("<"):
+        end = rest.find(">")
+        if end == -1:
+            break
+        token = rest[1:end]
+        modifiers.append(
+            {
+                "Primary": "Ctrl",
+                "Control": "Ctrl",
+                "Shift": "Shift",
+                "Alt": "Alt",
+                "Super": "Super",
+                "Meta": "Meta",
+            }.get(token, token)
+        )
+        rest = rest[end + 1 :]
+    key = _ACCEL_KEY_NAMES.get(rest, rest if len(rest) <= 2 else rest.replace("_", " "))
+    return "+".join([*modifiers, key])
+
+
+def _shortcut_row(label: str, description: str | None, accelerator: str) -> Adw.ActionRow:
+    """One shortcuts row: action label, description and its accelerator."""
+    row = Adw.ActionRow()
+    row.set_title(str(label))
+    if description:
+        row.set_subtitle(str(description))
+    accel_label = Gtk.Label(label=_format_accelerator(accelerator))
+    accel_label.add_css_class("dim-label")
+    accel_label.add_css_class("monospace")
+    row.add_suffix(accel_label)
+    return row
+
+
+class ShortcutsWindow(Adw.Window):  # type: ignore[misc]
+    """Keyboard shortcuts window generated from action definitions.
+
+    Was a ``Gtk.ShortcutsWindow`` — those widgets were removed from GTK
+    4.24 (constructing them raises ``TypeError``), so this is a plain,
+    resizable, independent ``Adw.Window`` with the same sections, rendered
+    as ``Adw.PreferencesGroup`` rows. Like the other content windows it
+    closes from the X button or Escape.
+    """
 
     def __init__(self, parent: Gtk.Window | None = None) -> None:
         super().__init__()
-        if parent:
-            self.set_transient_for(parent)
-        self.set_modal(True)
         self.set_title(_("Keyboard Shortcuts"))
-
-        # Build sections from action definitions
+        self.set_default_size(640, 560)
+        # *parent* is accepted for API compatibility; the window is
+        # independent (not transient-for/modular) like the other editors.
         self._build_sections()
+        close_on_escape(self)
 
     def _build_sections(self) -> None:
         """Build shortcut sections from action definitions."""
         from pac_manager.ui import actions
 
-        # Application actions section
-        app_section = Gtk.ShortcutsSection.new()
-        app_section.set_title(_("Application"))
-        app_section.set_max_height(15)
-        self.add_section(app_section)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        content.set_margin_top(12)
+        content.set_margin_bottom(12)
+        content.set_margin_start(12)
+        content.set_margin_end(12)
 
+        app_group = Adw.PreferencesGroup()
+        app_group.set_title(_("Application"))
         for defn in actions._APP_ACTIONS:
             if defn.accelerator:
-                shortcut = Gtk.ShortcutsShortcut.new(
-                    accelerator=defn.accelerator,
-                    title=defn.label,
-                    subtitle=defn.tooltip,
-                )
-                app_section.add_shortcut(shortcut)
+                app_group.add(_shortcut_row(defn.label, defn.tooltip, defn.accelerator))
+        content.append(app_group)
 
-        # Window actions section
-        win_section = Gtk.ShortcutsSection.new()
-        win_section.set_title(_("Window"))
-        win_section.set_max_height(15)
-        self.add_section(win_section)
-
+        win_group = Adw.PreferencesGroup()
+        win_group.set_title(_("Window"))
         for defn in actions._WIN_ACTIONS:
             if defn.accelerator:
-                shortcut = Gtk.ShortcutsShortcut.new(
-                    accelerator=defn.accelerator,
-                    title=defn.label,
-                    subtitle=defn.tooltip,
-                )
-                win_section.add_shortcut(shortcut)
+                win_group.add(_shortcut_row(defn.label, defn.tooltip, defn.accelerator))
+        content.append(win_group)
 
-        # Tab actions subsection
-        tab_section = Gtk.ShortcutsSection.new()
-        tab_section.set_title(_("Tabs"))
-        tab_section.set_max_height(10)
-        self.add_section(tab_section)
-
-        tab_shortcuts = [
+        tab_group = Adw.PreferencesGroup()
+        tab_group.set_title(_("Tabs"))
+        for accel, title, subtitle in (
             ("<Primary>Page_Down", _("Next Tab"), _("Switch to next tab")),
             ("<Primary>Page_Up", _("Previous Tab"), _("Switch to previous tab")),
             ("<Primary>w", _("Close Tab"), _("Close the current tab")),
             ("<Primary><Shift>o", _("Tab Overview"), _("Show tab overview")),
-        ]
-        for accel, title, subtitle in tab_shortcuts:
-            shortcut = Gtk.ShortcutsShortcut.new(
-                accelerator=accel,
-                title=_(title),
-                subtitle=_(subtitle),
-            )
-            tab_section.add_shortcut(shortcut)
+        ):
+            tab_group.add(_shortcut_row(title, subtitle, accel))
+        content.append(tab_group)
 
-        # Pane actions subsection
-        pane_section = Gtk.ShortcutsSection.new()
-        pane_section.set_title(_("Panes"))
-        pane_section.set_max_height(10)
-        self.add_section(pane_section)
-
-        pane_shortcuts = [
+        pane_group = Adw.PreferencesGroup()
+        pane_group.set_title(_("Panes"))
+        for accel, title, subtitle in (
             ("<Primary><Shift>d", _("Split Right"), _("Split pane horizontally")),
             ("<Primary><Shift>e", _("Split Down"), _("Split pane vertically")),
             ("<Primary><Shift>w", _("Close Pane"), _("Close focused pane")),
             ("<Primary>Tab", _("Next Pane"), _("Focus next pane")),
             ("<Primary><Shift>Tab", _("Previous Pane"), _("Focus previous pane")),
-        ]
-        for accel, title, subtitle in pane_shortcuts:
-            shortcut = Gtk.ShortcutsShortcut.new(
-                accelerator=accel,
-                title=_(title),
-                subtitle=_(subtitle),
-            )
-            pane_section.add_shortcut(shortcut)
+        ):
+            pane_group.add(_shortcut_row(title, subtitle, accel))
+        content.append(pane_group)
+
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scrolled.set_child(content)
+        scrolled.set_vexpand(True)
+        scrolled.set_hexpand(True)
+        wrap_with_headerbar(self, scrolled)
 
     @staticmethod
     def show(parent: Gtk.Window | None = None) -> None:
@@ -186,6 +225,7 @@ class DiagnosticsDialog(Adw.Window):  # type: ignore[misc]
         self.set_title(_("Diagnostics"))
 
         self._build_content()
+        close_on_escape(self)
 
     def _build_content(self) -> None:
         """Build the diagnostics content."""

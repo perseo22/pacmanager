@@ -28,6 +28,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.importers.asbru import ImportReport, convert  # noqa: E402
+from pac_manager.ui.dialog_utils import close_on_escape  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -71,6 +72,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         self.set_hide_on_close(True)
 
         self._build_ui()
+        close_on_escape(self)
 
     def _build_ui(self) -> None:
         """Build the main UI."""

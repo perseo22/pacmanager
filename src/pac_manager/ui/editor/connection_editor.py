@@ -38,6 +38,7 @@ from pac_manager.core.model import (  # noqa: E402
 from pac_manager.ui.dialog_utils import (  # noqa: E402
     EntryDialog,
     clear_row_error,
+    close_on_escape,
     show_row_error,
     wrap_with_headerbar,
 )
@@ -79,6 +80,11 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         super().__init__()
         self.set_default_size(600, 700)
         self.set_title(_("Connection Editor"))
+        # True while _populate_form() fills the widgets: change handlers
+        # wired during page building (e.g. the terminal-inherit switch) fire
+        # notify signals on set_* and would otherwise make a freshly opened
+        # editor dirty, prompting "discard changes?" on close (X or Escape).
+        self._populating = False
         # A Gtk.Window has close-request (the titlebar X / wm close fire it);
         # the Adw.Dialog this replaced did not, so the dirty check that used
         # to live only on the Cancel button must also run here.
@@ -147,6 +153,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             )
 
         self._build_ui()
+        close_on_escape(self)
 
     def _build_ui(self) -> None:
         """Build the dialog UI."""
@@ -238,8 +245,12 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
         wrap_with_headerbar(self, content)
 
-        # Initialize form with connection data
-        self._populate_form()
+        # Initialize form with connection data (guarded against dirty)
+        self._populating = True
+        try:
+            self._populate_form()
+        finally:
+            self._populating = False
 
         # Watch for changes
         self._connect_signals()
@@ -1063,7 +1074,13 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self._preflight_ping_switch.connect("notify::active", lambda *_: self._mark_dirty())
 
     def _mark_dirty(self) -> None:
-        """Mark the form as dirty."""
+        """Mark the form as dirty.
+
+        Ignored while the form is being initialized from an existing
+        connection (see ``_populating`` in ``__init__``).
+        """
+        if self._populating:
+            return
         self._dirty = True
         self._save_btn.set_sensitive(True)
         # Validate form on each change for inline errors

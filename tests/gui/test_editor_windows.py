@@ -14,6 +14,7 @@ they crashed on open.
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 
 import pytest
@@ -22,7 +23,7 @@ gi = pytest.importorskip("gi")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.core.model import (  # noqa: E402
@@ -30,7 +31,8 @@ from pac_manager.core.model import (  # noqa: E402
     ConnectionType,
     ExpectSettings,
 )
-from pac_manager.ui.dialogs import DiagnosticsDialog  # noqa: E402
+from pac_manager.sessions import SessionManager  # noqa: E402
+from pac_manager.ui.dialogs import DiagnosticsDialog, ShortcutsWindow  # noqa: E402
 from pac_manager.ui.editor.cluster_editor import (  # noqa: E402
     ClusterDialog,
     ClusterEditor,
@@ -42,11 +44,24 @@ from pac_manager.ui.editor.expect_editor import ExpectEditor, ExpectRuleDialog  
 from pac_manager.ui.editor.group_editor import GroupEditor  # noqa: E402
 from pac_manager.ui.editor.keybindings_editor import KeybindingsEditor  # noqa: E402
 from pac_manager.ui.editor.macro_editor import MacroDialog, MacroEditor  # noqa: E402
+from pac_manager.ui.import_dialog import ImportWizard  # noqa: E402
+from pac_manager.ui.pcc import PCCWindow  # noqa: E402
+from pac_manager.ui.pipe_view import PipeViewWindow  # noqa: E402
 
 needs_display = pytest.mark.skipif(
     not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
     reason="GUI tests require DISPLAY or WAYLAND_DISPLAY",
 )
+
+
+def _pump(seconds: float = 0.15) -> None:
+    """Run pending GLib iterations so present()/close() take effect."""
+    ctx = GLib.MainContext.default()
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        while ctx.pending():
+            ctx.iteration(False)
+        time.sleep(0.005)
 
 
 def _find_headerbar(widget: Gtk.Widget) -> Adw.HeaderBar | None:
@@ -178,4 +193,77 @@ def test_add_dialogs_construct_without_draft_crashes(tmp_path: Path) -> None:
     finally:
         for dialog in dialogs:
             dialog.close()  # Adw.Dialog has close(), not destroy()
+        parent.destroy()
+
+
+@needs_display
+def test_content_windows_close_on_escape(tmp_path: Path) -> None:
+    """Every content window carries a close_on_escape controller and closes
+    when Escape is pressed.
+
+    Gtk.Window has no built-in Escape handling (unlike Adw.Dialog, which
+    libadwaita closes on Escape/dimming automatically), so without the
+    controller Escape did nothing in these windows.
+    """
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    import uuid
+
+    conn = Connection(id=uuid.uuid4().hex, name="c", type=ConnectionType.SSH, host="h")
+    store.add_connection(conn)
+    parent = Gtk.Window()
+
+    windows = [
+        ConnectionEditor(parent, store, connection=conn),
+        GroupEditor(parent, store),
+        ClusterEditor(parent, store, [], []),
+        ClusterDialog(parent, "Add Cluster", []),
+        MacroEditor(parent, store, []),
+        KeybindingsEditor(parent, store),
+        ExpectEditor(parent, store, ExpectSettings()),
+        DiagnosticsDialog(store, parent),
+        ShortcutsWindow(parent),
+        ImportWizard(parent, store),
+        PCCWindow(parent, SessionManager(), store),
+        PipeViewWindow(parent, SessionManager(), store),
+    ]
+    try:
+        for window in windows:
+            name = type(window).__name__
+            controller = getattr(window, "_escape_controller", None)
+            assert controller is not None, f"{name} has no Escape controller"
+            window.present()
+            _pump()
+            assert window.get_visible(), f"{name} did not show"
+            controller.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
+            _pump()
+            assert not window.get_visible(), f"{name} did not close on Escape"
+    finally:
+        for window in windows:
+            window.destroy()
+        parent.destroy()
+
+
+@needs_display
+def test_connection_editor_starts_clean_and_tracks_edits(tmp_path: Path) -> None:
+    """Opening an existing connection must not mark the form dirty: the
+    terminal-inherit switch handler is wired during page building, so
+    _populate_form() used to fire _mark_dirty() and every editor opened in
+    the discard-changes state (X and Escape both prompted). Real edits
+    still mark it dirty."""
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    import uuid
+
+    conn = Connection(id=uuid.uuid4().hex, name="c", type=ConnectionType.SSH, host="h")
+    parent = Gtk.Window()
+    editor = ConnectionEditor(parent, store, connection=conn)
+    try:
+        assert not editor._dirty
+        editor._name_row.set_text("renamed")
+        assert editor._dirty
+    finally:
+        editor.destroy()
         parent.destroy()

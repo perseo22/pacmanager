@@ -28,6 +28,7 @@ from pac_manager.core.model import (  # noqa: E402
 from pac_manager.ui.dialog_utils import (  # noqa: E402
     EntryDialog,
     clear_row_error,
+    close_on_escape,
     show_row_error,
     wrap_with_headerbar,
 )
@@ -113,6 +114,7 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
             )
 
         self._build_ui()
+        close_on_escape(self)
 
     def _build_ui(self) -> None:
         """Build the dialog UI."""

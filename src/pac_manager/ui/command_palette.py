@@ -23,6 +23,8 @@ gi.require_version("Gtk", "4.0")
 
 from gi.repository import Adw, Gdk, Gtk  # noqa: E402
 
+from pac_manager.ui.dialog_utils import close_on_escape, wrap_with_headerbar  # noqa: E402
+
 
 @dataclass(frozen=True)
 class PaletteItem:
@@ -83,7 +85,7 @@ class CommandPaletteDialog(Adw.Window):  # type: ignore[misc]
         self.set_title(_("Command Palette"))
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        self.set_content(box)
+        wrap_with_headerbar(self, box)
 
         self._search = Gtk.SearchEntry()
         self._search.set_placeholder_text(_("Type a command or connection…"))
@@ -116,6 +118,17 @@ class CommandPaletteDialog(Adw.Window):  # type: ignore[misc]
         self._list.add_controller(click)
 
         self._rebuild("")
+        close_on_escape(self)
+        # Like a popover, dismiss the palette when it loses focus (clicking
+        # another window or switching away).
+        self._was_active = bool(self.get_property("is-active"))
+        self.connect("notify::is-active", self._on_active_changed)
+
+    def _on_active_changed(self, *_args: object) -> None:
+        active = bool(self.get_property("is-active"))
+        if self._was_active and not active and self.get_visible():
+            self.close()
+        self._was_active = active
 
     # -- building -----------------------------------------------------------
 
@@ -188,6 +201,9 @@ class CommandPaletteDialog(Adw.Window):  # type: ignore[misc]
         _keycode: int,
         _state: int,
     ) -> bool:
+        if keyval == Gdk.KEY_Escape:
+            self.close()
+            return True
         if keyval == Gdk.KEY_Down:
             self._move(1)
             return True

@@ -25,7 +25,7 @@ from pac_manager.core.model import (  # noqa: E402
     ExpectSettings,
     TimeoutAction,
 )
-from pac_manager.ui.dialog_utils import configure_dialog, wrap_with_headerbar  # noqa: E402
+from pac_manager.ui.dialog_utils import close_on_escape, configure_dialog, wrap_with_headerbar  # noqa: E402
 from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402
 
 if TYPE_CHECKING:
@@ -143,6 +143,7 @@ class ExpectEditor(Adw.Window):  # type: ignore[misc]
         )
 
         self._build_ui()
+        close_on_escape(self)
         self._populate_rules()
         self._connect_signals()
 

@@ -28,6 +28,7 @@ from pac_manager.core.model import (  # noqa: E402
     Settings,
     WhenNoTabs,
 )
+from pac_manager.ui.dialog_utils import close_on_escape  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -61,6 +62,7 @@ class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
         self.set_default_size(600, 500)
 
         self._build_pages()
+        close_on_escape(self)
 
     def _build_pages(self) -> None:
         """Build all preference pages."""

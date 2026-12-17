@@ -133,8 +133,6 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         config_store: ConfigStore,
     ) -> None:
         super().__init__()
-        self.set_transient_for(parent)
-        self.set_modal(False)
         self.set_title(_("Power Cluster Controller"))
         self.set_default_size(900, 600)
 

@@ -69,8 +69,6 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         terminal: TerminalWidget | None = None,
     ) -> None:
         super().__init__()
-        self.set_transient_for(parent)
-        self.set_modal(False)
         self.set_title(_("Pipe Output"))
         self.set_default_size(700, 500)
 

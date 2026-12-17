@@ -154,7 +154,7 @@ connections:
   options:
     extra_args: []
     env: {}
-    open_in: tab
+    open_in: window
     ask_before_close: false
     allow_local_commands: true
     preflight_ping: false

@@ -2319,8 +2319,7 @@ def show_connection_editor(
     group_id: str | None = None,
     on_save: Callable[[Connection], None] | None = None,
 ) -> None:
-    """Show the connection editor window (modal, transient for *parent*)."""
+    """Show the connection editor as an independent, non-modal window (the
+    caller's *parent* is kept for API compatibility and dialog parenting)."""
     editor = ConnectionEditor(parent, config_store, connection, group_id, on_save)
-    editor.set_transient_for(parent)
-    editor.set_modal(True)
     editor.present()

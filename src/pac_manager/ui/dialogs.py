@@ -170,9 +170,8 @@ class ShortcutsWindow(Gtk.ShortcutsWindow):  # type: ignore[misc]
 class DiagnosticsDialog(Adw.Window):  # type: ignore[misc]
     """Diagnostics window showing system and application information.
 
-    A regular (resizable) ``Adw.Window`` — libadwaita dialogs are fixed-size
-    by design; shown modal and transient-for the parent window when one is
-    given.
+    A regular (resizable), independent, non-modal ``Adw.Window`` —
+    libadwaita dialogs are fixed-size by design.
     """
 
     def __init__(
@@ -182,6 +181,7 @@ class DiagnosticsDialog(Adw.Window):  # type: ignore[misc]
     ) -> None:
         super().__init__()
         self._config_store = config_store
+        self._parent = parent
         self.set_default_size(700, 500)
         self.set_title(_("Diagnostics"))
 
@@ -386,20 +386,18 @@ class DiagnosticsDialog(Adw.Window):  # type: ignore[misc]
         clipboard = self.get_clipboard()
         clipboard.set_text("\n".join(lines))
 
-        # Show toast on the parent window. (get_root() returned the dialog
-        # itself, which is never a PacManagerWindow, so the toast never
-        # showed; the transient-for parent is the window that owns this.)
+        # Show toast on the window that opened this one. (get_root() returned
+        # the dialog itself, which is never a PacManagerWindow, so the toast
+        # never showed; the owner now comes from the stored parent — the
+        # window is independent and not transient.)
         from pac_manager.ui.main_window import PacManagerWindow
 
-        parent = self.get_transient_for()
+        parent = self._parent or self.get_transient_for()
         if isinstance(parent, PacManagerWindow):
             parent.toast(_("Diagnostics copied to clipboard"))
 
     @staticmethod
     def show(config_store: ConfigStore, parent: Gtk.Window | None = None) -> None:
-        """Create and show the diagnostics window (modal when parented)."""
+        """Create and show the diagnostics window (independent, non-modal)."""
         dialog = DiagnosticsDialog(config_store, parent)
-        if parent is not None:
-            dialog.set_transient_for(parent)
-            dialog.set_modal(True)
         dialog.present()

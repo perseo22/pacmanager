@@ -85,6 +85,57 @@ def test_editors_are_resizable_adw_windows(tmp_path: Path) -> None:
 
 
 @needs_display
+def test_editors_and_preferences_are_independent_windows(tmp_path: Path) -> None:
+    """Editors, Preferences and Diagnostics are plain independent windows:
+    non-modal and NOT transient-for the parent (so they move freely, do not
+    block the main window, and get their own taskbar entry)."""
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    import uuid
+
+    conn = Connection(id=uuid.uuid4().hex, name="c", type=ConnectionType.SSH, host="h")
+    store.add_connection(conn)
+    parent = Gtk.Window()
+
+    from pac_manager.ui.dialogs import DiagnosticsDialog
+    from pac_manager.ui.editor.connection_editor import show_connection_editor
+    from pac_manager.ui.preferences import PreferencesWindow
+
+    show_connection_editor(parent, store, conn)
+    prefs = PreferencesWindow(store, parent)
+    prefs.present()
+    DiagnosticsDialog.show(store, parent)
+    # ClusterDialog is opened from the ClusterEditor's Add handler, which used
+    # to force modal/transient on it.
+    cluster_editor = ClusterEditor(parent, store, [], [])
+    cluster_editor._on_add_cluster(None)  # type: ignore[arg-type]
+
+    toplevels = Gtk.Window.get_toplevels()
+    windows = [toplevels.get_item(i) for i in range(toplevels.get_n_items())]
+    found = {
+        type(w).__name__: w
+        for w in windows
+        if type(w).__name__
+        in {"ConnectionEditor", "PreferencesWindow", "DiagnosticsDialog", "ClusterDialog"}
+    }
+    try:
+        assert set(found) == {
+            "ConnectionEditor",
+            "PreferencesWindow",
+            "DiagnosticsDialog",
+            "ClusterDialog",
+        }
+        for name, editor in found.items():
+            assert not editor.get_modal(), f"{name} is still modal"
+            assert editor.get_transient_for() is None, f"{name} is still transient-for a parent"
+    finally:
+        for editor in found.values():
+            editor.close()
+        parent.destroy()
+
+
+@needs_display
 def test_add_dialogs_construct_without_draft_crashes(tmp_path: Path) -> None:
     """The Add-* dialogs open: their model drafts use placeholder values
     (empty required fields raised ValidationError) and no removed row/spin

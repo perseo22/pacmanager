@@ -583,8 +583,6 @@ def show_keybindings_editor(
     config_store: ConfigStore,
     on_save: Callable[[dict[str, str]], None] | None = None,
 ) -> None:
-    """Show the keybindings editor dialog."""
+    """Show the keybindings editor as an independent, non-modal window."""
     editor = KeybindingsEditor(parent, config_store, on_save)
-    editor.set_transient_for(parent)
-    editor.set_modal(True)
     editor.present()

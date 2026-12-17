@@ -474,8 +474,6 @@ def show_macro_editor(
     macros: list[Macro],
     on_save: Callable[[list[Macro]], None] | None = None,
 ) -> None:
-    """Show the Macro editor dialog."""
+    """Show the Macro editor as an independent, non-modal window."""
     editor = MacroEditor(parent, config_store, macros, on_save)
-    editor.set_transient_for(parent)
-    editor.set_modal(True)
     editor.present()

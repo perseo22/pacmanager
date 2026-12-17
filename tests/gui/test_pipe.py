@@ -68,6 +68,8 @@ class TestPipeFunctionality:
         parent = Gtk.Window()
         window = PipeViewWindow(parent, SessionManager(), store)
         assert window.get_title() == "Pipe Output"
+        assert not window.get_modal()
+        assert window.get_transient_for() is None
         parent.destroy()
         store.close()
 

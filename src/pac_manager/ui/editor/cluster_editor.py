@@ -206,17 +206,13 @@ class ClusterEditor(Adw.Window):  # type: ignore[misc]
         self._clusters_list.append(row)
 
     def _on_add_cluster(self, _button: Gtk.Button) -> None:
-        """Add a new cluster."""
+        """Add a new cluster (independent, non-modal editor window)."""
         dialog = ClusterDialog(self, _("Add Cluster"), self._connections)
-        dialog.set_transient_for(self)
-        dialog.set_modal(True)
         dialog.present()
 
     def _on_edit_cluster(self, cluster: Cluster) -> None:
-        """Edit an existing cluster."""
+        """Edit an existing cluster (independent, non-modal editor window)."""
         dialog = ClusterDialog(self, _("Edit Cluster"), self._connections, cluster)
-        dialog.set_transient_for(self)
-        dialog.set_modal(True)
         dialog.present()
 
     def _on_remove_cluster(self, cluster: Cluster) -> None:
@@ -266,12 +262,7 @@ class ClusterEditor(Adw.Window):  # type: ignore[misc]
 
 
 class ClusterDialog(Adw.Window):  # type: ignore[misc]
-    """Window for adding/editing a single cluster (resizable; was a dialog).
-
-    Shown transient-for the ClusterEditor window by ``_on_add_cluster`` /
-    ``_on_edit_cluster`` (set_transient_for needs a real window parent, which
-    the editor now is).
-    """
+    """Independent, non-modal window for adding/editing a single cluster."""
 
     def __init__(
         self,
@@ -855,8 +846,6 @@ def show_cluster_editor(
     connections: list[Any],
     on_save: Callable[[list[Cluster]], None] | None = None,
 ) -> None:
-    """Show the Cluster editor window (modal, transient for *parent*)."""
+    """Show the Cluster editor as an independent, non-modal window."""
     editor = ClusterEditor(parent, config_store, clusters, connections, on_save)
-    editor.set_transient_for(parent)
-    editor.set_modal(True)
     editor.present()

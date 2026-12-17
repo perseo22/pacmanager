@@ -632,8 +632,6 @@ def show_expect_editor(
     expect_settings: ExpectSettings,
     on_save: Callable[[ExpectSettings], None] | None = None,
 ) -> None:
-    """Show the Expect rules editor dialog."""
+    """Show the Expect rules editor as an independent, non-modal window."""
     editor = ExpectEditor(parent, config_store, expect_settings, on_save)
-    editor.set_transient_for(parent)
-    editor.set_modal(True)
     editor.present()

@@ -125,6 +125,9 @@ def test_pcc_preserves_selection_across_rebuild(tmp_path: Path) -> None:
     try:
         # Construction ran _populate_targets once -> one target row.
         assert len(win._target_rows) == 1
+        # The PCC is an independent, non-modal, non-transient window.
+        assert not win.get_modal()
+        assert win.get_transient_for() is None
         # The user deselects the target and picks the cluster.
         win._target_rows[0].set_selected(False)
         win._cluster_combo.set_selected(1)  # 0 = All Clusters, 1 = clust1

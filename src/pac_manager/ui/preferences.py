@@ -49,15 +49,15 @@ _LANGUAGES: list[tuple[str, str]] = [
 
 
 class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
-    """Application preferences dialog."""
+    """Application preferences — an independent, non-modal window."""
 
     def __init__(self, config_store: ConfigStore, parent: Gtk.Window | None = None) -> None:
         super().__init__()
         self._config_store = config_store
         self.set_title(_("Preferences"))
-        if parent:
-            self.set_transient_for(parent)
-        self.set_modal(True)
+        # Adw.PreferencesWindow is modal by default; this is an independent
+        # window, not a modal dialog.
+        self.set_modal(False)
         self.set_default_size(600, 500)
 
         self._build_pages()

@@ -850,7 +850,7 @@ class ConnectionOptions(_Model):
 
     extra_args: list[str] = field(default_factory=list)
     env: dict[str, str] = field(default_factory=dict)
-    open_in: OpenIn = OpenIn.TAB
+    open_in: OpenIn = OpenIn.WINDOW
     ask_before_close: bool = False
     allow_local_commands: bool = True
     preflight_ping: bool = False

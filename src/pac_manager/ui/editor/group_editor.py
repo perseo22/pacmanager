@@ -933,8 +933,6 @@ def show_group_editor(
     parent_group_id: str | None = None,
     on_save: Callable[[Group], None] | None = None,
 ) -> None:
-    """Show the group editor window (modal, transient for *parent*)."""
+    """Show the group editor as an independent, non-modal window."""
     editor = GroupEditor(parent, config_store, group, parent_group_id, on_save)
-    editor.set_transient_for(parent)
-    editor.set_modal(True)
     editor.present()

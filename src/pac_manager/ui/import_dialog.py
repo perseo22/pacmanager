@@ -12,6 +12,7 @@ Provides a wizard for importing legacy Ásbrú/PAC 4.x configurations:
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -27,6 +28,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.importers import konsole_bookmarks, putty, ssh_config  # noqa: E402
 from pac_manager.importers.asbru import ImportReport, convert  # noqa: E402
 from pac_manager.ui.dialog_utils import close_on_escape  # noqa: E402
 
@@ -34,6 +36,79 @@ if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
 
 log = logging.getLogger(__name__)
+
+
+def _parse_asbru_file(path: Path) -> tuple[dict[str, Any], ImportReport]:
+    """Parse an Ásbrú/PAC 4.x YAML file into a v5 document."""
+    import yaml
+
+    with open(path, encoding="utf-8") as f:
+        data = yaml.safe_load(f)
+    if not data:
+        raise ValueError("empty or invalid configuration file")
+    return convert(data)
+
+
+def _sniff_asbru(path: Path) -> bool:
+    import yaml
+
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = yaml.safe_load(f)
+    except Exception:
+        return False
+    return isinstance(data, dict) and ("environments" in data or "defaults" in data)
+
+
+def _read_text(path: Path) -> str:
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+#: Import sources offered by the wizard (phase 1, approved 2026-12-17:
+#: Ásbrú/PAC, OpenSSH config, Konsole SSH bookmarks, PuTTY sessions; see
+#: ledger decision D9).  ``parse`` maps a file to (v5 document, report),
+#: ``sniff`` is a cheap content check for the file label and ``defaults``
+#: lists candidate paths for Auto-Detect.
+_SOURCE_DEFS: list[dict[str, Any]] = [
+    {
+        "id": "asbru",
+        "label": _("Ásbrú / PAC 4.x (YAML)"),
+        "parse": _parse_asbru_file,
+        "sniff": _sniff_asbru,
+        "defaults": lambda: [
+            Path(GLib.get_home_dir()) / ".config" / "asbru" / "asbru.yml",
+            Path(GLib.get_home_dir()) / ".config" / "pac" / "pac.yml",
+        ],
+    },
+    {
+        "id": "ssh_config",
+        "label": _("OpenSSH config (~/.ssh/config)"),
+        "parse": lambda path: ssh_config.convert(_read_text(path)),
+        "sniff": lambda path: bool(re.search(r"^\s*Host\s+\S", _read_text(path), re.MULTILINE)),
+        "defaults": lambda: [Path(GLib.get_home_dir()) / ".ssh" / "config"],
+    },
+    {
+        "id": "konsole",
+        "label": _("Konsole SSH bookmarks"),
+        "parse": lambda path: konsole_bookmarks.convert(_read_text(path)),
+        "sniff": lambda path: "<xbel" in _read_text(path) or "<bookmark" in _read_text(path),
+        "defaults": lambda: [
+            Path(GLib.get_home_dir()) / ".local" / "share" / "konsole" / "bookmarks.xml"
+        ],
+    },
+    {
+        "id": "putty",
+        "label": _("PuTTY sessions (INI)"),
+        "parse": lambda path: putty.convert(_read_text(path)),
+        "sniff": lambda path: bool(
+            re.search(r"^\s*HostName\s*=", _read_text(path), re.MULTILINE | re.IGNORECASE)
+        ),
+        "defaults": lambda: [
+            *sorted((Path(GLib.get_home_dir()) / ".putty" / "sessions").glob("*/config"))[:1],
+            Path(GLib.get_home_dir()) / ".putty" / "putty.ini",
+        ],
+    },
+]
 
 
 @dataclass
@@ -63,8 +138,10 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         self._cancelled = False
         self._report: ImportReport | None = None
         self._legacy_file: Path | None = None
+        self._source_id: str = "asbru"
+        self._source_combo: Adw.ComboRow | None = None
 
-        self.set_title(_("Import from Ásbrú/PAC 4.x"))
+        self.set_title(_("Import Configuration"))
         if parent:
             self.set_transient_for(parent)
         self.set_modal(True)
@@ -196,13 +273,23 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         title.set_halign(Gtk.Align.CENTER)
         box.append(title)
 
+        # Source picker (which tool's configuration is imported)
+        source_group = Adw.PreferencesGroup()
+        source_group.set_title(_("Import from"))
+        self._source_combo = Adw.ComboRow.new()
+        self._source_combo.set_title(_("Source"))
+        self._source_combo.set_model(Gtk.StringList.new([d["label"] for d in _SOURCE_DEFS]))
+        self._source_combo.set_selected(0)
+        self._source_combo.connect("notify::selected", self._on_source_changed)
+        source_group.add(self._source_combo)
+        box.append(source_group)
+
         # Description
         desc = Gtk.Label()
         desc.set_markup(
             _(
-                "Select an Ásbrú/PAC 4.x configuration file (asbru.yml or pac.yml) "
-                "to import. The importer will perform a dry-run first to show you "
-                "what will be imported."
+                "Select the configuration file to import. The importer performs a "
+                "dry-run first to show you what will be imported."
             )
         )
         desc.set_wrap(True)
@@ -418,7 +505,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
     def _on_select_file(self, _btn: Gtk.Button) -> None:
         """Handle file selection button click."""
         dialog = Gtk.FileDialog.new()
-        dialog.set_title(_("Select Legacy Configuration File"))
+        dialog.set_title(_("Select Configuration File"))
 
         # Add filters
         filters = Gtk.FileFilter.new()
@@ -439,6 +526,22 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
             dialog.set_initial_folder(Gio.File.new_for_path(str(asbru_path)))
 
         dialog.open(self, None, self._on_file_selected)
+
+    def _source_def(self) -> dict[str, Any]:
+        """The active source definition from :data:`_SOURCE_DEFS`."""
+        for definition in _SOURCE_DEFS:
+            if definition["id"] == self._source_id:
+                return definition
+        return _SOURCE_DEFS[0]
+
+    def _on_source_changed(self, _combo: Adw.ComboRow, _param: Any) -> None:
+        """Switch import source; the previous file selection no longer applies."""
+        index = self._source_combo.get_selected() if self._source_combo else 0
+        if 0 <= index < len(_SOURCE_DEFS):
+            self._source_id = _SOURCE_DEFS[index]["id"]
+        self._legacy_file = None
+        self._file_label.set_visible(False)
+        self._file_next_btn.set_sensitive(False)
 
     def _on_file_selected(self, dialog: Gtk.FileDialog, result: Gio.AsyncResult) -> None:
         """Handle file selection result."""
@@ -475,15 +578,8 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
             self._file_label.set_label(f"{path.name} ⚠")
 
     def _on_auto_detect(self, _btn: Gtk.Button) -> None:
-        """Auto-detect legacy configuration file."""
-        # Check common locations
-        home = Path(GLib.get_home_dir())
-        paths = [
-            home / ".config" / "asbru" / "asbru.yml",
-            home / ".config" / "pac" / "pac.yml",
-        ]
-
-        for path in paths:
+        """Auto-detect the configuration file of the selected source."""
+        for path in self._source_def()["defaults"]():
             if path.exists():
                 self._legacy_file = path
                 self._file_label.set_label(str(path))
@@ -493,7 +589,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
                 return
 
         # If not found, show message
-        self._file_label.set_label(_("No legacy config found"))
+        self._file_label.set_label(_("No configuration found for this source"))
         self._file_label.set_visible(True)
 
     def _on_file_next(self, _btn: Gtk.Button) -> None:
@@ -525,18 +621,8 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
             if not self._legacy_file:
                 return
 
-            # Load and parse the legacy config
-            import yaml
-
-            with open(self._legacy_file) as f:
-                legacy_data = yaml.safe_load(f)
-
-            if not legacy_data:
-                GLib.idle_add(self._on_dry_run_failed, _("Empty or invalid configuration file"))
-                return
-
-            # Run the converter (dry-run)
-            config, report = convert(legacy_data)
+            # Run the selected source's converter (dry-run)
+            config, report = self._source_def()["parse"](self._legacy_file)
             self._report = report
 
             # Update UI on main thread
@@ -744,15 +830,10 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
                 log.warning("Failed to create backup: %s", e)
 
         # Run actual import (not dry-run)
-        # The convert function already does the full conversion
-        # We just need to save the config
+        # The source's parse function already does the full conversion;
+        # we just need to save the resulting v5 document.
         try:
-            import yaml
-
-            with open(self._legacy_file) as f:
-                legacy_data = yaml.safe_load(f)
-
-            config, _report = convert(legacy_data)
+            config, _report = self._source_def()["parse"](self._legacy_file)
 
             # Save the config using ConfigStore
             if self._config_store:

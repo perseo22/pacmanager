@@ -51,3 +51,38 @@ def test_import_dialog_result_dataclass() -> None:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_source_defs_cover_phase_one_sources() -> None:
+    """The wizard offers the approved phase-1 sources (ledger D9)."""
+    from pac_manager.ui.import_dialog import _SOURCE_DEFS
+
+    ids = [d["id"] for d in _SOURCE_DEFS]
+    assert ids == ["asbru", "ssh_config", "konsole", "putty"]
+    for definition in _SOURCE_DEFS:
+        assert callable(definition["parse"])
+        assert callable(definition["sniff"])
+        assert callable(definition["defaults"])
+
+
+def test_source_parse_dispatch(tmp_path) -> None:
+    """Each source definition parses its own format from a file."""
+    from pac_manager.ui.import_dialog import _SOURCE_DEFS
+
+    samples = {
+        "ssh_config": "Host web\n  HostName 10.0.0.1\n  User u\n",
+        "konsole": (
+            '<?xml version="1.0"?><xbel><bookmark href="file:///h">'
+            '<title>H</title><bookmark href="ssh://u@host/">'
+            "<title>host</title></bookmark></bookmark></xbel>"
+        ),
+        "putty": "[web]\nhostName=10.0.0.1\nport=22\n",
+    }
+    by_id = {d["id"]: d for d in _SOURCE_DEFS}
+    for source_id, text in samples.items():
+        path = tmp_path / f"{source_id}.cfg"
+        path.write_text(text, encoding="utf-8")
+        doc, report = by_id[source_id]["parse"](path)
+        assert doc["connections"], source_id
+        assert report.counts["connections"] >= 1
+        assert by_id[source_id]["sniff"](path) is True

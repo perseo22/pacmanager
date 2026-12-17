@@ -139,3 +139,41 @@ def test_wizard_merges_without_clobbering_existing_config(tmp_path: Path) -> Non
         assert "web-01" in names
     finally:
         wizard.destroy()
+
+
+@needs_display
+def test_populate_report_with_warnings_terminates_and_replaces(tmp_path: Path) -> None:
+    """Populating the report page with warnings must terminate (the old
+    "clear children" loop never removed anything — a fresh Adw.ExpanderRow
+    owns an internal child box — and hung the main thread forever) and must
+    replace previous content on re-population."""
+    import threading
+
+    from pac_manager.importers.report import ImportReport, ImportWarning
+
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    wizard = ImportWizard(None, store)
+    try:
+        report = ImportReport()
+        report.add_warning(
+            ImportWarning(entity_id=None, entity_name="x", category="type", message="w1")
+        )
+        doc: dict = {"connections": []}
+        for _ in range(2):  # twice: exercises the replacement path
+            worker = threading.Thread(target=wizard._populate_report, args=(doc, report))
+            worker.start()
+            worker.join(5)
+            assert not worker.is_alive(), "populate_report hung"
+
+        box = wizard._warnings_expander.get_child()
+        assert box is not None
+        labels = 0
+        child = box.get_first_child()
+        while child is not None:
+            labels += 1
+            child = child.get_next_sibling()
+        assert labels == 1, f"expected exactly one warning label, got {labels}"
+    finally:
+        wizard.destroy()

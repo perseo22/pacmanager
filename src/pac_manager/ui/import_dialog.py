@@ -721,14 +721,12 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         # Warnings
         if report.warnings:
             self._warnings_expander.set_visible(True)
-            # Clear existing children
-            child = self._warnings_expander.get_child()
-            if child:
-                # Remove all children
-                while True:
-                    child = self._warnings_expander.get_child()
-                    if child is None:
-                        break
+            # A fresh Adw.ExpanderRow already owns an internal child box, so
+            # "clear children" must not loop on get_child(): the old loop
+            # never removed anything and hung the main thread forever
+            # (desktop report 2026-12-17: wizard frozen on
+            # "Analyzing Configuration" whenever warnings existed).
+            self._warnings_expander.set_child(None)
 
             # Add warning list
             warning_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)

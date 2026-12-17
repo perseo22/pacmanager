@@ -12,6 +12,7 @@ import shlex
 import uuid
 from typing import Any
 
+from pac_manager.core.errors import ValidationError
 from pac_manager.core.model import (
     AuthMethod,
     AuthSettings,
@@ -86,10 +87,13 @@ class _ImportContext:
             return legacy_id
         if legacy_id in self.uuid_map:
             return self.uuid_map[legacy_id]
-        # Check if legacy_id is already a valid UUID4
+        # Check if legacy_id is already a valid UUID4; v5 ids are canonical
+        # lowercase HEX (no dashes), so normalise here — passing the dashed
+        # legacy form through used to fail Connection(id=...) validation.
         if UUID4_RE.match(legacy_id.lower()) and legacy_id not in self.uuid_map.values():
-            self.uuid_map[legacy_id] = legacy_id.lower()
-            return legacy_id.lower()
+            canonical = uuid.UUID(legacy_id).hex
+            self.uuid_map[legacy_id] = canonical
+            return canonical
         # Generate new UUID
         new_id = uuid.uuid4().hex
         self.uuid_map[legacy_id] = new_id
@@ -267,7 +271,19 @@ def _parse_settings(defaults: dict[str, Any], ctx: _ImportContext) -> Settings:
         terminal.font = defaults["terminal font"]
     if "terminal scrollback lines" in defaults:
         with contextlib.suppress(ValueError, TypeError):
-            terminal.scrollback = int(defaults["terminal scrollback lines"])
+            value = int(defaults["terminal scrollback lines"])
+            if value >= 0:
+                terminal.scrollback = value
+            else:
+                ctx.report.add_warning(
+                    ImportWarning(
+                        entity_id=None,
+                        entity_name=None,
+                        category="type",
+                        message=f"Negative default terminal scrollback '{value}', keeping default",
+                        legacy_path="terminal scrollback lines",
+                    )
+                )
     if "cursor shape" in defaults:
         shape = str(defaults["cursor shape"]).lower()
         if shape in ("block", "ibeam", "underline"):
@@ -520,21 +536,25 @@ def _parse_connection(
     # Host/port/user
     host = env.get("ip") or env.get("host")
     port = env.get("port")
-    # Handle non-numeric port gracefully
+    # Handle non-numeric or out-of-range ports gracefully (legacy files
+    # carry port: 0 for "unset"; the v5 model requires 1-65535).
     if port is not None:
         try:
             port = int(port)
         except (ValueError, TypeError):
+            port = None
+        if port is not None and not (1 <= port <= 65535):
+            port = None
+        if port is None and env.get("port") is not None:
             ctx.report.add_warning(
                 ImportWarning(
                     entity_id=legacy_id,
                     entity_name=env.get("name"),
                     category="type",
-                    message=f"Invalid port value '{port}', ignoring",
+                    message=f"Invalid port value '{env.get('port')}', ignoring",
                     legacy_path="port",
                 )
             )
-            port = None
     user = env.get("user")
 
     # Auth
@@ -732,6 +752,19 @@ def _parse_terminal_overrides(env: dict[str, Any], ctx: _ImportContext) -> Termi
     try:
         scrollback = int(scrollback) if scrollback else None
     except (ValueError, TypeError):
+        scrollback = None
+    if scrollback is not None and scrollback < 0:
+        # Legacy files carry negative scrollback for "unset"; the v5 model
+        # requires >= 0 — degrade to "no override" with a warning.
+        ctx.report.add_warning(
+            ImportWarning(
+                entity_id=None,
+                entity_name=env.get("name"),
+                category="type",
+                message=f"Negative terminal scrollback '{scrollback}', ignoring",
+                legacy_path="terminal scrollback lines",
+            )
+        )
         scrollback = None
 
     return TerminalOverrides(
@@ -933,13 +966,40 @@ def _parse_logging(env: dict[str, Any], ctx: _ImportContext) -> LoggingOverrides
 
 
 def _parse_wol(env: dict[str, Any], ctx: _ImportContext) -> WolSettings:
-    """Parse Wake-on-LAN settings."""
+    """Parse Wake-on-LAN settings.
+
+    Legacy files carry ``mac: ''`` for "no MAC" (and occasionally junk);
+    the v5 validator accepts only ``None`` or a valid address, so an empty
+    or invalid string used to abort the whole import.  Normalise empty to
+    ``None`` and degrade invalid values to disabled-with-warning.
+    """
     mac = env.get("mac")
-    enabled = bool(mac)
-    return WolSettings(
-        enabled=enabled,
-        mac=mac,
-    )
+    if isinstance(mac, str):
+        mac = mac.strip() or None
+    if mac is not None and not isinstance(mac, str):
+        ctx.report.add_warning(
+            ImportWarning(
+                entity_id=None,
+                entity_name=None,
+                category="dropped",
+                message=f"WoL MAC {mac!r} is not a string; ignored.",
+                legacy_path="wol",
+            )
+        )
+        mac = None
+    try:
+        return WolSettings(enabled=bool(mac), mac=mac)
+    except ValidationError:
+        ctx.report.add_warning(
+            ImportWarning(
+                entity_id=None,
+                entity_name=None,
+                category="dropped",
+                message=f"WoL MAC {mac!r} is invalid; ignored.",
+                legacy_path="wol",
+            )
+        )
+        return WolSettings(enabled=False, mac=None)
 
 
 def _parse_rdp(env: dict[str, Any], ctx: _ImportContext) -> RdpSettings:

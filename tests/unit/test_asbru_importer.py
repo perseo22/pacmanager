@@ -543,3 +543,42 @@ class TestAsbruImporter:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_convert_degrades_invalid_legacy_values() -> None:
+    """Real-world legacy quirks must not abort the import (desktop report
+    2026-12-17: importing the user's asbru.yml crashed the dry-run).
+
+    Covers: ``mac: ''`` (empty string, not None), dashed legacy UUIDs
+    (v5 ids are canonical lowercase hex), ``port: 0`` and negative
+    terminal scrollback (out of model range).
+    """
+    from pac_manager.importers.asbru import convert
+
+    legacy = {
+        "version": 4,
+        "environments": {
+            "06D30458-5519-4BA8-8044-BDF00A665A89": {
+                "name": "web",
+                "method": "SSH",
+                "ip": "10.0.0.1",
+                "port": 0,
+                "mac": "",
+                "terminal options": {"terminal scrollback lines": -2},
+            },
+            "11111111-2222-4333-8444-555555555555": {"_is_group": 1, "name": "group"},
+        },
+    }
+    doc, report = convert(legacy)
+    conns = [e for e in doc["connections"] if e["kind"] == "connection"]
+    assert len(conns) == 1
+    conn = conns[0]
+    # Dashed legacy UUID → canonical lowercase hex (no dashes).
+    assert conn["id"] == "06d3045855194ba88044bdf00a665a89"
+    assert conn["port"] is None
+    assert conn["wol"]["mac"] is None
+    assert conn["wol"]["enabled"] is False
+    assert conn["terminal"]["scrollback"] is None
+    messages = " ".join(w.message for w in report.warnings)
+    assert "port" in messages.lower()
+    assert "scrollback" in messages.lower()

@@ -86,3 +86,13 @@ def test_source_parse_dispatch(tmp_path) -> None:
         assert doc["connections"], source_id
         assert report.counts["connections"] >= 1
         assert by_id[source_id]["sniff"](path) is True
+
+
+def test_pac_export_action_registered() -> None:
+    """The PAC-export file chooser moved to its own action so app.import can
+    open the multi-source wizard instead (ledger D9 follow-up)."""
+    from pac_manager.ui import actions
+
+    names = actions.get_all_action_names()
+    assert "app.import" in names
+    assert "app.import-pac-export" in names

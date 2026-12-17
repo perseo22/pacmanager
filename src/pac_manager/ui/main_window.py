@@ -385,6 +385,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             "open-recent": self._on_open_recent,
             "clear-recent": self._on_clear_recent,
             "import": self._on_import_action,
+            "import-pac-export": self._on_import_pac_export_action,
             "export": self._on_export_all_action,
             "pcc": self._on_pcc_action,
             "pipe": self._on_pipe_action,
@@ -1459,7 +1460,15 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._show_error(_("Export failed: {error}").format(error=str(e)))
 
     def _on_import_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
-        """Handle import action (app.import)."""
+        """Handle import action (app.import): the multi-source import wizard."""
+        from pac_manager.ui.import_dialog import show_import_dialog
+
+        show_import_dialog(self, self._config_store)
+
+    def _on_import_pac_export_action(
+        self, action: Gio.SimpleAction, param: GLib.Variant | None
+    ) -> None:
+        """Handle app.import-pac-export: merge a PAC export via file chooser."""
         self._show_import_dialog()
 
     def _show_import_dialog(self) -> None:

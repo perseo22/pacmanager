@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import time
+import uuid
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,10 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib  # noqa: E402
 
 from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.core.model import (  # noqa: E402
+    Connection,
+    ConnectionType,
+)
 from pac_manager.ui.import_dialog import _SOURCE_DEFS, ImportWizard  # noqa: E402
 
 needs_display = pytest.mark.skipif(
@@ -98,6 +103,39 @@ def test_wizard_imports_ssh_config_end_to_end(tmp_path: Path) -> None:
         wizard._on_report_import(None)  # type: ignore[arg-type]
         store.load()
         names = [c.name for c in store.config.tree.entities.values() if hasattr(c, "host")]
+        assert "web-01" in names
+    finally:
+        wizard.destroy()
+
+
+@needs_display
+def test_wizard_merges_without_clobbering_existing_config(tmp_path: Path) -> None:
+    """The final import merges into the running config (fresh ids) instead
+    of overwriting it — the wizard must be safe mid-session."""
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    existing = Connection(id=uuid.uuid4().hex, name="existing", type=ConnectionType.SSH, host="h")
+    store.add_connection(existing)
+
+    src = tmp_path / "ssh_config"
+    src.write_text("Host web-01\n  HostName 10.0.0.5\n", encoding="utf-8")
+
+    wizard = ImportWizard(None, store)
+    try:
+        assert wizard._source_combo is not None
+        wizard._source_combo.set_selected(1)
+        wizard._legacy_file = src
+        wizard._run_dry_run()
+        for _ in range(20):
+            while GLib.MainContext.default().pending():
+                GLib.MainContext.default().iteration(False)
+            time.sleep(0.01)
+            if wizard._report is not None:
+                break
+        wizard._on_report_import(None)  # type: ignore[arg-type]
+        names = [e.name for e in store.config.tree.entities.values() if e.kind == "connection"]
+        assert "existing" in names, "existing config was clobbered"
         assert "web-01" in names
     finally:
         wizard.destroy()

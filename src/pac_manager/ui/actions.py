@@ -83,6 +83,12 @@ _APP_ACTIONS: tuple[ActionDef, ...] = (
         _("Clear the recent connections list"),
     ),
     ActionDef("import", ActionScope.APP, _("Import…"), _("Import connections from a file")),
+    ActionDef(
+        "import-pac-export",
+        ActionScope.APP,
+        _("Import PAC Export…"),
+        _("Merge a PAC Manager export file into the connection tree"),
+    ),
     ActionDef("export", ActionScope.APP, _("Export…"), _("Export connections to a file")),
     ActionDef(
         "pcc",

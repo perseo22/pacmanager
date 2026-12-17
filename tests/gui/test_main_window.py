@@ -201,3 +201,38 @@ def test_dialog_cancel_is_not_an_error(
     # … but real failures still surface.
     window._on_import_dialog_response(RealFailureStub(), None, None)  # type: ignore[arg-type]
     assert shown and "Import failed" in shown[0]
+
+
+def test_app_import_action_opens_multi_source_wizard(
+    window: main_window.PacManagerWindow,
+) -> None:
+    """app.import (File → Import…) opens the multi-source import wizard,
+    not the plain .pac file chooser (desktop report 2026-12-17: 'all Import
+    methods open a file chooser window')."""
+    from pac_manager.ui.import_dialog import ImportWizard
+
+    before = set()
+    tls = Gtk.Window.get_toplevels()
+    for i in range(tls.get_n_items()):
+        before.add(tls.get_item(i))
+
+    window.run_app_action("import", None)
+    found = []
+    tls = Gtk.Window.get_toplevels()
+    for i in range(tls.get_n_items()):
+        w = tls.get_item(i)
+        if w in before:
+            continue
+        found.append(w)
+    try:
+        assert any(isinstance(w, ImportWizard) for w in found)
+    finally:
+        for w in found:
+            w.destroy()
+
+
+def test_app_import_pac_export_action_opens_chooser_without_error(
+    window: main_window.PacManagerWindow,
+) -> None:
+    """The PAC-export chooser keeps its own action (app.import-pac-export)."""
+    window.run_app_action("import-pac-export", None)

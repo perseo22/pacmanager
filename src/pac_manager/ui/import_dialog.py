@@ -830,36 +830,38 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
                 log.warning("Failed to create backup: %s", e)
 
         # Run actual import (not dry-run)
-        # The source's parse function already does the full conversion;
-        # we just need to save the resulting v5 document.
+        # The source's parse function already does the full conversion; the
+        # converted document is then MERGED into the running config (fresh
+        # ids) instead of overwriting it — the wizard must be safe to use
+        # mid-session, not only on first run.
+        if self._config_store is None:
+            self._on_dry_run_failed(_("No configuration store available to import into"))
+            return
+
         try:
             config, _report = self._source_def()["parse"](self._legacy_file)
 
-            # Save the config using ConfigStore
-            if self._config_store:
-                # The config is already a dict, we need to save it
-                # Write directly to YAML file
-                import yaml
+            from tempfile import NamedTemporaryFile
 
-                with open(self._config_store.path, "w") as f:
-                    yaml.safe_dump(
-                        config,
-                        f,
-                        sort_keys=False,
-                        default_flow_style=False,
-                        allow_unicode=True,
-                        width=4096,
-                    )
+            from pac_manager.core.schema import serialize_document
 
-                # Reload the config store
-                self._config_store.load()
+            text, _warnings = serialize_document(config)
+            with NamedTemporaryFile("w", suffix=".yml", delete=False, encoding="utf-8") as tmp_file:
+                tmp_file.write(text)
+                tmp_path = Path(tmp_file.name)
+            try:
+                merge_report = self._config_store.import_subtree(tmp_path, None)
+            finally:
+                tmp_path.unlink(missing_ok=True)
+            self._config_store.save()
+            log.info("Imported %d item(s) from %s", len(merge_report.imported), self._legacy_file)
 
             # Show success and close
             self._show_success_toast()
             self._call_done_callback(
                 ImportWizardResult(
                     success=True,
-                    config_path=self._config_store.path if self._config_store else None,
+                    config_path=self._config_store.path,
                 )
             )
             self.close()

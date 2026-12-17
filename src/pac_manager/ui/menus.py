@@ -83,6 +83,7 @@ def build_app_menu(
     # Import/Export section
     io_section = _section(
         _item(_("Import…"), "app.import"),
+        _item(_("Import PAC Export…"), "app.import-pac-export"),
         _item(_("Export…"), "app.export"),
     )
 
@@ -150,6 +151,7 @@ def build_menubar_model(
     file_menu.append_item(_item(_("New Local Shell"), "app.new-local-shell"))
     file_menu.append_item(_item(_("Quick Connect…"), "app.quick-connect"))
     file_menu.append_item(_item(_("Import…"), "app.import"))
+    file_menu.append_item(_item(_("Import PAC Export…"), "app.import-pac-export"))
     file_menu.append_item(_item(_("Export…"), "app.export"))
     file_menu.append_item(_item(_("Quit"), "app.quit"))
     menu.append_item(_submenu(_("_File"), file_menu))
@@ -211,6 +213,7 @@ def build_menubar_model(
             cluster_menu.append_item(_item(cluster_name, "app.open-cluster", parameter=cluster_id))
         tools_menu.append_item(_submenu(_("Clusters"), cluster_menu))
     tools_menu.append_item(_item(_("Import…"), "app.import"))
+    tools_menu.append_item(_item(_("Import PAC Export…"), "app.import-pac-export"))
     tools_menu.append_item(_item(_("Export…"), "app.export"))
     menu.append_item(_submenu(_("_Tools"), tools_menu))
 

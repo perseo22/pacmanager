@@ -178,9 +178,12 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         gesture.connect("released", self._on_right_click)
         self.add_controller(gesture)
 
-        # Double-click / Enter to connect (detected via n_press in pressed signal)
+        # Click handling: single click selects the pressed row (deterministic —
+        # GtkListView's own click selection races with this gesture and used to
+        # leave clicks unselected while the one-shot initial focus pinned the
+        # selection to the first connection); double click connects/toggles.
         gesture_dbl = Gtk.GestureClick.new()
-        gesture_dbl.connect("pressed", self._on_double_click)
+        gesture_dbl.connect("pressed", self._on_click)
         self.add_controller(gesture_dbl)
 
         # Focus handling
@@ -219,7 +222,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                 item = self._get_item_at(pos)
                 if item is not None and item.is_connection:
                     self._selection_model.unselect_all()
-                    self._selection_model.select_item(pos, True)
+                    self._selection_model.select_item(pos)
                     break
             self.grab_focus()
         except Exception:
@@ -512,7 +515,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             pressed = self._get_item_at(pos)
             if pressed is not None and pressed.entity.id not in selected_ids:
                 self._selection_model.unselect_all()
-                self._selection_model.select_item(pos, True)
+                self._selection_model.select_item(pos)
                 selected_ids = self._get_selected_entity_ids()
 
         if not selected_ids:
@@ -798,7 +801,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                 return True
             elif current > 0:
                 selection.unselect_all()
-                selection.select_item(current - 1, True)
+                selection.select_item(current - 1)
             return True
         elif keyval == Gdk.KEY_Down:
             if ctrl_pressed:
@@ -808,7 +811,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                 return True
             elif current < n_items - 1:
                 selection.unselect_all()
-                selection.select_item(current + 1, True)
+                selection.select_item(current + 1)
             return True
         elif keyval == Gdk.KEY_Left:
             if ctrl_pressed and shift_pressed:
@@ -1040,7 +1043,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         for i in range(model.get_n_items()):
             item = model.get_item(i)
             if isinstance(item, TreeItem) and item.entity.id in entity_ids:
-                selection.select_item(i, True)
+                selection.select_item(i)
 
     def _start_rename(self, position: int) -> None:
         """Start rename of the item at position using a dialog."""
@@ -1125,11 +1128,21 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         pos = self._get_position_at(x, y)
         if pos >= 0:
             self._selection_model.unselect_all()
-            self._selection_model.select_item(pos, True)
+            self._selection_model.select_item(pos)
         self._show_context_menu_at(x, y)
 
-    def _on_double_click(self, gesture: Gtk.GestureClick, n_press: int, x: float, y: float) -> None:
-        """Handle double-click to connect/edit."""
+    def _on_click(self, gesture: Gtk.GestureClick, n_press: int, x: float, y: float) -> None:
+        """Single click selects; double click connects/toggles a group."""
+        if n_press == 1:
+            pos = self._get_position_at(x, y)
+            if pos < 0:
+                return
+            additive = False
+            event = gesture.get_current_event()
+            if event is not None:
+                additive = bool(event.get_state() & Gdk.ModifierType.CONTROL_MASK)
+            self._select_at(pos, additive=additive)
+            return
         if n_press == 2:
             pos = self._get_position_at(x, y)
             if pos < 0:
@@ -1145,6 +1158,19 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                     self.emit("entity-activated", item.entity.id)
                 elif item.is_group:
                     self._toggle_expand(pos)
+
+    def _select_at(self, pos: int, additive: bool = False) -> None:
+        """Select the row at *pos*; ctrl-click toggles/adds (MultiSelection)."""
+        item = self._get_item_at(pos)
+        if item is None:
+            return
+        selection = self._selection_model
+        if not additive:
+            selection.unselect_all()
+        if additive and selection.is_selected(pos):
+            selection.unselect_item(pos)
+        else:
+            selection.select_item(pos)
 
     def _get_position_at(self, x: float, y: float) -> int:
         """Best-effort row index at widget coordinates (x, y).

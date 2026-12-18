@@ -838,7 +838,6 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
 
         try:
             config, report = self._source_def()["parse"](self._legacy_file)
-            self._persist_recovered_secrets(report)
 
             from tempfile import NamedTemporaryFile
 
@@ -852,6 +851,9 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
                 merge_report = self._config_store.import_subtree(tmp_path, None)
             finally:
                 tmp_path.unlink(missing_ok=True)
+            # Recovered secrets are keyed by the NEW store ids: re-key them
+            # through the merge's id map before storing.
+            self._persist_recovered_secrets(report, merge_report)
             self._config_store.save()
             log.info("Imported %d item(s) from %s", len(merge_report.imported), self._legacy_file)
 
@@ -874,7 +876,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
             dialog.add_response("ok", _("OK"))
             dialog.present(self)
 
-    def _persist_recovered_secrets(self, report: Any) -> None:
+    def _persist_recovered_secrets(self, report: Any, merge_report: Any) -> None:
         """Write import-recovered legacy secrets into the secret store.
 
         The v5 document never carries plaintext secrets; the wizard is the
@@ -884,22 +886,31 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         """
         if not getattr(report, "recovered_secrets", None) or self._config_store is None:
             return
-        from pac_manager.secrets import get_secret_service
+        from pac_manager.secrets import get_secret_store
 
+        # Same store the session resolver reads from (config backend), NOT
+        # the SecretService singleton: auto-detection would happily pick
+        # libsecret/keepass/memory and the secrets would never be found.
+        backend = self._config_store.config.settings.secrets.backend
+        name = getattr(backend, "value", backend)
         try:
-            service = get_secret_service(config_store=self._config_store)
+            if name == "encrypted":
+                store = get_secret_store(name, path=self._config_store.path.parent / "secrets.enc")
+            else:
+                store = get_secret_store(name)
         except Exception:
             log.warning("Secret store unavailable; recovered secrets not stored")
             return
-        for entity_id, secrets in report.recovered_secrets.items():
-            for name in ("password", "key_passphrase"):
-                value = secrets.get(name)
+        for doc_id, secrets in report.recovered_secrets.items():
+            entity_id = merge_report.id_map.get(doc_id, doc_id)
+            for secret_name in ("password", "key_passphrase"):
+                value = secrets.get(secret_name)
                 if not value:
                     continue
                 try:
-                    service.set(f"pac-manager/{entity_id}/{name}", value)
+                    store.set(f"pac-manager/{entity_id}/{secret_name}", value)
                 except Exception:
-                    log.warning("Could not store recovered %s for %s", name, entity_id)
+                    log.warning("Could not store recovered %s for %s", secret_name, entity_id)
 
     def _show_success_toast(self) -> None:
         """Show success toast (requires access to main window's feedback manager)."""

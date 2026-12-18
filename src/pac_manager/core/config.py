@@ -97,6 +97,9 @@ class ImportReport:
     imported: tuple[str, ...] = ()
     skipped: tuple[str, ...] = ()
     warnings: tuple[ValidationIssue, ...] = ()
+    # Document id -> freshly generated store id. The wizard needs it to
+    # re-key recovered secrets (stored per connection id) after the merge.
+    id_map: dict[str, str] = field(default_factory=dict)
 
 
 def _timestamp() -> str:
@@ -698,7 +701,7 @@ class ConfigStore:
                         path=pending[0].id,
                         code="not-found",
                     )
-        return ImportReport(imported=tuple(imported), warnings=tuple(warnings))
+        return ImportReport(imported=tuple(imported), warnings=tuple(warnings), id_map=id_map)
 
 
 __all__ = [

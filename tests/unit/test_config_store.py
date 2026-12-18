@@ -652,3 +652,26 @@ def test_import_subtree_handles_child_before_parent(tmp_path: Path) -> None:
     group = next(e for e in entities if e.kind == "group")
     conn = next(e for e in entities if e.kind == "connection")
     assert conn.parent == group.id
+
+
+def test_import_subtree_reports_id_map(tmp_path: Path) -> None:
+    """import_subtree exposes document-id -> store-id so callers (the wizard's
+    secret persistence) can re-key per-connection data after the merge."""
+    import uuid
+
+    import yaml
+
+    from pac_manager.core.config import ConfigStore
+    from pac_manager.core.schema import default_document
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    doc = default_document()
+    doc["connections"] = [{"kind": "connection", "id": uuid.uuid4().hex, "name": "x"}]
+    path = tmp_path / "subtree.yml"
+    path.write_text(yaml.safe_dump(doc), encoding="utf-8")
+
+    report = store.import_subtree(path, None)
+    doc_id = doc["connections"][0]["id"]
+    assert report.id_map[doc_id] in store.tree.entities
+    assert store.tree.entities[report.id_map[doc_id]].name == "x"

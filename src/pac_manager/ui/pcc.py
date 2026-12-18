@@ -31,7 +31,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from pac_manager.core.model import Cluster, ClusterScript  # noqa: E402
-from pac_manager.ui.dialog_utils import close_on_escape  # noqa: E402
+from pac_manager.ui.dialog_utils import alert_dialog, close_on_escape  # noqa: E402
 from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
 
 if TYPE_CHECKING:
@@ -626,18 +626,17 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
 
     def _show_danger_confirmation(self, command: str, targets: list[TargetRow]) -> None:
         """Confirm a dangerous command before sending it (plan §7.8)."""
-        dialog = Adw.AlertDialog.new(
+        dialog = alert_dialog(
             _("Dangerous Command Detected"),
             _(
                 "The command matches a dangerous pattern. "
                 "Are you sure you want to send this to {count} target(s)?"
             ).format(count=len(targets)),
+            [("cancel", _("Cancel")), ("send_anyway", _("Send Anyway"))],
+            suggested_response="cancel",
+            close_response="cancel",
+            destructive_response="send_anyway",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("send_anyway", _("Send Anyway"))
-        dialog.set_response_appearance("send_anyway", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
 
         def on_response(_dialog: Adw.AlertDialog, response: str) -> None:
             if response == "send_anyway" and targets:

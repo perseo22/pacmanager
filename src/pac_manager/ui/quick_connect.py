@@ -20,7 +20,11 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, GObject, Gtk  # noqa: E402
 
 from pac_manager.core.model import AuthMethod, ConnectionType  # noqa: E402
-from pac_manager.ui.dialog_utils import configure_dialog, present_dialog  # noqa: E402
+from pac_manager.ui.dialog_utils import (  # noqa: E402
+    alert_dialog,
+    configure_dialog,
+    present_dialog,
+)
 from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
 from pac_manager.util.test_connection import (  # noqa: E402
     ConnectionTester,
@@ -576,19 +580,25 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
 
     def _show_info(self, title: str, message: str) -> None:
         """Show info message."""
-        dialog = Adw.AlertDialog.new(title, message)
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("ok")
+        dialog = alert_dialog(
+            title,
+            message,
+            [("ok", _("OK"))],
+            suggested_response="ok",
+            close_response="ok",
+        )
         dialog.present(self)
 
     def _show_error(self, message: str) -> None:
         """Show error message."""
-        dialog = Adw.AlertDialog.new(_("Error"), message)
-        dialog.add_response("ok", _("OK"))
-        dialog.set_response_appearance("ok", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("ok")
-        dialog.set_close_response("ok")
+        dialog = alert_dialog(
+            _("Error"),
+            message,
+            [("ok", _("OK"))],
+            suggested_response="ok",
+            close_response="ok",
+            destructive_response="ok",
+        )
         dialog.present(self)
 
     def get_result(self) -> dict[str, Any] | None:

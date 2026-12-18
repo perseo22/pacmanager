@@ -23,6 +23,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
+from pac_manager.ui.dialog_utils import alert_dialog  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -317,14 +318,14 @@ class TabViewManager:
             if not isinstance(window, Gtk.Window):
                 return False  # Allow close
 
-            dialog = Adw.AlertDialog.new(
-                _("Close Tab?"), _("Are you sure you want to close this tab?")
+            dialog = alert_dialog(
+                _("Close Tab?"),
+                _("Are you sure you want to close this tab?"),
+                [("cancel", _("Cancel")), ("close", _("Close"))],
+                suggested_response="cancel",
+                close_response="cancel",
+                destructive_response="close",
             )
-            dialog.add_response("cancel", _("Cancel"))
-            dialog.add_response("close", _("Close"))
-            dialog.set_response_appearance("close", Adw.ResponseAppearance.DESTRUCTIVE)
-            dialog.set_default_response("cancel")
-            dialog.set_close_response("cancel")
 
             def on_response(dialog: Adw.AlertDialog, response: str) -> None:
                 if response == "close":

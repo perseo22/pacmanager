@@ -28,7 +28,7 @@ from pac_manager.core.model import (  # noqa: E402
     Settings,
     WhenNoTabs,
 )
-from pac_manager.ui.dialog_utils import close_on_escape, wrap_with_headerbar  # noqa: E402
+from pac_manager.ui.dialog_utils import alert_dialog, close_on_escape, wrap_with_headerbar  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -864,18 +864,17 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
             log.warning("Failed to open config folder: %s", e)
 
     def _on_reset_all(self, _row: Adw.ActionRow) -> None:
-        dialog = Adw.AlertDialog.new(
+        dialog = alert_dialog(
             _("Reset All Preferences?"),
             _(
                 "This will restore all settings to their default values. "
                 "This action cannot be undone."
             ),
+            [("cancel", _("Cancel")), ("reset", _("Reset"))],
+            suggested_response="cancel",
+            close_response="cancel",
+            destructive_response="reset",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("reset", _("Reset"))
-        dialog.set_response_appearance("reset", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "reset":

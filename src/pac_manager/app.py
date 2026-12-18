@@ -26,6 +26,7 @@ from pac_manager import cli, constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.core.errors import ConfigError, ConfigLockError  # noqa: E402
 from pac_manager.ui import actions  # noqa: E402
+from pac_manager.ui.dialog_utils import alert_dialog  # noqa: E402
 from pac_manager.ui.import_dialog import ImportWizardResult, show_import_dialog  # noqa: E402
 from pac_manager.ui.main_window import PacManagerWindow  # noqa: E402
 
@@ -248,10 +249,13 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
 
     def _show_startup_error(self, message: str) -> None:
         """Show a fatal startup error dialog; quit when it is dismissed."""
-        dialog = Adw.AlertDialog.new(_("PAC Manager — Configuration Error"), message)
-        dialog.add_response("close", _("Close"))
-        dialog.set_default_response("close")
-        dialog.set_close_response("close")
+        dialog = alert_dialog(
+            _("PAC Manager — Configuration Error"),
+            message,
+            [("close", _("Close"))],
+            suggested_response="close",
+            close_response="close",
+        )
 
         def on_response(_dialog: Adw.AlertDialog, _response: str) -> None:
             self.quit()

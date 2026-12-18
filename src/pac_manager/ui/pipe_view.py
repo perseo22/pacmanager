@@ -35,7 +35,7 @@ from pac_manager.core.variables import (  # noqa: E402
     ExpansionContext,
     expand,
 )
-from pac_manager.ui.dialog_utils import close_on_escape  # noqa: E402
+from pac_manager.ui.dialog_utils import alert_dialog, close_on_escape  # noqa: E402
 from pac_manager.ui.widgets import set_placeholder  # noqa: E402
 
 if TYPE_CHECKING:
@@ -607,10 +607,13 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
 
     def _show_error(self, message: str) -> None:
         """Show an error dialog."""
-        dialog = Adw.AlertDialog.new(_("Error"), message)
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("ok")
+        dialog = alert_dialog(
+            _("Error"),
+            message,
+            [("ok", _("OK"))],
+            suggested_response="ok",
+            close_response="ok",
+        )
         dialog.present(self)
 
 

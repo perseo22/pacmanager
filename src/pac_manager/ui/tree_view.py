@@ -19,7 +19,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from pac_manager.core.model import Connection, Entity, Group  # noqa: E402
 from pac_manager.ui import menus  # noqa: E402
-from pac_manager.ui.dialog_utils import EntryDialog  # noqa: E402
+from pac_manager.ui.dialog_utils import EntryDialog, alert_dialog  # noqa: E402
 from pac_manager.ui.widgets import set_placeholder  # noqa: E402
 from pac_manager.ui.widgets.icon_color_picker import (  # noqa: E402
     icon_available,
@@ -1078,11 +1078,9 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             _("Rename"),
             _("Enter a new name for %s:") % item.entity.name,
             item.entity.name,
+            default_response="ok",
+            close_response="cancel",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("cancel")
         dialog.set_extra_child(None)
 
         def on_response(dialog: EntryDialog, response: str) -> None:
@@ -1111,14 +1109,14 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             return
 
         count = len(selected_ids)
-        dialog = Adw.AlertDialog.new(
-            _("Delete %d item(s)?") % count, _("This action cannot be undone.")
+        dialog = alert_dialog(
+            _("Delete %d item(s)?") % count,
+            _("This action cannot be undone."),
+            [("cancel", _("Cancel")), ("delete", _("Delete"))],
+            suggested_response="cancel",
+            close_response="cancel",
+            destructive_response="delete",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("delete", _("Delete"))
-        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "delete":

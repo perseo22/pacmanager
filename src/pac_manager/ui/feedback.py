@@ -20,6 +20,8 @@ gi.require_version("Gtk", "4.0")
 
 from gi.repository import Adw, Gio  # noqa: E402
 
+from pac_manager.ui.dialog_utils import alert_dialog  # noqa: E402
+
 if TYPE_CHECKING:
     from pac_manager.ui.main_window import PacManagerWindow
 
@@ -122,10 +124,13 @@ class FeedbackManager:
         Returns:
             The created dialog (caller should call .present()).
         """
-        dialog = Adw.AlertDialog.new(title, message)
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("ok")
+        dialog = alert_dialog(
+            title,
+            message,
+            [("ok", _("OK"))],
+            suggested_response="ok",
+            close_response="ok",
+        )
 
         if details:
             dialog.set_details(details)
@@ -153,13 +158,14 @@ class FeedbackManager:
         Returns:
             The created dialog (caller should connect to "response" and call .present()).
         """
-        dialog = Adw.AlertDialog.new(title, message)
-        dialog.add_response("cancel", cancel_label)
-        dialog.add_response("confirm", confirm_label)
-        if destructive:
-            dialog.set_response_appearance("confirm", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("confirm")
-        dialog.set_close_response("cancel")
+        dialog = alert_dialog(
+            title,
+            message,
+            [("cancel", cancel_label), ("confirm", confirm_label)],
+            suggested_response="confirm",
+            close_response="cancel",
+            destructive_response="confirm" if destructive else None,
+        )
         return dialog
 
     def show_error(

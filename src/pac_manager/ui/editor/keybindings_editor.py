@@ -20,7 +20,12 @@ gi.require_version("Gdk", "4.0")
 from gi.repository import Adw, Gdk, Gtk  # noqa: E402
 
 from pac_manager.ui import actions  # noqa: E402
-from pac_manager.ui.dialog_utils import close_on_escape, configure_dialog, wrap_with_headerbar  # noqa: E402
+from pac_manager.ui.dialog_utils import (  # noqa: E402
+    alert_dialog,
+    close_on_escape,
+    configure_dialog,
+    wrap_with_headerbar,
+)
 from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
 
 if TYPE_CHECKING:
@@ -378,15 +383,14 @@ class KeybindingsEditor(Adw.Window):  # type: ignore[misc]
 
     def _on_reset_all(self, _btn: Gtk.Button) -> None:
         """Reset all bindings to defaults."""
-        dialog = Adw.AlertDialog.new(
+        dialog = alert_dialog(
             _("Reset All Shortcuts"),
             _("Are you sure you want to reset all keyboard shortcuts to their default values?"),
+            [("cancel", _("Cancel")), ("reset", _("Reset All"))],
+            suggested_response="cancel",
+            close_response="cancel",
+            destructive_response="reset",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("reset", _("Reset All"))
-        dialog.set_response_appearance("reset", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "reset":

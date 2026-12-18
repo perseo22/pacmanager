@@ -9,6 +9,9 @@ content size.  These helpers keep the rest of the UI code free of that detail.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from gettext import gettext as _
+
 import gi
 
 gi.require_version("Adw", "1")
@@ -39,38 +42,45 @@ def present_dialog(dialog: Adw.Dialog, parent: Gtk.Widget | None = None) -> None
 def alert_dialog(
     heading: str,
     body: str,
+    responses: Sequence[tuple[str, str]],
     *,
-    default_response: str | None = None,
+    suggested_response: str | None = None,
     close_response: str | None = None,
     destructive_response: str | None = None,
     cancel_response: str | None = None,
 ) -> Adw.AlertDialog:
     """Create an ``Adw.AlertDialog`` with modern API (libadwaita 1.10+).
 
-    Replaces the deprecated ``set_default_response`` / ``set_close_response``.
+    Replaces the deprecated ``set_default_response`` plus the manual
+    ``add_response`` + ``set_response_appearance`` boilerplate.  Responses are
+    added *before* their appearances are set: libadwaita asserts that
+    ``set_response_appearance`` targets an existing response.
 
     Args:
         heading: Dialog heading (shown in bold).
         body: Dialog body text (markup not parsed; escape if needed).
-        default_response: Response ID to mark as suggested (Enter activates it).
+        responses: ``(response_id, label)`` pairs to add, in display order.
+        suggested_response: Response ID to mark as suggested (Enter activates it).
         close_response: Response ID to emit when dialog is closed (Escape, X).
         destructive_response: Response ID to style as destructive.
-        cancel_response: Response ID to style as cancel (same as close_response
-            but with cancel appearance).
+        cancel_response: Response ID to style as cancel.
 
     Returns:
         Configured ``Adw.AlertDialog`` (not presented; caller must present it).
     """
     dialog = Adw.AlertDialog.new(heading, body)
 
-    if default_response is not None:
-        dialog.set_response_appearance(default_response, Adw.ResponseAppearance.SUGGESTED)
-    if close_response is not None:
-        dialog.set_close_response(close_response)
+    for response_id, label in responses:
+        dialog.add_response(response_id, label)
+
+    if suggested_response is not None:
+        dialog.set_response_appearance(suggested_response, Adw.ResponseAppearance.SUGGESTED)
     if destructive_response is not None:
         dialog.set_response_appearance(destructive_response, Adw.ResponseAppearance.DESTRUCTIVE)
     if cancel_response is not None:
         dialog.set_response_appearance(cancel_response, Adw.ResponseAppearance.CANCEL)
+    if close_response is not None:
+        dialog.set_close_response(close_response)
 
     return dialog
 
@@ -147,8 +157,11 @@ class EntryDialog(Adw.AlertDialog):  # type: ignore[misc]
     Replaces the ``Adw.EntryDialog`` that was removed from libadwaita.  The
     constructor keeps the old ``new(parent, title, body, initial)`` shape and
     the returned object exposes :meth:`get_text` like the old class did.
-    Uses modern libadwaita 1.10+ API (no deprecated set_default_response/
-    set_close_response).
+
+    The standard ``cancel``/``ok`` responses are added by the constructor
+    (every caller added exactly those two), so callers must NOT add them
+    again — and responses exist before any appearance is set, which
+    libadwaita asserts.
     """
 
     __gtype_name__ = "PacManagerEntryDialog"
@@ -173,6 +186,8 @@ class EntryDialog(Adw.AlertDialog):  # type: ignore[misc]
         self.set_body(body)
         self.set_extra_child(self._entry)
 
+        self.add_response("cancel", _("Cancel"))
+        self.add_response("ok", _("OK"))
         if default_response is not None:
             self.set_response_appearance(default_response, Adw.ResponseAppearance.SUGGESTED)
         if close_response is not None:

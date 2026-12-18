@@ -24,7 +24,12 @@ from pac_manager.core.model import (  # noqa: E402
     ClusterScript,
     Variable,
 )
-from pac_manager.ui.dialog_utils import close_on_escape, configure_dialog, wrap_with_headerbar  # noqa: E402
+from pac_manager.ui.dialog_utils import (  # noqa: E402
+    alert_dialog,
+    close_on_escape,
+    configure_dialog,
+    wrap_with_headerbar,
+)
 from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402
 
 if TYPE_CHECKING:
@@ -218,15 +223,14 @@ class ClusterEditor(Adw.Window):  # type: ignore[misc]
 
     def _on_remove_cluster(self, cluster: Cluster) -> None:
         """Remove a cluster with confirmation."""
-        dialog = Adw.AlertDialog.new(
+        dialog = alert_dialog(
             _("Remove Cluster"),
             _("Are you sure you want to remove this cluster?"),
+            [("cancel", _("Cancel")), ("remove", _("Remove"))],
+            suggested_response="cancel",
+            close_response="cancel",
+            destructive_response="remove",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("remove", _("Remove"))
-        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "remove":
@@ -489,15 +493,14 @@ class ClusterDialog(Adw.Window):  # type: ignore[misc]
 
     def _on_remove_variable(self, var: Variable) -> None:
         """Remove a variable with confirmation."""
-        dialog = Adw.AlertDialog.new(
+        dialog = alert_dialog(
             _("Remove Variable"),
             _("Are you sure you want to remove this variable?"),
+            [("cancel", _("Cancel")), ("remove", _("Remove"))],
+            suggested_response="cancel",
+            close_response="cancel",
+            destructive_response="remove",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("remove", _("Remove"))
-        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "remove":
@@ -539,15 +542,14 @@ class ClusterDialog(Adw.Window):  # type: ignore[misc]
 
     def _on_remove_script(self, script: ClusterScript) -> None:
         """Remove a script with confirmation."""
-        dialog = Adw.AlertDialog.new(
+        dialog = alert_dialog(
             _("Remove Script"),
             _("Are you sure you want to remove this script?"),
+            [("cancel", _("Cancel")), ("remove", _("Remove"))],
+            suggested_response="cancel",
+            close_response="cancel",
+            destructive_response="remove",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("remove", _("Remove"))
-        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "remove":
@@ -586,10 +588,13 @@ class ClusterDialog(Adw.Window):  # type: ignore[misc]
 
     def _show_error(self, message: str) -> None:
         """Show an error dialog."""
-        dialog = Adw.AlertDialog.new(_("Error"), message)
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("ok")
+        dialog = alert_dialog(
+            _("Error"),
+            message,
+            [("ok", _("OK"))],
+            suggested_response="ok",
+            close_response="ok",
+        )
         dialog.present(self)
 
 
@@ -711,10 +716,13 @@ class VariableDialog(Adw.Dialog):  # type: ignore[misc]
         self.close()
 
     def _show_error(self, message: str) -> None:
-        dialog = Adw.AlertDialog.new(_("Error"), message)
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("ok")
+        dialog = alert_dialog(
+            _("Error"),
+            message,
+            [("ok", _("OK"))],
+            suggested_response="ok",
+            close_response="ok",
+        )
         dialog.present(self)
 
 
@@ -834,10 +842,13 @@ class ScriptDialog(Adw.Dialog):  # type: ignore[misc]
         self.close()
 
     def _show_error(self, message: str) -> None:
-        dialog = Adw.AlertDialog.new(_("Error"), message)
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("ok")
+        dialog = alert_dialog(
+            _("Error"),
+            message,
+            [("ok", _("OK"))],
+            suggested_response="ok",
+            close_response="ok",
+        )
         dialog.present(self)
 
 

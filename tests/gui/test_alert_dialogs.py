@@ -70,11 +70,12 @@ def test_delete_confirmation_response_path(application: Adw.Application, tmp_pat
     response handler runs end-to-end (responding 'delete' deletes the
     connection).
 
-    The dialog is captured by shimming the module-global ``Adw`` name the
-    method reads. The handler must not call ``destroy()`` (AttributeError on
-    Adw.Dialog) nor ``close()`` inside the response emission (re-entrant:
-    close() re-emits response -> recursion). AlertDialog closes itself when a
-    response is activated, so handlers are pure dispatch.
+    The dialog is captured by shimming the module-level ``alert_dialog``
+    helper the method calls. The handler must not call ``destroy()``
+    (AttributeError on Adw.Dialog) nor ``close()`` inside the response
+    emission (re-entrant: close() re-emits response -> recursion).
+    AlertDialog closes itself when a response is activated, so handlers are
+    pure dispatch.
     """
     import uuid
 
@@ -89,26 +90,18 @@ def test_delete_confirmation_response_path(application: Adw.Application, tmp_pat
     _pump(0.4)
 
     captured: list[Adw.AlertDialog] = []
-    real_adw = main_window_module.Adw
+    real_alert_dialog = main_window_module.alert_dialog
 
-    class _AlertDialogShim:
-        @staticmethod
-        def new(heading: str, body: str) -> Adw.AlertDialog:
-            dialog = real_adw.AlertDialog.new(heading, body)
-            captured.append(dialog)
-            return dialog
+    def _capturing_alert_dialog(*args: object, **kwargs: object) -> Adw.AlertDialog:
+        dialog = real_alert_dialog(*args, **kwargs)  # type: ignore[arg-type]
+        captured.append(dialog)
+        return dialog
 
-    class _AdwShim:
-        AlertDialog = _AlertDialogShim
-
-        def __getattr__(self, name: str) -> object:
-            return getattr(real_adw, name)
-
-    main_window_module.Adw = _AdwShim()  # type: ignore[assignment]
+    main_window_module.alert_dialog = _capturing_alert_dialog  # type: ignore[assignment]
     try:
         window._show_delete_confirmation(conn)
     finally:
-        main_window_module.Adw = real_adw  # type: ignore[assignment]
+        main_window_module.alert_dialog = real_alert_dialog  # type: ignore[assignment]
 
     assert len(captured) == 1, "delete dialog was not constructed as an AlertDialog"
     dialog = captured[0]

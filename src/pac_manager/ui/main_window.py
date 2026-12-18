@@ -28,7 +28,11 @@ from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.core.errors import ConfigConflictError, ConfigLockError  # noqa: E402
 from pac_manager.sessions import SessionManager  # noqa: E402
 from pac_manager.ui import actions, menus  # noqa: E402
-from pac_manager.ui.dialog_utils import EntryDialog, configure_dialog  # noqa: E402
+from pac_manager.ui.dialog_utils import (  # noqa: E402
+    EntryDialog,
+    alert_dialog,
+    configure_dialog,
+)
 from pac_manager.ui.dialogs import DiagnosticsDialog, show_about_dialog  # noqa: E402
 from pac_manager.ui.editor.ask_dialog import (  # noqa: E402
     AskPrompt,
@@ -781,13 +785,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         detail = record.error_message or _("The session exited with code {code}.").format(
             code=exit_code
         )
-        dialog = Adw.AlertDialog.new(
+        dialog = alert_dialog(
             _("Connection Failed"),
             _("Could not start or keep the session:\n{detail}").format(detail=detail),
+            [("ok", _("OK"))],
+            suggested_response="ok",
+            close_response="ok",
         )
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("ok")
         dialog.present(self)
 
     def _on_broadcast_state_changed(self, cluster_id: str, is_active: bool) -> None:
@@ -1189,17 +1193,16 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 if isinstance(child, Connection)
             )
 
-        dialog = Adw.AlertDialog.new(
+        dialog = alert_dialog(
             _("Delete {name}?").format(name=name),
             self._build_delete_message(
                 count, has_secrets, has_auth_secret, isinstance(entity, Group)
             ),
+            [("cancel", _("Cancel")), ("delete", _("Delete"))],
+            suggested_response="cancel",
+            close_response="cancel",
+            destructive_response="delete",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("delete", _("Delete"))
-        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "delete":
@@ -1297,11 +1300,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             _("Rename"),
             _("Enter a new name for {name}:").format(name=entity.name),
             entity.name,
+            default_response="ok",
+            close_response="cancel",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
@@ -1361,15 +1362,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                             has_auth_secret = True
 
         count = len(selected_ids)
-        dialog = Adw.AlertDialog.new(
+        dialog = alert_dialog(
             _("Delete {count} item(s)?").format(count=count),
             self._build_delete_message(count, has_secrets, has_auth_secret, True),
+            [("cancel", _("Cancel")), ("delete", _("Delete"))],
+            suggested_response="cancel",
+            close_response="cancel",
+            destructive_response="delete",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("delete", _("Delete"))
-        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "delete":
@@ -1576,10 +1576,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _show_error(self, message: str) -> None:
         """Show an error dialog."""
-        dialog = Adw.AlertDialog.new(_("Error"), message)
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("ok")
+        dialog = alert_dialog(
+            _("Error"),
+            message,
+            [("ok", _("OK"))],
+            suggested_response="ok",
+            close_response="ok",
+        )
         dialog.present(self)
 
     def _show_undo_toast(
@@ -2667,17 +2670,15 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _confirm_macro_execution(self, macro: Macro, expanded_command: str, terminal: Any) -> None:
         """Show confirmation dialog before executing macro."""
-        dialog = Adw.AlertDialog.new(
+        dialog = alert_dialog(
             _("Run Macro"),
             _(
                 "Are you sure you want to run macro '{name}'?\n\nExpanded command:\n{command}"
             ).format(name=macro.name, command=expanded_command),
+            [("cancel", _("Cancel")), ("run", _("Run"))],
+            suggested_response="run",
+            close_response="cancel",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("run", _("Run"))
-        dialog.set_response_appearance("run", Adw.ResponseAppearance.SUGGESTED)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "run":
@@ -2897,11 +2898,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             _("Rename Tab"),
             _("Enter a new name for the tab:"),
             page.get_title(),
+            default_response="ok",
+            close_response="cancel",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
@@ -3180,21 +3179,23 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if self._conflict_dialog_shown:
             return
         self._conflict_dialog_shown = True
-        dialog = Adw.AlertDialog.new(
+        dialog = alert_dialog(
             _("Configuration changed on disk"),
             _(
                 "The configuration file was modified outside PAC Manager.\n"
                 "Reload to discard your unsaved changes, overwrite the file "
                 "with your changes, or save your changes to a new file."
             ),
+            [
+                ("cancel", _("Cancel")),
+                ("reload", _("Reload")),
+                ("overwrite", _("Overwrite")),
+                ("save_as", _("Save As…")),
+            ],
+            suggested_response="cancel",
+            close_response="cancel",
+            destructive_response="overwrite",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("reload", _("Reload"))
-        dialog.add_response("overwrite", _("Overwrite"))
-        dialog.add_response("save_as", _("Save As…"))
-        dialog.set_response_appearance("overwrite", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
 
         def on_response(_dialog: Adw.AlertDialog, response: str) -> None:
             if response == "reload":

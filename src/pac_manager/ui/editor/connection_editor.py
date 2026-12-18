@@ -1003,12 +1003,11 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         dialog = alert_dialog(
             title,
             password,
-            default_response="copy",
+            [("ok", _("OK")), ("copy", _("Copy"))],
+            suggested_response="copy",
             close_response="ok",
             cancel_response="ok",
         )
-        dialog.add_response("ok", _("OK"))
-        dialog.add_response("copy", _("Copy"))
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "copy":
@@ -1572,11 +1571,9 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             _("Add Variable"),
             _("Enter variable name:"),
             "",
+            default_response="ok",
+            close_response="cancel",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
@@ -1614,11 +1611,9 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             _("Edit Variable"),
             _("Enter new value for '{}':").format(var.name),
             var.value,
+            default_response="ok",
+            close_response="cancel",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
@@ -1635,12 +1630,11 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         dialog = alert_dialog(
             _("Remove Variable"),
             _("Are you sure you want to remove variable '{}'?").format(var.name),
-            default_response="cancel",
+            [("cancel", _("Cancel")), ("remove", _("Remove"))],
+            suggested_response="cancel",
             close_response="cancel",
             destructive_response="remove",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("remove", _("Remove"))
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "remove":
@@ -1701,11 +1695,14 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self, title: str, target: list[str], repopulate: Callable[[], None]
     ) -> None:
         """Prompt for a new command line and append it to *target*."""
-        dialog = EntryDialog.new(self, title, _("Enter command:"), "")
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("cancel")
+        dialog = EntryDialog.new(
+            self,
+            title,
+            _("Enter command:"),
+            "",
+            default_response="ok",
+            close_response="cancel",
+        )
 
         def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
@@ -1731,11 +1728,14 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             self._show_toast(_("Select an entry first"))
             return
         current = target[index]
-        dialog = EntryDialog.new(self, title, _("Edit command:"), current)
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("cancel")
+        dialog = EntryDialog.new(
+            self,
+            title,
+            _("Edit command:"),
+            current,
+            default_response="ok",
+            close_response="cancel",
+        )
 
         def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
@@ -1751,12 +1751,11 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         dialog = alert_dialog(
             title,
             message,
-            default_response="cancel",
+            [("cancel", _("Cancel")), ("remove", _("Remove"))],
+            suggested_response="cancel",
             close_response="cancel",
             destructive_response="remove",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("remove", _("Remove"))
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "remove":
@@ -1780,11 +1779,14 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
     def _on_add_expect_rule(self, _button: Gtk.Button) -> None:
         """Add a new expect rule (prompt for the pattern)."""
-        dialog = EntryDialog.new(self, _("Add Expect Rule"), _("Pattern to match (regex):"), "")
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("cancel")
+        dialog = EntryDialog.new(
+            self,
+            _("Add Expect Rule"),
+            _("Pattern to match (regex):"),
+            "",
+            default_response="ok",
+            close_response="cancel",
+        )
 
         def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
@@ -1969,11 +1971,14 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
     def _on_add_env(self, _button: Gtk.Button) -> None:
         """Add an environment variable (NAME=VALUE)."""
-        dialog = EntryDialog.new(self, _("Add Environment Variable"), _("Enter NAME=VALUE:"), "")
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("cancel")
+        dialog = EntryDialog.new(
+            self,
+            _("Add Environment Variable"),
+            _("Enter NAME=VALUE:"),
+            "",
+            default_response="ok",
+            close_response="cancel",
+        )
 
         def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
@@ -2007,11 +2012,9 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             _("Edit Environment Variable"),
             _("Enter NAME=VALUE:"),
             f"{old_key}={old_value}",
+            default_response="ok",
+            close_response="cancel",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
@@ -2112,13 +2115,11 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         dialog = alert_dialog(
             _("Discard unsaved changes?"),
             _("You have unsaved changes. Do you want to discard them?"),
-            default_response="cancel",
+            [("cancel", _("Cancel")), ("discard", _("Discard")), ("save", _("Save"))],
+            suggested_response="cancel",
             close_response="cancel",
             destructive_response="discard",
         )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("discard", _("Discard"))
-        dialog.add_response("save", _("Save"))
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "discard":
@@ -2379,11 +2380,11 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         dialog = alert_dialog(
             _("Validation Error"),
             message,
-            default_response="ok",
+            [("ok", _("OK"))],
+            suggested_response="ok",
             close_response="ok",
             destructive_response="ok",
         )
-        dialog.add_response("ok", _("OK"))
         dialog.present(self)
 
     def _show_toast(self, message: str) -> None:
@@ -2396,10 +2397,10 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         dialog = alert_dialog(
             _("Notice"),
             message,
-            default_response="ok",
+            [("ok", _("OK"))],
+            suggested_response="ok",
             close_response="ok",
         )
-        dialog.add_response("ok", _("OK"))
         dialog.present(self)
 
     def get_connection(self) -> Connection:

@@ -38,6 +38,7 @@ from pac_manager.core.model import (  # noqa: E402
 )
 from pac_manager.ui.dialog_utils import (  # noqa: E402
     EntryDialog,
+    alert_dialog,
     clear_row_error,
     close_on_escape,
     show_row_error,
@@ -1000,7 +1001,8 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
     def _show_reveal_dialog(self, title: str, password: str) -> None:
         """Show a dialog with the revealed password."""
         dialog = alert_dialog(
-            title, password,
+            title,
+            password,
             default_response="copy",
             close_response="ok",
             cancel_response="ok",
@@ -1747,7 +1749,8 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
     def _confirm_removal(self, title: str, message: str, action: Callable[[], None]) -> None:
         """Ask for confirmation, then run *action*."""
         dialog = alert_dialog(
-            title, message,
+            title,
+            message,
             default_response="cancel",
             close_response="cancel",
             destructive_response="remove",
@@ -2374,7 +2377,8 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
     def _show_error(self, message: str) -> None:
         """Show error dialog."""
         dialog = alert_dialog(
-            _("Validation Error"), message,
+            _("Validation Error"),
+            message,
             default_response="ok",
             close_response="ok",
             destructive_response="ok",
@@ -2390,7 +2394,8 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         """
         log.debug("editor notice: %s", message)
         dialog = alert_dialog(
-            _("Notice"), message,
+            _("Notice"),
+            message,
             default_response="ok",
             close_response="ok",
         )

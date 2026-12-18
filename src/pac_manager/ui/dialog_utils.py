@@ -190,8 +190,14 @@ class EntryDialog(Adw.AlertDialog):  # type: ignore[misc]
         close_response: str | None = None,
     ) -> EntryDialog:
         """Create a prompt with the historical ``Adw.EntryDialog.new`` signature."""
-        return cls(title, body, initial, parent,
-                   default_response=default_response, close_response=close_response)
+        return cls(
+            title,
+            body,
+            initial,
+            parent,
+            default_response=default_response,
+            close_response=close_response,
+        )
 
     def get_text(self) -> str:
         """Return the currently entered text."""

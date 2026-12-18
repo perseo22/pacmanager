@@ -918,7 +918,8 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
         if not isinstance(window, Gtk.Window):
             return
         dialog = alert_dialog(
-            _("Error"), message,
+            _("Error"),
+            message,
             default_response="ok",
             close_response="ok",
             destructive_response="ok",

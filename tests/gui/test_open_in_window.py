@@ -207,18 +207,16 @@ def test_cli_separate_window_honoured(
 
 
 @needs_display
-def test_secondary_window_skips_session_save_and_restore(
+def test_secondary_window_saves_and_restores_own_session(
     application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Secondary windows (open/move to new window) must not RESTORE the
-    previous session (they would duplicate every tab on top of themselves)
-    and must not SAVE their layout (session.json is one global file; the
-    last window to close would clobber the primary window's layout)."""
+    """Each window (primary and secondary) saves/restores its own session
+    keyed by its window_id. They no longer share a single session file."""
     from pac_manager.ui.tab_view import TabViewManager
 
     calls: list[str] = []
-    monkeypatch.setattr(TabViewManager, "restore_session", lambda self: calls.append("restore"))
-    monkeypatch.setattr(TabViewManager, "save_session", lambda self: calls.append("save"))
+    monkeypatch.setattr(TabViewManager, "restore_session", lambda self, _wid: calls.append(f"restore:{_wid}"))
+    monkeypatch.setattr(TabViewManager, "save_session", lambda self, _wid: calls.append(f"save:{_wid}"))
 
     store = ConfigStore(tmp_path / "pac.yml")
     primary = main_window_module.PacManagerWindow(application=application, config_store=store)
@@ -226,10 +224,13 @@ def test_secondary_window_skips_session_save_and_restore(
         application=application, config_store=store, is_secondary=True
     )
     try:
-        assert calls == ["restore"], "only the primary window should restore"
+        # Primary has window_id "main", secondary gets a UUID
+        assert "restore:main" in calls
         primary.save_session()
         secondary.save_session()
-        assert calls == ["restore", "save"], "only the primary window should save"
+        # Both windows save with their own window_id
+        assert any(c.startswith("save:main") for c in calls)
+        assert any(c.startswith("save:") and not c.startswith("save:main") for c in calls)
     finally:
         primary.destroy()
         secondary.destroy()

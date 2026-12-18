@@ -234,14 +234,15 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         --separate-window. Each window owns its own SessionManager; sessions
         started in one window are owned by that window (a transferred tab
         keeps working until its original window closes — documented
-        limitation). Secondary windows are runtime-only: they neither
-        restore nor save the session layout (see PacManagerWindow).
+        limitation). Secondary windows save/restore their own session keyed
+        by a generated window_id.
         """
         window = PacManagerWindow(
             application=self,
             config_store=self._config_store,
             accelerator_overrides=self._accel_overrides,
             is_secondary=True,
+            # window_id will be auto-generated (UUID) in PacManagerWindow.__init__
         )
         return window
 

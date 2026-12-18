@@ -225,18 +225,20 @@ def test_session_roundtrip_preserves_titles_and_layout(
     p2 = tm1.append_page("terminal")
     p2.set_title("Tab Two")
 
-    tm1.save_session()
+    tm1.save_session("test")
     assert session_file.exists()
     data = json.loads(session_file.read_text())
-    assert data["version"] == 1
-    assert len(data["tabs"]) == 2  # Welcome placeholder skipped
-    assert data["tabs"][0]["title"] == "Tab One"
-    assert data["tabs"][0]["layout"]["type"] == "split"
+    assert data["version"] == 2
+    assert len(data["windows"]) == 1
+    assert data["windows"][0]["window_id"] == "test"
+    assert len(data["windows"][0]["tabs"]) == 2  # Welcome placeholder skipped
+    assert data["windows"][0]["tabs"][0]["title"] == "Tab One"
+    assert data["windows"][0]["tabs"][0]["layout"]["type"] == "split"
 
     # -- restore side --
     tm2 = _make_manager(store)
     tm2.append_page("placeholder").set_title("Welcome")
-    tm2.restore_session()
+    tm2.restore_session("test")
 
     view = tm2._tab_view
     assert view.get_n_pages() == 2  # Welcome closed, two tabs restored
@@ -268,10 +270,13 @@ def test_save_session_writes_empty_when_no_terminal_tabs(
 
     tm = _make_manager(store)
     tm.append_page("placeholder").set_title("Welcome")
-    tm.save_session()
+    tm.save_session("test")
 
     data = json.loads(session_file.read_text())
-    assert data["tabs"] == []
+    assert data["version"] == 2
+    assert len(data["windows"]) == 1
+    assert data["windows"][0]["window_id"] == "test"
+    assert data["windows"][0]["tabs"] == []
 
 
 @needs_display
@@ -284,7 +289,7 @@ def test_save_session_noop_when_restore_disabled(
 
     tm = _make_manager(store)
     tm.append_page("terminal")
-    tm.save_session()
+    tm.save_session("test")
 
     assert not session_file.exists()
 
@@ -305,17 +310,17 @@ def test_restore_invokes_hook_per_leaf_with_connection(
     ctrl1 = tm1.get_pane_controller(p1)
     assert ctrl1 is not None
     tm1.split_right()
-    tm1.save_session()
+    tm1.save_session("test")
 
     data = json.loads(session_file.read_text())
-    connections = data["tabs"][0].get("connections", {})
+    connections = data["windows"][0]["tabs"][0].get("connections", {})
     assert len(connections) == 2  # one entry per leaf
     assert set(connections.values()) == {"cid-42"}
 
     calls: list[tuple[str, str]] = []
     tm2 = _make_manager(store)
     tm2.on_restore_leaf = lambda page, leaf, cid: calls.append((leaf.id, cid))
-    tm2.restore_session()
+    tm2.restore_session("test")
 
     assert len(calls) == 2
     assert {cid for _lid, cid in calls} == {"cid-42"}
@@ -331,12 +336,12 @@ def test_restore_tab_without_layout_falls_back_to_terminal(
 ) -> None:
     """Legacy/corrupt entries (no layout) restore as bare terminal tabs."""
     session_file = tmp_path / "session.json"
-    session_file.write_text(json.dumps({"tabs": [{"title": "Legacy", "page_type": "terminal"}]}))
+    session_file.write_text(json.dumps({"version": 2, "windows": [{"window_id": "test", "tabs": [{"title": "Legacy"}]}]}))
     monkeypatch.setattr(tab_view_module, "SESSION_FILE", session_file)
     store = _make_store(tmp_path)
 
     tm = _make_manager(store)
-    tm.restore_session()
+    tm.restore_session("test")
 
     view = tm._tab_view
     assert view.get_n_pages() == 1

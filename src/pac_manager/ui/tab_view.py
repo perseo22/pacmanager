@@ -36,6 +36,46 @@ log = logging.getLogger(__name__)
 SESSION_FILE = Path(constants.state_dir()) / "session.json"
 
 
+def _make_window_session_entry(
+    window_id: str,
+    tabs: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Create a session entry for one window."""
+    return {"window_id": window_id, "tabs": tabs}
+
+
+def _read_session_file() -> dict[str, Any] | None:
+    """Read and parse the session file, handling both old and new formats.
+
+    Old format: {"version": 1, "tabs": [...]}
+    New format: {"version": 2, "windows": [{"window_id": "...", "tabs": [...]}]}
+    """
+    if not SESSION_FILE.exists():
+        return None
+    try:
+        data = json.loads(SESSION_FILE.read_text())
+    except Exception:
+        return None
+
+    # Old format (single window, no windows array)
+    if "tabs" in data and "windows" not in data:
+        # Wrap old format as a single window with default ID
+        return {"version": 2, "windows": [{"window_id": "main", "tabs": data["tabs"]}]}
+    # New format
+    if "windows" in data:
+        return data
+    return None
+
+
+def _write_session_file(data: dict[str, Any]) -> None:
+    """Write session data to file (new format)."""
+    try:
+        SESSION_FILE.parent.mkdir(parents=True, exist_ok=True)
+        SESSION_FILE.write_text(json.dumps(data, indent=2))
+    except Exception as e:
+        log.warning("Failed to write session file: %s", e)
+
+
 class TabViewManager:
     """Manages the Adw.TabView with full lifecycle support."""
 
@@ -699,7 +739,7 @@ class TabViewManager:
     # Session Restore
     # -----------------------------------------------------------------------
 
-    def save_session(self) -> None:
+    def save_session(self, window_id: str) -> None:
         """Save the current tab layout to disk for session restore.
 
         Writes even when no tabs remain, so a fully-closed app does not
@@ -707,6 +747,10 @@ class TabViewManager:
         initial "Welcome" tab) are skipped — only real terminal tabs are
         persisted. Window geometry is deliberately not stored here: the
         window persists its real geometry through the config store.
+
+        Args:
+            window_id: Unique identifier for this window (used to store
+                multiple windows' sessions in one file).
         """
         if not self._config_store:
             return
@@ -733,12 +777,15 @@ class TabViewManager:
                 entry["connections"] = connections
             tabs.append(entry)
 
-        session_data: dict[str, Any] = {"version": 1, "tabs": tabs}
-        try:
-            SESSION_FILE.parent.mkdir(parents=True, exist_ok=True)
-            SESSION_FILE.write_text(json.dumps(session_data, indent=2))
-        except Exception as e:
-            log.warning("Failed to save session: %s", e)
+        # Read existing session data to preserve other windows' sessions
+        existing = _read_session_file() or {"version": 2, "windows": []}
+        # Remove any existing entry for this window_id
+        existing["windows"] = [
+            w for w in existing.get("windows", []) if w.get("window_id") != window_id
+        ]
+        # Add this window's tabs
+        existing["windows"].append(_make_window_session_entry(window_id, tabs))
+        _write_session_file(existing)
 
     def _collect_leaf_connections(self, controller: PaneController) -> dict[str, str]:
         """Map leaf id -> connection_id for leaves with a live session."""
@@ -757,45 +804,54 @@ class TabViewManager:
                 result[leaf.id] = connection_id
         return result
 
-    def restore_session(self) -> None:
-        """Restore tabs from the saved session, re-attaching sessions.
+    def restore_session(self, window_id: str) -> None:
+        """Restore tabs for the given window_id from the saved session.
 
         Called by the window owner after hooks are wired. No-op unless
-        ``behavior.restore_last_session`` is set and a session file exists.
+        ``behavior.restore_last_session`` is set and a session file exists
+        with data for this window_id.
         """
         if not self._config_store:
             return
         behavior = self._config_store.config.settings.behavior
         if not behavior.restore_last_session:
             return
-        if not SESSION_FILE.exists():
+
+        data = _read_session_file()
+        if not data:
             return
 
-        try:
-            data = json.loads(SESSION_FILE.read_text())
-            tabs = data.get("tabs", [])
-            if not tabs:
-                return
+        # Find the saved session for this window_id
+        window_data = None
+        for w in data.get("windows", []):
+            if w.get("window_id") == window_id:
+                window_data = w
+                break
 
-            # Drop any leftover placeholder page (e.g. a "Welcome" tab from an
-            # older session) now that real tabs are being restored. The window
-            # no longer adds one at startup, but a saved session might.
-            for i in range(self._tab_view.get_n_pages()):
-                page = self._tab_view.get_nth_page(i)
-                if page is not None and page.get_title() == _("Welcome"):
-                    self._tab_view.close_page(page)
-                    break
+        if not window_data:
+            return
 
-            restored = 0
-            for tab_data in tabs:
-                try:
-                    self._restore_tab(tab_data)
-                    restored += 1
-                except Exception:
-                    log.exception("Failed to restore a session tab; skipping")
-            log.info("Restored %d tabs from session", restored)
-        except Exception as e:
-            log.warning("Failed to restore session: %s", e)
+        tabs = window_data.get("tabs", [])
+        if not tabs:
+            return
+
+        # Drop any leftover placeholder page (e.g. a "Welcome" tab from an
+        # older session) now that real tabs are being restored. The window
+        # no longer adds one at startup, but a saved session might.
+        for i in range(self._tab_view.get_n_pages()):
+            page = self._tab_view.get_nth_page(i)
+            if page is not None and page.get_title() == _("Welcome"):
+                self._tab_view.close_page(page)
+                break
+
+        restored = 0
+        for tab_data in tabs:
+            try:
+                self._restore_tab(tab_data)
+                restored += 1
+            except Exception:
+                log.exception("Failed to restore a session tab; skipping")
+        log.info("Restored %d tabs from session for window %s", restored, window_id)
 
     def _restore_tab(self, tab_data: dict[str, Any]) -> None:
         """Rebuild one saved tab: layout, title, then re-attached sessions."""

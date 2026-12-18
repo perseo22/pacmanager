@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
+import uuid
 from collections.abc import Callable
 from gettext import gettext as _
 from pathlib import Path
@@ -245,6 +246,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         config_store: ConfigStore | None = None,
         accelerator_overrides: dict[str, str] | None = None,
         is_secondary: bool = False,
+        window_id: str | None = None,
     ) -> None:
         super().__init__(application=application, title=constants.APP_NAME)
         # Secondary windows (created via PacManagerApplication.create_window:
@@ -254,6 +256,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # clobber the primary window's layout in the single session.json —
         # last-closed-window-wins). Set before _build_content runs.
         self._is_secondary = is_secondary
+        # window_id uniquely identifies this window for session restore.
+        # Main window gets "main"; secondary windows get a generated UUID.
+        self._window_id = window_id or ("main" if not is_secondary else uuid.uuid4().hex[:8])
         self._config_store = config_store
         self._sidebar_width = DEFAULT_WIDTH // 4  # default fraction ~0.25
         self._sidebar_visible = True
@@ -3147,20 +3152,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         """Persist the tab layout for session restore (best-effort).
 
         Called on window close and as an application-shutdown safety net.
-        Never raises: a failed session save must not block teardown.
-        Secondary windows skip it: session.json is a single global file and
-        the last window to close would otherwise win, clobbering the
-        primary window's layout with the extra window's (usually empty) one.
+        All windows save their sessions keyed by window_id.
         """
-        if self._is_secondary:
-            log.debug("secondary window: skipping session save")
-            return
         if self._tab_manager is None:
             return
         try:
-            self._tab_manager.save_session()
+            self._tab_manager.save_session(self._window_id)
         except Exception:
-            log.exception("failed to save session")
+            log.exception("failed to save session for window %s", self._window_id)
 
     def _on_config_check_timeout(self) -> bool:
         """Periodic hook: keep firing until the window closes."""
@@ -3458,10 +3457,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # overlay empty state shows until the first connection opens.)
 
         # Restore the previous session now that everything is wired.
-        # Secondary windows skip it (see __init__): restoring would
-        # duplicate the whole previous session in every extra window.
-        if not self._is_secondary:
-            self._tab_manager.restore_session()
+        # All windows restore their own session keyed by window_id.
+        self._tab_manager.restore_session(self._window_id)
         self._refresh_content_empty_state()
 
         return content

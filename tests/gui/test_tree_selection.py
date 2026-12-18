@@ -61,7 +61,7 @@ class _StubEvent:
     def __init__(self, state: int) -> None:
         self._state = state
 
-    def get_state(self) -> int:
+    def get_modifier_state(self) -> int:
         return self._state
 
 

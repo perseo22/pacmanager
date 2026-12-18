@@ -1140,8 +1140,14 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             additive = False
             event = gesture.get_current_event()
             if event is not None:
-                additive = bool(event.get_state() & Gdk.ModifierType.CONTROL_MASK)
+                # Gdk.ButtonEvent exposes the modifier state via
+                # get_modifier_state() (get_state() does not exist here).
+                additive = bool(event.get_modifier_state() & Gdk.ModifierType.CONTROL_MASK)
             self._select_at(pos, additive=additive)
+            # Keyboard focus: Enter/arrow keys are handled by this widget's
+            # key controller, so a click must give the tree focus or Enter
+            # "does nothing" after selecting a row.
+            self.grab_focus()
             return
         if n_press == 2:
             pos = self._get_position_at(x, y)

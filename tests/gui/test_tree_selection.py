@@ -166,3 +166,78 @@ def test_double_click_activates_connection(tmp_path: Path) -> None:
         assert activated == [inside.id]
     finally:
         win.destroy()
+
+
+@needs_display
+def test_return_activates_selected_connection(tmp_path: Path) -> None:
+    """Enter on a selected connection row activates it.
+
+    The key controller runs in CAPTURE phase: after a real click GTK focuses
+    the row's internal GtkListItemWidget, and bubble-phase controllers on the
+    ListView never saw Enter (desktop report: Return did nothing after
+    clicking a connection).
+    """
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    _group, inside, _outside = _tree_with_group(store)
+    view = ConnectionTreeView(store.config.tree, None, store)  # type: ignore[arg-type]
+    win = Gtk.Window()
+    win.set_default_size(420, 640)
+    win.set_child(view)
+    win.present()
+    _pump(0.5)
+    try:
+        activated: list[str] = []
+        view.connect("entity-activated", lambda _view, eid: activated.append(eid))
+        rows = _rows_by_name(view)
+        view._on_click(_StubGesture(), 1, 10, _row_center_y(view, rows["in-group"]))
+        handled = view._on_key_pressed(None, Gdk.KEY_Return, 0, 0)  # type: ignore[arg-type]
+        assert handled is True
+        assert activated == [inside.id]
+    finally:
+        win.destroy()
+
+
+@needs_display
+def test_key_controller_is_capture_and_focus_idle_is_one_shot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression guards for two desktop bugs:
+
+    - the key controller must be in CAPTURE phase so Enter reaches the tree
+      while focus is on the row's GtkListItemWidget;
+    - the deferred grab_focus idle callback must return False: passing
+      grab_focus() directly to GLib.idle_add returned True and rescheduled
+      itself forever, which starved GApplication shutdown so closing the
+      window hid the UI while the process kept running.
+    """
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    _tree_with_group(store)
+    view = ConnectionTreeView(store.config.tree, None, store)  # type: ignore[arg-type]
+    win = Gtk.Window()
+    win.set_default_size(420, 640)
+    win.set_child(view)
+    win.present()
+    _pump(0.5)
+    try:
+        phases = []
+        controllers = view.observe_controllers()
+        for i in range(controllers.get_n_items()):
+            controller = controllers.get_item(i)
+            if isinstance(controller, Gtk.EventControllerKey):
+                phases.append(controller.get_propagation_phase())
+        assert Gtk.PropagationPhase.CAPTURE in phases
+
+        from pac_manager.ui import tree_view as tv
+
+        scheduled: list = []
+        monkeypatch.setattr(tv.GLib, "idle_add", lambda fn, *a: (scheduled.append(fn), 0)[1])
+        rows = _rows_by_name(view)
+        view._on_click(_StubGesture(), 1, 10, _row_center_y(view, rows["root-conn"]))
+        assert scheduled, "click did not schedule the focus callback"
+        assert scheduled[0]() is False
+    finally:
+        win.destroy()

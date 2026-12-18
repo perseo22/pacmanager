@@ -167,8 +167,13 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         self.set_factory(self._factory)
         self.set_show_separators(False)
 
-        # Keyboard navigation
+        # Keyboard navigation. Capture phase: clicking a row makes GTK focus
+        # the row's internal GtkListItemWidget, and key events targeting it
+        # are not delivered to bubble-phase controllers on the ListView — so
+        # Enter/arrows did nothing after a click. Capture runs before the
+        # focused row handles the key.
         controller = Gtk.EventControllerKey()
+        controller.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         controller.connect("key-pressed", self._on_key_pressed)
         self.add_controller(controller)
 
@@ -775,6 +780,19 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         """Handle keyboard navigation."""
         from gi.repository import Gdk
 
+        # The controller runs in CAPTURE phase so it also sees keys when GTK
+        # focused a row's internal GtkListItemWidget (clicking a row does
+        # that); it only receives events targeted at this tree or its
+        # descendants, so it must just not steal keys from editable widgets
+        # or from popovers parented to the tree (context menu navigation).
+        root = self.get_root()
+        focus = root.get_focus() if root is not None and hasattr(root, "get_focus") else None
+        if focus is not None and focus != self:
+            if isinstance(focus, (Gtk.Editable, Gtk.Text)):
+                return False
+            if focus.get_ancestor(Gtk.Popover) is not None:
+                return False
+
         selection = self._selection_model
         n_items = selection.get_model().get_n_items()
 
@@ -1145,11 +1163,13 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                 additive = bool(event.get_modifier_state() & Gdk.ModifierType.CONTROL_MASK)
             self._select_at(pos, additive=additive)
             # Keyboard focus: Enter/arrow keys are handled by this widget's
-            # key controller, so a click must give the tree focus or Enter
-            # "does nothing" after selecting a row. Deferred to an idle:
-            # grab_focus() inside a press handler can be overridden by the
-            # event sequence that follows it.
-            GLib.idle_add(self.grab_focus)
+            # key controller, so a click should give the tree focus. Deferred
+            # to an idle: grab_focus() inside a press handler can be overridden
+            # by the event sequence that follows it. The idle callback must
+            # return False (grab_focus() returns True when it succeeds, and
+            # GLib.idle_add treats True as "run again" — passing the method
+            # directly kept an idle spinning forever and blocked shutdown).
+            GLib.idle_add(self._grab_tree_focus)
             return
         if n_press == 2:
             pos = self._get_position_at(x, y)
@@ -1166,6 +1186,11 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                     self.emit("entity-activated", item.entity.id)
                 elif item.is_group:
                     self._toggle_expand(pos)
+
+    def _grab_tree_focus(self) -> bool:
+        """Give the tree keyboard focus; idle callback (must return False)."""
+        self.grab_focus()
+        return False
 
     def _select_at(self, pos: int, additive: bool = False) -> None:
         """Select the row at *pos*; ctrl-click toggles/adds (MultiSelection)."""

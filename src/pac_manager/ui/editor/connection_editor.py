@@ -999,12 +999,14 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
     def _show_reveal_dialog(self, title: str, password: str) -> None:
         """Show a dialog with the revealed password."""
-        dialog = Adw.AlertDialog.new(title, password)
+        dialog = alert_dialog(
+            title, password,
+            default_response="copy",
+            close_response="ok",
+            cancel_response="ok",
+        )
         dialog.add_response("ok", _("OK"))
         dialog.add_response("copy", _("Copy"))
-        dialog.set_response_appearance("copy", Adw.ResponseAppearance.SUGGESTED)
-        dialog.set_default_response("ok")
-        dialog.set_close_response("ok")
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "copy":
@@ -1628,15 +1630,15 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
     def _on_remove_variable(self, _button: Gtk.Button, var: Variable) -> None:
         """Remove a variable."""
-        dialog = Adw.AlertDialog.new(
+        dialog = alert_dialog(
             _("Remove Variable"),
             _("Are you sure you want to remove variable '{}'?").format(var.name),
+            default_response="cancel",
+            close_response="cancel",
+            destructive_response="remove",
         )
         dialog.add_response("cancel", _("Cancel"))
         dialog.add_response("remove", _("Remove"))
-        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "remove":
@@ -1744,12 +1746,14 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
     def _confirm_removal(self, title: str, message: str, action: Callable[[], None]) -> None:
         """Ask for confirmation, then run *action*."""
-        dialog = Adw.AlertDialog.new(title, message)
+        dialog = alert_dialog(
+            title, message,
+            default_response="cancel",
+            close_response="cancel",
+            destructive_response="remove",
+        )
         dialog.add_response("cancel", _("Cancel"))
         dialog.add_response("remove", _("Remove"))
-        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "remove":
@@ -2102,16 +2106,16 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
     def _show_discard_changes_dialog(self) -> None:
         """Show dialog to confirm discarding unsaved changes."""
-        dialog = Adw.AlertDialog.new(
+        dialog = alert_dialog(
             _("Discard unsaved changes?"),
             _("You have unsaved changes. Do you want to discard them?"),
+            default_response="cancel",
+            close_response="cancel",
+            destructive_response="discard",
         )
         dialog.add_response("cancel", _("Cancel"))
         dialog.add_response("discard", _("Discard"))
         dialog.add_response("save", _("Save"))
-        dialog.set_response_appearance("discard", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "discard":
@@ -2369,11 +2373,13 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
     def _show_error(self, message: str) -> None:
         """Show error dialog."""
-        dialog = Adw.AlertDialog.new(_("Validation Error"), message)
+        dialog = alert_dialog(
+            _("Validation Error"), message,
+            default_response="ok",
+            close_response="ok",
+            destructive_response="ok",
+        )
         dialog.add_response("ok", _("OK"))
-        dialog.set_response_appearance("ok", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("ok")
-        dialog.set_close_response("ok")
         dialog.present(self)
 
     def _show_toast(self, message: str) -> None:
@@ -2383,10 +2389,12 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         dismissible dialog; the message is also logged for debugging.
         """
         log.debug("editor notice: %s", message)
-        dialog = Adw.AlertDialog.new(_("Notice"), message)
+        dialog = alert_dialog(
+            _("Notice"), message,
+            default_response="ok",
+            close_response="ok",
+        )
         dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("ok")
         dialog.present(self)
 
     def get_connection(self) -> Connection:

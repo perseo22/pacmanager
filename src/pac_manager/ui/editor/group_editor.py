@@ -29,6 +29,7 @@ from pac_manager.core.model import (  # noqa: E402
 )
 from pac_manager.ui.dialog_utils import (  # noqa: E402
     EntryDialog,
+    alert_dialog,
     clear_row_error,
     close_on_escape,
     show_row_error,
@@ -214,16 +215,16 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
 
     def _show_discard_changes_dialog(self) -> None:
         """Show dialog to confirm discarding unsaved changes."""
-        dialog = Adw.AlertDialog.new(
+        dialog = alert_dialog(
             _("Discard unsaved changes?"),
             _("You have unsaved changes. Do you want to discard them?"),
+            default_response="cancel",
+            close_response="cancel",
+            destructive_response="discard",
         )
         dialog.add_response("cancel", _("Cancel"))
         dialog.add_response("discard", _("Discard"))
         dialog.add_response("save", _("Save"))
-        dialog.set_response_appearance("discard", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "discard":
@@ -752,11 +753,11 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
             _("Add Variable"),
             _("Enter variable name:"),
             "",
+            default_response="ok",
+            close_response="cancel",
         )
         dialog.add_response("cancel", _("Cancel"))
         dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
@@ -799,11 +800,11 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
             _("Edit Variable"),
             _("Enter new value for '{}':").format(var.name),
             var.value,
+            default_response="ok",
+            close_response="cancel",
         )
         dialog.add_response("cancel", _("Cancel"))
         dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("cancel")
 
         def on_response(dialog: EntryDialog, response: str) -> None:
             if response == "ok":
@@ -916,10 +917,13 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
         window = self.get_root()
         if not isinstance(window, Gtk.Window):
             return
-        dialog = Adw.AlertDialog.new(_("Error"), message)
+        dialog = alert_dialog(
+            _("Error"), message,
+            default_response="ok",
+            close_response="ok",
+            destructive_response="ok",
+        )
         dialog.add_response("ok", _("OK"))
-        dialog.set_default_response("ok")
-        dialog.set_close_response("ok")
         dialog.present(window)
 
     def get_group(self) -> Group:

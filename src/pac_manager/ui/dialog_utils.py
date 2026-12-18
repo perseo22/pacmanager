@@ -36,6 +36,45 @@ def present_dialog(dialog: Adw.Dialog, parent: Gtk.Widget | None = None) -> None
         dialog.present()
 
 
+def alert_dialog(
+    heading: str,
+    body: str,
+    *,
+    default_response: str | None = None,
+    close_response: str | None = None,
+    destructive_response: str | None = None,
+    cancel_response: str | None = None,
+) -> Adw.AlertDialog:
+    """Create an ``Adw.AlertDialog`` with modern API (libadwaita 1.10+).
+
+    Replaces the deprecated ``set_default_response`` / ``set_close_response``.
+
+    Args:
+        heading: Dialog heading (shown in bold).
+        body: Dialog body text (markup not parsed; escape if needed).
+        default_response: Response ID to mark as suggested (Enter activates it).
+        close_response: Response ID to emit when dialog is closed (Escape, X).
+        destructive_response: Response ID to style as destructive.
+        cancel_response: Response ID to style as cancel (same as close_response
+            but with cancel appearance).
+
+    Returns:
+        Configured ``Adw.AlertDialog`` (not presented; caller must present it).
+    """
+    dialog = Adw.AlertDialog.new(heading, body)
+
+    if default_response is not None:
+        dialog.set_response_appearance(default_response, Adw.ResponseAppearance.SUGGESTED)
+    if close_response is not None:
+        dialog.set_close_response(close_response)
+    if destructive_response is not None:
+        dialog.set_response_appearance(destructive_response, Adw.ResponseAppearance.DESTRUCTIVE)
+    if cancel_response is not None:
+        dialog.set_response_appearance(cancel_response, Adw.ResponseAppearance.CANCEL)
+
+    return dialog
+
+
 def wrap_with_headerbar(window: Adw.Window, content: Gtk.Widget) -> None:
     """Give *window* a standard title bar and install *content*.
 
@@ -108,6 +147,8 @@ class EntryDialog(Adw.AlertDialog):  # type: ignore[misc]
     Replaces the ``Adw.EntryDialog`` that was removed from libadwaita.  The
     constructor keeps the old ``new(parent, title, body, initial)`` shape and
     the returned object exposes :meth:`get_text` like the old class did.
+    Uses modern libadwaita 1.10+ API (no deprecated set_default_response/
+    set_close_response).
     """
 
     __gtype_name__ = "PacManagerEntryDialog"
@@ -118,6 +159,9 @@ class EntryDialog(Adw.AlertDialog):  # type: ignore[misc]
         body: str,
         initial: str = "",
         parent: Gtk.Widget | None = None,
+        *,
+        default_response: str | None = None,
+        close_response: str | None = None,
     ) -> None:
         super().__init__()
         self._parent = parent
@@ -129,6 +173,11 @@ class EntryDialog(Adw.AlertDialog):  # type: ignore[misc]
         self.set_body(body)
         self.set_extra_child(self._entry)
 
+        if default_response is not None:
+            self.set_response_appearance(default_response, Adw.ResponseAppearance.SUGGESTED)
+        if close_response is not None:
+            self.set_close_response(close_response)
+
     @classmethod
     def new(
         cls,
@@ -136,9 +185,13 @@ class EntryDialog(Adw.AlertDialog):  # type: ignore[misc]
         title: str,
         body: str,
         initial: str = "",
+        *,
+        default_response: str | None = None,
+        close_response: str | None = None,
     ) -> EntryDialog:
         """Create a prompt with the historical ``Adw.EntryDialog.new`` signature."""
-        return cls(title, body, initial, parent)
+        return cls(title, body, initial, parent,
+                   default_response=default_response, close_response=close_response)
 
     def get_text(self) -> str:
         """Return the currently entered text."""

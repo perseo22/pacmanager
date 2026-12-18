@@ -539,12 +539,15 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         self._test_tester = None
 
         # Re-enable test button
+        test_label = _("Test")
+        testing_label = _("Testing...")
         for child in iter_children(self.get_child().get_last_child()):
             if isinstance(child, Gtk.Box):
                 for btn in iter_children(child):
-                    if isinstance(btn, Gtk.Button) and btn.get_label() in (_("Test"), _("Testing...")):
+                    label = btn.get_label()
+                    if isinstance(btn, Gtk.Button) and label in (test_label, testing_label):
                         btn.set_sensitive(True)
-                        btn.set_label(_("Test"))
+                        btn.set_label(test_label)
                         break
 
         if result.success:
@@ -558,12 +561,15 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         self._test_tester = None
 
         # Re-enable test button
+        test_label = _("Test")
+        testing_label = _("Testing...")
         for child in iter_children(self.get_child().get_last_child()):
             if isinstance(child, Gtk.Box):
                 for btn in iter_children(child):
-                    if isinstance(btn, Gtk.Button) and btn.get_label() in (_("Test"), _("Testing...")):
+                    label = btn.get_label()
+                    if isinstance(btn, Gtk.Button) and label in (test_label, testing_label):
                         btn.set_sensitive(True)
-                        btn.set_label(_("Test"))
+                        btn.set_label(test_label)
                         break
 
         self._show_error(_("Test error: {}").format(error_msg))

@@ -59,6 +59,7 @@ _MAX_RETAINED_STATES = 32
 _STATES_LOCK = threading.Lock()
 _EXTERNAL_STATES: dict[int, ExternalState] = {}
 
+
 def _resolve_executable(argv: list[str]) -> str:
     """Resolve the executable path from argv[0] using PATH."""
     if not argv:

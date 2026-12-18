@@ -87,6 +87,10 @@ class SessionRecord:
     # True when the user (or shutdown) closed the session on purpose: a
     # killed session must not be reported as a connection failure.
     user_closed: bool = False
+    # True once the backend reported ready: a session that ran and then
+    # exited (ctrl-d, `exit`, remote shutdown) is NOT a connection failure,
+    # however its exit code looks (ctrl-d showed up as 130).
+    was_ready: bool = False
 
 
 _PASSWORD_PROMPT_RE = re.compile(rb"(?i)(password|passphrase|passcode)\s*:? ?$")
@@ -649,6 +653,9 @@ class SessionManager:
 
         def on_ready(tty: str, pid: int) -> None:
             logger.info("Session %s ready: tty=%s, pid=%d", session_id, tty, pid)
+            rec = self._sessions.get(session_id)
+            if rec is not None:
+                rec.was_ready = True
 
         def on_output(data: bytes) -> None:
             if terminal_widget:

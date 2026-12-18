@@ -327,3 +327,53 @@ def test_failed_session_keeps_tab_and_explains(
             break
     assert len(dialogs) == 2
     assert len(closed) == 2
+
+
+def test_ready_session_exit_is_not_a_failure(
+    window: main_window.PacManagerWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A session that connected and then exited (ctrl-d, `exit`, remote
+    shutdown) ends normally even when the exit code looks like a failure
+    (ctrl-d surfaced as 130): no "Connection Failed" dialog, and the tab
+    follows "close tab on exit".
+
+    Regression: every non-zero exit popped the failure dialog, so plain
+    disconnects nagged the user (desktop report 2026-12-18).
+    """
+    import time
+    import uuid
+    from types import SimpleNamespace
+
+    from pac_manager.core.model import Connection, ConnectionType
+    from pac_manager.sessions import SessionRecord
+
+    dialogs: list = []
+    closed: list = []
+    monkeypatch.setattr(window, "_sidebar", None, raising=False)
+    monkeypatch.setattr(window, "_show_session_failure_dialog", lambda rec: dialogs.append(rec))
+
+    class FakeTabManager:
+        def close_page_without_confirmation(self, page):
+            closed.append(page)
+
+    monkeypatch.setattr(window, "_tab_manager", FakeTabManager())
+
+    conn = Connection(id=uuid.uuid4().hex, name="c", type=ConnectionType.SSH, host="h")
+    page = SimpleNamespace()
+    rec = SessionRecord(
+        session_id="s1",
+        connection_id=conn.id,
+        connection=conn,
+        exit_code=130,
+        was_ready=True,
+        tab_page=page,
+    )
+    window._on_session_ended(rec)
+    for _ in range(20):
+        while GLib.MainContext.default().pending():
+            GLib.MainContext.default().iteration(False)
+        time.sleep(0.005)
+        if closed:
+            break
+    assert dialogs == []
+    assert closed == [page]

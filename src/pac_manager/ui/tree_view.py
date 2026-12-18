@@ -1146,8 +1146,10 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             self._select_at(pos, additive=additive)
             # Keyboard focus: Enter/arrow keys are handled by this widget's
             # key controller, so a click must give the tree focus or Enter
-            # "does nothing" after selecting a row.
-            self.grab_focus()
+            # "does nothing" after selecting a row. Deferred to an idle:
+            # grab_focus() inside a press handler can be overridden by the
+            # event sequence that follows it.
+            GLib.idle_add(self.grab_focus)
             return
         if n_press == 2:
             pos = self._get_position_at(x, y)

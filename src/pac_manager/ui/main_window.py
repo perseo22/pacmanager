@@ -728,8 +728,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # failure. Auto-closing hid errors from the user entirely (desktop
         # report 2026-12-17).
         exit_code = record.exit_code
+        # A session that connected and then exited (ctrl-d / exit / remote
+        # shutdown) ended normally however odd the exit code looks; only
+        # startup failures (never ready, or an explicit backend error) are
+        # reported as connection failures.
         failed = (
-            bool(record.error_message) or (exit_code is not None and exit_code != 0)
+            bool(record.error_message)
+            or (exit_code is not None and exit_code != 0 and not record.was_ready)
         ) and not record.user_closed
         if failed:
             log.info("session %s failed (exit=%s); keeping tab open", record.session_id, exit_code)

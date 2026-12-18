@@ -99,7 +99,7 @@ connections:
     method: password
     key_file: null
     key_passphrase_secret: false
-    password_secret: true
+    password_secret: false
     keepass_entry: null
     keepass_query: null
   terminal:

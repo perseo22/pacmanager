@@ -194,3 +194,30 @@ def test_ssh_password_change_marks_editor_dirty(adw_initialized: None, tmp_path:
         assert editor._save_btn.get_sensitive()
     finally:
         editor.destroy()
+
+
+def test_editor_prefills_saved_password_without_dirtying(
+    adw_initialized: None, tmp_path: Path
+) -> None:
+    """The editor shows the SAVED secret in the password row (peek icon to
+    read it) without marking the form dirty (desktop request 2026-12-18)."""
+    from pac_manager.secrets.encrypted_store import get_encrypted_store
+    from pac_manager.ui.editor.connection_editor import ConnectionEditor
+
+    cfg = ConfigStore(tmp_path / "pac.yml")
+    cfg.load()
+    cfg.config.settings.secrets.backend = SecretBackend.ENCRYPTED
+    cid = uuid.uuid4().hex
+    conn = Connection(id=cid, name="ssh-conn", type=ConnectionType.SSH, host="localhost")
+    cfg.add_connection(conn)
+
+    sec = get_encrypted_store(tmp_path / "secrets.enc", iterations=1000)
+    sec.setup("master-pw")
+    sec.set(f"pac-manager/{cid}/password", "the-saved-pw")
+
+    editor = ConnectionEditor(None, cfg, connection=conn)  # type: ignore[arg-type]
+    try:
+        assert editor._ssh_password_entry.get_text() == "the-saved-pw"
+        assert not editor._dirty, "prefill must not mark the form dirty"
+    finally:
+        editor.destroy()

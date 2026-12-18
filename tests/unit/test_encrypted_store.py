@@ -224,3 +224,41 @@ def test_service_selects_encrypted_store(tmp_path: Path) -> None:
     # so unlocking it anywhere unlocks it everywhere.
     assert svc.store is get_encrypted_store(tmp_path / "secrets.enc")
     reset_encrypted_stores()
+
+
+def test_blowfish_matches_published_vector() -> None:
+    """The pure-Python Blowfish must match the published test vector
+    (key=00*8, plaintext=00*8 -> 4EF99745 6198DD78). The broken key
+    schedule made every legacy decryption garbage."""
+    from pac_manager.secrets.migrate_blowfish import _Blowfish
+
+    bf = _Blowfish(b"\x00" * 8)
+    left, right = bf._encrypt_block(0, 0)
+    assert (left, right) == (0x4EF99745, 0x6198DD78)
+
+
+def test_decrypt_legacy_opensslv1_salted_blob() -> None:
+    """Crypt::CBC pbkdf=opensslv1 blobs ("Salted__" header, 56-byte key +
+    8-byte IV from the MD5 chain) decrypt to the plaintext; garbage blobs
+    return None instead of junk secrets."""
+    import binascii
+
+    from pac_manager.secrets.migrate_blowfish import (
+        LEGACY_OPENSSL_KEY,
+        _Blowfish,
+        _cbc_encrypt,
+        _evp_bytes_to_key,
+        decrypt_legacy,
+    )
+
+    password = "correct horse battery"
+    salt = bytes.fromhex("4e61bc0000000000")
+    key, iv = _evp_bytes_to_key(LEGACY_OPENSSL_KEY.encode(), salt, 56, 8)
+    ciphertext = _cbc_encrypt(_Blowfish(key), password.encode(), iv)
+    blob = binascii.hexlify(b"Salted__" + salt + ciphertext).decode()
+
+    assert decrypt_legacy(blob) == password
+
+    # Wrong scheme / random bytes: None, never garbage.
+    junk = binascii.hexlify(b"Salted__" + salt + bytes(range(16))).decode()
+    assert decrypt_legacy(junk) is None

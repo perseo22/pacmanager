@@ -36,6 +36,13 @@ LEGACY_KEY = b"12345678"  # 8 bytes
 LEGACY_IV = b"12345678"  # 8 bytes, same as key
 LEGACY_KEY_HEX = "3132333435363738"  # hex representation of "12345678"
 
+# Modern asbru/PAC builds encrypt secrets with Crypt::CBC:
+#   Crypt::CBC->new(-key => LEGACY_OPENSSL_KEY, -cipher => 'Blowfish',
+#                   -salt => pack('Q', '12345678'), -pbkdf => 'opensslv1')
+# i.e. an OpenSSL "Salted__" header, EVP_BytesToKey(MD5) and Blowfish-CBC.
+LEGACY_OPENSSL_KEY = "PAC Manager (David Torrejon Vaquerizas, david.tv@gmail.com)"
+_SALTED_HEADER = b"Salted__"
+
 
 # --- Pure Python Blowfish Implementation ---
 
@@ -1111,36 +1118,37 @@ class _Blowfish:
     ]
 
     def __init__(self, key: bytes) -> None:
-        if len(key) != 8:
-            raise ValueError("Blowfish key must be 8 bytes")
+        # Blowfish keys are variable length (448 bits max = 56 bytes);
+        # Crypt::CBC derives a full 56-byte key for the opensslv1 scheme.
+        if not 4 <= len(key) <= 56:
+            raise ValueError("Blowfish key must be 4-56 bytes")
         self._P = list(self._P)  # type: ignore[misc]
         self._S = [list(s) for s in self._S]  # type: ignore[misc]
         self._initialize(key)
 
     def _initialize(self, key: bytes) -> None:
         """Initialize P-box and S-boxes with key."""
-        # XOR key into P-box
+        # XOR the key cyclically into the P-box: four key bytes per P entry,
+        # advancing cyclically (the offset moves by FOUR per entry, not one).
+        j = 0
         for i in range(18):
-            data = (
-                (key[i % 8] << 24)
-                | (key[(i + 1) % 8] << 16)
-                | (key[(i + 2) % 8] << 8)
-                | key[(i + 3) % 8]
-            )
-            self._P[i] ^= data
+            temp = 0
+            for _ in range(4):
+                temp = ((temp << 8) | key[j]) & 0xFFFFFFFF
+                j = (j + 1) % len(key)
+            self._P[i] ^= temp
 
-        # Encrypt all-zero string to initialize P and S boxes
-        data_left = 0
-        data_right = 0
+        # Replace P and the S-boxes by encrypting the all-zero stream: each
+        # block encrypts the PREVIOUS output (never re-zeroed).
+        left = 0
+        right = 0
         for i in range(0, 18, 2):
-            data_left, data_right = self._encrypt_block(data_left, data_right)
-            self._P[i] = data_left
-            self._P[i + 1] = data_right
-
-        # Initialize S-boxes by encrypting all-zero blocks
+            left, right = self._encrypt_block(left, right)
+            self._P[i] = left
+            self._P[i + 1] = right
         for sbox_idx in range(4):
             for i in range(0, 256, 2):
-                left, right = self._encrypt_block(0, 0)
+                left, right = self._encrypt_block(left, right)
                 self._S[sbox_idx][i] = left
                 self._S[sbox_idx][i + 1] = right
 
@@ -1327,15 +1335,52 @@ def _decrypt_pure_python(ciphertext: bytes) -> str:
         output_block = (left << 32) | right
         output.extend(output_block.to_bytes(8, "big"))
 
+    # Strict: garbage plaintext is a wrong key/scheme, never a "recovered"
+    # secret. The lenient errors="replace" fallback used to hand back
+    # undecryptable junk that then got stored and auto-sent as the password.
+    unpadded = _pkcs7_unpad(bytes(output))
     try:
-        unpadded = _pkcs7_unpad(bytes(output))
         return unpadded.decode("utf-8")
-    except ValueError:
-        # If unpaddding fails, try to decode anyway
-        try:
-            return bytes(output).decode("utf-8", errors="replace")
-        except UnicodeDecodeError as err:
-            raise SecretError("Decryption produced invalid UTF-8", code="invalid_utf8") from err
+    except UnicodeDecodeError as err:
+        raise SecretError("Decryption produced invalid UTF-8", code="invalid_utf8") from err
+
+
+def _evp_bytes_to_key(
+    password: bytes, salt: bytes, key_len: int, iv_len: int
+) -> tuple[bytes, bytes]:
+    """Crypt::CBC ``pbkdf=opensslv1`` derivation (EVP_BytesToKey, MD5).
+
+    NOTE the hash order: Crypt::CBC chains ``md5(D_prev || pass || salt)``,
+    which is NOT OpenSSL's EVP_BytesToKey order ``md5(pass || salt || D_prev)``.
+    Verified against /usr/share/perl5/vendor_perl/Crypt/CBC/PBKDF/opensslv1.pm.
+    """
+    import hashlib
+
+    out = b""
+    prev = b""
+    while len(out) < key_len + iv_len:
+        prev = hashlib.md5(prev + password + salt).digest()
+        out += prev
+    return out[:key_len], out[key_len : key_len + iv_len]
+
+
+def _decrypt_openssl_salted(raw: bytes) -> str:
+    """Decrypt Crypt::CBC(pbkdf=opensslv1) Blowfish ciphertext.
+
+    Layout: ``Salted__`` + 8-byte salt + PKCS#7-padded Blowfish-CBC data;
+    key/iv derived with EVP_BytesToKey(MD5) from the legacy Crypt::CBC key.
+    """
+    if not raw.startswith(_SALTED_HEADER):
+        raise ValueError("missing Salted__ header")
+    salt = raw[8:16]
+    ciphertext = raw[16:]
+    # Crypt::CBC clamps the Blowfish key to its 448-bit maximum (56 bytes)
+    # and takes the IV from the tail of the same MD5 chain (keysize=56,
+    # blocksize=8 — verified against Perl Crypt::CBC 3.07).
+    key, iv = _evp_bytes_to_key(LEGACY_OPENSSL_KEY.encode("utf-8"), salt, 56, 8)
+    bf = _Blowfish(key)
+    padded = _cbc_decrypt(bf, ciphertext, iv)  # strict PKCS#7 unpad
+    return padded.decode("utf-8")
 
 
 def is_legacy_encrypted(value: str) -> bool:
@@ -1375,6 +1420,13 @@ def decrypt_legacy(value: str) -> str | None:
         ciphertext = binascii.unhexlify(value)
     except binascii.Error:
         return None
+
+    if ciphertext.startswith(_SALTED_HEADER):
+        try:
+            return _decrypt_openssl_salted(ciphertext)
+        except Exception as e:
+            log.debug("openssl-salted decryption failed: %s", e)
+            return None
 
     try:
         if _check_cryptography():

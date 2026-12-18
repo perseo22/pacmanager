@@ -428,6 +428,16 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         add(self._ssh_password_entry)
         self._ssh_password_row = self._ssh_password_entry
 
+        # Reveal button: shows the typed text or, when the field is empty,
+        # the SAVED secret from the store (desktop request: "the user should
+        # be able to see what the hell the password is").
+        self._ssh_reveal_btn = Gtk.Button(label=_("Reveal"))
+        self._ssh_reveal_btn.set_tooltip_text(_("Reveal password"))
+        self._ssh_reveal_btn.connect(
+            "clicked", lambda _b: self._reveal_password(self._ssh_password_entry, _("Password"))
+        )
+        self._ssh_password_entry.add_suffix(self._ssh_reveal_btn)
+
     def _build_rdp_fields(self) -> None:
         """Build fields for RDP connections."""
         rows = self._type_rows["rdp"]
@@ -942,19 +952,39 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
     def _on_reveal_rdp_password(self, _button: Gtk.Button) -> None:
         """Reveal RDP password in a dialog."""
-        password = self._rdp_password_entry.get_text()
-        if not password:
-            self._show_toast(_("No password set"))
-            return
-        self._show_reveal_dialog(_("RDP Password"), password)
+        self._reveal_password(self._rdp_password_entry, _("RDP Password"))
 
     def _on_reveal_vnc_password(self, _button: Gtk.Button) -> None:
         """Reveal VNC password in a dialog."""
-        password = self._vnc_password_entry.get_text()
+        self._reveal_password(self._vnc_password_entry, _("VNC Password"))
+
+    def _reveal_password(self, entry: Adw.PasswordEntryRow, title: str) -> None:
+        """Show the typed password, falling back to the saved secret."""
+        password = entry.get_text() or self._saved_password() or ""
         if not password:
             self._show_toast(_("No password set"))
             return
-        self._show_reveal_dialog(_("VNC Password"), password)
+        self._show_reveal_dialog(title, password)
+
+    def _saved_password(self) -> str | None:
+        """The connection's stored password, or None when none/unavailable."""
+        if self._config_store is None:
+            return None
+        from pac_manager.secrets import get_secret_store
+
+        try:
+            backend = self._config_store.config.settings.secrets.backend
+            name = getattr(backend, "value", backend)
+            if name == "encrypted":
+                store = get_secret_store(name, path=self._config_store.path.parent / "secrets.enc")
+            else:
+                store = get_secret_store(name)
+        except Exception:
+            return None
+        try:
+            return store.get(f"pac-manager/{self._connection.id}/password")
+        except Exception:
+            return None
 
     def _show_reveal_dialog(self, title: str, password: str) -> None:
         """Show a dialog with the revealed password."""
@@ -1209,6 +1239,18 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
     def _populate_form(self) -> None:
         """Populate form with connection data."""
         conn = self._connection
+
+        # Prefill the password row with the saved secret so the user can see
+        # (peek icon) and edit it. Runs under the _populating guard, so this
+        # does not mark the form dirty.
+        saved_password = self._saved_password()
+        if saved_password:
+            if conn.type is ConnectionType.RDP:
+                self._rdp_password_entry.set_text(saved_password)
+            elif conn.type is ConnectionType.VNC:
+                self._vnc_password_entry.set_text(saved_password)
+            else:
+                self._ssh_password_entry.set_text(saved_password)
 
         # General
         self._name_row.set_text(conn.name or "")

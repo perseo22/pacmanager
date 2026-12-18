@@ -233,11 +233,13 @@ def build_ssh(
     if connection.user:
         argv.extend(["-l", connection.user])
 
-    # Key file
+    # Key file. NOTE: no IdentitiesOnly here on purpose — plain ssh (and
+    # legacy asbru) keeps trying agent/default identities after the specified
+    # key, and connections whose authorized key lives in the agent or in
+    # ~/.ssh/id_rsa were denied with "Permission denied (publickey)" while
+    # IdentitiesOnly pinned ssh to the (unauthorized) profile key.
     if connection.auth.key_file:
         argv.extend(["-i", connection.auth.key_file])
-        # When a key is specified, use IdentitiesOnly to prevent trying other keys
-        argv.extend(["-o", "IdentitiesOnly=yes"])
 
     # Auth method specific options
     method = connection.auth.method

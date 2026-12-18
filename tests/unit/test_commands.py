@@ -134,8 +134,6 @@ def test_ssh_golden_argv_with_user_port_and_key() -> None:
         "-i",
         "~/.ssh/id_ed25519",
         "-o",
-        "IdentitiesOnly=yes",
-        "-o",
         "PreferredAuthentications=publickey",
         "-o",
         "ConnectTimeout=10",

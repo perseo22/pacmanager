@@ -336,7 +336,8 @@ def test_restore_tab_without_layout_falls_back_to_terminal(
 ) -> None:
     """Legacy/corrupt entries (no layout) restore as bare terminal tabs."""
     session_file = tmp_path / "session.json"
-    session_file.write_text(json.dumps({"version": 2, "windows": [{"window_id": "test", "tabs": [{"title": "Legacy"}]}]}))
+    data = {"version": 2, "windows": [{"window_id": "test", "tabs": [{"title": "Legacy"}]}]}
+    session_file.write_text(json.dumps(data))
     monkeypatch.setattr(tab_view_module, "SESSION_FILE", session_file)
     store = _make_store(tmp_path)
 

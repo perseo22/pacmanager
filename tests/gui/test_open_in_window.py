@@ -215,8 +215,15 @@ def test_secondary_window_saves_and_restores_own_session(
     from pac_manager.ui.tab_view import TabViewManager
 
     calls: list[str] = []
-    monkeypatch.setattr(TabViewManager, "restore_session", lambda self, _wid: calls.append(f"restore:{_wid}"))
-    monkeypatch.setattr(TabViewManager, "save_session", lambda self, _wid: calls.append(f"save:{_wid}"))
+
+    def _restore(self, _wid: str) -> None:
+        calls.append(f"restore:{_wid}")
+
+    def _save(self, _wid: str) -> None:
+        calls.append(f"save:{_wid}")
+
+    monkeypatch.setattr(TabViewManager, "restore_session", _restore)
+    monkeypatch.setattr(TabViewManager, "save_session", _save)
 
     store = ConfigStore(tmp_path / "pac.yml")
     primary = main_window_module.PacManagerWindow(application=application, config_store=store)

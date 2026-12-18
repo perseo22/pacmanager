@@ -53,7 +53,7 @@ def _read_session_file() -> dict[str, Any] | None:
     if not SESSION_FILE.exists():
         return None
     try:
-        data = json.loads(SESSION_FILE.read_text())
+        data: dict[str, Any] = json.loads(SESSION_FILE.read_text())
     except Exception:
         return None
 

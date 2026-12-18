@@ -22,11 +22,14 @@ log = logging.getLogger(__name__)
 class TestCancelled(Exception):
     """Raised when a connection test is cancelled by the user."""
 
+    __test__ = False  # not a pytest test class (name starts with "Test")
     pass
 
 
 class TestError(Exception):
     """Raised when a connection test fails to execute."""
+
+    __test__ = False  # not a pytest test class (name starts with "Test")
 
     def __init__(self, message: str, *, command: str | None = None) -> None:
         super().__init__(message)
@@ -36,6 +39,8 @@ class TestError(Exception):
 @dataclass
 class TestResult:
     """Result of a connection test."""
+
+    __test__ = False  # not a pytest test class (name starts with "Test")
 
     success: bool
     message: str

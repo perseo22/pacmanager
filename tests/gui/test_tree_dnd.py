@@ -77,8 +77,9 @@ def _row_center(view: ConnectionTreeView, pos: int) -> float:
     index = 0
     while child is not None:
         if index == pos:
-            alloc = child.get_allocation()
-            return alloc.y + alloc.height / 2.0
+            ok, bounds = child.compute_bounds(view)
+            assert ok, f"no bounds for row widget at {pos}"
+            return bounds.get_y() + bounds.get_height() / 2.0
         child = child.get_next_sibling()
         index += 1
     raise AssertionError(f"no row widget at {pos}")

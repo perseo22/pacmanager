@@ -108,7 +108,7 @@ def test_kde_colors_css_maps_libadwaita_names(
 
 def test_accent_assert_and_app_stylesheet_parse() -> None:
     provider = Gtk.CssProvider()
-    provider.load_from_data(main_window._ACCENT_ASSERT_CSS.encode("utf-8"))
+    provider.load_from_string(main_window._ACCENT_ASSERT_CSS)
     assert "button.pac-primary" in main_window._ACCENT_ASSERT_CSS
 
 

@@ -1222,8 +1222,12 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         child = self.get_first_child()
         index = 0
         while child is not None:
-            alloc = child.get_allocation()
-            if alloc.y <= y < alloc.y + alloc.height:
+            # compute_bounds() is the non-deprecated GTK4 replacement for
+            # get_allocation(); it returns the row geometry in *self*'s
+            # coordinate space (identical to the old allocation here, since
+            # the rows are direct children of the ListView).
+            ok, bounds = child.compute_bounds(self)
+            if ok and bounds.get_y() <= y < bounds.get_y() + bounds.get_height():
                 return index
             child = child.get_next_sibling()
             index += 1

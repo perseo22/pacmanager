@@ -194,7 +194,7 @@ def install_styles(display: Gdk.Display | None = None) -> Gtk.CssProvider | None
     if kde_css is not None:
         kde_provider = Gtk.CssProvider()
         try:
-            kde_provider.load_from_data(kde_css.encode("utf-8"))
+            kde_provider.load_from_string(kde_css)
         except GLib.Error as exc:
             log.warning("could not load KDE color mapping: %s", exc)
         else:
@@ -221,7 +221,7 @@ def install_styles(display: Gdk.Display | None = None) -> Gtk.CssProvider | None
     # Accent assertions at USER priority (see _ACCENT_ASSERT_CSS).
     accent_provider = Gtk.CssProvider()
     try:
-        accent_provider.load_from_data(_ACCENT_ASSERT_CSS.encode("utf-8"))
+        accent_provider.load_from_string(_ACCENT_ASSERT_CSS)
     except GLib.Error as exc:
         log.warning("could not load accent assertions: %s", exc)
     else:

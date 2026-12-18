@@ -28,7 +28,7 @@ from pac_manager.core.model import (  # noqa: E402
     Settings,
     WhenNoTabs,
 )
-from pac_manager.ui.dialog_utils import close_on_escape  # noqa: E402
+from pac_manager.ui.dialog_utils import close_on_escape, wrap_with_headerbar  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -49,46 +49,72 @@ _LANGUAGES: list[tuple[str, str]] = [
 ]
 
 
-class PreferencesWindow(Adw.PreferencesWindow):  # type: ignore[misc]
+class PreferencesWindow(Adw.Window):  # type: ignore[misc]
     """Application preferences — an independent, non-modal window."""
 
     def __init__(self, config_store: ConfigStore, parent: Gtk.Window | None = None) -> None:
         super().__init__()
         self._config_store = config_store
         self.set_title(_("Preferences"))
-        # Adw.PreferencesWindow is modal by default; this is an independent
-        # window, not a modal dialog.
-        self.set_modal(False)
         self.set_default_size(600, 500)
-
-        self._build_pages()
+        self._build_ui()
         close_on_escape(self)
+
+    def _build_ui(self) -> None:
+        """Build the window shell and all preference pages.
+
+        A plain ``Adw.Window`` with ``Gtk.StackSidebar`` + ``Gtk.Stack``:
+        ``Adw.PreferencesWindow`` is deprecated since libadwaita 1.6, and
+        ``Adw.PreferencesDialog`` is an in-window modal sheet — this screen
+        is a plain independent, non-modal window.
+        """
+        self._pages_stack = Gtk.Stack()
+        self._pages_stack.set_hexpand(True)
+        self._pages_stack.set_vexpand(True)
+        self._pages_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+
+        self._pages_sidebar = Gtk.StackSidebar()
+        self._pages_sidebar.set_stack(self._pages_stack)
+        self._pages_sidebar.set_size_request(200, -1)
+
+        nav = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        nav.set_hexpand(True)
+        nav.set_vexpand(True)
+        nav.append(self._pages_sidebar)
+        nav.append(self._pages_stack)
+
+        wrap_with_headerbar(self, nav)
+        self._build_pages()
+
+    def _add_page(self, page: Adw.PreferencesPage, name: str) -> None:
+        """Add a preferences page to the sidebar stack."""
+        self._pages_stack.add_titled(page, name, page.get_title() or name)
 
     def _build_pages(self) -> None:
         """Build all preference pages."""
         # Appearance page
-        self.add(self._build_appearance_page())
+        self._add_page(self._build_appearance_page(), "appearance")
 
         # Behavior page
-        self.add(self._build_behavior_page())
+        self._add_page(self._build_behavior_page(), "behavior")
 
         # Terminal page
-        self.add(self._build_terminal_page())
+        self._add_page(self._build_terminal_page(), "terminal")
 
         # Logging page
-        self.add(self._build_logging_page())
+        self._add_page(self._build_logging_page(), "logging")
 
         # Secrets page
-        self.add(self._build_secrets_page())
+        self._add_page(self._build_secrets_page(), "secrets")
 
         # Clusters page
-        self.add(self._build_clusters_page())
+        self._add_page(self._build_clusters_page(), "clusters")
 
         # Keybindings page
-        self.add(self._build_keybindings_page())
+        self._add_page(self._build_keybindings_page(), "keybindings")
 
         # Advanced page
-        self.add(self._build_advanced_page())
+        self._add_page(self._build_advanced_page(), "advanced")
 
     # -----------------------------------------------------------------------
     # Appearance page

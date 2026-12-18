@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from gi.repository import GLib
+
 from pac_manager.backends.client import SessionClient
 from pac_manager.backends.external import ExternalHandle
 from pac_manager.backends.external import launch as launch_external
@@ -39,15 +41,6 @@ from pac_manager.core.profiles import EffectiveProfile, resolve
 from pac_manager.core.variables import ExpansionContext
 from pac_manager.secrets import ResolvedSecrets, SecretResolver, SecretService, get_secret_store
 from pac_manager.util import LocalCommandError, run_local_commands
-
-if __name__ == "__main__":
-    import gi
-
-    gi.require_version("GLib", "2.0")
-    from gi.repository import GLib
-else:
-    gi = None
-    GLib = None
 
 logger = logging.getLogger(__name__)
 

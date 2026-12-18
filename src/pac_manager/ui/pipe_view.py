@@ -45,6 +45,11 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+# Poll Popen for exit instead of GLib.child_watch_add(): Popen already reaps
+# the child, and GLib's child watch racing that waitid() logs "waitid(...)
+# failed: No child processes" on modern GLib. Popen stays the sole reaper.
+_PROCESS_EXIT_POLL_MS = 25
+
 
 @dataclass
 class PipeResult:
@@ -77,6 +82,8 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         self._config_store = config_store
         self._terminal = terminal
         self._process: subprocess.Popen[bytes] | None = None
+        self._exit_timer_id: int | None = None
+        self._duration_timer: int | None = None
         self._start_time: float = 0.0
         self._cancelled = False
         self._last_command: str = ""
@@ -87,6 +94,7 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         self._build_ui()
         close_on_escape(self)
         self._connect_signals()
+        self.connect("close-request", self._on_close_request)
 
     def _build_ui(self) -> None:
         """Build the Pipe Output window UI."""
@@ -303,6 +311,10 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
 
     def _execute_command(self, command: str) -> None:
         """Execute the command asynchronously."""
+        self._stop_exit_watch()
+        if self._duration_timer is not None:
+            GLib.source_remove(self._duration_timer)
+            self._duration_timer = None
         self._process = None
         self._cancelled = False
         self._start_time = time.monotonic()
@@ -369,8 +381,33 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
                 self._on_stderr_ready,
             )
 
-        # Watch for process exit
-        GLib.child_watch_add(GLib.PRIORITY_DEFAULT, self._process.pid, self._on_process_exit)
+        # Start polling for process exit (Popen stays the only reaper; see
+        # _PROCESS_EXIT_POLL_MS)
+        self._start_exit_watch()
+
+    def _start_exit_watch(self) -> None:
+        """Start polling the running process for exit."""
+        if self._exit_timer_id is None:
+            self._exit_timer_id = GLib.timeout_add(_PROCESS_EXIT_POLL_MS, self._poll_process_exit)
+
+    def _stop_exit_watch(self) -> None:
+        """Cancel the process-exit poll timer if active."""
+        if self._exit_timer_id is not None:
+            GLib.source_remove(self._exit_timer_id)
+            self._exit_timer_id = None
+
+    def _poll_process_exit(self) -> bool:
+        """GLib timeout callback: detect process exit via ``Popen.poll()``."""
+        self._exit_timer_id = None
+        process = self._process
+        if process is None:
+            return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
+        code = process.poll()
+        if code is None:
+            self._exit_timer_id = GLib.timeout_add(_PROCESS_EXIT_POLL_MS, self._poll_process_exit)
+            return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
+        self._on_process_exit(process.pid, code)
+        return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
     def _on_stdout_ready(self, fd: int, condition: GLib.IOCondition) -> bool:
         """Handle stdout data ready."""
@@ -411,23 +448,17 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         return True
 
     def _on_process_exit(self, pid: int, status: int, user_data: object = None) -> None:
-        """Handle process exit."""
+        """Handle process exit (``status`` is ``Popen.returncode``)."""
+        self._stop_exit_watch()
         if self._process:
             self._process = None
 
         # Calculate duration
         duration_ms = int((time.monotonic() - self._start_time) * 1000)
 
-        # Get exit code
-        if os.WIFEXITED(status):
-            exit_code = os.WEXITSTATUS(status)
-            exit_text = str(exit_code)
-        elif os.WIFSIGNALED(status):
-            exit_code = -os.WTERMSIG(status)
-            exit_text = _("Signal {}").format(os.WTERMSIG(status))
-        else:
-            exit_code = None
-            exit_text = _("Unknown")
+        # Get exit code: Popen returncode is >= 0 for exit status,
+        # negative (-signal) when terminated by a signal.
+        exit_text = str(status) if status >= 0 else _("Signal {}").format(-status)
 
         # Update UI
         self._status_row.set_subtitle(_("Finished"))
@@ -445,6 +476,7 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
     def _update_duration(self) -> bool:
         """Update duration display."""
         if self._process is None:
+            self._duration_timer = None
             return False
 
         elapsed_ms = int((time.monotonic() - self._start_time) * 1000)
@@ -470,12 +502,32 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         """Handle cancel button click."""
         if self._process:
             self._cancelled = True
+            self._stop_exit_watch()
+            if self._duration_timer is not None:
+                GLib.source_remove(self._duration_timer)
+                self._duration_timer = None
             # Kill the entire process group
             with contextlib.suppress(OSError, ProcessLookupError):
                 os.killpg(os.getpgid(self._process.pid), 9)  # SIGKILL
+            with contextlib.suppress(subprocess.TimeoutExpired, OSError):
+                self._process.wait(timeout=1.0)
             self._process = None
             self._append_output(_("\n--- Cancelled by user ---\n"), is_stderr=False)
             self._reset_ui()
+
+    def _on_close_request(self, *_args: object) -> bool:
+        """Stop the command and its timers before closing the window."""
+        self._stop_exit_watch()
+        if self._duration_timer is not None:
+            GLib.source_remove(self._duration_timer)
+            self._duration_timer = None
+        if self._process is not None:
+            with contextlib.suppress(OSError, ProcessLookupError):
+                os.killpg(os.getpgid(self._process.pid), 9)  # SIGKILL
+            with contextlib.suppress(subprocess.TimeoutExpired, OSError):
+                self._process.wait(timeout=1.0)
+            self._process = None
+        return False  # Allow close
 
     def _reset_ui(self) -> None:
         """Reset UI to ready state."""

@@ -362,11 +362,14 @@ class TestBackendScenarios:
         if self.client._process and self.client._process.pid:
             os.kill(self.client._process.pid, signal.SIGWINCH)
 
-        # Wait a bit
-        time.sleep(0.2)
-
-        # Note: The fake-ssh outputs [RESIZE RECEIVED] on SIGWINCH
-        # This is a best-effort test since signal delivery timing varies
+        # Wait for the fake-ssh resize notification (it arrives on the PTY as
+        # the backend applies the resize and via the explicit SIGWINCH).
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline:
+            if b"[RESIZE RECEIVED]" in b"".join(self.output_data):
+                break
+            self._process_pending(0.05)
+        assert b"[RESIZE RECEIVED]" in b"".join(self.output_data), "resize was not handled"
 
         # Send exit
         self.client.write(b"exit\n")

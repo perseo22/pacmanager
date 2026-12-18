@@ -36,6 +36,12 @@ from pac_manager.core.errors import BackendError
 
 logger = logging.getLogger("pac_manager.backends.client")
 
+# Poll Popen for exit instead of GLib.child_watch_add(): Popen already reaps
+# the child (poll()/wait()/__del__), and GLib's child watch reaps the same pid
+# via waitid(), which on modern GLib logs "waitid(...) failed: No child
+# processes" whenever Popen got there first. Popen stays the sole reaper.
+_PROCESS_EXIT_POLL_MS = 25
+
 
 @dataclass
 class SessionClient:
@@ -63,6 +69,7 @@ class SessionClient:
     _stdin_fd: int | None = field(default=None, repr=False)
     _stdout_source: int | None = field(default=None, repr=False)
     _stderr_source: int | None = field(default=None, repr=False)
+    _exit_timer_id: int | None = field(default=None, repr=False)
     _running: bool = field(default=False, repr=False)
     _output_seq: int = field(default=0, repr=False)
     _expect_rules: list[Any] = field(default_factory=list, repr=False)
@@ -142,9 +149,10 @@ class SessionClient:
                 self._on_stderr_ready,
             )
 
-        # Set up child watch for process exit
+        # Poll for process exit (Popen must stay the only reaper; see
+        # _PROCESS_EXIT_POLL_MS)
         if self._process.pid:
-            GLib.child_watch_add(GLib.PRIORITY_DEFAULT, self._process.pid, self._on_process_exit)
+            self._start_exit_watch()
 
         # Send start message
         start_msg = make_start(
@@ -322,10 +330,28 @@ class SessionClient:
             logger.warning("Unknown message type from backend: %s", msg.type)
 
     def _on_process_exit(self, pid: int, status: int, user_data: object = None) -> None:
-        """GLib child watch callback when backend process exits."""
+        """Handle detection of backend process exit."""
         logger.debug("Backend process %d exited with status %d", pid, status)
         self._running = False
         self._cleanup()
+
+    def _start_exit_watch(self) -> None:
+        """Start polling ``Popen`` for process exit."""
+        if self._exit_timer_id is None:
+            self._exit_timer_id = GLib.timeout_add(_PROCESS_EXIT_POLL_MS, self._poll_process_exit)
+
+    def _poll_process_exit(self) -> bool:
+        """GLib timeout callback: detect backend exit via ``Popen.poll()``."""
+        self._exit_timer_id = None
+        process = self._process
+        if process is None:
+            return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
+        code = process.poll()
+        if code is None:
+            self._exit_timer_id = GLib.timeout_add(_PROCESS_EXIT_POLL_MS, self._poll_process_exit)
+            return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
+        self._on_process_exit(process.pid, code)
+        return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
     def _cleanup(self) -> None:
         """Clean up GLib sources and process references.
@@ -334,6 +360,9 @@ class SessionClient:
         naturally when EOF is received in _on_stdout_ready/_on_stderr_ready.
         This ensures all data is read from pipes before sources are removed.
         """
+        if self._exit_timer_id is not None:
+            GLib.source_remove(self._exit_timer_id)
+            self._exit_timer_id = None
         # Don't remove stdout/stderr sources here - let them be removed on EOF
         if self._process:
             # Close stdin immediately (we're done writing)

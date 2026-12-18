@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import select
 import signal
 import sys
 import time
@@ -334,26 +335,43 @@ def mode_resize() -> int:
     sys.stdout.write("$ ")
     sys.stdout.flush()
 
-    # Set up signal handler for SIGWINCH
+    # Set up signal handler for SIGWINCH. Only set a flag here: writing via
+    # buffered sys.stdout from a signal handler can re-enter a write that is
+    # already in progress and raise "reentrant call inside BufferedWriter".
+    pending_winch = False
+
     def handle_sigwinch(signum, frame):
-        sys.stdout.write("\r\n[RESIZE RECEIVED]\r\n$ ")
-        sys.stdout.flush()
+        nonlocal pending_winch
+        pending_winch = True
 
     signal.signal(signal.SIGWINCH, handle_sigwinch)
 
     # Keep running, but check stdin for exit command
     try:
         while True:
-            # Check for exit command on stdin (non-blocking check)
+            if pending_winch:
+                pending_winch = False
+                sys.stdout.write("\r\n[RESIZE RECEIVED]\r\n$ ")
+                sys.stdout.flush()
+
+            # Poll stdin with a timeout so a pending SIGWINCH is handled
+            # promptly even while no input is arriving.
+            try:
+                ready, _, _ = select.select([0], [], [], 0.05)
+            except (OSError, ValueError):
+                ready = []
+            if not ready:
+                continue
             try:
                 data = os.read(0, 1024)
-                if data and data.strip() == b"exit":
-                    sys.stdout.write("\r\nlogout\r\n")
-                    sys.stdout.flush()
-                    break
             except OSError:
-                pass
-            time.sleep(0.1)
+                continue
+            if data and data.strip() == b"exit":
+                sys.stdout.write("\r\nlogout\r\n")
+                sys.stdout.flush()
+                break
+            if not data:
+                break
     except (OSError, KeyboardInterrupt):
         pass
 

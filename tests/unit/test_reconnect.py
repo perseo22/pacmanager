@@ -232,15 +232,17 @@ class TestReconnectState:
 
         manager._sessions[record.session_id] = record
 
-        with patch.object(manager, "open_connection", return_value=None):
-            manager._schedule_reconnect(record)
+        with patch("pac_manager.sessions.GLib.timeout_add", return_value=1) as mock_add:
+            with patch.object(manager, "open_connection", return_value=None):
+                manager._schedule_reconnect(record)
+            assert record.reconnect_attempt == 1
+            assert record.reconnect_timer_id == 1
+            assert mock_add.call_args.args[0] == 10
 
-        assert record.reconnect_attempt == 1
-
-        with patch.object(manager, "open_connection", return_value=None):
-            manager._schedule_reconnect(record)
-
-        assert record.reconnect_attempt == 2
+            with patch.object(manager, "open_connection", return_value=None):
+                manager._schedule_reconnect(record)
+            assert record.reconnect_attempt == 2
+            assert mock_add.call_count == 2
 
 
 class TestReconnectWithFakeClock:

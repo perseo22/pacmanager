@@ -16,15 +16,17 @@ gi = pytest.importorskip("gi")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, GLib  # noqa: E402
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.core.model import Cluster, Connection, ConnectionType  # noqa: E402
+from pac_manager.ui import pcc as pcc_module  # noqa: E402
 from pac_manager.ui.pcc import (  # noqa: E402
     PCCHistoryEntry,
     PCCWindow,
     TargetRow,
     is_dangerous_command,
+    show_pcc_window,
 )
 
 needs_display = pytest.mark.skipif(
@@ -145,6 +147,43 @@ def test_pcc_preserves_selection_across_rebuild(tmp_path: Path) -> None:
             GLib.source_remove(win._update_timer)
         win.destroy()
         parent.destroy()
+
+
+@needs_display
+def test_show_pcc_window_reuses_one_window(tmp_path: Path) -> None:
+    """Reopening the PCC reuses the open window instead of stacking copies."""
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    sm = _StubSessionManager([])
+    parent = Adw.Window()
+
+    def pcc_windows() -> list[PCCWindow]:
+        return [w for w in Gtk.Window.list_toplevels() if isinstance(w, PCCWindow)]
+
+    try:
+        show_pcc_window(parent, sm, store)
+        assert len(pcc_windows()) == 1
+        first = pcc_windows()[0]
+
+        show_pcc_window(parent, sm, store)
+        assert len(pcc_windows()) == 1, "a second PCC window was created"
+        assert pcc_windows()[0] is first
+
+        # Closing drops the cached window so the next open is a fresh one.
+        first.close()
+        assert pcc_module._pcc_window is None
+        show_pcc_window(parent, sm, store)
+        assert len(pcc_windows()) == 1
+        assert pcc_windows()[0] is not first
+    finally:
+        for win in pcc_windows():
+            if win._update_timer:
+                GLib.source_remove(win._update_timer)
+            win.destroy()
+        pcc_module._pcc_window = None
+        parent.destroy()
+        store.close()
 
 
 if __name__ == "__main__":

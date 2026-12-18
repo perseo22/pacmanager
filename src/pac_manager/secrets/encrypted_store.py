@@ -8,11 +8,11 @@ master password is stretched with PBKDF2-HMAC-SHA256 (random salt, high cost)
 and verified against a known token, so a wrong password is detected without
 decrypting the payload.
 
-``cryptography`` is an *optional extra* (plan §2.5 — "lazy import"); when it is
-missing :meth:`available` returns False and SecretService degrades to another
-backend with a warning, exactly like libsecret/KeePass. Using it here expands
-the §2.5 scope note ("legacy Blowfish migration only") — recorded in the
-ledger's Decisions/Deviations.
+``cryptography`` is a declared runtime dependency (plan §2.5, expanded by D6
+from "legacy Blowfish migration only" to also cover this live encrypted store).
+It is still imported lazily; if a stripped environment lacks it anyway,
+:meth:`available` returns False and SecretService degrades to another backend
+with a warning, exactly like libsecret/KeePass.
 
 Security properties:
 - Secrets never touch disk in plaintext (the whole dict is one GCM ciphertext).
@@ -58,7 +58,7 @@ def _b64d(text: str) -> bytes:
 
 
 def cryptography_available() -> bool:
-    """True if the optional ``cryptography`` extra is importable."""
+    """True if the ``cryptography`` runtime dependency is importable."""
     try:
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # noqa: F401
 

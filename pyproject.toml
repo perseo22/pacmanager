@@ -18,6 +18,8 @@ license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 dependencies = [
     "PyYAML>=6",
+    # Live encrypted-in-config secret store (D6) and legacy Blowfish migration.
+    "cryptography>=41",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -100,6 +102,12 @@ addopts = "-ra --strict-markers --strict-config"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 asyncio_default_test_loop_scope = "function"
+filterwarnings = [
+    # Emitted by PyGObject's gi.events when Python 3.14 imports asyncio; fixed
+    # upstream, not our code.
+    "ignore:'asyncio.AbstractEventLoopPolicy' is deprecated.*:DeprecationWarning:gi.events",
+    "ignore:'asyncio.get_event_loop_policy' is deprecated.*:DeprecationWarning:gi.events",
+]
 
 [tool.coverage.run]
 branch = true

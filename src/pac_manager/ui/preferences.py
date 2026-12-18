@@ -38,14 +38,14 @@ log = logging.getLogger(__name__)
 #: (display name, locale code) for the Language selector. "" = follow the
 #: system locale. Codes match the compiled translations in po/LINGUAS.
 _LANGUAGES: list[tuple[str, str]] = [
-    ("System (default)", ""),
-    ("English", "en"),
-    ("Español", "es"),
-    ("Français", "fr"),
-    ("Italiano", "it"),
-    ("Deutsch", "de"),
-    ("中文 (Zhōngwén)", "zh_CN"),
-    ("日本語 (Nihongo)", "ja"),
+    (_("System (default)"), ""),
+    (_("English"), "en"),
+    (_("Español"), "es"),
+    (_("Français"), "fr"),
+    (_("Italiano"), "it"),
+    (_("Deutsch"), "de"),
+    (_("中文 (Zhōngwén)"), "zh_CN"),
+    (_("日本語 (Nihongo)"), "ja"),
 ]
 
 
@@ -135,7 +135,8 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         self._theme_row.set_title(_("Theme"))
         self._theme_row.set_subtitle(_("Application color theme"))
         themes = ["System", "Light", "Dark"]
-        self._theme_row.set_model(Gtk.StringList.new(themes))
+        theme_labels = [_("System"), _("Light"), _("Dark")]
+        self._theme_row.set_model(Gtk.StringList.new(theme_labels))
         ui = self._config_store.config.settings.ui
         self._theme_row.set_selected(themes.index(ui.theme) if ui.theme in themes else 0)
         self._theme_row.connect("notify::selected", self._on_theme_changed)
@@ -322,7 +323,16 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
             "Nord",
             "One Dark",
         ]
-        self._terminal_theme_row.set_model(Gtk.StringList.new(themes))
+        theme_labels = [
+            _("System"),
+            _("Tango"),
+            _("Solarized Light"),
+            _("Solarized Dark"),
+            _("Dracula"),
+            _("Nord"),
+            _("One Dark"),
+        ]
+        self._terminal_theme_row.set_model(Gtk.StringList.new(theme_labels))
         self._terminal_theme_row.set_selected(
             themes.index(terminal.theme) if terminal.theme in themes else 0
         )

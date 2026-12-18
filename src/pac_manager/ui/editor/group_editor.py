@@ -1,7 +1,9 @@
-"""Group editor dialog (P5-04).
+"""Group editor window (P5-04).
 
-Provides a dialog for creating and editing group profiles with
-General, Variables, and Defaults pages using Adw.PreferencesWindow.
+Provides a window for creating and editing group profiles with
+General, Variables, and Defaults pages using ``Gtk.StackSidebar`` +
+``Gtk.Stack`` inside a plain ``Adw.Window`` (D7: content windows are
+independent, non-modal, non-transient).
 """
 
 from __future__ import annotations
@@ -134,11 +136,10 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
         title.set_halign(Gtk.Align.START)
         content.append(title)
 
-        # Pages with sidebar navigation. A nested Adw.PreferencesWindow must
-        # not be embedded in the dialog: GTK4 windows are top-level, and
-        # embedding one crashes on present (gtk_widget_root assertion —
-        # found by the P5-11 render probe). StackSidebar + Stack provide the
-        # same section navigation inside the dialog.
+        # Pages with sidebar navigation. A nested Adw.PreferencesWindow is not
+        # embeddable (GTK4 windows are top-level and it would crash on present).
+        # StackSidebar + Stack provide the same section navigation inside this
+        # independent window (D7: content windows are plain, non-modal).
         self._pages_stack = Gtk.Stack()
         self._pages_stack.set_vexpand(True)
         self._pages_stack.set_transition_type(Gtk.StackTransitionType.NONE)
@@ -405,19 +406,16 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
         # Theme
         self._default_terminal_theme_combo = Adw.ComboRow()
         self._default_terminal_theme_combo.set_title(_("Theme"))
-        theme_model = Gtk.StringList()
-        themes = [
-            "System",
-            "Tango",
-            "Solarized Light",
-            "Solarized Dark",
-            "Dracula",
-            "Nord",
-            "One Dark",
+        theme_labels = [
+            _("System"),
+            _("Tango"),
+            _("Solarized Light"),
+            _("Solarized Dark"),
+            _("Dracula"),
+            _("Nord"),
+            _("One Dark"),
         ]
-        for theme in themes:
-            theme_model.append(theme)
-        self._default_terminal_theme_combo.set_model(theme_model)
+        self._default_terminal_theme_combo.set_model(Gtk.StringList.new(theme_labels))
         self._terminal_overrides_group.add(self._default_terminal_theme_combo)
 
         # Scrollback
@@ -742,7 +740,7 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
         if var.secret:
             row.set_subtitle(_("Secret (inherited)"))
         else:
-            row.set_subtitle(f"{var.value} (inherited)")
+            row.set_subtitle(_("{} (inherited)").format(var.value))
         row.add_css_class("dim-label")
         row.set_activatable(False)
         self._inherited_vars_list.append(row)

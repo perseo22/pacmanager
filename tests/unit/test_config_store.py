@@ -675,3 +675,82 @@ def test_import_subtree_reports_id_map(tmp_path: Path) -> None:
     doc_id = doc["connections"][0]["id"]
     assert report.id_map[doc_id] in store.tree.entities
     assert store.tree.entities[report.id_map[doc_id]].name == "x"
+
+
+def test_cluster_membership_normalizes_both_representations(path: Path) -> None:
+    """§5 stores membership twice; loading must union Cluster.members and
+    Connection.cluster_ids so PCC/broadcast/editor cannot disagree."""
+    from pac_manager.core.model import Cluster
+
+    store = ConfigStore(path)
+    store.load()
+    cluster = Cluster(id=uid(21), name="web", members=[C1])
+    store.config.clusters.append(cluster)
+    store.add_connection(conn(id_=C1, name="alpha"))
+    store.add_connection(conn(id_=C2, name="beta", cluster_ids=[cluster.id]))
+
+    assert cluster.members == [C1, C2]
+    assert store.tree.get(C2).cluster_ids == [cluster.id]
+
+    # The normalised form survives a save/load round-trip.
+    store.save()
+    store.close()
+    reloaded = ConfigStore(path)
+    reloaded.load()
+    assert reloaded.config.clusters[0].members == [C1, C2]
+    assert reloaded.tree.get(C2).cluster_ids == [cluster.id]
+    reloaded.close()
+
+
+def test_set_connection_clusters_updates_both_representations(path: Path) -> None:
+    from pac_manager.core.model import Cluster
+
+    store = ConfigStore(path)
+    store.load()
+    cluster_a = Cluster(id=uid(21), name="a", members=[C1])
+    cluster_b = Cluster(id=uid(22), name="b")
+    store.config.clusters.extend([cluster_a, cluster_b])
+    store.add_connection(conn(id_=C1, name="alpha"))
+
+    store.set_connection_clusters(C1, [cluster_b.id, cluster_b.id])
+
+    assert store.tree.get(C1).cluster_ids == [cluster_b.id]
+    assert cluster_a.members == []
+    assert cluster_b.members == [C1]
+
+    with pytest.raises(TreeError):
+        store.set_connection_clusters(G1, [])
+    store.close()
+
+
+def test_delete_prunes_cluster_membership(path: Path) -> None:
+    from pac_manager.core.model import Cluster
+
+    store = ConfigStore(path)
+    store.load()
+    cluster = Cluster(id=uid(21), name="web", members=[C1, C2])
+    store.config.clusters.append(cluster)
+    store.add_connection(conn(id_=C1, name="alpha"))
+    store.add_connection(conn(id_=C2, name="beta"))
+
+    store.delete(C1)
+
+    assert cluster.members == [C2]
+    assert store.tree.get(C2).cluster_ids == [cluster.id]
+    store.close()
+
+
+def test_duplicate_folds_cluster_membership(path: Path) -> None:
+    from pac_manager.core.model import Cluster
+
+    store = ConfigStore(path)
+    store.load()
+    cluster = Cluster(id=uid(21), name="web")
+    store.config.clusters.append(cluster)
+    store.add_connection(conn(id_=C1, name="alpha", cluster_ids=[cluster.id]))
+
+    duplicate_id = store.duplicate(C1)
+
+    assert store.tree.get(duplicate_id).cluster_ids == [cluster.id]
+    assert cluster.members == [C1, duplicate_id]
+    store.close()

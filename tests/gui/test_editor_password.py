@@ -23,7 +23,12 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk  # noqa: E402
 
 from pac_manager.core.config import ConfigStore  # noqa: E402
-from pac_manager.core.model import Connection, ConnectionType, SecretBackend  # noqa: E402
+from pac_manager.core.model import (  # noqa: E402
+    AuthSettings,
+    Connection,
+    ConnectionType,
+    SecretBackend,
+)
 from pac_manager.secrets.encrypted_store import (  # noqa: E402
     cryptography_available,
     get_encrypted_store,
@@ -221,3 +226,77 @@ def test_editor_prefills_saved_password_without_dirtying(
         assert not editor._dirty, "prefill must not mark the form dirty"
     finally:
         editor.destroy()
+
+
+@pytest.mark.parametrize(
+    ("conn_type", "entry_attr"),
+    [(ConnectionType.RDP, "_rdp_password_entry"), (ConnectionType.VNC, "_vnc_password_entry")],
+)
+def test_editor_saves_rdp_vnc_password_to_encrypted_store(
+    adw_initialized: None,
+    tmp_path: Path,
+    conn_type: ConnectionType,
+    entry_attr: str,
+) -> None:
+    """RDP/VNC passwords used the always-None _secret_service and were lost."""
+    from pac_manager.ui.editor.connection_editor import ConnectionEditor
+
+    cfg = ConfigStore(tmp_path / "pac.yml")
+    cfg.load()
+    cfg.config.settings.secrets.backend = SecretBackend.ENCRYPTED
+    cid = uuid.uuid4().hex
+    conn = Connection(id=cid, name="remote", type=conn_type, host="localhost")
+    cfg.add_connection(conn)
+
+    sec = get_encrypted_store(tmp_path / "secrets.enc", iterations=1000)
+    sec.setup("master-pw")
+
+    editor = ConnectionEditor(None, cfg, connection=conn)  # type: ignore[arg-type]
+    try:
+        getattr(editor, entry_attr).set_text("rdp-or-vnc-pw")
+        editor._collect_form_data()
+        assert sec.get(f"pac-manager/{cid}/password") == "rdp-or-vnc-pw"
+        assert editor._connection.auth.password_secret is True
+    finally:
+        editor.destroy()
+        cfg.close()
+
+
+@pytest.mark.parametrize(
+    ("conn_type", "entry_attr"),
+    [(ConnectionType.RDP, "_rdp_password_entry"), (ConnectionType.VNC, "_vnc_password_entry")],
+)
+def test_editor_prefills_saved_rdp_vnc_password_without_dirtying(
+    adw_initialized: None,
+    tmp_path: Path,
+    conn_type: ConnectionType,
+    entry_attr: str,
+) -> None:
+    """Opening an RDP/VNC editor shows the stored password (and does not wipe
+    it by resetting the field in the type branch)."""
+    from pac_manager.ui.editor.connection_editor import ConnectionEditor
+
+    cfg = ConfigStore(tmp_path / "pac.yml")
+    cfg.load()
+    cfg.config.settings.secrets.backend = SecretBackend.ENCRYPTED
+    cid = uuid.uuid4().hex
+    conn = Connection(
+        id=cid,
+        name="remote",
+        type=conn_type,
+        host="localhost",
+        auth=AuthSettings(password_secret=True),
+    )
+    cfg.add_connection(conn)
+
+    sec = get_encrypted_store(tmp_path / "secrets.enc", iterations=1000)
+    sec.setup("master-pw")
+    sec.set(f"pac-manager/{cid}/password", "the-saved-pw")
+
+    editor = ConnectionEditor(None, cfg, connection=conn)  # type: ignore[arg-type]
+    try:
+        assert getattr(editor, entry_attr).get_text() == "the-saved-pw"
+        assert not editor._dirty, "prefill must not mark the form dirty"
+    finally:
+        editor.destroy()
+        cfg.close()

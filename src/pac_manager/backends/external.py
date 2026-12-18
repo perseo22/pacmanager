@@ -52,6 +52,13 @@ class ExternalState:
     on_exit: Callable[[int | None, int | None], None] | None = None
 
 
+# Runtime state registry: pid -> ExternalState, so get_stderr_lines() can look
+# up the captured lines by handle. Bounded so long sessions don't leak memory;
+# oldest entries are dropped first.
+_MAX_RETAINED_STATES = 32
+_STATES_LOCK = threading.Lock()
+_EXTERNAL_STATES: dict[int, ExternalState] = {}
+
 def _resolve_executable(argv: list[str]) -> str:
     """Resolve the executable path from argv[0] using PATH."""
     if not argv:
@@ -171,24 +178,32 @@ def launch(
     stderr_thread.start()
     state.stderr_thread = stderr_thread
 
+    # Publish the state so callers can query captured stderr by handle.
+    with _STATES_LOCK:
+        _EXTERNAL_STATES[handle.pid] = state
+        while len(_EXTERNAL_STATES) > _MAX_RETAINED_STATES:
+            oldest_pid = next(iter(_EXTERNAL_STATES))
+            if oldest_pid == handle.pid:
+                break
+            del _EXTERNAL_STATES[oldest_pid]
+
     # Start watcher thread
     def watch_process() -> None:
         try:
-            exit_code = process.wait()
+            returncode = process.wait()
         except Exception as e:
             logger.error("External process wait failed: %s", e)
             return
 
         state.stopped = True
-        if os.WIFEXITED(exit_code):
-            state.exit_code = os.WEXITSTATUS(exit_code)
+        # Popen.returncode is the exit code (>= 0) or -signal (< 0), not a
+        # waitpid status word: do not run os.WIFEXITED() on it.
+        if returncode >= 0:
+            state.exit_code = returncode
             state.exit_signal = None
-        elif os.WIFSIGNALED(exit_code):
-            state.exit_code = None
-            state.exit_signal = os.WTERMSIG(exit_code)
         else:
-            state.exit_code = exit_code
-            state.exit_signal = None
+            state.exit_code = None
+            state.exit_signal = -returncode
 
         logger.debug(
             "External process %d exited: code=%s, signal=%s",
@@ -274,14 +289,13 @@ def terminate(handle: ExternalHandle, grace_ms: int = 2000) -> tuple[int | None,
 
 
 def get_stderr_lines(handle: ExternalHandle) -> list[str]:
-    """Get captured stderr lines from the process.
-
-    Note: This is a simplified version - in a real implementation,
-    you'd maintain a registry of ExternalState objects.
-    For now, returns empty list as we don't have a global registry.
-    """
-    # TODO: Implement a registry to track ExternalState by PID
-    return []
+    """Return a snapshot of the stderr lines captured for *handle*."""
+    with _STATES_LOCK:
+        state = _EXTERNAL_STATES.get(handle.pid)
+    if state is None:
+        return []
+    with state.stderr_lock:
+        return list(state.stderr_lines)
 
 
 # Convenience function for simple fire-and-forget launches

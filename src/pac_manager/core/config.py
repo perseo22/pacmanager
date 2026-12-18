@@ -145,7 +145,7 @@ def _build_config(document: Mapping[str, Any]) -> PACConfig:
         else:
             entities.append(Connection.from_dict(data))
 
-    return PACConfig(
+    config = PACConfig(
         settings=settings,
         global_variables=variables,
         macros=macros,
@@ -153,6 +153,62 @@ def _build_config(document: Mapping[str, Any]) -> PACConfig:
         tree=Tree(entities),
         meta=dict(document.get("meta", {})),
     )
+    # §5 keeps membership in both Cluster.members and Connection.cluster_ids;
+    # older/partial files may have filled only one side. Normalise at load so
+    # PCC, broadcast and the editor all see the same memberships.
+    _sync_cluster_memberships(config)
+    return config
+
+
+def _add_connection_memberships(config: PACConfig, connection: Connection) -> None:
+    """Fold one newly-added connection into the cluster membership on both sides.
+
+    Bidirectional and additive only: unlike :func:`_sync_cluster_memberships`
+    this never prunes, so adding connections one at a time does not drop
+    members that are not in the tree yet.
+    """
+    cluster_ids = {cluster.id for cluster in config.clusters}
+    # connection.cluster_ids -> cluster.members
+    for cluster in config.clusters:
+        if cluster.id in connection.cluster_ids and connection.id not in cluster.members:
+            cluster.members.append(connection.id)
+    # cluster.members -> connection.cluster_ids
+    for cluster in config.clusters:
+        if connection.id in cluster.members and cluster.id not in connection.cluster_ids:
+            connection.cluster_ids.append(cluster.id)
+    # Drop cluster_ids that reference clusters which do not exist.
+    connection.cluster_ids = [cid for cid in connection.cluster_ids if cid in cluster_ids]
+
+
+def _sync_cluster_memberships(config: PACConfig) -> None:
+    """Make ``Cluster.members`` and ``Connection.cluster_ids`` agree.
+
+    The union is kept on both sides and dangling references to entities or
+    clusters that no longer exist are removed. Existing order is preserved.
+    """
+    connections = [entity for entity in config.tree if isinstance(entity, Connection)]
+    connection_ids = {connection.id for connection in connections}
+    cluster_ids = {cluster.id for cluster in config.clusters}
+
+    for cluster in config.clusters:
+        members: list[str] = []
+        for candidate in [
+            *cluster.members,
+            *(connection.id for connection in connections if cluster.id in connection.cluster_ids),
+        ]:
+            if candidate in connection_ids and candidate not in members:
+                members.append(candidate)
+        cluster.members = members
+
+    for connection in connections:
+        membership: list[str] = []
+        for candidate in [
+            *connection.cluster_ids,
+            *(cluster.id for cluster in config.clusters if connection.id in cluster.members),
+        ]:
+            if candidate in cluster_ids and candidate not in membership:
+                membership.append(candidate)
+        connection.cluster_ids = membership
 
 
 class ConfigStore:
@@ -559,6 +615,7 @@ class ConfigStore:
     def add_connection(self, connection: Connection) -> None:
         """Add a connection to the tree."""
         self._config.tree.add(connection)
+        _add_connection_memberships(self._config, connection)
         self._changed()
 
     def add_group(self, group: Group) -> None:
@@ -574,14 +631,61 @@ class ConfigStore:
     def delete(self, entity_id: str, recursive: bool = False) -> DeleteReport:
         """Delete an entity and return what was removed or reparented."""
         report = self._config.tree.delete(entity_id, recursive=recursive)
+        self._prune_cluster_memberships(report.deleted)
         self._changed()
         return report
 
     def duplicate(self, entity_id: str, copy_secrets: bool = False) -> str:
         """Duplicate an entity and return the new id."""
         new = self._config.tree.duplicate(entity_id, copy_secrets=copy_secrets)
+        clone = self._config.tree.get(new)
+        if isinstance(clone, Connection):
+            _add_connection_memberships(self._config, clone)
         self._changed()
         return new
+
+    def set_connection_clusters(self, connection_id: str, cluster_ids: list[str]) -> None:
+        """Set a connection's memberships and keep ``Cluster.members`` in sync."""
+        entity = self._config.tree.get(connection_id)
+        if not isinstance(entity, Connection):
+            raise TreeError(
+                f"entity {connection_id!r} is not a connection",
+                path=connection_id,
+                code="kind",
+            )
+        # Preserve order, remove duplicates; ignore unknown clusters.
+        new_ids = list(dict.fromkeys(cluster_ids))
+        valid_cluster_ids = {c.id for c in self._config.clusters}
+        new_ids = [cid for cid in new_ids if cid in valid_cluster_ids]
+        new_set = set(new_ids)
+        # Remove from every cluster not in the new list (authoritative set).
+        for cluster in self._config.clusters:
+            if cluster.id not in new_set:
+                cluster.members = [m for m in cluster.members if m != connection_id]
+        entity.cluster_ids = new_ids
+        # Add to newly listed clusters.
+        for cluster in self._config.clusters:
+            if cluster.id in new_set and connection_id not in cluster.members:
+                cluster.members.append(connection_id)
+        self._changed()
+
+    def sync_cluster_members(self) -> None:
+        """Reconcile ``Cluster.members`` and ``Connection.cluster_ids``."""
+        _sync_cluster_memberships(self._config)
+        self._changed()
+
+    def _prune_cluster_memberships(self, deleted_ids: tuple[str, ...]) -> None:
+        """Remove deleted entities from both cluster membership representations."""
+        if not deleted_ids:
+            return
+        removed = set(deleted_ids)
+        for cluster in self._config.clusters:
+            cluster.members = [member for member in cluster.members if member not in removed]
+        for entity in self._config.tree:
+            if isinstance(entity, Connection):
+                entity.cluster_ids = [
+                    cluster_id for cluster_id in entity.cluster_ids if cluster_id not in removed
+                ]
 
     def find(self, query: str) -> list[Entity]:
         """Search the tree."""
@@ -701,6 +805,9 @@ class ConfigStore:
                         path=pending[0].id,
                         code="not-found",
                     )
+            # Imported documents may carry cluster_ids for clusters that were
+            # not (or not yet) merged; reconcile after the ids are final.
+            self.sync_cluster_members()
         return ImportReport(imported=tuple(imported), warnings=tuple(warnings), id_map=id_map)
 
 

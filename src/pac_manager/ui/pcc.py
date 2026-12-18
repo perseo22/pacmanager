@@ -722,7 +722,21 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         if self._update_timer:
             GLib.source_remove(self._update_timer)
             self._update_timer = 0
+        _forget_pcc_window(self)
         return False  # Allow close
+
+
+# The PCC is an operational tool that the user reopens repeatedly while
+# working; a new window on every open left several stale copies behind
+# (HANDOFF 2026-12-18, item 4).  Keep at most one instance; _close_request
+# clears it so the next open creates a fresh window.
+_pcc_window: PCCWindow | None = None
+
+
+def _forget_pcc_window(window: PCCWindow) -> None:
+    global _pcc_window
+    if _pcc_window is window:
+        _pcc_window = None
 
 
 def show_pcc_window(
@@ -730,6 +744,19 @@ def show_pcc_window(
     session_manager: SessionManager,
     config_store: ConfigStore,
 ) -> None:
-    """Show the Power Cluster Controller window."""
+    """Show the Power Cluster Controller window, reusing it when already open."""
+    global _pcc_window
+
+    existing = _pcc_window
+    if (
+        existing is not None
+        and existing.get_visible()
+        and existing._config_store is config_store
+        and existing._session_manager is session_manager
+    ):
+        existing.present()
+        return
+
     window = PCCWindow(parent, session_manager, config_store)
+    _pcc_window = window
     window.present()

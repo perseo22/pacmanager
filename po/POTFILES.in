@@ -62,3 +62,17 @@ src/pac_manager/ui/editor/macro_editor.py
 src/pac_manager/ui/editor/expect_editor.py
 src/pac_manager/ui/editor/ask_dialog.py
 src/pac_manager/ui/editor/group_editor.py
+src/pac_manager/i18n.py
+src/pac_manager/importers/konsole_bookmarks.py
+src/pac_manager/importers/putty.py
+src/pac_manager/importers/report.py
+src/pac_manager/importers/ssh_config.py
+src/pac_manager/__init__.py
+src/pac_manager/secrets/encrypted_store.py
+src/pac_manager/sessions.py
+src/pac_manager/ui/command_palette.py
+src/pac_manager/ui/dialog_utils.py
+src/pac_manager/ui/master_password.py
+src/pac_manager/ui/widgets/icon_color_picker.py
+src/pac_manager/util/__init__.py
+src/pac_manager/util/session_type.py

@@ -65,7 +65,11 @@ class MacroRow(Adw.ActionRow):  # type: ignore[misc]
                 "Keybinding: {keybinding} | Confirm: {confirm}"
             ).format(
                 command=macro.command[:50] + ("…" if len(macro.command) > 50 else ""),
-                scope=macro.scope.value,
+                scope={
+                    MacroScope.GLOBAL: _("Global"),
+                    MacroScope.CONNECTION: _("Connection"),
+                    MacroScope.CLUSTER: _("Cluster"),
+                }[macro.scope],
                 keybinding=macro.keybinding or _("(none)"),
                 confirm=_("Yes") if macro.confirm else _("No"),
             )
@@ -362,10 +366,12 @@ class MacroDialog(Adw.Dialog):  # type: ignore[misc]
         self._scope_combo = Adw.ComboRow()
         self._scope_combo.set_title(_("Scope"))
         self._scope_combo.set_subtitle(_("Where this macro is available"))
-        scope_model = Gtk.StringList()
-        for scope in MacroScope:
-            scope_model.append(scope.value.capitalize())
-        self._scope_combo.set_model(scope_model)
+        scope_labels = [
+            _("Global"),
+            _("Connection"),
+            _("Cluster"),
+        ]
+        self._scope_combo.set_model(Gtk.StringList.new(scope_labels))
         group.add(self._scope_combo)
 
         # Keybinding

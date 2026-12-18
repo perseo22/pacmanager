@@ -39,7 +39,7 @@ from pac_manager.core.model import (
 )
 from pac_manager.core.profiles import EffectiveProfile, resolve
 from pac_manager.core.variables import ExpansionContext
-from pac_manager.secrets import ResolvedSecrets, SecretResolver, SecretService, get_secret_store
+from pac_manager.secrets import ResolvedSecrets, SecretError, SecretResolver, get_secret_store
 from pac_manager.util import LocalCommandError, run_local_commands
 
 logger = logging.getLogger(__name__)
@@ -143,22 +143,19 @@ class SessionManager:
         self._on_reconnect = on_reconnect
         self._config_store = config_store
 
-        # Initialize secret store
+        # Initialize secret store: use the configured backend and, for the
+        # encrypted backend, the shared secrets.enc beside the config store.
         if secret_store is not None:
             self._secret_store = secret_store
         elif config_store is not None:
             backend = config_store.config.settings.secrets.backend
-            self._secret_store = get_secret_store(backend)
+            name = getattr(backend, "value", backend)
+            path = config_store.path.parent / "secrets.enc" if name == "encrypted" else None
+            self._secret_store = get_secret_store(name, path=path)
         else:
             self._secret_store = get_secret_store("auto")
 
         self._secret_resolver = SecretResolver(self._secret_store)
-
-        # Initialize secret service for caching and backend management
-        self._secret_service = SecretService.get_instance(
-            backend_name="auto",
-            config_store=config_store,
-        )
 
         # Flatpak detection
         self._is_flatpak = is_flatpak()
@@ -186,6 +183,10 @@ class SessionManager:
         """Build an ExpansionContext from the effective profile and secrets."""
         # Build variables dict from profile (includes connection, group, cluster, global)
         variables = dict(profile.variables)
+        # Secrets resolved at connect time (e.g. KeePass references) override
+        # the placeholders from the config.
+        if resolved_secrets.variables:
+            variables.update(resolved_secrets.variables)
 
         # Build globals dict
         globals_dict = {}
@@ -443,31 +444,29 @@ class SessionManager:
         connection: Connection,
         resolved_secrets: ResolvedSecrets,
     ) -> None:
-        """Resolve additional secrets (RDP/VNC passwords, KeePass references) from secret store."""
-        if not self._secret_service:
-            return
+        """Resolve KeePass references in global variables from the configured store.
 
-        # Resolve RDP/VNC password
-        is_rdp_vnc = connection.type in (ConnectionType.RDP, ConnectionType.VNC)
-        if is_rdp_vnc and connection.auth.password_secret:
-            pwd = self._secret_service.get(f"pac-manager/{connection.id}/password")
-            if pwd:
-                resolved_secrets.password = pwd
-                resolved_secrets.add_for_redaction(pwd)
+        RDP/VNC passwords are resolved by :class:`SecretResolver` itself.
+        """
+        if not self._config_store:
+            return
 
         # Resolve KeePass entry references
         # Keys would be like: keepass/<entity_id>/<field>
         # For now, we just check if there are any KeePass references in variables
-        if self._config_store:
-            for var in self._config_store.config.global_variables:
-                if var.secret and var.value.startswith("keepass://"):
-                    # This is a KeePass reference, resolve it
-                    keepass_key = var.value.replace("keepass://", "keepass/")
-                    value = self._secret_service.get(keepass_key)
-                    if value:
-                        # Add to resolved secrets for variable expansion
-                        resolved_secrets.variables[var.name] = value
-                        resolved_secrets.add_for_redaction(value)
+        for var in self._config_store.config.global_variables:
+            if var.secret and var.value.startswith("keepass://"):
+                # This is a KeePass reference, resolve it
+                keepass_key = var.value.replace("keepass://", "keepass/")
+                try:
+                    value = self._secret_store.get(keepass_key)
+                except SecretError as e:
+                    logger.warning("Secret store unavailable for KeePass reference: %s", e)
+                    continue
+                if value:
+                    # Add to resolved secrets for variable expansion
+                    resolved_secrets.variables[var.name] = value
+                    resolved_secrets.add_for_redaction(value)
 
     def _run_post_commands(
         self,
@@ -593,6 +592,7 @@ class SessionManager:
         # legacy asbru behaviour), and the pty auto-send injects the password
         # at password prompts.
         resolved_secrets = self._secret_resolver.resolve_connection_secrets(connection)
+        self._resolve_additional_secrets(connection, resolved_secrets)
         redact = resolved_secrets.redact_list
         # Saved-password auto-send state (see _maybe_autosend_password).
         autosend_state: dict[str, object] = {
@@ -677,9 +677,6 @@ class SessionManager:
         # The resolved password is injected automatically when the pty shows
         # a password prompt (legacy asbru behaviour).
         autosend_state["password"] = resolved_secrets.password
-
-        # Resolve RDP/VNC passwords and KeePass references from secret store
-        self._resolve_additional_secrets(connection, resolved_secrets)
 
         # Build expansion context for pre/post commands
         if profile:
@@ -904,6 +901,7 @@ class SessionManager:
 
         # Resolve secrets for this connection
         resolved_secrets = self._secret_resolver.resolve_connection_secrets(connection)
+        self._resolve_additional_secrets(connection, resolved_secrets)
 
         # Build expansion context for pre/post commands
         if profile:

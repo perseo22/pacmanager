@@ -1,9 +1,10 @@
-"""Connection editor dialog (P5-01, restructured under P5-11).
+"""Connection editor window (P5-01, restructured under P5-11).
 
-Provides a dialog for creating and editing connection profiles. Sections
+Provides a window for creating and editing connection profiles. Sections
 are ``Adw.PreferencesPage``s navigated with a ``Gtk.StackSidebar`` +
-``Gtk.Stack`` (a nested ``Adw.PreferencesWindow`` is not embeddable in a
-GTK4 dialog — it crashes on present).
+``Gtk.Stack`` inside a plain ``Adw.Window`` (libadwaita dialogs are
+fixed-size and not resizable; an independent window is preferred for the
+editor per D7).
 """
 
 from __future__ import annotations
@@ -97,9 +98,6 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self._is_new = connection is None
         self._dirty = False
         self._secret_service = secret_service
-        # Temporary storage for passwords (stored in secret store, not in model)
-        self._rdp_password: str | None = None
-        self._vnc_password: str | None = None
 
         # Build the connection object being edited
         if connection:
@@ -173,11 +171,10 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         title.set_halign(Gtk.Align.START)
         content.append(title)
 
-        # Pages with sidebar navigation. A nested Adw.PreferencesWindow must
-        # not be embedded in the dialog: GTK4 windows are top-level, and
-        # embedding one crashes on present (gtk_widget_root assertion —
-        # found by the P5-11 render probe). StackSidebar + Stack provide the
-        # same section navigation inside the dialog.
+        # Pages with sidebar navigation. A nested Adw.PreferencesWindow is not
+        # embeddable (GTK4 windows are top-level and it would crash on present).
+        # StackSidebar + Stack provide the same section navigation inside this
+        # independent window (D7: content windows are plain, non-modal).
         self._pages_stack = Gtk.Stack()
         self._pages_stack.set_vexpand(True)
         self._pages_stack.set_transition_type(Gtk.StackTransitionType.NONE)
@@ -340,6 +337,14 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self._description_entry.set_title(_("Description"))
         set_placeholder(self._description_entry, _("Optional description"))
         self._general_group.add(self._description_entry)
+
+        # Cluster membership (plan §5 P5-01: General page deliverable)
+        self._cluster_group = Adw.PreferencesGroup()
+        self._cluster_group.set_title(_("Clusters"))
+        self._cluster_group.set_description(_("Include this connection in clusters"))
+        self._general_page.add(self._cluster_group)
+        # Populated in _populate_form from the config store's clusters.
+        self._cluster_switches: dict[str, Adw.SwitchRow] = {}
 
     def _build_connection_page(self) -> None:
         """Build the Connection page with type-specific fields."""
@@ -569,7 +574,6 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         # Theme
         self._terminal_theme_combo = Adw.ComboRow()
         self._terminal_theme_combo.set_title(_("Theme"))
-        theme_model = Gtk.StringList()
         themes = [
             "System",
             "Tango",
@@ -579,10 +583,17 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             "Nord",
             "One Dark",
         ]
+        theme_labels = [
+            _("System"),
+            _("Tango"),
+            _("Solarized Light"),
+            _("Solarized Dark"),
+            _("Dracula"),
+            _("Nord"),
+            _("One Dark"),
+        ]
         self._terminal_theme_names = themes
-        for theme in themes:
-            theme_model.append(theme)
-        self._terminal_theme_combo.set_model(theme_model)
+        self._terminal_theme_combo.set_model(Gtk.StringList.new(theme_labels))
         self._terminal_theme_combo.connect("notify::selected", lambda *_: self._mark_dirty())
         self._terminal_overrides_group.add(self._terminal_theme_combo)
 
@@ -1276,6 +1287,9 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         # Description
         self._description_entry.set_text(conn.description or "")
 
+        # Cluster membership switches
+        self._populate_cluster_switches(conn.cluster_ids)
+
         # Type-specific fields
         if conn.type in (
             ConnectionType.SSH,
@@ -1303,33 +1317,10 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             self._rdp_host_entry.set_text(conn.host or "")
             self._rdp_port_entry.set_text(str(conn.port) if conn.port else "")
             self._rdp_user_entry.set_text(conn.user or "")
-            # Load password from secret store
-            if self._secret_service and conn.auth.password_secret:
-                pwd = self._secret_service.get(f"pac-manager/{conn.id}/password")
-                if pwd:
-                    self._rdp_password = pwd
-                    self._rdp_password_entry.set_text(pwd)
-                else:
-                    self._rdp_password = None
-                    self._rdp_password_entry.set_text("")
-            else:
-                self._rdp_password = None
-                self._rdp_password_entry.set_text("")
 
         elif conn.type == ConnectionType.VNC:
             self._vnc_host_entry.set_text(conn.host or "")
             self._vnc_port_entry.set_text(str(conn.port) if conn.port else "")
-            self._vnc_password = None  # Would be loaded from secret store in real implementation
-            self._vnc_password_entry.set_text("")
-            # Load password from secret store
-            if self._secret_service and conn.auth.password_secret:
-                pwd = self._secret_service.get(f"pac-manager/{conn.id}/password")
-                if pwd:
-                    self._vnc_password = pwd
-                    self._vnc_password_entry.set_text(pwd)
-                else:
-                    self._vnc_password = None
-                    self._vnc_password_entry.set_text("")
 
         elif conn.type == ConnectionType.COMMAND:
             if conn.options.extra_args:
@@ -1565,7 +1556,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         if var.secret:
             row.set_subtitle(_("Secret (inherited)"))
         else:
-            row.set_subtitle(f"{var.value} (inherited)")
+            row.set_subtitle(_("{} (inherited)").format(var.value))
         row.add_css_class("dim-label")
         row.set_activatable(False)
         self._inherited_vars_list.append(row)
@@ -2083,6 +2074,32 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         if parent_id and parent_id in self._parent_group_ids:
             self._parent_combo.set_selected(self._parent_group_ids.index(parent_id))
 
+    def _populate_cluster_switches(self, active_ids: list[str]) -> None:
+        """Build one switch row per cluster and set the active ones."""
+        # Clear previous rows (editor may be repopulated).
+        for row in self._cluster_switches.values():
+            self._cluster_group.remove(row)
+        self._cluster_switches.clear()
+
+        if not self._config_store:
+            return
+
+        active = set(active_ids)
+        for cluster in self._config_store.config.clusters:
+            row = Adw.SwitchRow()
+            row.set_title(cluster.name)
+            row.set_active(cluster.id in active)
+            row.connect("notify::active", lambda *_: self._mark_dirty())
+            self._cluster_group.add(row)
+            self._cluster_switches[cluster.id] = row
+
+        if not self._cluster_switches:
+            row = Adw.ActionRow()
+            row.set_title(_("No clusters defined"))
+            row.set_subtitle(_("Create clusters via the Clusters editor"))
+            row.set_activatable(False)
+            self._cluster_group.add(row)
+
     def _show_discard_changes_dialog(self) -> None:
         """Show dialog to confirm discarding unsaved changes."""
         dialog = Adw.AlertDialog.new(
@@ -2216,6 +2233,9 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         # Description
         conn.description = self._description_entry.get_text().strip()
 
+        # Cluster membership
+        conn.cluster_ids = [cid for cid, row in self._cluster_switches.items() if row.get_active()]
+
         # Type-specific fields
         selected = self._type_combo.get_selected()
         conn_types = list(ConnectionType)
@@ -2248,22 +2268,20 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
                 port_text = self._rdp_port_entry.get_text().strip()
                 conn.port = int(port_text) if port_text else None
                 conn.user = self._rdp_user_entry.get_text().strip() or None
-                # Password is stored in secret store; mark as secret
+                # Password is stored in the secret store (encrypted backend).
                 rdp_password = self._rdp_password_entry.get_text()
-                self._rdp_password = rdp_password
-                if self._secret_service and rdp_password:
-                    self._secret_service.set(f"pac-manager/{conn.id}/password", rdp_password)
+                if rdp_password:
+                    self._save_password(conn.id, rdp_password)
                 conn.auth.password_secret = bool(rdp_password)
 
             elif conn_type == ConnectionType.VNC:
                 conn.host = self._vnc_host_entry.get_text().strip()
                 port_text = self._vnc_port_entry.get_text().strip()
                 conn.port = int(port_text) if port_text else None
-                # Password is stored in secret store
+                # Password is stored in the secret store (encrypted backend).
                 vnc_password = self._vnc_password_entry.get_text()
-                self._vnc_password = vnc_password
-                if self._secret_service and vnc_password:
-                    self._secret_service.set(f"pac-manager/{conn.id}/password", vnc_password)
+                if vnc_password:
+                    self._save_password(conn.id, vnc_password)
                 conn.auth.password_secret = bool(vnc_password)
 
             elif conn_type == ConnectionType.COMMAND:

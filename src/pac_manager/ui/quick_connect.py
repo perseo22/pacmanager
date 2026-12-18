@@ -542,7 +542,7 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         for child in iter_children(self.get_child().get_last_child()):
             if isinstance(child, Gtk.Box):
                 for btn in iter_children(child):
-                    if isinstance(btn, Gtk.Button) and btn.get_label() in ("Test", _("Testing...")):
+                    if isinstance(btn, Gtk.Button) and btn.get_label() in (_("Test"), _("Testing...")):
                         btn.set_sensitive(True)
                         btn.set_label(_("Test"))
                         break
@@ -561,12 +561,12 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
         for child in iter_children(self.get_child().get_last_child()):
             if isinstance(child, Gtk.Box):
                 for btn in iter_children(child):
-                    if isinstance(btn, Gtk.Button) and btn.get_label() in ("Test", _("Testing...")):
+                    if isinstance(btn, Gtk.Button) and btn.get_label() in (_("Test"), _("Testing...")):
                         btn.set_sensitive(True)
                         btn.set_label(_("Test"))
                         break
 
-        self._show_error(f"Test error: {error_msg}")
+        self._show_error(_("Test error: {}").format(error_msg))
 
     def _show_info(self, title: str, message: str) -> None:
         """Show info message."""

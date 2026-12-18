@@ -85,13 +85,12 @@ class SecretResolver:
         try:
             if connection.type.value == "ssh":
                 self._resolve_ssh_secrets(connection, secrets)
+            elif connection.type.value in ("rdp", "vnc"):
+                self._resolve_rdp_vnc_secrets(connection, secrets)
         except SecretError as e:
             log.warning(
                 "Secret store unavailable (%s); prompting instead of using saved secrets", e
             )
-
-        # 3. RDP/VNC passwords (if stored in secret backend)
-        # TODO: When RDP/VNC connection types support secret passwords
 
         return secrets
 
@@ -117,6 +116,15 @@ class SecretResolver:
 
         # KeePass entry reference (the actual password comes from KeePass backend)
         # This is handled by the KeePass store implementation
+
+    def _resolve_rdp_vnc_secrets(self, connection: Connection, secrets: ResolvedSecrets) -> None:
+        """Resolve the stored RDP/VNC password, if any."""
+        if connection.auth.password_secret:
+            key = f"pac-manager/{connection.id}/password"
+            value = self._store.get(key)
+            if value:
+                secrets.password = value
+                secrets.add_for_redaction(value)
 
 
 class ResolvedSecrets:

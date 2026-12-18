@@ -13,6 +13,7 @@ import struct
 import sys
 import termios
 import time
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -101,7 +102,13 @@ def spawn(
     master_fd, slave_fd = os.openpty()
 
     try:
-        pid = os.fork()
+        # Python 3.14 warns that fork() from a multi-threaded process can
+        # deadlock the child. This call is deliberate and the fork->exec
+        # window above is limited to async-signal-safe syscalls; POSIX has no
+        # API that allocates a controlling PTY without fork.
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            pid = os.fork()
     except OSError as e:
         os.close(master_fd)
         os.close(slave_fd)

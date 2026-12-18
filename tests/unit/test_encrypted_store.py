@@ -5,8 +5,9 @@ instances, wrong-password and tamper detection, locked-store errors, password
 change, file permissions, and — critically — that no secret ever touches disk
 in plaintext.
 
-``cryptography`` is an optional extra (plan §2.5); the whole module is skipped
-when it is absent. A low PBKDF2 iteration count keeps the tests fast.
+``cryptography`` is a declared runtime dependency (plan §2.5, D6); the module
+still skips cleanly if a stripped environment lacks it. A low PBKDF2 iteration
+count keeps the tests fast.
 """
 
 from __future__ import annotations
@@ -24,9 +25,7 @@ from pac_manager.secrets.encrypted_store import (
     cryptography_available,
 )
 
-pytestmark = pytest.mark.skipif(
-    not cryptography_available(), reason="cryptography extra not installed"
-)
+pytestmark = pytest.mark.skipif(not cryptography_available(), reason="cryptography not installed")
 
 PW = "correct horse battery staple"
 ITER = 1000  # fast for tests; production uses 600k
@@ -224,6 +223,34 @@ def test_service_selects_encrypted_store(tmp_path: Path) -> None:
     # so unlocking it anywhere unlocks it everywhere.
     assert svc.store is get_encrypted_store(tmp_path / "secrets.enc")
     reset_encrypted_stores()
+
+
+def test_session_manager_uses_config_shared_encrypted_store(tmp_path: Path) -> None:
+    """SessionManager must resolve Secrets against the shared store beside the
+    config (not ~/.config/pac-manager/secrets.enc, which is locked/absent)."""
+    from pac_manager.core.config import ConfigStore
+    from pac_manager.core.model import SecretBackend
+    from pac_manager.secrets.encrypted_store import (
+        get_encrypted_store,
+        reset_encrypted_stores,
+    )
+    from pac_manager.sessions import SessionManager
+
+    reset_encrypted_stores()
+    try:
+        cfg = ConfigStore(tmp_path / "pac.yml")
+        cfg.load()
+        cfg.config.settings.secrets.backend = SecretBackend.ENCRYPTED
+        shared = get_encrypted_store(tmp_path / "secrets.enc", iterations=1000)
+        shared.setup(PW)
+        shared.set("pac-manager/cid/password", "stored")
+
+        manager = SessionManager(config_store=cfg)
+        assert manager._secret_store is shared
+        assert manager._secret_store.get("pac-manager/cid/password") == "stored"
+        cfg.close()
+    finally:
+        reset_encrypted_stores()
 
 
 def test_blowfish_matches_published_vector() -> None:

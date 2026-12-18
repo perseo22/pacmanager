@@ -196,6 +196,7 @@ def build_ssh(
     batch_mode: bool = False,
     allocate_tty: bool = False,
     config_store: ConfigStore | None = None,
+    password_available: bool = False,
 ) -> CommandSpec:
     """Build an OpenSSH invocation.
 
@@ -241,8 +242,15 @@ def build_ssh(
     # Auth method specific options
     method = connection.auth.method
     if method == AuthMethod.KEY:
-        # Key-based auth: prefer publickey
-        argv.extend(["-o", "PreferredAuthentications=publickey"])
+        # Key-based auth: prefer publickey. With a stored password, allow ssh
+        # to fall back to it (and keyboard-interactive) when the key is
+        # rejected — the legacy asbru behaviour for key+password connections;
+        # without a stored password, fail fast on publickey instead of
+        # hanging at an interactive prompt.
+        if password_available:
+            argv.extend(["-o", "PreferredAuthentications=publickey,password,keyboard-interactive"])
+        else:
+            argv.extend(["-o", "PreferredAuthentications=publickey"])
     elif method == AuthMethod.AGENT:
         # SSH agent: prefer publickey (uses ssh-agent)
         argv.extend(["-o", "PreferredAuthentications=publickey"])
@@ -558,10 +566,18 @@ def build(
     env: Mapping[str, str] | None = None,
     cwd: str | None = None,
     config_store: ConfigStore | None = None,
+    password_available: bool = False,
 ) -> CommandSpec:
     """Dispatch to the builder for *connection.type*."""
     if connection.type == ConnectionType.SSH:
-        return build_ssh(connection, jump=jump, env=env, cwd=cwd, config_store=config_store)
+        return build_ssh(
+            connection,
+            jump=jump,
+            env=env,
+            cwd=cwd,
+            config_store=config_store,
+            password_available=password_available,
+        )
     if connection.type == ConnectionType.LOCAL:
         return build_local(connection, settings=settings, env=env, cwd=cwd)
     if connection.type == ConnectionType.MOSH:

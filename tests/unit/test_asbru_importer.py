@@ -644,3 +644,38 @@ def test_convert_detaches_non_group_parents() -> None:
     assert by_name["nested"]["parent"] is None
     messages = " ".join(w.message for w in report.warnings)
     assert "not a group" in messages or "missing" in messages
+
+
+def test_convert_recovers_secrets_for_report(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Decrypted legacy passwords travel on the report (memory-only) so the
+    import wizard can store them; the v5 document must never carry plaintext.
+
+    Regression: the converter decrypted legacy 'pass' values and dropped
+    them, so imported password connections stalled at the ssh prompt with
+    nothing to inject (desktop report 2026-12-17: 'Demo-ActiveSwitching').
+    """
+    import pac_manager.importers.asbru as asbru_mod
+
+    monkeypatch.setattr(asbru_mod, "is_legacy_encrypted", lambda v: True)
+    monkeypatch.setattr(asbru_mod, "decrypt_legacy", lambda v: "recovered-pw")
+
+    legacy = {
+        "version": 4,
+        "environments": {
+            "11111111-1111-4111-8111-111111111111": {
+                "name": "x",
+                "method": "SSH",
+                "ip": "h",
+                "user": "u",
+                "pass": "deadbeefdeadbeef",
+                "passphrase": "deadbeefdeadbeefdeadbeef",
+            },
+        },
+    }
+    doc, report = asbru_mod.convert(legacy)
+    conn = doc["connections"][0]
+    assert "recovered-pw" not in str(doc), "plaintext secret leaked into the document"
+    assert conn["auth"]["password_secret"] is True
+    secrets = report.recovered_secrets[conn["id"]]
+    assert secrets["password"] == "recovered-pw"
+    assert secrets["key_passphrase"] == "recovered-pw"

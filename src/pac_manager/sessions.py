@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
+import re
 import time
 import uuid
 from collections.abc import Callable
@@ -86,6 +87,28 @@ class SessionRecord:
     # True when the user (or shutdown) closed the session on purpose: a
     # killed session must not be reported as a connection failure.
     user_closed: bool = False
+
+
+_PASSWORD_PROMPT_RE = re.compile(rb"(?i)(password|passphrase|passcode)\s*:? ?$")
+
+
+def _maybe_autosend_password(client: SessionClient, state: dict[str, object], data: bytes) -> None:
+    """Inject the saved password when the pty shows a password prompt.
+
+    Legacy asbru answered the prompt itself; without this, password-auth
+    connections stall at "…'s password:" forever (desktop report
+    2026-12-17: "Demo-ActiveSwitching expects the password, which is never
+    sent"), and key auth with a stored password fallback never completes.
+    """
+    password = state.get("password")
+    if not password or state.get("sent"):
+        return
+    prev = state.get("buf")
+    buf = ((prev if isinstance(prev, bytes) else b"") + data)[-128:]
+    state["buf"] = buf
+    if _PASSWORD_PROMPT_RE.search(buf):
+        state["sent"] = True
+        client.write((str(password) + "\n").encode("utf-8"))
 
 
 class SessionManager:
@@ -568,10 +591,28 @@ class SessionManager:
                 self._notify_error(connection.id, "profile_error", str(e))
                 return None
 
+        # Resolve secrets before building the command: key-auth connections
+        # with a stored password get a publickey->password fallback (the
+        # legacy asbru behaviour), and the pty auto-send injects the password
+        # at password prompts.
+        resolved_secrets = self._secret_resolver.resolve_connection_secrets(connection)
+        redact = resolved_secrets.redact_list
+        # Saved-password auto-send state (see _maybe_autosend_password).
+        autosend_state: dict[str, object] = {
+            "password": resolved_secrets.password,
+            "sent": False,
+            "buf": b"",
+        }
+
         # Build command line
         settings = config_store.config.settings if config_store else None
         try:
-            command_spec = build(connection, settings=settings, config_store=config_store)
+            command_spec = build(
+                connection,
+                settings=settings,
+                config_store=config_store,
+                password_available=bool(resolved_secrets.password),
+            )
         except CommandError as e:
             logger.error("Failed to build command for %s: %s", connection.id, e)
             self._notify_error(connection.id, "command_error", str(e))
@@ -612,6 +653,7 @@ class SessionManager:
         def on_output(data: bytes) -> None:
             if terminal_widget:
                 terminal_widget.feed(data)
+            _maybe_autosend_password(client, autosend_state, data)
 
         def on_exit(code: int | None, signal: str | None, duration_ms: int) -> None:
             logger.info(
@@ -632,9 +674,9 @@ class SessionManager:
         client.on_exit = on_exit
         client.on_error = on_error
 
-        # Resolve secrets for this connection
-        resolved_secrets = self._secret_resolver.resolve_connection_secrets(connection)
-        redact = resolved_secrets.redact_list
+        # The resolved password is injected automatically when the pty shows
+        # a password prompt (legacy asbru behaviour).
+        autosend_state["password"] = resolved_secrets.password
 
         # Resolve RDP/VNC passwords and KeePass references from secret store
         self._resolve_additional_secrets(connection, resolved_secrets)

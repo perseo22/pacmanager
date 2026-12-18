@@ -72,6 +72,8 @@ class _ImportContext:
         self.macros: list[Macro] = []
         self.global_variables: list[Variable] = []
         self.legacy_proxy: dict[str, Any] | None = None
+        # Decrypted legacy secrets per new entity id (see ImportReport).
+        self.recovered: dict[str, dict[str, str]] = {}
 
         # Special IDs that must never be remapped
         self.SPECIAL_IDS = frozenset({"__PAC__ROOT__", "__PAC_SHELL__"})
@@ -252,6 +254,7 @@ def convert(legacy_dict: dict[str, Any]) -> tuple[dict[str, Any], ImportReport]:
     report.counts["clusters"] = len(ctx.clusters)
     report.counts["macros"] = len(ctx.macros)
     report.uuid_map = ctx.uuid_map
+    report.recovered_secrets = ctx.recovered
 
     return config, report
 
@@ -605,7 +608,7 @@ def _parse_connection(
     user = env.get("user")
 
     # Auth
-    auth = _parse_auth(env, ctx)
+    auth = _parse_auth(env, ctx, new_id)
 
     # Terminal overrides
     terminal = _parse_terminal_overrides(env, ctx)
@@ -732,7 +735,9 @@ def _map_method_to_type(method: str) -> ConnectionType:
         return ConnectionType.SSH
 
 
-def _parse_auth(env: dict[str, Any], ctx: _ImportContext) -> AuthSettings:
+def _parse_auth(
+    env: dict[str, Any], ctx: _ImportContext, new_id: str | None = None
+) -> AuthSettings:
     """Parse legacy authentication settings."""
     auth_type = str(env.get("auth type", "password")).lower()
     method = _map_auth_type(auth_type)
@@ -752,6 +757,15 @@ def _parse_auth(env: dict[str, Any], ctx: _ImportContext) -> AuthSettings:
         key_passphrase = ctx.decrypt_secret(key_passphrase)
     if password:
         password = ctx.decrypt_secret(password)
+
+    # Recovered secrets travel with the report so the caller can store them
+    # (the v5 document must never carry plaintext secrets).
+    if new_id is not None and (password or key_passphrase):
+        recovered = ctx.recovered.setdefault(new_id, {})
+        if password:
+            recovered["password"] = password
+        if key_passphrase:
+            recovered["key_passphrase"] = key_passphrase
 
     # KeePass
     keepass_entry = None

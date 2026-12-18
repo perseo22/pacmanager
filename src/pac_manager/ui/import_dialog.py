@@ -837,7 +837,8 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
             return
 
         try:
-            config, _report = self._source_def()["parse"](self._legacy_file)
+            config, report = self._source_def()["parse"](self._legacy_file)
+            self._persist_recovered_secrets(report)
 
             from tempfile import NamedTemporaryFile
 
@@ -872,6 +873,33 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
             )
             dialog.add_response("ok", _("OK"))
             dialog.present(self)
+
+    def _persist_recovered_secrets(self, report: Any) -> None:
+        """Write import-recovered legacy secrets into the secret store.
+
+        The v5 document never carries plaintext secrets; the wizard is the
+        only place that can store them, keyed by the NEW connection ids the
+        converter generated. Without this, imported password connections
+        stall at the ssh password prompt with nothing to inject.
+        """
+        if not getattr(report, "recovered_secrets", None) or self._config_store is None:
+            return
+        from pac_manager.secrets import get_secret_service
+
+        try:
+            service = get_secret_service(config_store=self._config_store)
+        except Exception:
+            log.warning("Secret store unavailable; recovered secrets not stored")
+            return
+        for entity_id, secrets in report.recovered_secrets.items():
+            for name in ("password", "key_passphrase"):
+                value = secrets.get(name)
+                if not value:
+                    continue
+                try:
+                    service.set(f"pac-manager/{entity_id}/{name}", value)
+                except Exception:
+                    log.warning("Could not store recovered %s for %s", name, entity_id)
 
     def _show_success_toast(self) -> None:
         """Show success toast (requires access to main window's feedback manager)."""

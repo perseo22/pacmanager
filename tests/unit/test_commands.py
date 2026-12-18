@@ -641,3 +641,25 @@ def test_extra_args_must_all_be_strings() -> None:
         build_ssh(connection)
     assert caught.value.path == "options.extra_args"
     assert caught.value.code == "type"
+
+
+def test_key_auth_password_fallback_only_when_password_available() -> None:
+    """Key auth allows a publickey->password fallback only when a password
+    is actually stored for the connection (legacy asbru behaviour for
+    key+password profiles); otherwise it fails fast on publickey.
+    Desktop report 2026-12-17: 'DemoBalancer' was denied with
+    Permission denied (publickey) although asbru fell back to the password.
+    """
+    conn = Connection(
+        id=uuid.uuid4().hex,
+        name="k",
+        type=ConnectionType.SSH,
+        host="h",
+        auth=AuthSettings(method=AuthMethod.KEY, key_file="~/.ssh/id_rsa"),
+    )
+
+    spec = build_ssh(conn, password_available=False)
+    assert "PreferredAuthentications=publickey" in spec.argv
+
+    spec = build_ssh(conn, password_available=True)
+    assert "PreferredAuthentications=publickey,password,keyboard-interactive" in spec.argv

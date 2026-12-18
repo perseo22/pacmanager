@@ -41,6 +41,11 @@ class ImportReport:
     warnings: list[ImportWarning] = field(default_factory=list)
     dropped_features: list[str] = field(default_factory=list)
     uuid_map: dict[str, str] = field(default_factory=dict)  # legacy -> new
+    # Decrypted legacy secrets per NEW entity id ({"password": …,
+    # "key_passphrase": …}). Memory-only: the caller (import wizard) writes
+    # them to the secret store; they never enter the v5 document or a report
+    # rendering.
+    recovered_secrets: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def add_warning(self, warning: ImportWarning) -> None:
         self.warnings.append(warning)

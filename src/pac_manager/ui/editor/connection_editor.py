@@ -1012,7 +1012,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:
             if response == "copy":
                 clipboard = self.get_clipboard()
-                clipboard.set_text(password)
+                clipboard.set(password)
                 self._show_toast(_("Password copied to clipboard"))
 
         dialog.connect("response", on_response)

@@ -85,6 +85,7 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         self._process: subprocess.Popen[bytes] | None = None
         self._exit_timer_id: int | None = None
         self._duration_timer: int | None = None
+        self._scroll_source_id: int | None = None
         self._start_time: float = 0.0
         self._cancelled = False
         self._last_command: str = ""
@@ -539,6 +540,11 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
 
     def _append_output(self, text: str, is_stderr: bool) -> None:
         """Append text to output view."""
+        # Remember whether the user was at the bottom before appending. If they
+        # scrolled up to read earlier output, new output must not yank them down.
+        adj = self._output_view.get_vadjustment()
+        was_at_bottom = adj.get_value() + adj.get_page_size() >= adj.get_upper() - 1.0
+
         buffer = self._output_view.get_buffer()
         end_iter = buffer.get_end_iter()
 
@@ -548,9 +554,32 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         else:
             buffer.insert(end_iter, text)
 
-        # Auto-scroll to bottom
-        mark = buffer.create_mark(None, buffer.get_end_iter(), False)
-        self._output_view.scroll_to_mark(mark, 0.0, False, 0.0, 0.0)
+        if was_at_bottom:
+            self._schedule_scroll_to_bottom()
+
+    def _schedule_scroll_to_bottom(self) -> None:
+        """Coalesce auto-scrolls into one idle callback after layout.
+
+        Calling scroll_to_mark() immediately after inserting text runs before
+        the new line height is laid out, so the adjustment lags behind and the
+        view visibly jitters/blinks near the end of long output.
+        """
+        if self._scroll_source_id is None:
+            self._scroll_source_id = GLib.idle_add(self._scroll_to_bottom)
+
+    def _scroll_to_bottom(self) -> bool:
+        """Idle callback: scroll to the current end (layout is up to date)."""
+        self._scroll_source_id = None
+        adj = self._output_view.get_vadjustment()
+        bottom = max(0.0, adj.get_upper() - adj.get_page_size())
+        adj.set_value(bottom)
+        return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
+
+    def _cancel_scroll_to_bottom(self) -> None:
+        """Cancel a pending auto-scroll idle callback."""
+        if self._scroll_source_id is not None:
+            GLib.source_remove(self._scroll_source_id)
+            self._scroll_source_id = None
 
     def _on_cancel_clicked(self, _btn: Gtk.Button) -> None:
         """Handle cancel button click."""
@@ -572,6 +601,7 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
     def _on_close_request(self, *_args: object) -> bool:
         """Stop the command and its timers before closing the window."""
         self._stop_exit_watch()
+        self._cancel_scroll_to_bottom()
         if self._duration_timer is not None:
             GLib.source_remove(self._duration_timer)
             self._duration_timer = None
@@ -617,7 +647,8 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
             return
 
         clipboard = self.get_clipboard()
-        clipboard.set_text(text)
+        # GTK4 Gdk.Clipboard API: set() (set_text() is GTK3-only).
+        clipboard.set(text)
         self._show_toast(_("Output copied to clipboard"))
 
     def _on_save_clicked(self, _btn: Gtk.Button) -> None:
@@ -651,7 +682,9 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
 
     def _on_clear_clicked(self, _btn: Gtk.Button) -> None:
         """Clear output."""
+        self._cancel_scroll_to_bottom()
         self._output_view.get_buffer().set_text("")
+        self._output_view.get_vadjustment().set_value(0.0)
 
     def _show_toast(self, message: str) -> None:
         """Show a toast message."""

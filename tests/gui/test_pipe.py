@@ -198,6 +198,97 @@ class TestPipeFunctionality:
             parent.destroy()
             store.close()
 
+    @pytest.mark.skipif(
+        not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
+        reason="GUI tests require DISPLAY or WAYLAND_DISPLAY",
+    )
+    def test_copy_button_uses_gtk4_clipboard_api(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Regression: Gdk.Clipboard has set() in GTK4, not set_text()."""
+        import gi
+
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Gtk
+
+        from pac_manager.core.config import ConfigStore
+        from pac_manager.sessions import SessionManager
+
+        class _FakeClipboard:
+            def __init__(self) -> None:
+                self.values: list[str] = []
+
+            def set(self, text: str) -> None:
+                self.values.append(text)
+
+        store = ConfigStore(tmp_path / "pac.yml")
+        store.load()
+        parent = Gtk.Window()
+        window = PipeViewWindow(parent, SessionManager(), store)
+        try:
+            fake = _FakeClipboard()
+            monkeypatch.setattr(window, "get_clipboard", lambda: fake)
+            window._output_view.get_buffer().set_text("79.146.39.30\n")
+            window._on_copy_clicked(None)
+            assert fake.values == ["79.146.39.30\n"]
+        finally:
+            window.destroy()
+            parent.destroy()
+            store.close()
+
+    @pytest.mark.skipif(
+        not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
+        reason="GUI tests require DISPLAY or WAYLAND_DISPLAY",
+    )
+    def test_auto_scroll_reaches_bottom_and_respects_manual_scroll(self, tmp_path: Path) -> None:
+        """Long output scrolls cleanly to the end; scrolling up is respected."""
+        import time
+
+        import gi
+
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import GLib, Gtk
+
+        from pac_manager.core.config import ConfigStore
+        from pac_manager.sessions import SessionManager
+
+        store = ConfigStore(tmp_path / "pac.yml")
+        store.load()
+        parent = Gtk.Window()
+        window = PipeViewWindow(parent, SessionManager(), store)
+        try:
+            window.present()
+
+            def pump(seconds: float = 0.05) -> None:
+                deadline = time.monotonic() + seconds
+                context = GLib.MainContext.default()
+                while time.monotonic() < deadline:
+                    while context.pending():
+                        context.iteration(False)
+                    time.sleep(0.005)
+
+            pump(0.1)
+            for i in range(400):
+                window._append_output(f"line {i} with enough text to wrap or fill\n", False)
+            pump(0.1)
+            adj = window._output_view.get_vadjustment()
+            bottom = adj.get_upper() - adj.get_page_size()
+            assert bottom > 0
+            assert adj.get_value() == pytest.approx(bottom, abs=0.5)
+
+            # Scrolling up to read history must not be yanked back down by new
+            # output while a command is still producing data.
+            adj.set_value(0.0)
+            window._append_output("another line\n", False)
+            pump(0.1)
+            assert adj.get_value() == pytest.approx(0.0, abs=0.5)
+        finally:
+            window.destroy()
+            parent.destroy()
+            store.close()
+
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

@@ -424,7 +424,7 @@ class DiagnosticsDialog(Adw.Window):  # type: ignore[misc]
 
         # Get clipboard
         clipboard = self.get_clipboard()
-        clipboard.set_text("\n".join(lines))
+        clipboard.set("\n".join(lines))
 
         # Show toast on the window that opened this one. (get_root() returned
         # the dialog itself, which is never a PacManagerWindow, so the toast

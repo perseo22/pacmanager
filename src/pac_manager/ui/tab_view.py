@@ -434,6 +434,7 @@ class TabViewManager:
             raise ValueError(f"No factory for page type: {page_type}")
 
         widget = factory(**kwargs)
+        widget.add_css_class("pac-tab-enter")
         page = self._tab_view.append(widget)
         self._tab_view.set_selected_page(page)
         self._fire_pages_changed()
@@ -472,6 +473,7 @@ class TabViewManager:
             raise RuntimeError("PaneController failed to create widget")
 
         container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        container.add_css_class("pac-tab-enter")
         container.set_hexpand(True)
         container.set_vexpand(True)
         container.append(widget)

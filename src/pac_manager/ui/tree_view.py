@@ -402,6 +402,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
 
         # Name label
         label = Gtk.Label()
+        label.add_css_class("connection-name")
         label.set_halign(Gtk.Align.START)
         label.set_ellipsize(3)  # PANGO_ELLIPSIZE_END
         label.set_hexpand(True)
@@ -476,17 +477,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             label.set_markup(self._highlight_matches(item.name, self._filter_text))
         else:
             label.set_label(item.name)
-        if item.is_running:
-            label.add_css_class("running")
-        else:
-            label.remove_css_class("running")
-
-        # Update running badge
-        if item.is_running and item.running_count > 1:
-            badge.set_label(str(item.running_count))
-            badge.set_visible(True)
-        else:
-            badge.set_visible(False)
+        self._apply_running_state(label, badge, item)
 
         # Accessibility / selection.
         list_item.set_selectable(True)
@@ -1371,17 +1362,51 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         ids = self._get_selected_entity_ids()
         return [self._tree.get(id_) for id_ in ids]
 
+    @staticmethod
+    def _apply_running_state(label: Gtk.Label, badge: Gtk.Label, item: TreeItem) -> None:
+        """Apply *item*'s running state to its row label and count badge."""
+        if item.is_running:
+            label.add_css_class("running")
+        else:
+            label.remove_css_class("running")
+
+        if item.is_running and item.running_count > 1:
+            badge.set_label(str(item.running_count))
+            badge.set_visible(True)
+        else:
+            badge.set_visible(False)
+
     def set_running(self, entity_id: str, running: bool, count: int = 0) -> None:
         """Mark an entity as running or not."""
         for i in range(self._store.get_n_items()):
             item = self._store.get_item(i)
             if isinstance(item, TreeItem) and item.entity.id == entity_id:
                 item.set_running(running, count)
-                # Rebind the row so the running badge/label update live.
-                # The splice must be count-consistent (1 removed, 1 added):
-                # (i, 1, 0) tells views the list shrank while get_n_items()
-                # is unchanged, which segfaults the ListView.
-                self._store.items_changed(i, 1, 1)
+                # Update the realized row directly. Emitting items_changed
+                # with the same count did not make Gtk.ListView re-run bind
+                # on GTK 4.24/libadwaita 1.10 (the label stayed stale), while
+                # a count-mismatched splice segfaulted the view. Row widgets
+                # not realized yet pick the state up from the item on bind.
+                pos = -1
+                for row_pos in range(self._selection_model.get_n_items()):
+                    if self._get_item_at(row_pos) is item:
+                        pos = row_pos
+                        break
+                row = self._get_row_widget(pos) if pos >= 0 else None
+                box = row.get_first_child() if row is not None else None
+                if isinstance(box, Gtk.Box):
+                    label: Gtk.Label | None = None
+                    badge: Gtk.Label | None = None
+                    child = box.get_first_child()
+                    while child is not None:
+                        if isinstance(child, Gtk.Label):
+                            if child.has_css_class("connection-name"):
+                                label = child
+                            elif child.has_css_class("running-badge"):
+                                badge = child
+                        child = child.get_next_sibling()
+                    if label is not None and badge is not None:
+                        self._apply_running_state(label, badge, item)
                 break
 
     def expand_all(self) -> None:

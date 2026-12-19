@@ -83,6 +83,14 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         click_gesture.connect("pressed", self._on_button_press)
         self.terminal.add_controller(click_gesture)
 
+        # Focus ring (CSS fades it in/out): the class toggles with keyboard or
+        # pointer focus entering/leaving the VTE terminal.
+        self.add_css_class("terminal-focus-ring")
+        focus_controller = Gtk.EventControllerFocus.new()
+        focus_controller.connect("enter", self._on_focus_enter)
+        focus_controller.connect("leave", self._on_focus_leave)
+        self.terminal.add_controller(focus_controller)
+
         # Hyperlinks (plan §3.3): detect them, show a pointer cursor on
         # hover, open with Ctrl+click via Gtk.UriLauncher.
         self._over_link = False
@@ -245,6 +253,14 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
     ) -> None:
         """Focus terminal on click (GTK 4 GestureClick)."""
         self.terminal.grab_focus()
+
+    def _on_focus_enter(self, _controller: Gtk.EventControllerFocus) -> None:
+        """Show the soft focus ring while the terminal owns keyboard focus."""
+        self.add_css_class("pac-focused")
+
+    def _on_focus_leave(self, _controller: Gtk.EventControllerFocus) -> None:
+        """Fade the focus ring out when focus moves elsewhere."""
+        self.remove_css_class("pac-focused")
 
     #: URI schemes Ctrl+click will open (VTE does not validate returned
     #: strings, so filter to schemes a desktop can handle safely).

@@ -67,16 +67,17 @@ window.pac-manager-window .pane-separator:focus {
   outline: none;
 }
 
-/* Terminal focus ring — clear visual indicator */
+/* Terminal focus ring — clear visual indicator, fading in/out as focus moves */
 window.pac-manager-window .terminal-focus-ring {
-  outline: 2px solid @accent_bg_color;
+  outline: 2px solid transparent;
   outline-offset: -2px;
   border-radius: 2px;
-  transition: outline-color 150ms ease, outline-width 150ms ease;
+  transition: outline-color 160ms ease;
 }
 
+window.pac-manager-window .terminal-focus-ring.pac-focused,
 window.pac-manager-window .terminal-focus-ring:focus-within {
-  outline-width: 2px;
+  outline-color: @accent_bg_color;
 }
 
 /* Status badges — running, broadcast, etc. */
@@ -95,6 +96,12 @@ window.pac-manager-window .running-badge {
   background-color: alpha(@success_bg_color, 0.15);
   color: @success_fg_color;
   border-color: alpha(@success_bg_color, 0.4);
+  animation: pac-badge-pop 180ms ease-out;
+}
+
+@keyframes pac-badge-pop {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 window.pac-manager-window .broadcast-badge {
@@ -135,6 +142,18 @@ window.pac-manager-window .connection-row .connection-name {
   color: @heading_color;
 }
 
+/* Sidebar connection names fade to the accent while a session is live and
+ * settle back on disconnect (the running class is toggled by set_running).
+ * Works for the real ListView rows, which have no .connection-row wrapper. */
+window.pac-manager-window .connection-name {
+  transition: color 160ms ease;
+}
+
+window.pac-manager-window .connection-name.running {
+  color: @accent_color;
+  font-weight: 600;
+}
+
 window.pac-manager-window .connection-row .connection-host {
   font-size: 0.85em;
   color: @secondary_text_color;
@@ -172,6 +191,23 @@ window.pac-manager-window .group-row .group-icon {
 }
 
 /* Tab styling */
+/* New pages fade in gently; a page whose session ended (tab kept open with
+ * Close Tab on Exit off, or failed before it could close) dims and fades back
+ * to full strength when Reconnect starts a new session. */
+window.pac-manager-window .pac-tab-enter {
+  animation: pac-tab-in 180ms ease-out;
+  transition: opacity 220ms ease;
+}
+
+window.pac-manager-window .pac-tab-enter.pac-disconnected {
+  opacity: 0.62;
+}
+
+@keyframes pac-tab-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 window.pac-manager-window .tab-header {
   padding: 6px 12px;
   border-radius: 6px 6px 0 0;
@@ -214,6 +250,11 @@ window.pac-manager-window headerbar {
 window.pac-manager-window headerbar .title {
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+/* Give every button a short, calm hover/press color fade. */
+window.pac-manager-window button {
+  transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
 
 /* Buttons: the app's primary buttons carry the `pac-primary` class (not

@@ -75,6 +75,8 @@ SIDEBAR_GRIP_WIDTH = 6
 # External-modification check interval (plan P5-12): how often the window
 # asks the store whether the config file changed on disk.
 CONFIG_CONFLICT_CHECK_SECONDS = 10
+# Safety timeout for the "connecting" tab spinner if no output/end arrives.
+CONNECTING_TIMEOUT_SECONDS = 10
 
 
 def style_file() -> Path:
@@ -276,8 +278,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             on_session_started=self._on_session_started,
             on_session_ended=self._on_session_ended,
             on_session_error=self._on_session_error,
+            on_session_connected=self._on_session_connected,
             config_store=config_store,
         )
+        # Tab pages currently showing the connecting spinner. Cleared on first
+        # output / session end / error (plus a safety timeout).
+        self._connecting_pages: set[Any] = set()
 
         # Set up broadcast coordinator callback for UI updates
         self._session_manager.cluster_coordinator.set_broadcast_callback(
@@ -699,11 +705,74 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     # Session manager callbacks (P3-11)
 
+    def _set_tab_loading(self, page: Any, loading: bool) -> None:
+        """Show/hide the connecting spinner on *page*'s tab.
+
+        Tolerates stub pages in tests and pages without Adw.TabPage's
+        loading property. Also cancels the safety timeout by removing the
+        page from the connecting set.
+        """
+        if page is None:
+            return
+        setter = getattr(page, "set_loading", None)
+        if not callable(setter):
+            return
+        with contextlib.suppress(Exception):
+            if hasattr(self, "_connecting_pages"):
+                if loading:
+                    self._connecting_pages.add(page)
+                    GLib.timeout_add_seconds(
+                        CONNECTING_TIMEOUT_SECONDS,
+                        self._clear_connecting_timeout,
+                        page,
+                    )
+                else:
+                    self._connecting_pages.discard(page)
+            setter(loading)
+
+    def _clear_connecting_timeout(self, page: Any) -> bool:
+        """Safety net: stop a spinner that somehow never got its first output."""
+        if hasattr(self, "_connecting_pages") and page in self._connecting_pages:
+            self._set_tab_loading(page, False)
+        return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
+
+    def _on_session_connected(self, record: SessionRecord) -> None:
+        """Handle first output: the connection is live, stop the spinner."""
+        self._set_tab_loading(record.tab_page, False)
+
+    def _set_tab_disconnected(self, page: Any, disconnected: bool) -> None:
+        """Dim/restore *page*'s content when its session ends or reconnects.
+
+        Adw.TabPage is not a widget (it has no CSS classes); the page's child
+        carries ``pac-tab-enter`` and the opacity transition. Stub pages in
+        tests have no get_child, so this is best-effort.
+        """
+        if page is None:
+            return
+        getter = getattr(page, "get_child", None)
+        if not callable(getter):
+            return
+        with contextlib.suppress(Exception):
+            child = getter()
+            if child is None:
+                return
+            if disconnected:
+                child.add_css_class("pac-disconnected")
+            else:
+                child.remove_css_class("pac-disconnected")
+
     def _on_session_started(self, record: SessionRecord) -> None:
         """Handle session started callback."""
+        # A (re)started session restores the tab from its dimmed ended state.
+        self._set_tab_disconnected(record.tab_page, False)
         # Update tree view running indicator
         if self._sidebar and hasattr(self._sidebar, "tree_view"):
             self._sidebar.tree_view.set_running(record.connection_id, True, 1)
+
+        # External clients (RDP/VNC) have no PTY output, so the spawn itself
+        # is the connection point and the tab spinner stops here.
+        if getattr(record, "is_external", False):
+            self._set_tab_loading(record.tab_page, False)
 
         # Update tab title with user@host
         if record.tab_page and record.connection:
@@ -713,6 +782,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _on_session_ended(self, record: SessionRecord) -> None:
         """Handle session ended callback."""
+        # Stop the connecting spinner if the session ended before output.
+        self._set_tab_loading(record.tab_page, False)
+        # Subtle disconnect cue: if the tab stays open its content dims; a
+        # reconnect fades it back in (_on_session_started).
+        self._set_tab_disconnected(record.tab_page, True)
         # Update tree view running indicator
         if self._sidebar and hasattr(self._sidebar, "tree_view"):
             self._sidebar.tree_view.set_running(record.connection_id, False, 0)
@@ -772,6 +846,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # Remember why the session failed so _on_session_ended can keep the
         # tab open and explain it instead of closing on the user's nose.
         record.error_message = message
+        self._set_tab_loading(record.tab_page, False)
         self.feedback.show_error(f"Session error: {message}", message)
 
     def _show_session_failure_dialog(self, record: SessionRecord) -> None:
@@ -1715,6 +1790,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # Create a new tab with a terminal
         host = connection.host or ""
         page = self._tab_manager.new_connection_tab(connection.name, host, connection.user)
+        # Subtle connecting feedback: spinner in the tab until the first
+        # output arrives (or the session fails/ends).
+        self._set_tab_loading(page, True)
 
         # Get the terminal widget for this tab
         controller = self._tab_manager.get_pane_controller(page)
@@ -1724,6 +1802,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 "closing it instead of opening a dead session",
                 connection.name,
             )
+            self._set_tab_loading(page, False)
             self._tab_manager.close_page_without_confirmation(page)
             return
 
@@ -1744,6 +1823,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             # the specific reason). Close the empty tab instead of leaving a
             # dead one behind (bypass confirmation: nothing ran in it).
             log.warning("Could not open a session for %s; closing the empty tab", connection.name)
+            self._set_tab_loading(page, False)
             self._tab_manager.close_page_without_confirmation(page)
             return
 
@@ -1804,6 +1884,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
 
         terminal_widget = controller.focused_leaf.terminal
+        self._set_tab_loading(record.tab_page, True)
 
         # Open a new session for the same connection
         new_record = self._session_manager.open_connection(
@@ -1817,6 +1898,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             # Update the tab page's session record
             # See _open_connection_impl: setattr for the same reason.
             setattr(record.tab_page, "_pac_session_record", new_record)  # noqa: B010
+        else:
+            self._set_tab_loading(record.tab_page, False)
 
     # -- Session restore (proposal #2) ---------------------------------------
 
@@ -1856,6 +1939,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         from pac_manager.core.model import Connection, ConnectionType
 
+        self._set_tab_loading(tab_page, True)
         connection: Connection | None = None
         if connection_id is not None and connection_id in self._config_store.tree:
             entity = self._config_store.tree.get(connection_id)
@@ -1888,6 +1972,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         )
         if record is not None:
             setattr(tab_page, "_pac_session_record", record)  # noqa: B010
+        else:
+            self._set_tab_loading(tab_page, False)
         if connection_id is not None:
             log.info("pane for %r fell back to a local shell", connection_id)
 
@@ -2836,10 +2922,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         page = self._tab_manager.new_connection_tab(
             connection.name, connection.host or "", connection.user
         )
+        self._set_tab_loading(page, True)
 
         # Get the terminal widget for this tab
         controller = self._tab_manager.get_pane_controller(page)
         if not controller or not controller.focused_leaf:
+            self._set_tab_loading(page, False)
             return
 
         terminal_widget = controller.focused_leaf.terminal
@@ -2854,6 +2942,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         )
 
         if not record:
+            self._set_tab_loading(page, False)
             self._tab_manager._tab_view.close_page(page)
             return
 

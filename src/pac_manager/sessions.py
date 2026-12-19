@@ -128,6 +128,7 @@ class SessionManager:
         on_session_ended: Callable[[SessionRecord], None] | None = None,
         on_session_error: Callable[[SessionRecord, str, str], None] | None = None,
         on_reconnect: Callable[[SessionRecord, int, int], None] | None = None,
+        on_session_connected: Callable[[SessionRecord], None] | None = None,
         secret_store: Any = None,
         config_store: Any = None,
     ) -> None:
@@ -140,6 +141,8 @@ class SessionManager:
             on_session_error: Callback when a session error occurs
             on_reconnect: Callback when a reconnect attempt occurs
                 (record, attempt, max_attempts)
+            on_session_connected: Callback once when the first PTY output
+                arrives (remote side reached: banner, password prompt, shell)
             secret_store: SecretStore instance (optional, uses auto-detection if None)
             config_store: ConfigStore instance for getting secret backend setting
         """
@@ -148,6 +151,7 @@ class SessionManager:
         self._on_session_ended = on_session_ended
         self._on_session_error = on_session_error
         self._on_reconnect = on_reconnect
+        self._on_session_connected = on_session_connected
         self._config_store = config_store
 
         # Initialize secret store: use the configured backend and, for the
@@ -663,6 +667,15 @@ class SessionManager:
             if terminal_widget:
                 terminal_widget.feed(data)
             _maybe_autosend_password(client, autosend_state, data)
+            # First output means the remote side is reachable (banner,
+            # password prompt or shell prompt): let the UI stop showing its
+            # "connecting" state. Fire once per session.
+            if not autosend_state.get("connected_notified"):
+                rec = self._sessions.get(session_id)
+                if rec is not None:
+                    autosend_state["connected_notified"] = True
+                    if self._on_session_connected:
+                        self._on_session_connected(rec)
 
         def on_exit(code: int | None, signal: str | None, duration_ms: int) -> None:
             logger.info(

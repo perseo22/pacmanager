@@ -82,9 +82,50 @@ class SessionRecord:
     # exited (ctrl-d, `exit`, remote shutdown) is NOT a connection failure,
     # however its exit code looks (ctrl-d showed up as 130).
     was_ready: bool = False
+    # The window that opened this session (P2-12). Fallback owner used when
+    # the tab page has no root (unrealized window, tests); the page's
+    # ``get_root()`` wins because it follows the tab across windows.
+    owner_window: Any = None
 
 
 _PASSWORD_PROMPT_RE = re.compile(rb"(?i)(password|passphrase|passcode)\s*:? ?$")
+
+
+def tab_page_owner(tab_page: Any) -> Any | None:
+    """Return the window (``Gtk.Root``) that *tab_page* belongs to, if any.
+
+    ``Adw.TabPage`` is not a widget, so its root is reached through the page's
+    child widget. This is how a session is attributed to a window once the
+    manager is shared by every window of the application (P2-12): the page
+    follows tab transfers between windows, so its root is the authoritative
+    owner — a live session keeps working after its tab moves.
+    """
+    if tab_page is None:
+        return None
+
+    get_root = getattr(tab_page, "get_root", None)
+    if callable(get_root):
+        try:
+            root = get_root()
+        except Exception:
+            root = None
+        if root is not None:
+            return root
+
+    get_child = getattr(tab_page, "get_child", None)
+    if not callable(get_child):
+        return None
+    try:
+        child = get_child()
+    except Exception:
+        return None
+    get_root = getattr(child, "get_root", None)
+    if not callable(get_root):
+        return None
+    try:
+        return get_root()
+    except Exception:
+        return None
 
 
 def _maybe_autosend_password(client: SessionClient, state: dict[str, object], data: bytes) -> None:
@@ -131,6 +172,7 @@ class SessionManager:
         on_session_connected: Callable[[SessionRecord], None] | None = None,
         secret_store: Any = None,
         config_store: Any = None,
+        owner_resolver: Callable[[SessionRecord], Any] | None = None,
     ) -> None:
         """Initialize the session manager.
 
@@ -145,6 +187,11 @@ class SessionManager:
                 arrives (remote side reached: banner, password prompt, shell)
             secret_store: SecretStore instance (optional, uses auto-detection if None)
             config_store: ConfigStore instance for getting secret backend setting
+            owner_resolver: Optional callable returning the window that owns a
+                record (P2-12). Used by the shared, application-level manager
+                so UI callbacks land on the window showing the tab; when it
+                returns nothing the manager falls back to the tab page's root
+                and then to ``record.owner_window``.
         """
         self._max_sessions = max_sessions
         self._on_session_started = on_session_started
@@ -152,6 +199,7 @@ class SessionManager:
         self._on_session_error = on_session_error
         self._on_reconnect = on_reconnect
         self._on_session_connected = on_session_connected
+        self._owner_resolver = owner_resolver
         self._config_store = config_store
 
         # Initialize secret store: use the configured backend and, for the
@@ -181,8 +229,35 @@ class SessionManager:
         # Registry: session_id -> SessionRecord
         self._sessions: dict[str, SessionRecord] = {}
 
+        # Windows that want running-state changes for sessions they do not
+        # own (sidebar badges, P2-12). A shared manager serves several
+        # windows, and only the owner gets the session callbacks — everyone
+        # else still needs to know when a connection starts/stops running.
+        self._ui_listeners: list[Any] = []
+
         # Cluster broadcast coordinator
         self._cluster_coordinator = ClusterCoordinator(config_store)
+
+    def add_ui_listener(self, listener: Any) -> None:
+        """Register a window that follows running-state changes (idempotent)."""
+        if listener not in self._ui_listeners:
+            self._ui_listeners.append(listener)
+
+    def remove_ui_listener(self, listener: Any) -> None:
+        """Unregister a UI listener (no-op if absent)."""
+        with contextlib.suppress(ValueError):
+            self._ui_listeners.remove(listener)
+
+    def _notify_running_changed(self, record: SessionRecord, running: bool) -> None:
+        """Fan a running-state change out to every registered UI listener."""
+        for listener in list(self._ui_listeners):
+            method = getattr(listener, "_on_session_running_changed", None)
+            if not callable(method):
+                continue
+            try:
+                method(record, running)
+            except Exception:
+                logger.exception("ui listener _on_session_running_changed failed")
 
     def _build_expansion_context(
         self,
@@ -535,6 +610,67 @@ class SessionManager:
         """Get the cluster broadcast coordinator."""
         return self._cluster_coordinator
 
+    # -- Owner routing (P2-12) -------------------------------------------------
+
+    @staticmethod
+    def _page_root(tab_page: Any) -> Any | None:
+        """Return the window (Gtk.Root) that *tab_page* belongs to, if any."""
+        return tab_page_owner(tab_page)
+
+    def resolve_owner(self, record: SessionRecord) -> Any | None:
+        """Return the window that owns *record*'s tab, if one can be found.
+
+        The tab page is the source of truth: after a page is transferred to
+        another window (move-to-window / explode, P2-12) ``get_root()``
+        returns the *new* owner, so a live session follows its tab instead of
+        dying with the window that happened to open it. Records without a
+        rooted page fall back to the owner recorded when the session opened.
+        """
+        if self._owner_resolver is not None:
+            try:
+                owner = self._owner_resolver(record)
+            except Exception:
+                logger.exception("session owner resolver failed")
+                owner = None
+            if owner is not None:
+                return owner
+        root = self._page_root(getattr(record, "tab_page", None))
+        if root is not None:
+            return root
+        return getattr(record, "owner_window", None)
+
+    def _emit(self, event: str, record: SessionRecord, *args: Any) -> None:
+        """Fire a session event on the owning window, else on our callback.
+
+        *event* is one of ``started`` / ``ended`` / ``error`` / ``connected``.
+        A shared, application-level manager serves several windows, so each
+        record is routed to the window that owns its tab and the UI update
+        lands on the right window. A standalone manager (no owner found) uses
+        the callback passed to the constructor, which keeps the existing
+        unit/integration-test behaviour intact.
+        """
+        if event in ("started", "ended"):
+            # Every window follows the running state, not just the owner:
+            # the sidebar badge must clear even when the session lives in
+            # another window (exploded/moved tabs, P2-12).
+            self._notify_running_changed(record, event == "started")
+
+        callback = getattr(self, f"_on_session_{event}", None)
+        owner = self.resolve_owner(record)
+        if owner is not None:
+            method = getattr(owner, f"_on_session_{event}", None)
+            if callable(method):
+                try:
+                    method(record, *args)
+                except Exception:
+                    logger.exception("owner callback _on_session_%s failed", event)
+                return
+        # No owner (or an owner that cannot handle the event): fall back to the
+        # constructor callback. The shared manager has none — routing to the
+        # owning window *is* its callback.
+        if callback is not None:
+            callback(record, *args)
+
     def can_open_session(self) -> bool:
         """Check if we can open a new session without exceeding the limit."""
         return self.session_count < self._max_sessions
@@ -674,8 +810,7 @@ class SessionManager:
                 rec = self._sessions.get(session_id)
                 if rec is not None:
                     autosend_state["connected_notified"] = True
-                    if self._on_session_connected:
-                        self._on_session_connected(rec)
+                    self._emit("connected", rec)
 
         def on_exit(code: int | None, signal: str | None, duration_ms: int) -> None:
             logger.info(
@@ -870,6 +1005,7 @@ class SessionManager:
             connection=connection,
             client=client,
             tab_page=tab_page,
+            owner_window=self._page_root(tab_page),
             terminal_widget=terminal_widget,
             start_time=time.monotonic(),
             profile=profile,
@@ -885,8 +1021,7 @@ class SessionManager:
             self._cluster_coordinator.handle_session_added(cluster_id, record)
 
         # Notify
-        if self._on_session_started:
-            self._on_session_started(record)
+        self._emit("started", record)
 
         logger.info("Opened session %s for connection %s", session_id, connection.id)
         return record
@@ -964,6 +1099,7 @@ class SessionManager:
             connection=connection,
             client=None,  # No SessionClient for external connections
             tab_page=tab_page,
+            owner_window=self._page_root(tab_page),
             terminal_widget=None,  # No terminal widget for external clients
             start_time=time.monotonic(),
             profile=profile,
@@ -977,8 +1113,7 @@ class SessionManager:
         self._sessions[session_id] = record
 
         # Notify
-        if self._on_session_started:
-            self._on_session_started(record)
+        self._emit("started", record)
 
         logger.info("Opened external session %s for connection %s", session_id, connection.id)
         return record
@@ -1046,8 +1181,7 @@ class SessionManager:
             self._schedule_reconnect(record)
         else:
             # No reconnect - notify session ended
-            if self._on_session_ended:
-                self._on_session_ended(record)
+            self._emit("ended", record)
 
     def _should_reconnect(
         self,
@@ -1157,8 +1291,7 @@ class SessionManager:
         # Check if cancelled
         if record.reconnect_cancelled:
             logger.info("Reconnect cancelled for %s", record.connection_id)
-            if self._on_session_ended:
-                self._on_session_ended(record)
+            self._emit("ended", record)
             return False
 
         logger.info(
@@ -1289,7 +1422,7 @@ class SessionManager:
                     record = r
                     break
             if record:
-                self._on_session_error(record, code, message)
+                self._emit("error", record, code, message)
 
     def shutdown(self, grace_ms: int = 3000) -> None:
         """Shutdown all sessions (called on app quit).
@@ -1304,3 +1437,48 @@ class SessionManager:
     def get_session_by_connection(self, connection_id: str) -> list[SessionRecord]:
         """Alias for get_sessions_for_connection."""
         return self.get_sessions_for_connection(connection_id)
+
+
+# ---------------------------------------------------------------------------
+# Shared, application-level manager (P2-12)
+# ---------------------------------------------------------------------------
+
+# (id(application), id(config_store)) -> (application, config_store, manager).
+# The strong references stored alongside the ids keep both objects alive, so
+# an id can never be recycled and hand a window the wrong manager.
+_SHARED_SESSION_MANAGERS: dict[tuple[int, int], tuple[Any, Any, SessionManager]] = {}
+
+
+def shared_session_manager(
+    application: Any,
+    config_store: Any = None,
+    **kwargs: Any,
+) -> SessionManager:
+    """Return the single :class:`SessionManager` shared by *application*'s windows.
+
+    Sessions are an application-wide resource (plan §4.7 / ADR-007: one
+    process, many windows). One manager per (application, config store) pair
+    means a tab moved or exploded into another window keeps its live session
+    even when the window that opened it closes, because the records, the
+    backend clients and the reconnect timers all live on the shared
+    manager and the UI callbacks are routed to the window that owns the tab.
+
+    Keying on the config store as well matters for tests: a module-scoped
+    ``Adw.Application`` fixture is reused with a different ``ConfigStore``
+    per test, and those must not share stale sessions.
+
+    The manager is created without UI callbacks — :meth:`SessionManager._emit`
+    routes every event to the owning window itself.
+    """
+    key = (id(application), id(config_store))
+    existing = _SHARED_SESSION_MANAGERS.get(key)
+    if existing is not None:
+        return existing[2]
+    manager = SessionManager(config_store=config_store, **kwargs)
+    _SHARED_SESSION_MANAGERS[key] = (application, config_store, manager)
+    return manager
+
+
+def reset_shared_session_managers() -> None:
+    """Drop the shared-manager cache (tests only)."""
+    _SHARED_SESSION_MANAGERS.clear()

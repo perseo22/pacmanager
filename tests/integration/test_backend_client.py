@@ -278,6 +278,14 @@ class TestSessionClient:
             argv=[
                 sys.executable,
                 FAKE_SSH,
+                # Every other test in this file pins the child to a mode that
+                # keeps it alive. Without it fake-ssh.py hits its argparse
+                # error ("either --mode or --exit-after is required") and
+                # exits with code 2 before the signal can be delivered, so
+                # this test only passed when SIGTERM happened to win that
+                # race — a load-dependent flake.
+                "--mode",
+                "wait-exit",
             ],
             env={"TERM": "xterm-256color"},
             cwd=str(PROJECT_ROOT),

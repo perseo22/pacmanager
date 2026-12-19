@@ -214,6 +214,8 @@ class TabViewManager:
         menu.append_item(_item(_("Rename Tab…"), "win.rename-tab"))
         menu.append_item(_item(_("Duplicate Tab"), "win.duplicate-tab"))
         menu.append_item(_item(_("Move to New Window"), "win.move-to-new-window"))
+        menu.append_item(_item(_("Explode Tabs into Windows"), "win.explode-tabs"))
+        menu.append_item(_item(_("Gather Windows into Tabs"), "win.gather-windows"))
         menu.append_item(_item(_("Close Tab"), "win.close-tab"))
 
         if tab_count > 1:
@@ -704,14 +706,30 @@ class TabViewManager:
             return controller.focused_leaf.terminal
         return None
 
+    def transfer_page_to(self, page: Adw.TabPage, target: TabViewManager) -> None:
+        """Move *page* — and its pane controller — into *target*'s tab view.
+
+        ``Adw.TabView.transfer_page`` reuses the page object and its whole
+        widget tree, so terminals (and the live sessions attached to them)
+        keep working. The session registry is application-level (P2-12), so
+        no session bookkeeping is needed here: ownership follows the page.
+        """
+        target_view = target._tab_view
+        # The position must be >= 0; the target's page count appends to the end.
+        self._tab_view.transfer_page(page, target_view, target_view.get_n_pages())
+
+        # Adopt the pane controller so split/focus actions work there too.
+        controller = self._pane_controllers.pop(page, None)
+        if controller is not None:
+            target._pane_controllers[page] = controller
+
     def move_to_new_window(self, page: Adw.TabPage) -> None:
         """Move a tab to a new window via the native page transfer.
 
-        ``Adw.TabView.transfer_page`` reuses the page object (and its whole
-        widget tree), so terminals keep working. Limitation: the session
-        stays owned by the original window's SessionManager — closing the
-        original window terminates moved sessions; the moved tab works
-        until then.
+        The session stays live: the manager is shared by every window of the
+        application and routes its callbacks to the window that owns the tab,
+        so the moved tab keeps working — and surviving its original window
+        closing — since P2-12.
         """
         if self._application is None:
             return
@@ -726,16 +744,7 @@ class TabViewManager:
             new_window.present()
             return
 
-        # Transfer the page (and its widget tree) natively. The position
-        # must be >= 0; the target's page count appends to the end.
-        target_view = new_tab_manager._tab_view
-        self._tab_view.transfer_page(page, target_view, target_view.get_n_pages())
-
-        # Adopt the pane controller so split/focus actions work there too.
-        controller = self._pane_controllers.pop(page, None)
-        if controller is not None:
-            new_tab_manager._pane_controllers[page] = controller
-
+        self.transfer_page_to(page, new_tab_manager)
         new_window.present()
 
     def rename_tab(self, page: Adw.TabPage, new_title: str) -> None:
@@ -746,7 +755,23 @@ class TabViewManager:
     # Session Restore
     # -----------------------------------------------------------------------
 
-    def save_session(self, window_id: str) -> None:
+    def _session_entry(self, page: Adw.TabPage, controller: PaneController) -> dict[str, Any]:
+        """Serialize one tab (title, tooltip, pane layout, live connections)."""
+        entry: dict[str, Any] = {
+            "title": page.get_title() or "",
+            "tooltip": page.get_tooltip() or "",
+            "layout": controller.serialize_layout(),
+        }
+        connections = self._collect_leaf_connections(controller)
+        if connections:
+            entry["connections"] = connections
+        return entry
+
+    def save_session(
+        self,
+        window_id: str,
+        additional: list[tuple[Adw.TabPage, PaneController]] | None = None,
+    ) -> None:
         """Save the current tab layout to disk for session restore.
 
         Writes even when no tabs remain, so a fully-closed app does not
@@ -758,6 +783,10 @@ class TabViewManager:
         Args:
             window_id: Unique identifier for this window (used to store
                 multiple windows' sessions in one file).
+            additional: Extra ``(page, controller)`` pairs to append after
+                this window's own tabs. The origin window uses it to save the
+                tabs it exploded into other windows *collapsed* under its own
+                entry, in explode order (P2-12).
         """
         if not self._config_store:
             return
@@ -774,15 +803,12 @@ class TabViewManager:
             controller = self._pane_controllers.get(page)
             if controller is None:
                 continue  # placeholder page (Welcome) — not restorable
-            entry: dict[str, Any] = {
-                "title": page.get_title() or "",
-                "tooltip": page.get_tooltip() or "",
-                "layout": controller.serialize_layout(),
-            }
-            connections = self._collect_leaf_connections(controller)
-            if connections:
-                entry["connections"] = connections
-            tabs.append(entry)
+            tabs.append(self._session_entry(page, controller))
+
+        # Tabs currently exploded into other windows belong to this window's
+        # saved layout, not to theirs (a detached window never saves).
+        for page, controller in additional or []:
+            tabs.append(self._session_entry(page, controller))
 
         # Read existing session data to preserve other windows' sessions
         existing = _read_session_file() or {"version": 2, "windows": []}

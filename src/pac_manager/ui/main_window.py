@@ -26,8 +26,8 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.core.errors import ConfigConflictError, ConfigLockError  # noqa: E402
-from pac_manager.sessions import SessionManager  # noqa: E402
-from pac_manager.ui import actions, menus  # noqa: E402
+from pac_manager.sessions import shared_session_manager, tab_page_owner  # noqa: E402
+from pac_manager.ui import actions, menus, window_layout  # noqa: E402
 from pac_manager.ui.dialog_utils import (  # noqa: E402
     EntryDialog,
     alert_dialog,
@@ -77,6 +77,29 @@ SIDEBAR_GRIP_WIDTH = 6
 CONFIG_CONFLICT_CHECK_SECONDS = 10
 # Safety timeout for the "connecting" tab spinner if no output/end arrives.
 CONNECTING_TIMEOUT_SECONDS = 10
+
+
+def _tab_page_root(tab_page: Any) -> Any | None:
+    """Return the window (``Gtk.Root``) that *tab_page* belongs to, if any.
+
+    Used to decide which window owns a session once the session manager is
+    shared by every window of the application (P2-12). The page follows tab
+    transfers, so its root is the authoritative owner.
+    """
+    return tab_page_owner(tab_page)
+
+
+def _is_live_window(window: Any) -> bool:
+    """True when *window* is a ``PacManagerWindow`` that is still open.
+
+    Used by the explode/gather bookkeeping (P2-12): a window the user closed
+    must never be gathered into, sized or reaped again.
+    """
+    return (
+        isinstance(window, PacManagerWindow)
+        and not getattr(window, "_closing", False)
+        and getattr(window, "_tab_manager", None) is not None
+    )
 
 
 def style_file() -> Path:
@@ -271,24 +294,42 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._win_actions: dict[str, Gio.SimpleAction] = {}
         self._accel_overrides: dict[str, str] = accelerator_overrides or {}
 
-        # Session manager for running sessions (P3-11, P4-06)
+        # Session manager for running sessions (P3-11, P4-06). One manager is
+        # shared by every window of this application + config store (P2-12):
+        # sessions are an application-wide resource, so a tab moved or
+        # exploded into another window keeps its live session even when the
+        # window that opened it closes. The manager routes its UI callbacks to
+        # the window that owns each record's tab page.
         max_sessions = config_store.config.settings.behavior.max_sessions if config_store else 200
-        self._session_manager = SessionManager(
+        self._session_manager = shared_session_manager(
+            application,
+            config_store,
             max_sessions=max_sessions,
-            on_session_started=self._on_session_started,
-            on_session_ended=self._on_session_ended,
-            on_session_error=self._on_session_error,
-            on_session_connected=self._on_session_connected,
-            config_store=config_store,
         )
         # Tab pages currently showing the connecting spinner. Cleared on first
         # output / session end / error (plus a safety timeout).
         self._connecting_pages: set[Any] = set()
 
-        # Set up broadcast coordinator callback for UI updates
-        self._session_manager.cluster_coordinator.set_broadcast_callback(
+        # Broadcast state changes fan out to every live window (P2-12).
+        self._session_manager.cluster_coordinator.add_broadcast_callback(
             self._on_broadcast_state_changed
         )
+        # ... and so do session running-state changes, so a sidebar badge
+        # never goes stale when its session moves to another window.
+        self._session_manager.add_ui_listener(self)
+
+        # Explode/gather state (P2-12). ``_is_detached`` marks a transient
+        # window created by "explode tabs into windows": it hides its chrome,
+        # persists nothing, and is tracked by the window it was exploded from.
+        self._is_detached = False
+        self._closing = False
+        self._suppress_sidebar_persist = False
+        self._pre_detach_sidebar_visible = True
+        self._exploded_windows: list[PacManagerWindow] = []
+        self._explode_group_id: str | None = None
+        self._explode_origin_window: PacManagerWindow | None = None
+        self._explode_origin_group: str | None = None
+        self._explode_origin_order = 0
 
         # Load persisted UI state from config (includes window geometry)
         self._load_ui_state()
@@ -435,6 +476,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             "assign-cluster-multi": self._on_assign_cluster_multi_action,
             "toggle-broadcast": self._on_toggle_broadcast_action,
             "reconnect": self._on_reconnect_action,
+            "explode-tabs": self._on_explode_tabs,
+            "gather-windows": self._on_gather_windows,
             "toggle-logging": self._on_toggle_logging_action,
             "open-log-folder": self._on_open_log_folder_action,
             "test-connection": self._on_test_connection_action,
@@ -739,7 +782,25 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _on_session_connected(self, record: SessionRecord) -> None:
         """Handle first output: the connection is live, stop the spinner."""
+        if self._closing:
+            return
         self._set_tab_loading(record.tab_page, False)
+
+    def _on_session_running_changed(self, record: SessionRecord, running: bool) -> None:
+        """Sidebar running badge for a session owned here *or* elsewhere.
+
+        The shared manager fans running-state changes out to every window, so
+        a badge never goes stale when its session was exploded or moved into
+        another window (P2-12). The owning window also updates its own tab
+        state through ``_on_session_started``/``_on_session_ended``; marking
+        the same row twice is harmless.
+        """
+        if self._closing:
+            return
+        sidebar = getattr(self, "_sidebar", None)
+        if sidebar is None or not hasattr(sidebar, "tree_view"):
+            return
+        sidebar.tree_view.set_running(record.connection_id, running, 1 if running else 0)
 
     def _set_tab_disconnected(self, page: Any, disconnected: bool) -> None:
         """Dim/restore *page*'s content when its session ends or reconnects.
@@ -764,6 +825,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _on_session_started(self, record: SessionRecord) -> None:
         """Handle session started callback."""
+        if self._closing:
+            return
         # A (re)started session restores the tab from its dimmed ended state.
         self._set_tab_disconnected(record.tab_page, False)
         # Update tree view running indicator
@@ -783,6 +846,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _on_session_ended(self, record: SessionRecord) -> None:
         """Handle session ended callback."""
+        # A window that is already on its way out must not touch widgets that
+        # are being torn down (P2-12: closing a window terminates its sessions,
+        # and the backend's exit event lands asynchronously).
+        if self._closing:
+            return
         # Stop the connecting spinner if the session ended before output.
         self._set_tab_loading(record.tab_page, False)
         # Subtle disconnect cue: if the tab stays open its content dims; a
@@ -847,6 +915,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # Remember why the session failed so _on_session_ended can keep the
         # tab open and explain it instead of closing on the user's nose.
         record.error_message = message
+        if self._closing:
+            return
         self._set_tab_loading(record.tab_page, False)
         self.feedback.show_error(f"Session error: {message}", message)
 
@@ -872,6 +942,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _on_broadcast_state_changed(self, cluster_id: str, is_active: bool) -> None:
         """Handle broadcast state change for a cluster."""
+        if self._closing:
+            return
         self._update_broadcast_badges()
         if is_active:
             self._show_toast(_("Broadcast enabled for cluster"))
@@ -2018,20 +2090,76 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # session record travels on the page as ``_pac_session_record``.
         pass
 
+    def _owns_session(self, record: SessionRecord) -> bool:
+        """True when *record*'s tab belongs to this window.
+
+        With the shared, application-level session manager (P2-12) several
+        windows share one registry, so every reaping path has to ask who owns
+        a session before killing it. The tab page's root is the source of
+        truth — it follows the page across window transfers — with the owner
+        recorded at open time as the fallback for pages that have no root.
+        """
+        root = _tab_page_root(record.tab_page)
+        if root is not None:
+            return root is self
+        owner = getattr(record, "owner_window", None)
+        if owner is not None:
+            return owner is self
+        # Unattributed record: prefer cleaning it up over leaking a process.
+        return True
+
+    def _terminate_owned_sessions(self, grace_ms: int = 1000) -> None:
+        """Close every session whose tab belongs to this window (golden rule 12).
+
+        Sessions that were moved or exploded into another window are left
+        alone: their page — and therefore their ownership — moved with them.
+        """
+        manager = self._session_manager
+        if manager is None:
+            return
+        for record in manager.get_all_sessions():
+            if not self._owns_session(record):
+                continue
+            log.info("window closing; terminating session %s", record.session_id)
+            with contextlib.suppress(Exception):
+                manager.close_session(record.session_id, grace_ms=grace_ms)
+
+    def _release_shared_resources(self) -> None:
+        """Detach this window from the shared, application-level resources."""
+        manager = self._session_manager
+        if manager is not None:
+            with contextlib.suppress(Exception):
+                manager.cluster_coordinator.remove_broadcast_callback(
+                    self._on_broadcast_state_changed
+                )
+            with contextlib.suppress(Exception):
+                manager.remove_ui_listener(self)
+        self._terminate_owned_sessions()
+        # Forget the explode group. The windows we created keep running with
+        # their sessions; they are simply no longer tracked from here, and a
+        # later gather falls back to another live window (P2-12).
+        self._exploded_windows = []
+        self._explode_group_id = None
+
     def _on_tab_page_closed(self, page: Any) -> None:
         """Terminate every session attached to a closing tab (golden rule 12).
 
         Without this, closing a tab orphaned the backend process and leaked
         the session record. A tab can host more than one session (split panes
         restored from a session), so scan all sessions rather than relying on
-        the single ``_pac_session_record`` attribute.
+        the single ``_pac_session_record`` attribute. The shared manager holds
+        records for every window, so only pages owned by *this* window are
+        reaped here.
         """
         if self._session_manager is None:
             return
         for record in self._session_manager.get_all_sessions():
-            if record.tab_page is page:
-                log.info("tab closed; terminating session %s", record.session_id)
-                self._session_manager.close_session(record.session_id)
+            if record.tab_page is not page:
+                continue
+            if not self._owns_session(record):
+                continue
+            log.info("tab closed; terminating session %s", record.session_id)
+            self._session_manager.close_session(record.session_id)
 
     def _on_toggle_sidebar_state(
         self, action: Gio.SimpleAction | None, value: GLib.Variant | None
@@ -2975,6 +3103,387 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             if page:
                 self._tab_manager.move_to_new_window(page)
 
+    # -- Explode / gather windows (P2-12) -------------------------------------
+
+    def _on_explode_tabs(
+        self, _action: Gio.SimpleAction | None = None, _param: GLib.Variant | None = None
+    ) -> None:
+        """Handle ``win.explode-tabs`` (View menu, tab menu, palette)."""
+        self._explode_tabs()
+
+    def _on_gather_windows(
+        self, _action: Gio.SimpleAction | None = None, _param: GLib.Variant | None = None
+    ) -> None:
+        """Handle ``win.gather-windows`` (View menu, tab menu, palette)."""
+        self._gather_windows()
+
+    def _aux_window(self) -> PacManagerWindow | None:
+        """Create a secondary window of this application, or None."""
+        application = self.get_application()
+        create_window = getattr(application, "create_window", None)
+        if callable(create_window):
+            try:
+                window = create_window()
+                if isinstance(window, PacManagerWindow):
+                    return window
+                log.warning("create_window() returned %r; building our own", type(window))
+            except Exception:
+                log.exception("create_window() failed; falling back to direct construction")
+        try:
+            return PacManagerWindow(
+                application=application,
+                config_store=self._config_store,
+                accelerator_overrides=self._accel_overrides,
+                is_secondary=True,
+            )
+        except Exception:
+            log.exception("could not create an auxiliary window")
+            return None
+
+    def _live_session_pages(self) -> list[Any]:
+        """Tabs of this window that host at least one live session, in order.
+
+        Only these are worth exploding: a disconnected or placeholder tab has
+        no session to preserve, so it stays behind in the origin window.
+        """
+        manager = self._tab_manager
+        if manager is None or self._session_manager is None:
+            return []
+        view = manager._tab_view
+        sessions = self._session_manager.get_all_sessions()
+        pages: list[Any] = []
+        for index in range(view.get_n_pages()):
+            page = view.get_nth_page(index)
+            if page is None:
+                continue
+            if any(record.tab_page is page for record in sessions):
+                pages.append(page)
+        return pages
+
+    def _explode_tabs(self) -> None:
+        """Move every tab with a live session into an equal-sized window.
+
+        The sessions are *not* restarted: ``Adw.TabView.transfer_page`` reuses
+        the page and its whole widget tree, and the session registry is
+        application-level, so the backend process, scrollback and shell state
+        all survive the move (P2-12).
+        """
+        pages = self._live_session_pages()
+        if not pages:
+            self._show_toast(_("No active sessions to explode into windows"))
+            return
+
+        area = window_layout.monitor_area_for(self)
+        grid = window_layout.compute_grid(len(pages), area[2], area[3])
+
+        # Create every window before moving anything: a half-finished explode
+        # would scatter tabs over an unpredictable set of windows.
+        windows: list[PacManagerWindow] = []
+        for _index in range(len(pages)):
+            window = self._aux_window()
+            if window is None:
+                break
+            windows.append(window)
+        if len(windows) != len(pages):
+            for window in windows:
+                with contextlib.suppress(Exception):
+                    window.destroy()
+            self._show_toast(_("Could not open a window for every session"))
+            return
+
+        manager = self._tab_manager
+        if manager is None:  # pragma: no cover — guarded by _live_session_pages
+            for window in windows:
+                with contextlib.suppress(Exception):
+                    window.destroy()
+            return
+
+        group_id = uuid.uuid4().hex[:8]
+        for index, (page, window) in enumerate(zip(pages, windows, strict=True)):
+            manager.transfer_page_to(page, window._tab_manager)
+            window._explode_origin_window = self
+            window._explode_origin_group = group_id
+            window._explode_origin_order = index
+            window.set_detached_layout()
+            cell = grid.cell(index)
+            window.set_default_size(cell.width, cell.height)
+            window.present()
+
+            # Exact placement is X11-only; on Wayland the compositor decides
+            # where a new window lands (the size still applies). Deferred to
+            # an idle so the surface exists, and never allowed to repeat.
+            def _place(
+                target: PacManagerWindow,
+                cx: int,
+                cy: int,
+                cw: int,
+                ch: int,
+            ) -> bool:
+                window_layout.position_window_x11(target, cx, cy, cw, ch)
+                return False
+
+            GLib.idle_add(
+                _place,
+                window,
+                area[0] + cell.x,
+                area[1] + cell.y,
+                cell.width,
+                cell.height,
+            )
+
+        self._exploded_windows = windows
+        self._explode_group_id = group_id
+        # A page transfer emits no page-count signal, so refresh the
+        # no-tabs overlay and the detached tab-bar rule by hand.
+        self._refresh_content_empty_state()
+        if len(pages) == 1:
+            self._show_toast(_("Session exploded into its own window"))
+        else:
+            self._show_toast(
+                _("{count} sessions exploded into their own windows").format(count=len(pages))
+            )
+
+    def _explode_group(self) -> str | None:
+        """The id of the explode group this window belongs to, if any.
+
+        Invoked from a window that is neither the origin nor a detached
+        member, the group is taken from any window of the application that
+        tracks one — "gather" should work from wherever the user is.
+        """
+        if self._explode_group_id:
+            return self._explode_group_id
+        if self._explode_origin_group:
+            return self._explode_origin_group
+        application = self.get_application()
+        if application is None:
+            return None
+        for window in application.get_windows():
+            if not isinstance(window, PacManagerWindow):
+                continue
+            group = getattr(window, "_explode_group_id", None) or getattr(
+                window, "_explode_origin_group", None
+            )
+            if group:
+                return str(group)
+        return None
+
+    def _explode_sources(
+        self, group: str | None, owner: PacManagerWindow | None = None
+    ) -> list[PacManagerWindow]:
+        """Live detached windows of *group*, in explode order.
+
+        The origin's own list is the primary source — it is authoritative and
+        works even when the application does not track its windows (a window
+        created before ``GApplication`` startup is not in ``get_windows()``).
+        The application's window list is only the fallback, for the case where
+        the origin is gone and this window is not it.
+        """
+        if group is None:
+            return []
+        candidates: list[Any] = list(getattr(owner, "_exploded_windows", None) or [])
+        if not candidates:
+            application = self.get_application()
+            if application is not None:
+                candidates = [
+                    window
+                    for window in application.get_windows()
+                    if isinstance(window, PacManagerWindow)
+                ]
+        sources = [
+            window
+            for window in candidates
+            if isinstance(window, PacManagerWindow)
+            and getattr(window, "_is_detached", False)
+            and getattr(window, "_explode_origin_group", None) == group
+            and _is_live_window(window)
+        ]
+        sources.sort(key=lambda window: int(getattr(window, "_explode_origin_order", 0)))
+        return sources
+
+    def _explode_origin(self, group: str | None) -> PacManagerWindow | None:
+        """The window tracking *group*, or the recorded origin if still alive."""
+        if group is None:
+            return None
+        if self._explode_group_id == group and _is_live_window(self):
+            return self
+        application = self.get_application()
+        if application is not None:
+            for window in application.get_windows():
+                if (
+                    isinstance(window, PacManagerWindow)
+                    and getattr(window, "_explode_group_id", None) == group
+                    and _is_live_window(window)
+                ):
+                    return window
+        origin = self._explode_origin_window
+        if (
+            isinstance(origin, PacManagerWindow)
+            and getattr(origin, "_tab_manager", None) is not None
+            and not getattr(origin, "_closing", False)
+        ):
+            return origin
+        return None
+
+    def _gather_destination(self, origin: PacManagerWindow | None) -> PacManagerWindow | None:
+        """Where gathered tabs land: the origin, else an active normal window.
+
+        Never a detached window (P2-12): gathering into one of the windows
+        being gathered would just move the problem.
+        """
+        if (
+            origin is not None
+            and _is_live_window(origin)
+            and not getattr(origin, "_is_detached", False)
+        ):
+            return origin
+
+        application = self.get_application()
+        if application is None:
+            return None
+        candidates = [
+            window
+            for window in application.get_windows()
+            if isinstance(window, PacManagerWindow)
+            and not getattr(window, "_is_detached", False)
+            and _is_live_window(window)
+        ]
+        # This window is a valid destination even when the application does
+        # not list it (windows created before GApplication startup are not).
+        if (
+            _is_live_window(self)
+            and not self._is_detached
+            and not any(window is self for window in candidates)
+        ):
+            candidates.append(self)
+        active = application.get_active_window()
+        if isinstance(active, PacManagerWindow) and any(window is active for window in candidates):
+            return active
+        candidates = [
+            window for window in candidates if window is not self or not self._is_detached
+        ]
+        return candidates[0] if candidates else None
+
+    def _gather_windows(self) -> None:
+        """Move the exploded windows' tabs back and close those windows.
+
+        The exact reverse of :meth:`_explode_tabs`: sources are processed in
+        explode order and their pages transferred back in order, so the
+        resulting tab sequence is the one the user started with. Anything that
+        does not check out aborts the whole operation without closing a
+        source window (P2-12).
+        """
+        group = self._explode_group()
+        origin = self._explode_origin(group)
+        sources = self._explode_sources(group, origin)
+        if not sources:
+            self._show_toast(_("No exploded windows to gather"))
+            return
+
+        destination = self._gather_destination(origin)
+        if destination is None:
+            self._show_toast(_("No window available to gather the tabs into"))
+            return
+
+        # Collision safety: validate every source before moving a single tab.
+        for window in sources:
+            manager = getattr(window, "_tab_manager", None)
+            if manager is None or manager._tab_view is None:
+                self._show_toast(_("Could not gather the windows"))
+                return
+
+        destination_manager = destination._tab_manager
+        moved = 0
+        try:
+            for window in sources:
+                source_manager = window._tab_manager
+                view = source_manager._tab_view
+                for index in range(view.get_n_pages()):
+                    page = view.get_nth_page(index)
+                    if page is None:
+                        continue
+                    source_manager.transfer_page_to(page, destination_manager)
+                    moved += 1
+        except Exception:
+            log.exception("gather failed; leaving every window untouched")
+            self._show_toast(_("Could not gather the windows"))
+            return
+
+        for window in sources:
+            window._explode_origin_window = None
+            window._explode_origin_group = None
+            window._explode_origin_order = 0
+            window._close_detached_window()
+        # Forget the group: the tabs are back where they belong.
+        if origin is not None:
+            origin._exploded_windows = []
+            origin._explode_group_id = None
+        self._explode_group_id = None
+        self._explode_origin_group = None
+        self._explode_origin_window = None
+
+        destination._refresh_content_empty_state()
+        destination.present()
+        if moved == 1:
+            self._show_toast(_("Gathered 1 tab"))
+        else:
+            self._show_toast(_("Gathered {count} tabs").format(count=moved))
+
+    def _close_detached_window(self) -> None:
+        """Close a detached window silently — no session, config or geometry save."""
+        self._closing = True
+        self._release_shared_resources()
+        with contextlib.suppress(Exception):
+            self.destroy()
+
+    def set_detached_layout(self, detached: bool = True) -> None:
+        """Switch between a normal window and an exploded-session window.
+
+        A detached window is transient: no sidebar, no menu bar, faded chrome
+        and — critically — *no persistence*. It must never write
+        ``session.json``, the saved window geometry, or the config-conflict
+        state, because the layout it shows belongs to the window it was
+        exploded from (P2-12).
+        """
+        if detached == self._is_detached:
+            return
+        self._is_detached = detached
+        if detached:
+            self._pre_detach_sidebar_visible = bool(self.split_view.get_show_sidebar())
+            # Hiding the sidebar programmatically must not be mistaken for the
+            # user toggling it, which would persist the wrong UI state.
+            self._suppress_sidebar_persist = True
+            self.split_view.set_show_sidebar(False)
+            self._suppress_sidebar_persist = False
+            menubar = getattr(self, "menubar", None)
+            if menubar is not None:
+                menubar.set_visible(False)
+            self.add_css_class("pac-detached")
+            # Stop polling for external config changes: a detached window is
+            # transient and must never raise a conflict dialog.
+            if self._conflict_check_id is not None:
+                GLib.source_remove(self._conflict_check_id)
+                self._conflict_check_id = None
+        else:
+            self.remove_css_class("pac-detached")
+            menubar = getattr(self, "menubar", None)
+            if menubar is not None:
+                menubar.set_visible(True)
+            self._suppress_sidebar_persist = True
+            self.split_view.set_show_sidebar(self._pre_detach_sidebar_visible)
+            self._suppress_sidebar_persist = False
+        self._update_tab_bar_visibility()
+
+    def _update_tab_bar_visibility(self) -> None:
+        """Hide the tab bar of a detached window that holds a single tab."""
+        tab_bar = getattr(self, "tab_bar", None)
+        tab_view = getattr(self, "tab_view", None)
+        if tab_bar is None or tab_view is None:
+            return
+        if self._is_detached:
+            tab_bar.set_visible(tab_view.get_n_pages() > 1)
+        else:
+            tab_bar.set_visible(True)
+
     def _rename_tab(self) -> None:
         """Rename the current tab."""
         if not self._tab_manager:
@@ -3109,7 +3618,15 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._width_change_id = GLib.timeout_add(500, self._persist_ui_state)
 
     def _on_sidebar_visibility_changed(self, *args: object) -> None:
-        """Handler for sidebar visibility changes."""
+        """Handler for sidebar visibility changes.
+
+        Detached (exploded) windows hide their sidebar programmatically; that
+        must not be mistaken for the user toggling it, or the transient window
+        would overwrite the persisted UI state of the window it came from
+        (P2-12).
+        """
+        if self._suppress_sidebar_persist:
+            return
         self._sidebar_visible = self.split_view.get_show_sidebar()
         self._sync_sidebar_action_state(self._sidebar_visible)
         self._persist_ui_state()
@@ -3200,12 +3717,24 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._save_config()
 
     def _on_close_request(self, _window: Adw.ApplicationWindow) -> bool:
-        """Handle window close request - save config and geometry (P5-12)."""
+        """Handle window close request - save config and geometry (P5-12).
+
+        A detached (exploded) window persists nothing: the layout it shows was
+        taken from another window, and writing it back would clobber the
+        origin's saved session and geometry (P2-12).
+        """
         if self._conflict_check_id is not None:
             GLib.source_remove(self._conflict_check_id)
             self._conflict_check_id = None
+        self._closing = True
+        # Reap only the sessions whose tabs belong to this window; sessions
+        # that were exploded/moved into another window survive (P2-12).
+        self._release_shared_resources()
+        if self._is_detached:
+            return False  # Allow close (False = don't prevent close)
         # Persist the tab layout for session restore (proposal #2). No
-        # dialogs: the window is going away.
+        # dialogs: the window is going away. Tabs that are currently exploded
+        # into other windows are saved collapsed under this window's entry.
         self.save_session()
         # Save on close per plan §5.6. No dialogs here: the window is going
         # away, so conflicts/lock errors are logged instead of interrupting.
@@ -3240,13 +3769,42 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         Called on window close and as an application-shutdown safety net.
         All windows save their sessions keyed by window_id.
+
+        A detached (exploded) window saves nothing, and an origin window with
+        tabs exploded away saves those tabs *collapsed* under its own entry,
+        in explode order, so a later restore recreates the whole layout
+        (P2-12).
         """
-        if self._tab_manager is None:
+        if self._tab_manager is None or self._is_detached:
             return
         try:
-            self._tab_manager.save_session(self._window_id)
+            self._tab_manager.save_session(
+                self._window_id,
+                additional=self._exploded_session_pages(),
+            )
         except Exception:
             log.exception("failed to save session for window %s", self._window_id)
+
+    def _exploded_session_pages(self) -> list[tuple[Any, Any]]:
+        """``(page, controller)`` pairs of the tabs currently exploded away.
+
+        Returned in explode order so the saved layout — and a gather — both
+        preserve the sequence the user created (P2-12).
+        """
+        pairs: list[tuple[Any, Any]] = []
+        for window in list(self._exploded_windows):
+            manager = getattr(window, "_tab_manager", None)
+            if manager is None:
+                continue
+            view = manager._tab_view
+            for index in range(view.get_n_pages()):
+                page = view.get_nth_page(index)
+                if page is None:
+                    continue
+                controller = manager.get_pane_controller(page)
+                if controller is not None:
+                    pairs.append((page, controller))
+        return pairs
 
     def _on_config_check_timeout(self) -> bool:
         """Periodic hook: keep firing until the window closes."""
@@ -3562,3 +4120,6 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if empty is None or self.tab_view is None:
             return
         empty.set_visible(self.tab_view.get_n_pages() == 0)
+        # A detached window with a single tab has no need for a tab bar
+        # (P2-12); it comes back as soon as there is more than one tab.
+        self._update_tab_bar_visibility()

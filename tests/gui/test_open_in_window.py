@@ -108,9 +108,18 @@ def test_open_in_window_opens_dedicated_window(
         new_window = created[0]
         # The session lives in the NEW window; the current one stays clean.
         assert window._tab_manager._tab_view.get_n_pages() == 0
-        assert window._session_manager.session_count == 0
         assert new_window._tab_manager._tab_view.get_n_pages() == 1
-        assert new_window._session_manager.session_count == 1
+        # The session registry is application-level (P2-12): every window of
+        # the application shares one manager, and a session belongs to the
+        # window that shows its tab — not to the window that happened to open
+        # it. Closing the origin therefore cannot kill it.
+        manager = window._session_manager
+        assert manager is new_window._session_manager
+        assert manager.session_count == 1
+        record = manager.get_all_sessions()[0]
+        assert record.tab_page is not None
+        assert window._owns_session(record) is False
+        assert new_window._owns_session(record) is True
         # A regular application window: resizable/movable by the WM.
         assert new_window.get_resizable()
     finally:
@@ -219,7 +228,7 @@ def test_secondary_window_saves_and_restores_own_session(
     def _restore(self, _wid: str) -> None:
         calls.append(f"restore:{_wid}")
 
-    def _save(self, _wid: str) -> None:
+    def _save(self, _wid: str, additional=None) -> None:
         calls.append(f"save:{_wid}")
 
     monkeypatch.setattr(TabViewManager, "restore_session", _restore)

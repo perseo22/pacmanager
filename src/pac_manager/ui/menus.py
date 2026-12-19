@@ -123,6 +123,10 @@ def build_menubar_model(
             _item(_("Toggle Sidebar"), "app.toggle-sidebar"),
             _item(_("Fullscreen"), "app.toggle-fullscreen"),
         ),
+        _section(
+            _item(_("Explode Tabs into Windows"), "win.explode-tabs"),
+            _item(_("Gather Windows into Tabs"), "win.gather-windows"),
+        ),
         _section(_submenu(_("Zoom"), zoom_menu)),
     )
     menu.append_item(_submenu(_("_View"), view_menu))
@@ -260,6 +264,8 @@ def build_tab_context_menu(tab_index: int, tab_count: int) -> Gio.Menu:
     menu.append_item(_item(_("Rename Tab…"), "win.rename-tab"))
     menu.append_item(_item(_("Duplicate Tab"), "win.duplicate-tab"))
     menu.append_item(_item(_("Move to New Window"), "win.move-to-new-window"))
+    menu.append_item(_item(_("Explode Tabs into Windows"), "win.explode-tabs"))
+    menu.append_item(_item(_("Gather Windows into Tabs"), "win.gather-windows"))
     menu.append_item(_item(_("Close Tab"), "win.close-tab"))
     if tab_count > 1:
         menu.append_item(_item(_("Close Other Tabs"), "win.close-other-tabs"))

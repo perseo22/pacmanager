@@ -548,3 +548,10 @@ headerbar {
   outline-offset: -2px;
   border-radius: 8px;
 }
+
+/* Detached (exploded) session windows — P2-12. A window a tab was exploded
+ * into is transient: its chrome steps back so the terminal gets the
+ * attention, and the window hides its own menu bar and single-tab bar. */
+window.pac-detached headerbar {
+  opacity: 0.85;
+}

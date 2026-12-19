@@ -337,6 +337,18 @@ _WIN_ACTIONS: tuple[ActionDef, ...] = (
         _("Move the current tab to a new window"),
     ),
     ActionDef(
+        "explode-tabs",
+        ActionScope.WIN,
+        _("Explode Tabs into Windows"),
+        _("Open every tab with a live session in its own window"),
+    ),
+    ActionDef(
+        "gather-windows",
+        ActionScope.WIN,
+        _("Gather Windows into Tabs"),
+        _("Move the exploded windows' tabs back into this window and close them"),
+    ),
+    ActionDef(
         "close-other-tabs",
         ActionScope.WIN,
         _("Close Other Tabs"),

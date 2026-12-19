@@ -366,6 +366,17 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
                     save_session()
                 except Exception:
                     log.exception("failed to save session on shutdown")
+            # Then detach the window from the shared, application-level
+            # resources: that reaps the sessions whose tabs it owns and stops
+            # the shared manager from calling back into a window that is
+            # going away (P2-12). Saved first so the layout — including any
+            # tabs currently exploded into other windows — is still intact.
+            release = getattr(window, "_release_shared_resources", None)
+            if callable(release):
+                try:
+                    release()
+                except Exception:
+                    log.exception("failed to release window resources on shutdown")
 
         if self._config_store.dirty:
             try:

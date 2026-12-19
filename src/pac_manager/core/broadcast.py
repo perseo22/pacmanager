@@ -5,6 +5,7 @@ Provides ClusterCoordinator: manages broadcast input across cluster members.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -40,8 +41,10 @@ class ClusterCoordinator:
         self._active_clusters: dict[str, set[BroadcastSession]] = {}
         # session_id -> cluster_id (for quick lookup)
         self._session_to_cluster: dict[str, str] = {}
-        # Callback for UI updates (badge, header)
-        self._on_broadcast_changed: Callable[[str, bool], None] | None = None
+        # Callbacks for UI updates (badge, header). A list, not a single
+        # callable: with the shared application-level session manager
+        # (P2-12) every open window must hear about a broadcast change.
+        self._broadcast_callbacks: list[Callable[[str, bool], None]] = []
 
     @property
     def active_clusters(self) -> set[str]:
@@ -61,8 +64,31 @@ class ClusterCoordinator:
         return self._session_to_cluster.get(session_id)
 
     def set_broadcast_callback(self, callback: Callable[[str, bool], None]) -> None:
-        """Set callback for broadcast state changes (cluster_id, is_active)."""
-        self._on_broadcast_changed = callback
+        """Replace the broadcast-state callback with a single one.
+
+        Kept for compatibility; new code should use
+        :meth:`add_broadcast_callback` so several windows can listen.
+        """
+        self._broadcast_callbacks.clear()
+        self.add_broadcast_callback(callback)
+
+    def add_broadcast_callback(self, callback: Callable[[str, bool], None]) -> None:
+        """Register a callback for broadcast state changes (idempotent)."""
+        if callback not in self._broadcast_callbacks:
+            self._broadcast_callbacks.append(callback)
+
+    def remove_broadcast_callback(self, callback: Callable[[str, bool], None]) -> None:
+        """Unregister a previously added callback (no-op if absent)."""
+        with contextlib.suppress(ValueError):
+            self._broadcast_callbacks.remove(callback)
+
+    def _notify_broadcast_changed(self, cluster_id: str, is_active: bool) -> None:
+        """Fan a broadcast state change out to every registered listener."""
+        for callback in list(self._broadcast_callbacks):
+            try:
+                callback(cluster_id, is_active)
+            except Exception:
+                log.exception("broadcast callback failed for cluster %s", cluster_id)
 
     def enable_broadcast(
         self,
@@ -102,8 +128,7 @@ class ClusterCoordinator:
             len(broadcast_sessions),
         )
 
-        if self._on_broadcast_changed:
-            self._on_broadcast_changed(cluster.id, True)
+        self._notify_broadcast_changed(cluster.id, True)
 
     def disable_broadcast(self, cluster_id: str) -> None:
         """Disable broadcast for a cluster."""
@@ -118,8 +143,7 @@ class ClusterCoordinator:
         del self._active_clusters[cluster_id]
         log.info("Disabled broadcast for cluster %s", cluster_id)
 
-        if self._on_broadcast_changed:
-            self._on_broadcast_changed(cluster_id, False)
+        self._notify_broadcast_changed(cluster_id, False)
 
     def toggle_broadcast(
         self,

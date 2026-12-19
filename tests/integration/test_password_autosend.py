@@ -10,7 +10,8 @@ Desktop report 2026-12-19: the password was sent TWICE — an auto expect rule
 had also been added, so the second copy stayed in the tty input queue, was
 echoed after login, and ran as a shell command
 (``-bash: <password>: command not found``). Only the pty auto-send remains;
-a user-configured password-prompt expect rule suppresses it.
+a user-configured expect rule suppresses it only when that rule matches the
+same prompt text (a sudo-prompt rule must not block the SSH login prompt).
 
 These tests also guard the wire format for user expect rules: they must be
 ``ExpectRule`` *model* objects. Plain dicts raised ``AttributeError`` on
@@ -195,6 +196,53 @@ def test_user_password_expect_rule_suppresses_pty_autosend(
     assert callable(on_output)
     on_output(b"david@host's password: ")
     assert writes == [], "user expect rule handles the prompt; pty must not double-send"
+
+
+@needs_display
+def test_user_rule_for_other_prompt_does_not_suppress_autosend(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A sudo-prompt rule must not block the SSH login auto-send.
+
+    Regression (desktop 2026-12-19): Demo-ActiveSwitching has an imported
+    expect rule ``assword for david:`` answering the remote ``sudo`` prompt.
+    Substring matching treated it as a login-password rule and disabled the
+    pty auto-send, so the connection stalled at the SSH prompt.
+    """
+    Adw.init()
+    from pac_manager.ui.terminal import TerminalWidget
+
+    captured: dict[str, object] = {}
+    writes: list[bytes] = []
+
+    def fake_start(self: SessionClient, **kwargs: object) -> None:
+        captured["client"] = self
+        captured.update(kwargs)
+
+    monkeypatch.setattr(SessionClient, "start", fake_start)
+    monkeypatch.setattr(SessionClient, "write", lambda self, data: writes.append(data))
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    mgr = SessionManager(config_store=store)
+    monkeypatch.setattr(
+        mgr._secret_resolver,
+        "resolve_connection_secrets",
+        lambda connection: _resolved_password("s3cr3t"),
+    )
+    conn = _ssh_connection(store)
+    conn.expect = ExpectSettings(
+        enabled=True,
+        rules=[ExpectRule(expect="assword for david:", send="sudo-password")],
+    )
+    tw = TerminalWidget()
+    record = mgr.open_connection(conn, terminal_widget=tw, config_store=store)
+    assert record is not None
+
+    on_output = captured["client"].on_output
+    assert callable(on_output)
+    on_output(b"david@146.120.234.10's password: ")
+    assert writes == [b"s3cr3t\n"], "SSH login prompt must still get the saved password"
 
 
 def test_saved_password_sent_exactly_once_end_to_end(

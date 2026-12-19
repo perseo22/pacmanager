@@ -16,7 +16,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from gi.repository import GLib
 
@@ -102,6 +102,15 @@ def _maybe_autosend_password(client: SessionClient, state: dict[str, object], da
     buf = ((prev if isinstance(prev, bytes) else b"") + data)[-128:]
     state["buf"] = buf
     if _PASSWORD_PROMPT_RE.search(buf):
+        # If an enabled user expect rule matches this exact prompt, the
+        # backend ExpectEngine will answer it (e.g. a rule using a custom
+        # literal); do not also auto-send. Rules for *other* prompts (a sudo
+        # challenge, say) must not block the SSH login auto-send.
+        handlers = cast("list[re.Pattern[str]] | None", state.get("expect_handlers"))
+        if handlers:
+            text = buf.decode("utf-8", errors="replace")
+            if any(pattern.search(text) for pattern in handlers):
+                return
         state["sent"] = True
         client.write((str(password) + "\n").encode("utf-8"))
 
@@ -593,12 +602,12 @@ class SessionManager:
         self._resolve_additional_secrets(connection, resolved_secrets)
         redact = resolved_secrets.redact_list
         # Saved-password auto-send state (see _maybe_autosend_password). The
-        # password itself is filled in below, once we know whether a user
-        # expect rule already handles the password prompt.
+        # password and matching user expect handlers are filled in below.
         autosend_state: dict[str, object] = {
             "password": None,
             "sent": False,
             "buf": b"",
+            "expect_handlers": None,
         }
 
         # Build command line
@@ -739,17 +748,16 @@ class SessionManager:
         # key-auth fallback. Do not also add a backend expect rule here: doing
         # both sent the password twice, leaving the second copy in the tty
         # input buffer to be echoed and run as a shell command after login.
-        # Detect a user-configured password-prompt rule so the auto-send stays
-        # out of its way too (avoid the same double send).
-        user_password_rule = any(
-            rule.enabled
-            and (
-                "assword" in rule.expect.lower()
-                or "passphrase" in rule.expect.lower()
-                or "passcode" in rule.expect.lower()
-            )
-            for rule in expect_rules
-        )
+        # The handler skips a prompt when an enabled user expect rule matches
+        # that same prompt (the backend rule answers it instead).
+        expect_handlers: list[re.Pattern[str]] = []
+        for rule in expect_rules:
+            if not rule.enabled:
+                continue
+            flags = 0 if rule.case_sensitive else re.IGNORECASE
+            with contextlib.suppress(re.error):
+                expect_handlers.append(re.compile(rule.expect, flags))
+        autosend_state["expect_handlers"] = expect_handlers
 
         # Logging config - resolve path from connection and global settings
         log_config = self._build_log_config(connection, profile, config_store)
@@ -807,9 +815,7 @@ class SessionManager:
 
         # Fill the auto-send password now that we know whether a user rule
         # already answers the prompt.
-        autosend_state["password"] = (
-            None if user_password_rule else getattr(resolved_secrets, "password", None)
-        )
+        autosend_state["password"] = getattr(resolved_secrets, "password", None)
 
         try:
             client.start(

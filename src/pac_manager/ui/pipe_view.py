@@ -28,8 +28,9 @@ import gi
 
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
+gi.require_version("Pango", "1.0")
 
-from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from pac_manager.core.variables import (  # noqa: E402
     ExpansionContext,
@@ -189,6 +190,9 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         self._output_view.set_cursor_visible(False)
         self._output_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
         self._output_view.set_monospace(True)
+        # Tags must be registered before insert_with_tags_by_name() uses them;
+        # otherwise stderr output raised "unknown text tag: stderr".
+        self._output_view.get_buffer().create_tag("stderr", weight=Pango.Weight.BOLD)
 
         output_scrolled = Gtk.ScrolledWindow()
         output_scrolled.set_child(self._output_view)
@@ -489,7 +493,7 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         end_iter = buffer.get_end_iter()
 
         if is_stderr:
-            # Could apply a tag for stderr coloring
+            # "stderr" tag (bold) is created in _build_ui.
             buffer.insert_with_tags_by_name(end_iter, text, "stderr")
         else:
             buffer.insert(end_iter, text)

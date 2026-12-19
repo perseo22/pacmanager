@@ -242,18 +242,21 @@ window.pac-manager-window .tab-close-button:hover {
   color: @error_fg_color;
 }
 
-/* Toolbar / HeaderBar */
-window.pac-manager-window headerbar {
+/* Toolbar / HeaderBar — shared by every app window (``pac-window`` is added
+ * by wrap_with_headerbar and the main window). One height, padding, title
+ * style and window-control layout keeps the outer border identical. */
+window.pac-window headerbar {
+  min-height: 46px;
   padding: 0 8px;
 }
 
-window.pac-manager-window headerbar .title {
+window.pac-window headerbar .title {
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
 /* Give every button a short, calm hover/press color fade. */
-window.pac-manager-window button {
+window.pac-window button {
   transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
 

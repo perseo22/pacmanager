@@ -58,7 +58,43 @@ def test_window_title_and_two_panes(window: main_window.PacManagerWindow) -> Non
     assert window.split_view.get_show_sidebar()
 
 
-def test_header_has_title_and_menu_placeholder(window: main_window.PacManagerWindow) -> None:
+def _find_descendants(widget: Gtk.Widget, cls: type) -> list:
+    found = []
+    child = widget.get_first_child()
+    while child is not None:
+        if isinstance(child, cls):
+            found.append(child)
+        found.extend(_find_descendants(child, cls))
+        child = child.get_next_sibling()
+    return found
+
+
+def _menu_walk(model: Gio.MenuModel, path: tuple[str, ...] = ()):
+    """Yield ``(path, attributes)`` for every item in *model*, descending
+    through sections and submenus."""
+    for i in range(model.get_n_items()):
+        attrs: dict[str, str | None] = {}
+        attributes = model.iterate_item_attributes(i)
+        while attributes.next():
+            name = attributes.get_name()
+            value = model.get_item_attribute_value(i, name, None)
+            attrs[name] = value.get_string() if value is not None else None
+        links: list[str] = []
+        item_links = model.iterate_item_links(i)
+        while item_links.next():
+            links.append(item_links.get_name())
+        label = attrs.get("label")
+        entry_path = (*path, label) if label else path
+        yield entry_path, attrs
+        for link in links:
+            submodel = model.get_item_link(i, link)
+            if submodel is not None:
+                yield from _menu_walk(submodel, entry_path)
+
+
+def test_header_has_title_and_menubar(window: main_window.PacManagerWindow) -> None:
+    window.present()
+    _pump()
     header = window.header_bar
     assert isinstance(header, Adw.HeaderBar)
     # Content is now ToastOverlay containing ToolbarView
@@ -66,10 +102,119 @@ def test_header_has_title_and_menu_placeholder(window: main_window.PacManagerWin
     assert isinstance(toast_overlay, Adw.ToastOverlay)
     assert toast_overlay.get_child() is window.toolbar_view
     assert header.get_ancestor(Adw.ToolbarView) is window.toolbar_view
+    assert "pac-window" in window.get_css_classes()
     assert isinstance(window.title_widget, Gtk.Label)
     assert window.title_widget.get_label() == constants.APP_NAME
-    assert window.menu_button.get_icon_name() == "open-menu-symbolic"
-    assert window.menu_button.get_ancestor(Adw.HeaderBar) is header
+    assert "title" in window.title_widget.get_css_classes()
+
+    # There is no hamburger button: its commands live in the standard menubar
+    # packed into the header.
+    assert isinstance(window.menubar, Gtk.PopoverMenuBar)
+    assert window.menubar.get_ancestor(Adw.HeaderBar) is header
+    assert window.menubar.get_menu_model() is not None
+    menu_buttons = _find_descendants(header, Gtk.MenuButton)
+    assert not any(button.get_icon_name() == "open-menu-symbolic" for button in menu_buttons)
+
+    # Main window has the same close/minimize/maximize controls as the rest.
+    buttons = [
+        button
+        for controls in _find_descendants(header, Gtk.WindowControls)
+        for button in _find_descendants(controls, Gtk.Button)
+    ]
+    assert len(buttons) == 3
+    button_classes = {cls for button in buttons for cls in button.get_css_classes()}
+    assert {"minimize", "maximize", "close"} <= button_classes
+
+
+def test_menubar_includes_former_hamburger_commands(
+    window: main_window.PacManagerWindow,
+) -> None:
+    entries = list(_menu_walk(window.menubar.get_menu_model()))
+    actions = [attrs.get("action") for _, attrs in entries if attrs.get("action")]
+    paths = {path for path, _attrs in entries if path}
+
+    # Formerly app-menu-only entries now live in the standard menubar.
+    assert ("_Edit", "Preferences") in paths
+    assert ("_File", "Recent") in paths
+    assert ("_File", "Recent", "No recent connections") in paths
+    # Import/Export are no longer duplicated in Tools.
+    assert actions.count("app.import") == 1
+    assert actions.count("app.import-pac-export") == 1
+    assert actions.count("app.export") == 1
+    assert actions.count("app.preferences") == 1
+
+
+def test_menubar_recent_entries_refresh(application: Adw.Application, tmp_path: Path) -> None:
+    """Recent connections (and Clear Recent) are reflected in the visible
+    menubar and update when the recent list changes."""
+    import uuid
+
+    from pac_manager.core.config import ConfigStore
+    from pac_manager.core.model import Connection, ConnectionType
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    conn = Connection(id=uuid.uuid4().hex, name="Recent Box", type=ConnectionType.SSH, host="h")
+    store.add_connection(conn)
+    store.config.settings.ui.recent = [conn.id]
+    win = main_window.PacManagerWindow(application=application, config_store=store)
+    try:
+        win.present()
+        _pump()
+        entries = list(_menu_walk(win.menubar.get_menu_model()))
+        by_path = {path: attrs for path, attrs in entries}
+        assert by_path[("_File", "Recent", "Recent Box")].get("action") == "app.open-recent"
+        assert by_path[("_File", "Recent", "Clear Recent")].get("action") == "app.clear-recent"
+
+        win.run_app_action("clear-recent", None)
+        entries = list(_menu_walk(win.menubar.get_menu_model()))
+        paths = {path for path, _attrs in entries}
+        assert ("_File", "Recent", "Recent Box") not in paths
+        assert ("_File", "Recent", "Clear Recent") not in paths
+        assert ("_File", "Recent", "No recent connections") in paths
+    finally:
+        win.destroy()
+        _pump()
+        store.close()
+
+
+def test_tab_overview_window_has_standard_chrome(
+    window: main_window.PacManagerWindow,
+) -> None:
+    window.present()
+    _pump()
+    window._tab_manager._show_tab_overview()
+    _pump()
+    toplevels = Gtk.Window.get_toplevels()
+    overviews = [
+        toplevels.get_item(i)
+        for i in range(toplevels.get_n_items())
+        if isinstance(toplevels.get_item(i), Adw.Window)
+        and toplevels.get_item(i).get_title() == "Tab Overview"
+    ]
+    assert len(overviews) == 1
+    overview = overviews[0]
+    try:
+        assert "pac-window" in overview.get_css_classes()
+        assert not overview.get_modal()
+        assert overview.get_transient_for() is None
+        assert isinstance(overview.get_content(), Adw.TabOverview)
+        headers = _find_descendants(overview.get_content(), Adw.HeaderBar)
+        assert len(headers) == 1
+        header = headers[0]
+        assert header.get_show_title()
+        assert header.get_height() == window.header_bar.get_height()
+        buttons = [
+            button
+            for controls in _find_descendants(header, Gtk.WindowControls)
+            for button in _find_descendants(controls, Gtk.Button)
+        ]
+        assert len(buttons) == 3
+        button_classes = {cls for button in buttons for cls in button.get_css_classes()}
+        assert {"minimize", "maximize", "close"} <= button_classes
+    finally:
+        overview.destroy()
+        _pump()
 
 
 def test_stylesheet_is_loaded_once_per_display(

@@ -56,12 +56,13 @@ _SECTIONS: tuple[tuple[str, str], ...] = (
 
 
 class CommandPaletteDialog(Adw.Window):  # type: ignore[misc]
-    """Modal search-over-commands dialog.
+    """Search-over-commands window.
 
     Typing filters by label/subtitle substring; Up/Down move the selection,
-    Enter (or a click) activates it. Activation closes the dialog first and
-    then invokes ``on_activate`` so the action's own dialogs are not blocked
-    by the still-modal palette.
+    Enter (or a click) activates it. Activation closes the window first and
+    then invokes ``on_activate`` so the action's own windows/dialogs are not
+    blocked. Like every content window it is independent (non-modal,
+    non-transient) so it gets the same title-bar controls as the rest.
     """
 
     def __init__(
@@ -79,8 +80,8 @@ class CommandPaletteDialog(Adw.Window):  # type: ignore[misc]
         self._row_items: list[PaletteItem] = []
         self._selected = 0
 
-        self.set_modal(True)
-        self.set_transient_for(parent)
+        # *parent* is accepted for API compatibility only: the palette is an
+        # independent window (transient/modal windows lose maximize/minimize).
         self.set_default_size(560, 480)
         self.set_title(_("Command Palette"))
 
@@ -240,7 +241,7 @@ class CommandPaletteDialog(Adw.Window):  # type: ignore[misc]
         except ValueError:
             return  # header row or stale reference
         item = self._row_items[index]
-        # Close first: the action may open its own dialogs/windows, which a
-        # still-modal palette would block.
+        # Close first: the action may open its own dialogs/windows, and
+        # closing keeps the palette from floating over them.
         self.destroy()
         self._on_activate(item)

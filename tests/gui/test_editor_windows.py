@@ -32,6 +32,7 @@ from pac_manager.core.model import (  # noqa: E402
     ExpectSettings,
 )
 from pac_manager.sessions import SessionManager  # noqa: E402
+from pac_manager.ui.command_palette import CommandPaletteDialog  # noqa: E402
 from pac_manager.ui.dialogs import DiagnosticsDialog, ShortcutsWindow  # noqa: E402
 from pac_manager.ui.editor.cluster_editor import (  # noqa: E402
     ClusterDialog,
@@ -47,6 +48,7 @@ from pac_manager.ui.editor.macro_editor import MacroDialog, MacroEditor  # noqa:
 from pac_manager.ui.import_dialog import ImportWizard  # noqa: E402
 from pac_manager.ui.pcc import PCCWindow  # noqa: E402
 from pac_manager.ui.pipe_view import PipeViewWindow  # noqa: E402
+from pac_manager.ui.preferences import PreferencesWindow  # noqa: E402
 
 needs_display = pytest.mark.skipif(
     not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
@@ -65,15 +67,19 @@ def _pump(seconds: float = 0.15) -> None:
 
 
 def _find_headerbar(widget: Gtk.Widget) -> Adw.HeaderBar | None:
-    if isinstance(widget, Adw.HeaderBar):
-        return widget
+    headers = _find_all(widget, Adw.HeaderBar)
+    return headers[0] if headers else None
+
+
+def _find_all(widget: Gtk.Widget, cls: type) -> list:
+    found = []
+    if isinstance(widget, cls):
+        found.append(widget)
     child = widget.get_first_child()
     while child is not None:
-        found = _find_headerbar(child)
-        if found is not None:
-            return found
+        found.extend(_find_all(child, cls))
         child = child.get_next_sibling()
-    return None
+    return found
 
 
 @needs_display
@@ -168,6 +174,81 @@ def test_editors_and_preferences_are_independent_windows(tmp_path: Path) -> None
         for editor in found.values():
             editor.close()
         parent.destroy()
+
+
+@needs_display
+def test_content_windows_share_titlebar_chrome(tmp_path: Path) -> None:
+    """Every top-level content window has the same title bar: a ToolbarView
+    with one shown-title HeaderBar, ``pac-window`` styling and the three
+    standard window controls (close/minimize/maximize).
+
+    Regression: ImportWizard/CommandPalette were modal and transient and
+    the tab overview had no shared chrome; modal/transient title bars in
+    libadwaita drop minimize/maximize, and raw Box+HeaderBar windows had
+    different header padding/heights than the ToolbarView windows.
+    """
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    import uuid
+
+    conn = Connection(id=uuid.uuid4().hex, name="c", type=ConnectionType.SSH, host="h")
+    store.add_connection(conn)
+    parent = Gtk.Window()
+
+    factories = [
+        ("PreferencesWindow", lambda: PreferencesWindow(store, parent)),
+        ("ConnectionEditor", lambda: ConnectionEditor(parent, store, connection=conn)),
+        ("GroupEditor", lambda: GroupEditor(parent, store)),
+        ("ClusterEditor", lambda: ClusterEditor(parent, store, [], [])),
+        ("ClusterDialog", lambda: ClusterDialog(parent, "Add Cluster", [])),
+        ("MacroEditor", lambda: MacroEditor(parent, store, [])),
+        ("KeybindingsEditor", lambda: KeybindingsEditor(parent, store)),
+        ("ExpectEditor", lambda: ExpectEditor(parent, store, ExpectSettings())),
+        ("DiagnosticsDialog", lambda: DiagnosticsDialog(store, parent)),
+        ("ShortcutsWindow", lambda: ShortcutsWindow(parent)),
+        ("ImportWizard", lambda: ImportWizard(parent, store)),
+        ("PCCWindow", lambda: PCCWindow(parent, SessionManager(), store)),
+        ("PipeViewWindow", lambda: PipeViewWindow(parent, SessionManager(), store)),
+        (
+            "CommandPaletteDialog",
+            lambda: CommandPaletteDialog(parent=parent, items=[], on_activate=lambda _item: None),
+        ),
+    ]
+    header_heights: list[tuple[str, int]] = []
+    try:
+        for name, factory in factories:
+            window = factory()
+            try:
+                assert isinstance(window, Adw.Window), f"{name} is not an Adw.Window"
+                assert "pac-window" in window.get_css_classes(), f"{name} lacks pac-window"
+                assert not window.get_modal(), f"{name} is modal"
+                assert window.get_transient_for() is None, f"{name} is transient"
+                window.present()
+                _pump()
+                content = window.get_content()
+                assert isinstance(content, Adw.ToolbarView), f"{name} has no ToolbarView"
+                headers = _find_all(content, Adw.HeaderBar)
+                assert len(headers) == 1, f"{name} has {len(headers)} header bars"
+                header = headers[0]
+                assert header.get_show_title(), f"{name}'s header bar hides the title"
+                assert header.get_height() > 0, f"{name}'s header bar was not allocated"
+                header_heights.append((name, header.get_height()))
+                buttons = [
+                    button
+                    for controls in _find_all(header, Gtk.WindowControls)
+                    for button in _find_all(controls, Gtk.Button)
+                ]
+                assert len(buttons) == 3, f"{name} has {len(buttons)} window controls"
+                classes = {cls for button in buttons for cls in button.get_css_classes()}
+                assert {"minimize", "maximize", "close"} <= classes, f"{name}: {classes}"
+            finally:
+                window.destroy()
+                _pump(0.05)
+    finally:
+        parent.destroy()
+        store.close()
+    assert len({height for _name, height in header_heights}) == 1, header_heights
 
 
 @needs_display

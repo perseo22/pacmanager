@@ -31,7 +31,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from pac_manager.core.model import Cluster, ClusterScript  # noqa: E402
-from pac_manager.ui.dialog_utils import alert_dialog, close_on_escape  # noqa: E402
+from pac_manager.ui.dialog_utils import alert_dialog, close_on_escape, wrap_with_headerbar  # noqa: E402
 from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
 
 if TYPE_CHECKING:
@@ -162,22 +162,6 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         main_box.set_margin_start(6)
         main_box.set_margin_end(6)
 
-        # Header bar
-        header = Adw.HeaderBar()
-        header.set_show_title(True)
-        main_box.append(header)
-
-        # Cluster selector. Adw.ComboRow is a GtkListBoxRow subclass, so it
-        # must live inside a ListBox; packing the bare row into the header
-        # tripped a gtk_list_box_row_grab_focus assertion on focus.
-        self._cluster_combo = Adw.ComboRow()
-        self._cluster_combo.set_title(_("Cluster"))
-        self._cluster_combo.set_subtitle(_("Filter targets by cluster"))
-        combo_list = Gtk.ListBox()
-        combo_list.set_selection_mode(Gtk.SelectionMode.NONE)
-        combo_list.append(self._cluster_combo)
-        header.pack_start(combo_list)
-
         # Main content area
         content = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
         content.set_wide_handle(True)
@@ -188,6 +172,18 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         left_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         left_box.set_hexpand(True)
         left_box.set_vexpand(True)
+
+        # Cluster selector. Kept in the content pane (not the header bar):
+        # its two-line ComboRow row made the title bar taller than every
+        # other window. Adw.ComboRow is a GtkListBoxRow, so it lives inside
+        # a ListBox.
+        self._cluster_combo = Adw.ComboRow()
+        self._cluster_combo.set_title(_("Cluster"))
+        self._cluster_combo.set_subtitle(_("Filter targets by cluster"))
+        combo_list = Gtk.ListBox()
+        combo_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        combo_list.append(self._cluster_combo)
+        left_box.append(combo_list)
 
         # Targets label
         targets_label = Gtk.Label()
@@ -300,7 +296,7 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
 
         content.set_end_child(right_box)
 
-        self.set_content(main_box)
+        wrap_with_headerbar(self, main_box)
 
     def _connect_signals(self) -> None:
         """Connect signals."""

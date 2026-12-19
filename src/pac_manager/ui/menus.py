@@ -1,8 +1,9 @@
 """Menu models for the application (P2-02).
 
-Builds ``Gio.Menu`` models for the app menu (hamburger), menubar
-(``Gtk.PopoverMenuBar``), and context menus. All items reference actions
-registered by :mod:`pac_manager.ui.actions`.
+Builds ``Gio.Menu`` models for the standard menubar (``Gtk.PopoverMenuBar``)
+and context menus. The app has no separate hamburger/app menu: File, Edit,
+View, Connection, Terminal, Tools and Help cover all commands. All items
+reference actions registered by :mod:`pac_manager.ui.actions`.
 """
 
 from __future__ import annotations
@@ -46,48 +47,121 @@ def _submenu(label: str, menu: Gio.Menu) -> Gio.MenuItem:
     return item
 
 
-def build_app_menu(
+def _build_recent_menu(recent: list[tuple[str, str]] | None) -> Gio.Menu:
+    """Build the File -> Recent submenu (connections + Clear Recent)."""
+    recent_menu = Gio.Menu()
+    if recent:
+        for conn_id, conn_name in recent:
+            recent_menu.append_item(_item(conn_name, "app.open-recent", parameter=conn_id))
+        recent_menu.append_item(_item(_("Clear Recent"), "app.clear-recent"))
+    else:
+        # A plain, insensitive item: there is no "app.no-recent" action.
+        recent_menu.append_item(Gio.MenuItem.new(_("No recent connections"), None))
+    return recent_menu
+
+
+def build_menubar_model(
     *,
     macros: list[tuple[str, str]] | None = None,
     clusters: list[tuple[str, str]] | None = None,
     recent: list[tuple[str, str]] | None = None,
 ) -> Gio.Menu:
-    """Build the application (hamburger) menu per plan §7.2.
+    """Build the complete standard menu bar model per plan §7.2.
 
-    Args:
-        macros: List of (macro_id, macro_name) for dynamic macro submenu.
-        clusters: List of (cluster_id, cluster_name) for dynamic cluster submenu.
-        recent: List of (connection_id, connection_name) for recent connections.
+    This is the app's single menu: there is no separate hamburger/app menu.
+    Everything the old app menu offered lives here (Recent in File,
+    Preferences in Edit, dynamic Macros/Clusters and tools in Tools).
 
-    Returns:
-        A ``Gio.Menu`` suitable for ``Application.set_app_menu``.
+    Returns a ``Gio.Menu`` with submenus:
+    File | Edit | View | Connection | Terminal | Tools | Help
     """
-    # File section
-    file_section = _section(
-        _item(_("New Connection…"), "app.new-connection"),
-        _item(_("New Group…"), "app.new-group"),
-        _item(_("New Local Shell"), "app.new-local-shell"),
-        _item(_("Quick Connect…"), "app.quick-connect"),
+    # Build a single menu with submenus for each top-level menu
+    menu = Gio.Menu()
+
+    # File menu
+    file_menu = Gio.Menu()
+    _append_sections(
+        file_menu,
+        _section(
+            _item(_("New Connection…"), "app.new-connection"),
+            _item(_("New Group…"), "app.new-group"),
+            _item(_("New Local Shell"), "app.new-local-shell"),
+            _item(_("Quick Connect…"), "app.quick-connect"),
+        ),
+        _section(_submenu(_("Recent"), _build_recent_menu(recent))),
+        _section(
+            _item(_("Import…"), "app.import"),
+            _item(_("Import PAC Export…"), "app.import-pac-export"),
+            _item(_("Export…"), "app.export"),
+        ),
+        _section(_item(_("Quit"), "app.quit")),
     )
+    menu.append_item(_submenu(_("_File"), file_menu))
 
-    # Recent connections section
-    recent_section = _section()
-    if recent:
-        for conn_id, conn_name in recent:
-            recent_section.append_item(_item(conn_name, "app.open-recent", parameter=conn_id))
-        recent_section.append_item(_item(_("Clear Recent"), "app.clear-recent"))
-    else:
-        # A plain, insensitive item: there is no "app.no-recent" action.
-        recent_section.append_item(Gio.MenuItem.new(_("No recent connections"), None))
-
-    # Import/Export section
-    io_section = _section(
-        _item(_("Import…"), "app.import"),
-        _item(_("Import PAC Export…"), "app.import-pac-export"),
-        _item(_("Export…"), "app.export"),
+    # Edit menu
+    edit_menu = Gio.Menu()
+    _append_sections(
+        edit_menu,
+        _section(
+            _item(_("Copy"), "win.copy"),
+            _item(_("Paste"), "win.paste"),
+        ),
+        _section(_item(_("Search Connections…"), "win.search")),
+        _section(_item(_("Preferences"), "app.preferences")),
     )
+    menu.append_item(_submenu(_("_Edit"), edit_menu))
 
-    # Tools section
+    # View menu
+    view_menu = Gio.Menu()
+    zoom_menu = Gio.Menu()
+    zoom_menu.append_item(_item(_("Zoom In"), "win.zoom-in"))
+    zoom_menu.append_item(_item(_("Zoom Out"), "win.zoom-out"))
+    zoom_menu.append_item(_item(_("Zoom Reset"), "win.zoom-reset"))
+    _append_sections(
+        view_menu,
+        _section(
+            _item(_("Toggle Sidebar"), "app.toggle-sidebar"),
+            _item(_("Fullscreen"), "app.toggle-fullscreen"),
+        ),
+        _section(_submenu(_("Zoom"), zoom_menu)),
+    )
+    menu.append_item(_submenu(_("_View"), view_menu))
+
+    # Connection menu
+    conn_menu = Gio.Menu()
+    _append_sections(
+        conn_menu,
+        _section(
+            _item(_("Connect"), "win.connect"),
+            _item(_("Edit…"), "win.edit"),
+            _item(_("Duplicate"), "win.duplicate"),
+            _item(_("Rename"), "win.rename"),
+            _item(_("Delete"), "win.delete"),
+        ),
+    )
+    menu.append_item(_submenu(_("_Connection"), conn_menu))
+
+    # Terminal menu
+    term_menu = Gio.Menu()
+    _append_sections(
+        term_menu,
+        _section(
+            _item(_("Split Right"), "win.split-right"),
+            _item(_("Split Down"), "win.split-down"),
+            _item(_("Close Pane"), "win.close-pane"),
+            _item(_("Focus Next Pane"), "win.focus-next-pane"),
+            _item(_("Focus Previous Pane"), "win.focus-prev-pane"),
+            _item(_("Equalize Panes"), "win.equalize-panes"),
+        ),
+        _section(
+            _item(_("Terminal Search…"), "win.terminal-search"),
+            _item(_("Clear"), "win.clear"),
+            _item(_("Reset"), "win.reset"),
+        ),
+    )
+    menu.append_item(_submenu(_("_Terminal"), term_menu))
+
+    # Tools menu
     tools_items = [
         _item(_("Command Palette"), "win.command-palette"),
         _item(_("Power Cluster Controller…"), "app.pcc"),
@@ -103,125 +177,20 @@ def build_app_menu(
         for cluster_id, cluster_name in clusters:
             cluster_menu.append_item(_item(cluster_name, "app.open-cluster", parameter=cluster_id))
         tools_items.append(_submenu(_("Clusters"), cluster_menu))
-    tools_section = _section(*tools_items)
-
-    # Settings section
-    settings_section = _section(
-        _item(_("Preferences"), "app.preferences"),
-        _item(_("Keyboard Shortcuts"), "app.shortcuts"),
-        _item(_("Dependencies / Diagnostics"), "app.diagnostics"),
-    )
-
-    # Help section
-    help_section = _section(
-        _item(_("About PAC Manager"), "app.about"),
-        _item(_("Quit"), "app.quit"),
-    )
-
-    menu = Gio.Menu()
-    _append_sections(
-        menu,
-        file_section,
-        recent_section,
-        io_section,
-        tools_section,
-        settings_section,
-        help_section,
-    )
-    return menu
-
-
-def build_menubar_model(
-    *,
-    macros: list[tuple[str, str]] | None = None,
-    clusters: list[tuple[str, str]] | None = None,
-) -> Gio.Menu:
-    """Build the menubar model per plan §7.2.
-
-    Returns a ``Gio.Menu`` with submenus:
-    File | Edit | View | Connection | Terminal | Tools | Help
-    """
-    # Build a single menu with submenus for each top-level menu
-    menu = Gio.Menu()
-
-    # File menu
-    file_menu = Gio.Menu()
-    file_menu.append_item(_item(_("New Connection…"), "app.new-connection"))
-    file_menu.append_item(_item(_("New Group…"), "app.new-group"))
-    file_menu.append_item(_item(_("New Local Shell"), "app.new-local-shell"))
-    file_menu.append_item(_item(_("Quick Connect…"), "app.quick-connect"))
-    file_menu.append_item(_item(_("Import…"), "app.import"))
-    file_menu.append_item(_item(_("Import PAC Export…"), "app.import-pac-export"))
-    file_menu.append_item(_item(_("Export…"), "app.export"))
-    file_menu.append_item(_item(_("Quit"), "app.quit"))
-    menu.append_item(_submenu(_("_File"), file_menu))
-
-    # Edit menu
-    edit_menu = Gio.Menu()
-    edit_menu.append_item(_item(_("Copy"), "win.copy"))
-    edit_menu.append_item(_item(_("Paste"), "win.paste"))
-    edit_menu.append_item(_item(_("Search Connections…"), "win.search"))
-    menu.append_item(_submenu(_("_Edit"), edit_menu))
-
-    # View menu
-    view_menu = Gio.Menu()
-    view_menu.append_item(_item(_("Toggle Sidebar"), "app.toggle-sidebar"))
-    view_menu.append_item(_item(_("Fullscreen"), "app.toggle-fullscreen"))
-    # Zoom submenu
-    zoom_menu = Gio.Menu()
-    zoom_menu.append_item(_item(_("Zoom In"), "win.zoom-in"))
-    zoom_menu.append_item(_item(_("Zoom Out"), "win.zoom-out"))
-    zoom_menu.append_item(_item(_("Zoom Reset"), "win.zoom-reset"))
-    view_menu.append_item(_submenu(_("Zoom"), zoom_menu))
-    menu.append_item(_submenu(_("_View"), view_menu))
-
-    # Connection menu
-    conn_menu = Gio.Menu()
-    conn_menu.append_item(_item(_("Connect"), "win.connect"))
-    conn_menu.append_item(_item(_("Edit…"), "win.edit"))
-    conn_menu.append_item(_item(_("Duplicate"), "win.duplicate"))
-    conn_menu.append_item(_item(_("Delete"), "win.delete"))
-    conn_menu.append_item(_item(_("Rename"), "win.rename"))
-    menu.append_item(_submenu(_("_Connection"), conn_menu))
-
-    # Terminal menu
-    term_menu = Gio.Menu()
-    term_menu.append_item(_item(_("Split Right"), "win.split-right"))
-    term_menu.append_item(_item(_("Split Down"), "win.split-down"))
-    term_menu.append_item(_item(_("Close Pane"), "win.close-pane"))
-    term_menu.append_item(_item(_("Focus Next Pane"), "win.focus-next-pane"))
-    term_menu.append_item(_item(_("Focus Previous Pane"), "win.focus-prev-pane"))
-    term_menu.append_item(_item(_("Equalize Panes"), "win.equalize-panes"))
-    term_menu.append_item(_item(_("Terminal Search…"), "win.terminal-search"))
-    term_menu.append_item(_item(_("Clear"), "win.clear"))
-    term_menu.append_item(_item(_("Reset"), "win.reset"))
-    menu.append_item(_submenu(_("_Terminal"), term_menu))
-
-    # Tools menu
     tools_menu = Gio.Menu()
-    tools_menu.append_item(_item(_("Command Palette"), "win.command-palette"))
-    tools_menu.append_item(_item(_("Power Cluster Controller…"), "app.pcc"))
-    tools_menu.append_item(_item(_("Pipe Output…"), "app.pipe"))
-    if macros:
-        macro_menu = Gio.Menu()
-        for macro_id, macro_name in macros:
-            macro_menu.append_item(_item(macro_name, "app.macro", parameter=macro_id))
-        tools_menu.append_item(_submenu(_("Macros"), macro_menu))
-    if clusters:
-        cluster_menu = Gio.Menu()
-        for cluster_id, cluster_name in clusters:
-            cluster_menu.append_item(_item(cluster_name, "app.open-cluster", parameter=cluster_id))
-        tools_menu.append_item(_submenu(_("Clusters"), cluster_menu))
-    tools_menu.append_item(_item(_("Import…"), "app.import"))
-    tools_menu.append_item(_item(_("Import PAC Export…"), "app.import-pac-export"))
-    tools_menu.append_item(_item(_("Export…"), "app.export"))
+    _append_sections(tools_menu, _section(*tools_items))
     menu.append_item(_submenu(_("_Tools"), tools_menu))
 
     # Help menu
     help_menu = Gio.Menu()
-    help_menu.append_item(_item(_("Keyboard Shortcuts"), "app.shortcuts"))
-    help_menu.append_item(_item(_("Dependencies / Diagnostics"), "app.diagnostics"))
-    help_menu.append_item(_item(_("About PAC Manager"), "app.about"))
+    _append_sections(
+        help_menu,
+        _section(
+            _item(_("Keyboard Shortcuts"), "app.shortcuts"),
+            _item(_("Dependencies / Diagnostics"), "app.diagnostics"),
+            _item(_("About PAC Manager"), "app.about"),
+        ),
+    )
     menu.append_item(_submenu(_("_Help"), help_menu))
 
     return menu
@@ -231,13 +200,14 @@ def build_menubar(
     *,
     macros: list[tuple[str, str]] | None = None,
     clusters: list[tuple[str, str]] | None = None,
+    recent: list[tuple[str, str]] | None = None,
 ) -> Gtk.PopoverMenuBar:
     """Build the traditional menubar widget per plan §7.2.
 
     Returns a ``Gtk.PopoverMenuBar`` with sections:
     File | Edit | View | Connection | Terminal | Tools | Help
     """
-    model = build_menubar_model(macros=macros, clusters=clusters)
+    model = build_menubar_model(macros=macros, clusters=clusters, recent=recent)
     return Gtk.PopoverMenuBar.new_from_model(model)
 
 

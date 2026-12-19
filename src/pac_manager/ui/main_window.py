@@ -295,6 +295,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         self.set_default_size(DEFAULT_WIDTH, DEFAULT_HEIGHT)
         self.add_css_class("pac-manager-window")
+        self.add_css_class("pac-window")
         self.style_provider = install_styles(self.get_display())
 
         # Register window actions
@@ -3001,8 +3002,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         dialog.present()
 
     def _setup_menus(self) -> None:
-        """Build and attach menu models."""
-        # Build recent connections list
+        """Build and attach the standard menu bar.
+
+        The app has one menu: the traditional menubar packed into the header
+        (File, Edit, View, Connection, Terminal, Tools, Help). There is no
+        separate hamburger button; its commands (including Recent,
+        Preferences, dynamic Macros/Clusters) live in these menus.
+        """
         recent = self._get_recent_connections()
         macros = (
             [(m.id, m.name) for m in self._config_store.config.macros] if self._config_store else []
@@ -3013,21 +3019,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             else []
         )
 
-        # App menu (hamburger) - used by the menu button popover
-        app_menu = menus.build_app_menu(recent=recent, macros=macros, clusters=clusters)
-
-        # Menubar (popover menubar) - pack into header
-        menubar = menus.build_menubar(macros=macros, clusters=clusters)
-        self.header_bar.pack_start(menubar)
-        menubar.set_hexpand(True)
-
-        # Main menu button gets the app menu as popover
-        self.menu_button.set_menu_model(app_menu)
+        menubar_model = menus.build_menubar_model(recent=recent, macros=macros, clusters=clusters)
+        self.menubar = Gtk.PopoverMenuBar.new_from_model(menubar_model)
+        self.header_bar.pack_start(self.menubar)
+        self.menubar.set_hexpand(True)
 
         # Also set as application menubar for traditional menubar support
         application = self.get_application()
         if hasattr(application, "set_menubar"):
-            menubar_model = menus.build_menubar_model(macros=macros, clusters=clusters)
             application.set_menubar(menubar_model)
 
     def _get_recent_connections(self) -> list[tuple[str, str]]:
@@ -3072,10 +3071,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         recent = self._get_recent_connections()
         macros = [(m.id, m.name) for m in self._config_store.config.macros]
         clusters = [(c.id, c.name) for c in self._config_store.config.clusters]
-        app_menu = menus.build_app_menu(recent=recent, macros=macros, clusters=clusters)
-        self.menu_button.set_menu_model(app_menu)
-        # Also update the menubar
-        menubar_model = menus.build_menubar_model(macros=macros, clusters=clusters)
+        menubar_model = menus.build_menubar_model(recent=recent, macros=macros, clusters=clusters)
+        # Update the visible menubar (dynamic Recent, Macros and Clusters).
+        if hasattr(self, "menubar"):
+            self.menubar.set_menu_model(menubar_model)
         app = self.get_application()
         if app:
             app.set_menubar(menubar_model)
@@ -3346,10 +3345,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _build_header(self) -> Adw.HeaderBar:
         header = Adw.HeaderBar()
-        # Use Gtk.Label for title with ellipsization support
+        # Use Gtk.Label for title with ellipsization support. The ``title``
+        # class matches the default title widget of every other app window
+        # (a larger title-1 made the main header look different).
         self.title_widget = Gtk.Label(label=constants.APP_NAME)
         self.title_widget.set_ellipsize(3)  # PANGO_ELLIPSIZE_END
-        self.title_widget.add_css_class("title-1")
+        self.title_widget.set_valign(Gtk.Align.CENTER)
+        self.title_widget.add_css_class("title")
         header.set_title_widget(self.title_widget)
 
         # Search entry (hidden by default, shown via win.search action)
@@ -3363,10 +3365,6 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self.search_entry.set_visible(False)
         header.pack_start(self.search_entry)
 
-        self.menu_button = Gtk.MenuButton()
-        self.menu_button.set_icon_name("open-menu-symbolic")
-        self.menu_button.set_tooltip_text(_("Main Menu"))
-        header.pack_end(self.menu_button)
         return header
 
     def _build_sidebar(self) -> Gtk.Widget:

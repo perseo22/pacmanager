@@ -85,8 +85,8 @@ def alert_dialog(
     return dialog
 
 
-def wrap_with_headerbar(window: Adw.Window, content: Gtk.Widget) -> None:
-    """Give *window* a standard title bar and install *content*.
+def wrap_with_headerbar(window: Adw.Window, content: Gtk.Widget) -> Adw.HeaderBar:
+    """Give *window* the app's standard title bar and install *content*.
 
     ``Adw.Window.set_content()`` on its own puts the widget directly into
     the window with no client-side decorations: GTK4/Wayland has no
@@ -94,13 +94,25 @@ def wrap_with_headerbar(window: Adw.Window, content: Gtk.Widget) -> None:
     or close/minimize/maximize buttons.  Wrapping *content* in an
     ``Adw.ToolbarView`` with a top ``Adw.HeaderBar`` supplies the standard
     libadwaita chrome.
+
+    Every content window goes through here so the title bar has the same
+    height, padding, title style and window-control buttons everywhere.
+    The ``pac-window`` CSS class opts the window into the shared chrome
+    rules in ``pac-manager.css``.  Returns the header bar for windows that
+    need to pack extra header widgets.
+
+    Windows passed here must be non-modal and not transient-for another
+    window: libadwaita shows only a close button (no minimize/maximize) on
+    modal or transient title bars.
     """
+    window.add_css_class("pac-window")
     toolbar = Adw.ToolbarView()
     header = Adw.HeaderBar()
     header.set_show_title(True)
     toolbar.add_top_bar(header)
     toolbar.set_content(content)
     window.set_content(toolbar)
+    return header
 
 
 def close_on_escape(window: Gtk.Window) -> Gtk.EventControllerKey:

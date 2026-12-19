@@ -36,7 +36,7 @@ from pac_manager.core.variables import (  # noqa: E402
     ExpansionContext,
     expand,
 )
-from pac_manager.ui.dialog_utils import alert_dialog, close_on_escape  # noqa: E402
+from pac_manager.ui.dialog_utils import alert_dialog, close_on_escape, wrap_with_headerbar  # noqa: E402
 from pac_manager.ui.widgets import set_placeholder  # noqa: E402
 
 if TYPE_CHECKING:
@@ -105,11 +105,6 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         main_box.set_margin_bottom(6)
         main_box.set_margin_start(6)
         main_box.set_margin_end(6)
-
-        # Header bar
-        header = Adw.HeaderBar()
-        header.set_show_title(True)
-        main_box.append(header)
 
         # Main content area
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
@@ -260,7 +255,7 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         output_group.add(output_btns)
         content.append(output_group)
 
-        self.set_content(main_box)
+        wrap_with_headerbar(self, main_box)
 
     def _connect_signals(self) -> None:
         """Connect signals."""

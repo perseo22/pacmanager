@@ -30,7 +30,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.importers import konsole_bookmarks, putty, ssh_config  # noqa: E402
 from pac_manager.importers.asbru import ImportReport, convert  # noqa: E402
-from pac_manager.ui.dialog_utils import close_on_escape  # noqa: E402
+from pac_manager.ui.dialog_utils import close_on_escape, wrap_with_headerbar  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -142,9 +142,9 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         self._source_combo: Adw.ComboRow | None = None
 
         self.set_title(_("Import Configuration"))
-        if parent:
-            self.set_transient_for(parent)
-        self.set_modal(True)
+        # *parent* is accepted for API compatibility. Like the other content
+        # windows this is independent (non-modal, not transient): modal or
+        # transient title bars lose minimize/maximize in libadwaita.
         self.set_default_size(700, 550)
         self.set_hide_on_close(True)
 
@@ -155,12 +155,6 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         """Build the main UI."""
         # Main container
         main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        self.set_content(main_box)
-
-        # Header bar
-        header = Adw.HeaderBar()
-        header.set_show_title(True)
-        main_box.append(header)
 
         # Main content area - stack for different pages
         self._stack = Gtk.Stack()
@@ -183,6 +177,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
 
         # Footer bar with buttons
         self._build_footer()
+        wrap_with_headerbar(self, main_box)
 
     def _build_welcome_page(self) -> None:
         """Build the first-run welcome page."""

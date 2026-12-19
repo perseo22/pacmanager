@@ -359,7 +359,14 @@ def _launch_gui(argv: Sequence[str], *, new_instance: bool, config_path: Path | 
         print(f"pac: GTK4/libadwaita is required for the UI: {exc}", file=sys.stderr)
         return EXIT_ERROR
     application = create_application(new_instance=new_instance, config_path=config_path)
-    return int(application.run([sys.argv[0], *argv]))
+    try:
+        return int(application.run([sys.argv[0], *argv]))
+    except KeyboardInterrupt:
+        # PyGObject's Gio.Application.run() installs a SIGINT handler that
+        # calls quit(), then re-raises KeyboardInterrupt from its context
+        # manager exit. Shutdown already ran (config/session saved, sessions
+        # stopped), so treat the interrupt as a normal exit: no traceback.
+        return EXIT_OK
 
 
 def _export_document(path: Path, document: dict[str, Any]) -> int:

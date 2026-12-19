@@ -179,6 +179,25 @@ def test_gui_without_display_exits_one(
     assert "no display" in err
 
 
+def test_gui_keyboard_interrupt_is_clean_exit(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Ctrl+C during the GUI run quits cleanly (PyGObject re-raises it)."""
+    import pac_manager.app as app_mod
+
+    class _App:
+        def run(self, argv: list[str]) -> int:
+            raise KeyboardInterrupt
+
+    monkeypatch.setenv("DISPLAY", ":99")
+    monkeypatch.setattr(app_mod, "create_application", lambda **kwargs: _App())
+    code = cli.main([])
+    captured = capsys.readouterr()
+    assert code == cli.EXIT_OK
+    assert captured.err == ""
+    assert "Traceback" not in captured.err
+
+
 def test_split_start_uuid() -> None:
     assert cli.split_start_uuid("abc") == ("abc", None)
     assert cli.split_start_uuid("abc:web") == ("abc", "web")

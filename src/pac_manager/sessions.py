@@ -30,12 +30,10 @@ from pac_manager.core.broadcast import ClusterCoordinator
 from pac_manager.core.commands import build
 from pac_manager.core.errors import CommandError
 from pac_manager.core.model import (
-    AuthMethod,
     Connection,
     ConnectionType,
     ExpectRule,
     TerminalSettings,
-    TimeoutAction,
 )
 from pac_manager.core.profiles import EffectiveProfile, resolve
 from pac_manager.core.variables import ExpansionContext
@@ -594,9 +592,11 @@ class SessionManager:
         resolved_secrets = self._secret_resolver.resolve_connection_secrets(connection)
         self._resolve_additional_secrets(connection, resolved_secrets)
         redact = resolved_secrets.redact_list
-        # Saved-password auto-send state (see _maybe_autosend_password).
+        # Saved-password auto-send state (see _maybe_autosend_password). The
+        # password itself is filled in below, once we know whether a user
+        # expect rule already handles the password prompt.
         autosend_state: dict[str, object] = {
-            "password": resolved_secrets.password,
+            "password": None,
             "sent": False,
             "buf": b"",
         }
@@ -674,10 +674,6 @@ class SessionManager:
         client.on_exit = on_exit
         client.on_error = on_error
 
-        # The resolved password is injected automatically when the pty shows
-        # a password prompt (legacy asbru behaviour).
-        autosend_state["password"] = resolved_secrets.password
-
         # Build expansion context for pre/post commands
         if profile:
             expansion_context = self._build_expansion_context(
@@ -738,36 +734,22 @@ class SessionManager:
                     )
                 )
 
-        # Auto-send a saved password for SSH password authentication. The
-        # resolved secret was only exposed to the backend as a <V:PASSWORD>
-        # variable — nothing ever sent it, so ssh still prompted interactively
-        # ("the password I saved is not used"). This rule matches the ssh
-        # password challenge and sends the password (expanded by the backend's
-        # writer) followed by CR — exactly like typing it and pressing Enter.
-        # Skipped when the user already configured a rule for a password prompt
-        # (avoid a double send) or when no password is stored.
-        if (
-            connection.type == ConnectionType.SSH
-            and connection.auth.method == AuthMethod.PASSWORD
-            and getattr(resolved_secrets, "password", None)
-            and not any(
-                "assword" in r.expect.lower() or "password" in r.expect.lower()
-                for r in expect_rules
+        # Saved passwords are auto-sent by the pty output handler
+        # (_maybe_autosend_password), which covers both password auth and
+        # key-auth fallback. Do not also add a backend expect rule here: doing
+        # both sent the password twice, leaving the second copy in the tty
+        # input buffer to be echoed and run as a shell command after login.
+        # Detect a user-configured password-prompt rule so the auto-send stays
+        # out of its way too (avoid the same double send).
+        user_password_rule = any(
+            rule.enabled
+            and (
+                "assword" in rule.expect.lower()
+                or "passphrase" in rule.expect.lower()
+                or "passcode" in rule.expect.lower()
             )
-        ):
-            expect_rules.append(
-                ExpectRule(
-                    expect="assword:",
-                    send="<V:PASSWORD>\r",
-                    delay_ms=0,
-                    timeout_ms=0,
-                    once=True,
-                    case_sensitive=False,
-                    on_timeout=TimeoutAction.NOTIFY,
-                    enabled=True,
-                    expand=True,
-                )
-            )
+            for rule in expect_rules
+        )
 
         # Logging config - resolve path from connection and global settings
         log_config = self._build_log_config(connection, profile, config_store)
@@ -811,8 +793,9 @@ class SessionManager:
                 backend_variables["KEY_PASSPHRASE"] = resolved_secrets.key_passphrase
 
         # Resolved secrets must be available for <V:...> expansion even when no
-        # profile was resolved (e.g. the auto password rule above), so set them
-        # unconditionally when present. Strictly additive — never overwrites.
+        # profile was resolved (e.g. a user expect rule using <V:PASSWORD>), so
+        # set them unconditionally when present. Strictly additive — never
+        # overwrites.
         if "PASSWORD" not in backend_variables:
             _pw = getattr(resolved_secrets, "password", None)
             if _pw:
@@ -821,6 +804,12 @@ class SessionManager:
             _kp = getattr(resolved_secrets, "key_passphrase", None)
             if _kp:
                 backend_variables["KEY_PASSPHRASE"] = _kp
+
+        # Fill the auto-send password now that we know whether a user rule
+        # already answers the prompt.
+        autosend_state["password"] = (
+            None if user_password_rule else getattr(resolved_secrets, "password", None)
+        )
 
         try:
             client.start(

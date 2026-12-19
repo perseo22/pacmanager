@@ -138,6 +138,19 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         self._expand_vars_switch.set_active(True)
         cmd_section.add(self._expand_vars_switch)
 
+        # Stream capture selectors
+        self._stdout_switch = Adw.SwitchRow()
+        self._stdout_switch.set_title(_("Capture stdout"))
+        self._stdout_switch.set_subtitle(_("Show standard output in the output view"))
+        self._stdout_switch.set_active(True)
+        cmd_section.add(self._stdout_switch)
+
+        self._stderr_switch = Adw.SwitchRow()
+        self._stderr_switch.set_title(_("Capture stderr"))
+        self._stderr_switch.set_subtitle(_("Show standard error in the output view"))
+        self._stderr_switch.set_active(False)
+        cmd_section.add(self._stderr_switch)
+
         content.append(cmd_section)
 
         # Run/Cancel buttons
@@ -157,24 +170,36 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         content.append(button_box)
 
         # Status/Info section
+        # Status, duration and exit code share one compact row.
         self._info_group = Adw.PreferencesGroup()
         self._info_group.set_title(_("Execution Info"))
         self._info_group.set_description(_("Status and timing information"))
 
-        self._status_row = Adw.ActionRow()
-        self._status_row.set_title(_("Status"))
-        self._status_row.set_subtitle(_("Ready"))
-        self._info_group.add(self._status_row)
+        self._info_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        self._info_row.set_margin_top(6)
+        self._info_row.set_margin_bottom(6)
+        self._info_row.set_margin_start(6)
+        self._info_row.set_margin_end(6)
 
-        self._duration_row = Adw.ActionRow()
-        self._duration_row.set_title(_("Duration"))
-        self._duration_row.set_subtitle(_("0 ms"))
-        self._info_group.add(self._duration_row)
+        self._status_label = Gtk.Label()
+        self._status_label.set_halign(Gtk.Align.START)
+        self._status_label.set_hexpand(True)
+        self._info_row.append(self._status_label)
 
-        self._exit_code_row = Adw.ActionRow()
-        self._exit_code_row.set_title(_("Exit Code"))
-        self._exit_code_row.set_subtitle(_("N/A"))
-        self._info_group.add(self._exit_code_row)
+        self._duration_label = Gtk.Label()
+        self._duration_label.set_halign(Gtk.Align.CENTER)
+        self._duration_label.set_hexpand(True)
+        self._info_row.append(self._duration_label)
+
+        self._exit_code_label = Gtk.Label()
+        self._exit_code_label.set_halign(Gtk.Align.END)
+        self._exit_code_label.set_hexpand(True)
+        self._info_row.append(self._exit_code_label)
+
+        self._set_status(_("Ready"))
+        self._set_duration_ms(0)
+        self._set_exit_code(_("N/A"))
+        self._info_group.add(self._info_row)
 
         content.append(self._info_group)
 
@@ -238,8 +263,14 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
 
     def _connect_signals(self) -> None:
         """Connect signals."""
-        # Enter key in command entry runs the command
-        self._command_entry.connect("activate", self._on_run_clicked)
+        # Enter in the command entry runs the command. Adw.EntryRow emits
+        # "entry-activated" for Enter (the inherited "activate" signal never
+        # fires from keyboard input).
+        self._command_entry.connect("entry-activated", self._on_entry_activated)
+
+    def _on_entry_activated(self, _entry: Adw.EntryRow) -> None:
+        """Run the command when Enter is pressed in the command entry."""
+        self._on_run_clicked(None)
 
     def _load_last_command(self) -> None:
         """Load last command from config."""
@@ -266,8 +297,10 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         text = self._command_entry.get_text().strip()
         self._run_btn.set_sensitive(bool(text) and self._process is None)
 
-    def _on_run_clicked(self, _btn: Gtk.Button) -> None:
-        """Handle run button click."""
+    def _on_run_clicked(self, _btn: Gtk.Button | None) -> None:
+        """Handle run button click / Enter in the command entry."""
+        if self._process is not None:
+            return
         command = self._command_entry.get_text().strip()
         if not command:
             self._show_toast(_("Command is empty"))
@@ -326,9 +359,9 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         # Update UI
         self._run_btn.set_sensitive(False)
         self._cancel_btn.set_sensitive(True)
-        self._status_row.set_subtitle(_("Running..."))
-        self._duration_row.set_subtitle(_("0 ms"))
-        self._exit_code_row.set_subtitle(_("Running"))
+        self._set_status(_("Running..."))
+        self._set_duration_ms(0)
+        self._set_exit_code(_("Running"))
         self._output_view.get_buffer().set_text("")
 
         # Parse command (no shell, so we split ourselves)
@@ -340,12 +373,17 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
             self._reset_ui()
             return
 
+        # Capture only the streams the user selected (uncaptured streams go
+        # to /dev/null so they neither appear nor block).
+        stdout = subprocess.PIPE if self._stdout_switch.get_active() else subprocess.DEVNULL
+        stderr = subprocess.PIPE if self._stderr_switch.get_active() else subprocess.DEVNULL
+
         # Start the process in a new process group
         try:
             self._process = subprocess.Popen(
                 argv,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                stdout=stdout,
+                stderr=stderr,
                 stdin=subprocess.DEVNULL,
                 start_new_session=True,  # New process group for killpg
                 env=os.environ,
@@ -464,10 +502,10 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         # negative (-signal) when terminated by a signal.
         exit_text = str(status) if status >= 0 else _("Signal {}").format(-status)
 
-        # Update UI
-        self._status_row.set_subtitle(_("Finished"))
-        self._duration_row.set_subtitle(_("{} ms").format(duration_ms))
-        self._exit_code_row.set_subtitle(exit_text)
+        # Status, duration and exit code share one row.
+        self._set_status(_("Finished"))
+        self._set_duration_ms(duration_ms)
+        self._set_exit_code(exit_text)
 
         # Add completion message to output
         self._append_output(
@@ -484,8 +522,20 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
             return False
 
         elapsed_ms = int((time.monotonic() - self._start_time) * 1000)
-        self._duration_row.set_subtitle(_("{} ms").format(elapsed_ms))
+        self._set_duration_ms(elapsed_ms)
         return True
+
+    def _set_status(self, status: str) -> None:
+        """Update the status field in the info row."""
+        self._status_label.set_label(_("Status: {}").format(status))
+
+    def _set_duration_ms(self, milliseconds: int) -> None:
+        """Update the duration field in the info row."""
+        self._duration_label.set_label(_("Duration: {} ms").format(milliseconds))
+
+    def _set_exit_code(self, exit_text: str) -> None:
+        """Update the exit-code field in the info row."""
+        self._exit_code_label.set_label(_("Exit Code: {}").format(exit_text))
 
     def _append_output(self, text: str, is_stderr: bool) -> None:
         """Append text to output view."""
@@ -537,7 +587,7 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         """Reset UI to ready state."""
         self._run_btn.set_sensitive(True)
         self._cancel_btn.set_sensitive(False)
-        self._status_row.set_subtitle(_("Ready"))
+        self._set_status(_("Ready"))
         self._update_run_button_sensitivity()
 
     def _on_insert_clicked(self, _btn: Gtk.Button) -> None:

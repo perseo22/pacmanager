@@ -101,6 +101,8 @@ class TestPipeFunctionality:
                 f"{shlex.quote(sys.executable)} -c {shlex.quote(script)}"
             )
             window._expand_vars_switch.set_active(False)
+            # stderr capture is opt-in (default False).
+            window._stderr_switch.set_active(True)
             window._on_run_clicked(None)
             deadline = time.monotonic() + 5.0
             while time.monotonic() < deadline and window._process is not None:
@@ -114,6 +116,83 @@ class TestPipeFunctionality:
             assert "ERR" in text
             assert "Command finished" in text
             assert buffer.get_tag_table().lookup("stderr") is not None
+        finally:
+            window.destroy()
+            parent.destroy()
+            store.close()
+
+    @pytest.mark.skipif(
+        not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
+        reason="GUI tests require DISPLAY or WAYLAND_DISPLAY",
+    )
+    def test_stream_selectors_info_row_and_enter_to_run(self, tmp_path: Path) -> None:
+        """stdout/stderr capture switches, compact info row, Enter runs."""
+        import shlex
+        import time
+
+        import gi
+
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import GLib, Gtk
+
+        from pac_manager.core.config import ConfigStore
+        from pac_manager.sessions import SessionManager
+
+        store = ConfigStore(tmp_path / "pac.yml")
+        store.load()
+        parent = Gtk.Window()
+        window = PipeViewWindow(parent, SessionManager(), store)
+        try:
+            # Defaults: capture stdout, not stderr.
+            assert window._stdout_switch.get_active() is True
+            assert window._stderr_switch.get_active() is False
+
+            # Status, duration and exit code share one horizontal row.
+            info_children = [
+                window._status_label,
+                window._duration_label,
+                window._exit_code_label,
+            ]
+            assert window._info_row.get_first_child() is info_children[0]
+            assert info_children[0].get_next_sibling() is info_children[1]
+            assert info_children[1].get_next_sibling() is info_children[2]
+
+            script = "import sys; print('OUT'); print('ERR', file=sys.stderr)"
+            window._command_entry.set_text(
+                f"{shlex.quote(sys.executable)} -c {shlex.quote(script)}"
+            )
+            window._expand_vars_switch.set_active(False)
+
+            def wait_finish() -> None:
+                deadline = time.monotonic() + 5.0
+                while time.monotonic() < deadline and window._process is not None:
+                    context = GLib.MainContext.default()
+                    while context.pending():
+                        context.iteration(False)
+                    time.sleep(0.02)
+
+            def output_text() -> str:
+                buffer = window._output_view.get_buffer()
+                return buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+
+            # Enter in the command entry runs the command. With defaults,
+            # stderr is not captured and does not appear in the output.
+            window._command_entry.emit("entry-activated")
+            wait_finish()
+            first = output_text()
+            assert "OUT" in first
+            assert "ERR" not in first
+            assert "Exit Code: 0" in window._exit_code_label.get_label()
+            assert "ms" in window._duration_label.get_label()
+
+            # Enabling stderr capture shows the error stream too.
+            window._stderr_switch.set_active(True)
+            window._on_run_clicked(None)
+            wait_finish()
+            second = output_text()
+            assert "OUT" in second
+            assert "ERR" in second
         finally:
             window.destroy()
             parent.destroy()

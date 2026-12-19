@@ -16,7 +16,7 @@ gi = pytest.importorskip("gi")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.core.model import Cluster, Connection, ConnectionType  # noqa: E402
@@ -147,6 +147,80 @@ def test_pcc_preserves_selection_across_rebuild(tmp_path: Path) -> None:
             GLib.source_remove(win._update_timer)
         win.destroy()
         parent.destroy()
+
+
+@needs_display
+def test_pcc_ctrl_enter_shortcuts(tmp_path: Path) -> None:
+    """Ctrl+Enter sends to selected targets; Ctrl+Shift+Enter sends to all."""
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    cluster = Cluster(id=uuid.uuid4().hex, name="clust1")
+    store.config.clusters.append(cluster)
+
+    class _Client:
+        def __init__(self) -> None:
+            self.writes: list[bytes] = []
+            self.is_running = True
+
+        def write(self, data: bytes) -> None:
+            self.writes.append(data)
+
+    class _Session(_FakeSession):
+        def __init__(self, session_id: str, connection: Connection) -> None:
+            super().__init__(session_id, connection)
+            self.client = _Client()
+
+    conns = []
+    sessions = []
+    for name in ("c1", "c2"):
+        conn = Connection(
+            id=uuid.uuid4().hex,
+            name=name,
+            type=ConnectionType.SSH,
+            host="h",
+            user="u",
+            cluster_ids=[cluster.id],
+        )
+        store.add_connection(conn)
+        conns.append(conn)
+        sessions.append(_Session(uuid.uuid4().hex, conn))
+    sm = _StubSessionManager(sessions)
+
+    parent = Adw.Window()
+    win = PCCWindow(parent, sm, store)  # type: ignore[arg-type]
+    try:
+        assert len(win._target_rows) == 2
+        # Only the first target is selected.
+        win._target_rows[0].set_selected(True)
+        win._target_rows[1].set_selected(False)
+        win._command_view.get_buffer().set_text("echo hi")
+
+        # Plain Enter does nothing.
+        assert not win._on_key_pressed(None, Gdk.KEY_Return, 0, Gdk.ModifierType(0))
+        assert sessions[0].client.writes == []
+        assert sessions[1].client.writes == []
+
+        # Ctrl+Enter sends only to the selected target.
+        assert win._on_key_pressed(None, Gdk.KEY_Return, 0, Gdk.ModifierType.CONTROL_MASK)
+        assert sessions[0].client.writes == [b"echo hi\n"]
+        assert sessions[1].client.writes == []
+
+        # Ctrl+Shift+Enter sends to all targets.
+        assert win._on_key_pressed(
+            None,
+            Gdk.KEY_Return,
+            0,
+            Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK,
+        )
+        assert sessions[0].client.writes == [b"echo hi\n", b"echo hi\n"]
+        assert sessions[1].client.writes == [b"echo hi\n"]
+    finally:
+        if win._update_timer:
+            GLib.source_remove(win._update_timer)
+        win.destroy()
+        parent.destroy()
+        store.close()
 
 
 @needs_display

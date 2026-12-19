@@ -254,11 +254,13 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         send_box.set_halign(Gtk.Align.END)
 
         self._send_selected_btn = Gtk.Button(label=_("Send to Selected"))
+        self._send_selected_btn.set_tooltip_text(_("Send to selected targets (Ctrl+Enter)"))
         self._send_selected_btn.add_css_class("pac-primary")
         self._send_selected_btn.connect("clicked", self._on_send_selected)
         send_box.append(self._send_selected_btn)
 
         send_all_btn = Gtk.Button(label=_("Send to All"))
+        send_all_btn.set_tooltip_text(_("Send to all targets (Ctrl+Shift+Enter)"))
         send_all_btn.connect("clicked", self._on_send_all)
         send_box.append(send_all_btn)
 
@@ -302,8 +304,10 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
 
     def _connect_signals(self) -> None:
         """Connect signals."""
-        # Ctrl+Enter to send
+        # Ctrl+Enter sends to selected, Ctrl+Shift+Enter sends to all.
+        # Capture phase so the command text view cannot consume the key.
         key_controller = Gtk.EventControllerKey()
+        key_controller.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         key_controller.connect("key-pressed", self._on_key_pressed)
         self.add_controller(key_controller)
 
@@ -322,9 +326,12 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         keycode: int,
         state: Gdk.ModifierType,
     ) -> bool:
-        """Handle key presses."""
-        if keyval == Gdk.KEY_Return and state & Gdk.ModifierType.CONTROL_MASK:
-            self._on_send_selected(None)
+        """Handle key presses: Ctrl+Enter selected, Ctrl+Shift+Enter all."""
+        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and state & Gdk.ModifierType.CONTROL_MASK:
+            if state & Gdk.ModifierType.SHIFT_MASK:
+                self._on_send_all(None)
+            else:
+                self._on_send_selected(None)
             return True
         return False
 
@@ -593,7 +600,7 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         """Send command to selected targets."""
         self._send_command(select_all=False)
 
-    def _on_send_all(self, _btn: Gtk.Button) -> None:
+    def _on_send_all(self, _btn: Gtk.Button | None) -> None:
         """Send command to all targets."""
         self._send_command(select_all=True)
 

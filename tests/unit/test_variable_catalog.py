@@ -126,6 +126,56 @@ def test_accepts_variable_objects_as_well_as_mappings() -> None:
     assert _tokens("Variables", from_mapping) == _tokens("Variables", from_objects)
 
 
+def _details(sections: list) -> dict[str, str]:
+    """Map every token to its detail hint across all sections."""
+    return {c.token: c.detail for s in sections for c in s.choices}
+
+
+# -- secret values are never echoed -----------------------------------------
+
+
+def test_secret_variable_value_is_not_echoed() -> None:
+    # A secret variable's value can sit in the config in plaintext (the secret
+    # store only holds SSH/RDP/VNC passwords today), so the catalogue must
+    # never put it on screen.
+    sections = variable_sections(
+        [Variable("PLAIN", "visible", secret=False), Variable("SUDO", "hunter2", secret=True)]
+    )
+    details = _details(sections)
+    assert details["<V:PLAIN>"] == "Value: visible"
+    assert "hunter2" not in details["<V:SUDO>"]
+    assert details["<V:SUDO>"] == "Secret"
+
+
+def test_secret_global_value_is_not_echoed() -> None:
+    sections = variable_sections(
+        None, [Variable("APP", "pac"), Variable("TOKEN", "s3cr3t", secret=True)]
+    )
+    details = _details(sections)
+    assert "s3cr3t" not in details["<GV:TOKEN>"]
+    assert details["<GV:TOKEN>"] == "Secret"
+    assert details["<GV:APP>"] == "Value: pac"
+
+
+def test_sections_for_connection_preserves_secret_flag() -> None:
+    conn = _connection(variables=[Variable("SUDO", "hunter2", secret=True)])
+    store = _store(global_variables=[Variable("TOKEN", "s3cr3t", secret=True)])
+    sections = sections_for_connection(conn, store)
+    all_text = " ".join(_details(sections).values())
+    assert "hunter2" not in all_text
+    assert "s3cr3t" not in all_text
+    # The token is still offered — only its value is hidden.
+    assert "<V:SUDO>" in _tokens("Variables", sections)
+    assert "<GV:TOKEN>" in _tokens("Global variables", sections)
+
+
+def test_plain_mapping_is_treated_as_non_secret() -> None:
+    # Back-compat: a bare name→value mapping carries no secret flag, so its
+    # values are shown (mappings are only used for non-secret data / tests).
+    sections = variable_sections({"HOST": "example.com"})
+    assert _details(sections)["<V:HOST>"] == "Value: example.com"
+
+
 # -- sections_for_connection ------------------------------------------------
 
 

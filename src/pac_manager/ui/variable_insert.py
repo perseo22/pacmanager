@@ -78,15 +78,41 @@ class TokenSection:
     choices: list[TokenChoice]
 
 
-def _as_mapping(
+def _normalize_variables(
     variables: Mapping[str, str] | Sequence[Any] | None,
-) -> dict[str, str]:
-    """Accept either a mapping or a sequence of objects with ``name``/``value``."""
+) -> list[tuple[str, str, bool]]:
+    """Normalise to ``(name, value, secret)`` triples.
+
+    Accepts either a mapping of name→value (no secret information, so every
+    entry is treated as non-secret) or a sequence of
+    :class:`~pac_manager.core.model.Variable`-like objects carrying ``name``,
+    ``value`` **and** ``secret``.  The secret flag is preserved so the
+    catalogue can refuse to echo a secret's value (see :func:`variable_sections`).
+    """
     if not variables:
-        return {}
+        return []
     if isinstance(variables, Mapping):
-        return dict(variables)
-    return {str(getattr(v, "name", "")): str(getattr(v, "value", "")) for v in variables}
+        return [(str(k), str(v), False) for k, v in variables.items()]
+    return [
+        (
+            str(getattr(v, "name", "")),
+            str(getattr(v, "value", "")),
+            bool(getattr(v, "secret", False)),
+        )
+        for v in variables
+    ]
+
+
+def _variable_detail(value: str, secret: bool) -> str:
+    """The hint shown beside a variable token — never a secret's value."""
+    if secret:
+        # The value is deliberately NOT echoed: a secret variable's value can
+        # sit in the config in plaintext (the secret store only holds the
+        # SSH/RDP/VNC *passwords* today), so showing it here would put a
+        # secret on screen. The connection editor's own variable list does the
+        # same ("Secret (stored in secret store)").
+        return _("Secret")
+    return _("Value: {value}").format(value=value) if value else _("(empty)")
 
 
 #: The literal values §9.2 expands, with a short explanation for each.
@@ -123,32 +149,26 @@ def variable_sections(
     """
     sections: list[TokenSection] = []
 
-    var_map = _as_mapping(variables)
-    if var_map:
+    var_list = _normalize_variables(variables)
+    if var_list:
         sections.append(
             TokenSection(
                 _("Variables"),
                 [
-                    TokenChoice(
-                        f"<V:{name}>",
-                        _("Value: {value}").format(value=value) if value else _("(empty)"),
-                    )
-                    for name, value in var_map.items()
+                    TokenChoice(f"<V:{name}>", _variable_detail(value, secret))
+                    for name, value, secret in var_list
                 ],
             )
         )
 
-    global_map = _as_mapping(global_variables)
-    if global_map:
+    global_list = _normalize_variables(global_variables)
+    if global_list:
         sections.append(
             TokenSection(
                 _("Global variables"),
                 [
-                    TokenChoice(
-                        f"<GV:{name}>",
-                        _("Value: {value}").format(value=value) if value else _("(empty)"),
-                    )
-                    for name, value in global_map.items()
+                    TokenChoice(f"<GV:{name}>", _variable_detail(value, secret))
+                    for name, value, secret in global_list
                 ],
             )
         )
@@ -206,16 +226,28 @@ def sections_for_connection(
     what the backend's simplified expander resolves for Expect ``send``
     strings (plan §9.2).
     """
-    variables: dict[str, str] = {v.name: v.value for v in getattr(connection, "variables", [])}
+    # Keep the Variable objects (not a bare name→value mapping) so the secret
+    # flag survives into the catalogue — a secret's value must never be echoed.
+    # Connection variables win over a cluster's of the same name, mirroring
+    # profiles._resolve_variables' precedence.
+    by_name: dict[str, Any] = {}
+    order: list[str] = []
+    for var in getattr(connection, "variables", []) or []:
+        if var.name not in by_name:
+            order.append(var.name)
+        by_name[var.name] = var
 
     config = getattr(config_store, "config", None)
     connection_id = getattr(connection, "id", None)
     for cluster in getattr(config, "clusters", []) or []:
         if connection_id is not None and connection_id in (cluster.members or []):
             for var in cluster.variables or []:
-                variables.setdefault(var.name, var.value)
+                if var.name not in by_name:
+                    order.append(var.name)
+                    by_name[var.name] = var
 
-    globals_ = {v.name: v.value for v in getattr(config, "global_variables", []) or []}
+    variables = [by_name[name] for name in order]
+    globals_ = list(getattr(config, "global_variables", []) or [])
     return variable_sections(variables, globals_, backend_only=backend_only)
 
 

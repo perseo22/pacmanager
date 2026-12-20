@@ -28,6 +28,7 @@ settings:
     when_no_tabs: placeholder
     connect_timeout: 40
     max_sessions: 200
+    sessions_outlive_window: false
   local_shell:
     binary: /bin/bash
     options:

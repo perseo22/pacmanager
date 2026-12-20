@@ -155,11 +155,23 @@ def _reap(record: Any) -> None:
 
 
 def _cleanup(*windows: Any) -> None:
+    """Close (then destroy) the windows so no backend process is left behind.
+
+    ``destroy()`` does not emit ``close-request``, which is the path that
+    reaps sessions — and the real-shell test would otherwise leak a shell.
+    """
     for window in windows:
-        if window is None:
+        if window is None or getattr(window, "_closing", False):
             continue
-        _destroy(window)
-    _pump(0.25)
+        try:
+            window.close()
+        except Exception:
+            window.destroy()
+    _pump(0.3)
+    for window in windows:
+        if window is not None and not getattr(window, "_closing", False):
+            _destroy(window)
+    _pump(0.15)
 
 
 def _row_label_for(view: Any, entity_id: str) -> Gtk.Label | None:
@@ -365,6 +377,8 @@ def test_closing_origin_keeps_exploded_sessions(
     """The proposal #8 regression: exploding must outlive the origin window."""
     monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
     store = _store(tmp_path, 2)
+    # P2-13: survival across a window close is opt-in.
+    store.config.settings.behavior.sessions_outlive_window = True
     window = _open_window(application, store)
     window.present()
     _pump()
@@ -433,6 +447,8 @@ def test_moved_tab_survives_origin_close(
     """``Move to New Window`` keeps the session alive (proposal #8 resolved)."""
     monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
     store = _store(tmp_path, 1)
+    # P2-13: survival across a window close is opt-in.
+    store.config.settings.behavior.sessions_outlive_window = True
     window = _open_window(application, store)
     window.present()
     _pump()
@@ -608,6 +624,8 @@ def test_gather_falls_back_to_another_window_when_origin_is_gone(
     """With the origin closed, gather lands in another non-detached window."""
     monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
     store = _store(tmp_path, 2)
+    # P2-13: the origin must stay alive long enough to be gathered from.
+    store.config.settings.behavior.sessions_outlive_window = True
     window = _open_window(application, store)
     window.present()
     _pump()
@@ -825,3 +843,144 @@ def test_detached_window_can_be_reattached(
         assert not detached.has_css_class("pac-detached")
     finally:
         _cleanup(*exploded, window)
+
+
+# ---------------------------------------------------------------------------
+# P2-13: "Keep Sessions in Other Windows" (off by default)
+# ---------------------------------------------------------------------------
+
+
+@needs_display
+def test_default_is_off_and_the_main_window_close_reaps_everything(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Off by default: closing the main window ends *every* session.
+
+    Nothing may linger in a window the user did not ask for — including tabs
+    that were exploded into windows of their own.
+    """
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+    store = _store(tmp_path, 2)
+    assert store.config.settings.behavior.sessions_outlive_window is False
+    window = _open_window(application, store)
+    window.present()
+    _pump()
+    exploded: list[Any] = []
+    try:
+        records = _open_all(window)
+        window._explode_tabs()
+        _pump(0.5)
+        exploded = list(window._exploded_windows)
+        assert window._session_manager.session_count == 2
+
+        window.close()
+        _pump(0.6)
+
+        manager = window._session_manager
+        for record in records:
+            assert record.user_closed is True, "a session survived the main window close"
+            _reap(record)
+        assert manager.session_count == 0, "sessions outlived the main window"
+    finally:
+        _cleanup(*exploded, window)
+
+
+@needs_display
+def test_enabling_the_preference_lets_exploded_tabs_survive(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same flow with the preference on: the sessions live on."""
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+    store = _store(tmp_path, 2)
+    store.config.settings.behavior.sessions_outlive_window = True
+    window = _open_window(application, store)
+    window.present()
+    _pump()
+    exploded: list[Any] = []
+    try:
+        records = _open_all(window)
+        window._explode_tabs()
+        _pump(0.5)
+        exploded = list(window._exploded_windows)
+
+        window.close()
+        _pump(0.6)
+
+        manager = window._session_manager
+        assert manager.session_count == 2
+        for record in records:
+            assert record.user_closed is False
+            assert any(w._owns_session(record) for w in exploded)
+    finally:
+        _cleanup(*exploded, window)
+
+
+@needs_display
+def test_a_plain_secondary_window_reap_is_scoped(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Even with the preference off, an unrelated window close is scoped.
+
+    Only the main window — or a window that spawned exploded windows — ends
+    everything; a dedicated ``open_in: window`` window must not take the rest
+    of the application's sessions down with it.
+    """
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+    store = _store(tmp_path, 1)
+    assert store.config.settings.behavior.sessions_outlive_window is False
+    primary = _open_window(application, store)
+    primary.present()
+    secondary = _open_window(application, store, is_secondary=True)
+    secondary.present()
+    _pump()
+    try:
+        conn = _connections(store)[0]
+        primary._open_connection(conn)
+        _pump(0.3)
+        secondary._open_connection(conn)
+        _pump(0.3)
+
+        manager = primary._session_manager
+        assert manager.session_count == 2
+        records = manager.get_all_sessions()
+        kept = next(r for r in records if primary._owns_session(r))
+        dropped = next(r for r in records if secondary._owns_session(r))
+
+        secondary.close()
+        _pump(0.6)
+
+        assert dropped.user_closed is True, "closing the window left its session running"
+        assert kept.user_closed is False, "an unrelated window close reaped too much"
+        _reap(dropped)
+        assert manager.session_count == 1
+        assert manager.get_session(kept.session_id) is kept
+    finally:
+        _cleanup(secondary, primary)
+
+
+@needs_display
+def test_preference_row_writes_the_setting(tmp_path: Path) -> None:
+    """The Behavior → Tabs switch is bound to ``sessions_outlive_window``."""
+    from pac_manager.ui.preferences import PreferencesWindow
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    assert store.config.settings.behavior.sessions_outlive_window is False
+
+    parent = Gtk.Window()
+    prefs = PreferencesWindow(store, parent)
+    try:
+        row = prefs._sessions_outlive_window_row
+        assert row.get_title() == "Keep Sessions in Other Windows"
+        assert row.get_active() is False
+
+        row.set_active(True)
+        _pump(0.2)
+        assert store.config.settings.behavior.sessions_outlive_window is True
+
+        row.set_active(False)
+        _pump(0.2)
+        assert store.config.settings.behavior.sessions_outlive_window is False
+    finally:
+        prefs.close()
+        parent.destroy()
+        _pump(0.2)

@@ -2108,17 +2108,41 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # Unattributed record: prefer cleaning it up over leaking a process.
         return True
 
-    def _terminate_owned_sessions(self, grace_ms: int = 1000) -> None:
-        """Close every session whose tab belongs to this window (golden rule 12).
+    def _sessions_outlive_window(self) -> bool:
+        """The user's preference, read live so it applies without a restart."""
+        if self._config_store is None:
+            return False
+        return bool(self._config_store.config.settings.behavior.sessions_outlive_window)
 
-        Sessions that were moved or exploded into another window are left
-        alone: their page — and therefore their ownership — moved with them.
+    def _reap_all_sessions_on_close(self) -> bool:
+        """True when closing this window must end *every* session (P2-13).
+
+        ``behavior.sessions_outlive_window`` is **off by default**: closing the
+        main window — or any window that spawned exploded windows — then ends
+        every session in the application, so no connection lingers in a window
+        the user never asked for. With the setting on, a close reaps only the
+        sessions whose tabs this window owns, and tabs moved or exploded
+        elsewhere keep running in their own window.
+        """
+        if self._sessions_outlive_window():
+            return False
+        return (not self._is_secondary) or bool(self._exploded_windows)
+
+    def _terminate_owned_sessions(self, grace_ms: int = 1000) -> None:
+        """Close the sessions this window may reap (golden rule 12).
+
+        By default that is every session in the application when the closing
+        window is the main one or spawned exploded windows (P2-13); otherwise
+        only the sessions whose tabs belong to this window. Sessions that were
+        moved or exploded into another window are left alone in the second
+        case: their page — and therefore their ownership — moved with them.
         """
         manager = self._session_manager
         if manager is None:
             return
+        reap_all = self._reap_all_sessions_on_close()
         for record in manager.get_all_sessions():
-            if not self._owns_session(record):
+            if not reap_all and not self._owns_session(record):
                 continue
             log.info("window closing; terminating session %s", record.session_id)
             with contextlib.suppress(Exception):

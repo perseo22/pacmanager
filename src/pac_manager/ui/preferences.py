@@ -206,6 +206,23 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         self._restore_session_row.connect("notify::active", self._on_restore_session_changed)
         tabs_group.add(self._restore_session_row)
 
+        # Sessions outliving their window (P2-13). Off by default: closing the
+        # main window then ends every session, so nothing lingers unnoticed in
+        # a window the user did not ask for.
+        self._sessions_outlive_window_row = Adw.SwitchRow.new()
+        self._sessions_outlive_window_row.set_title(_("Keep Sessions in Other Windows"))
+        self._sessions_outlive_window_row.set_subtitle(
+            _(
+                "Let tabs moved or exploded into another window keep running "
+                "when this window is closed"
+            )
+        )
+        self._sessions_outlive_window_row.set_active(behavior.sessions_outlive_window)
+        self._sessions_outlive_window_row.connect(
+            "notify::active", self._on_sessions_outlive_window_changed
+        )
+        tabs_group.add(self._sessions_outlive_window_row)
+
         # Double-click action
         self._double_click_row = Adw.ComboRow.new()
         self._double_click_row.set_title(_("Double-Click Action"))
@@ -689,6 +706,13 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
     def _on_restore_session_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
         with self._config_store.transaction():
             self._config_store.config.settings.behavior.restore_last_session = row.get_active()
+            self._config_store.save()
+
+    def _on_sessions_outlive_window_changed(
+        self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec
+    ) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.sessions_outlive_window = row.get_active()
             self._config_store.save()
 
     def _on_double_click_changed(self, row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:

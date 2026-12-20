@@ -431,6 +431,12 @@ class BehaviorSettings(_Model):
     when_no_tabs: WhenNoTabs = WhenNoTabs.PLACEHOLDER
     connect_timeout: int = 40
     max_sessions: int = 200
+    # P2-13: whether a tab moved or exploded into another window may keep its
+    # live session running after the window it came from is closed. Off by
+    # default: closing the main window (or any window that spawned exploded
+    # windows) then ends every session in the application, so nothing lingers
+    # unnoticed. Additive with a default — old configs simply get ``False``.
+    sessions_outlive_window: bool = False
 
     def __post_init__(self) -> None:
         self.double_click_action = _enum_value(

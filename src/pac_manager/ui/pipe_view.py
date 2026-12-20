@@ -36,7 +36,13 @@ from pac_manager.core.variables import (  # noqa: E402
     ExpansionContext,
     expand,
 )
-from pac_manager.ui.dialog_utils import alert_dialog, close_on_escape, wrap_with_headerbar  # noqa: E402
+from pac_manager.ui.dialog_utils import (  # noqa: E402
+    CONTENT_WINDOW_HEIGHT,
+    CONTENT_WINDOW_WIDTH,
+    alert_dialog,
+    close_on_escape,
+    wrap_with_headerbar,
+)
 from pac_manager.ui.widgets import set_placeholder  # noqa: E402
 
 if TYPE_CHECKING:
@@ -77,7 +83,7 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
     ) -> None:
         super().__init__()
         self.set_title(_("Pipe Output"))
-        self.set_default_size(700, 500)
+        self.set_default_size(CONTENT_WINDOW_WIDTH, CONTENT_WINDOW_HEIGHT)
 
         self._session_manager = session_manager
         self._config_store = config_store

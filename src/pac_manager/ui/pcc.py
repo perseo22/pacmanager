@@ -31,7 +31,13 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from pac_manager.core.model import Cluster, ClusterScript  # noqa: E402
-from pac_manager.ui.dialog_utils import alert_dialog, close_on_escape, wrap_with_headerbar  # noqa: E402
+from pac_manager.ui.dialog_utils import (  # noqa: E402
+    WIDE_CONTENT_WINDOW_HEIGHT,
+    WIDE_CONTENT_WINDOW_WIDTH,
+    alert_dialog,
+    close_on_escape,
+    wrap_with_headerbar,
+)
 from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
 
 if TYPE_CHECKING:
@@ -135,7 +141,7 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
     ) -> None:
         super().__init__()
         self.set_title(_("Power Cluster Controller"))
-        self.set_default_size(900, 600)
+        self.set_default_size(WIDE_CONTENT_WINDOW_WIDTH, WIDE_CONTENT_WINDOW_HEIGHT)
 
         self._session_manager = session_manager
         self._config_store = config_store

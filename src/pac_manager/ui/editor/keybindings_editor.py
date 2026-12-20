@@ -21,6 +21,8 @@ from gi.repository import Adw, Gdk, Gtk  # noqa: E402
 
 from pac_manager.ui import actions  # noqa: E402
 from pac_manager.ui.dialog_utils import (  # noqa: E402
+    CONTENT_WINDOW_HEIGHT,
+    CONTENT_WINDOW_WIDTH,
     alert_dialog,
     close_on_escape,
     configure_dialog,
@@ -118,7 +120,7 @@ class KeybindingsEditor(Adw.Window):  # type: ignore[misc]
         on_save: Callable[[dict[str, str]], None] | None = None,
     ) -> None:
         super().__init__()
-        self.set_default_size(800, 600)
+        self.set_default_size(CONTENT_WINDOW_WIDTH, CONTENT_WINDOW_HEIGHT)
         self.set_title(_("Keyboard Shortcuts"))
 
         self._config_store = config_store

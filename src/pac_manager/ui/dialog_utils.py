@@ -19,6 +19,34 @@ gi.require_version("Gtk", "4.0")
 
 from gi.repository import Adw, Gdk, Gtk  # noqa: E402
 
+# ---------------------------------------------------------------------------
+# Content-window sizes
+# ---------------------------------------------------------------------------
+#
+# Every content window (editors, Preferences, Diagnostics, PCC, Pipe Output,
+# Import Wizard, the recording browser) is an independent, resizable
+# ``Adw.Window`` wearing the shared chrome from ``wrap_with_headerbar``, so
+# they should all open at a size that shows their content without the user
+# having to resize first.
+#
+# The field-heavy ones used to open at 600 px wide — the connection and group
+# editors and Preferences were cramped — so the whole set was widened together
+# and kept consistent rather than tuned window by window.
+#: Standard content window: roomy enough for a preferences page or a list.
+CONTENT_WINDOW_WIDTH = 900
+CONTENT_WINDOW_HEIGHT = 640
+
+#: Long forms (the connection and group editors) need more height than width.
+TALL_CONTENT_WINDOW_HEIGHT = 780
+
+#: Wide grids (Power Cluster Controller, tab overview) need more width.
+WIDE_CONTENT_WINDOW_WIDTH = 1060
+WIDE_CONTENT_WINDOW_HEIGHT = 680
+
+#: A command palette should stay compact and unobtrusive.
+COMPACT_WINDOW_WIDTH = 640
+COMPACT_WINDOW_HEIGHT = 480
+
 
 def configure_dialog(dialog: Adw.Dialog, width: int = 0, height: int = 0) -> None:
     """Apply the default content size to an ``Adw.Dialog``.

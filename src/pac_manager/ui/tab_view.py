@@ -23,7 +23,12 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
-from pac_manager.ui.dialog_utils import alert_dialog, close_on_escape  # noqa: E402
+from pac_manager.ui.dialog_utils import (  # noqa: E402
+    WIDE_CONTENT_WINDOW_HEIGHT,
+    WIDE_CONTENT_WINDOW_WIDTH,
+    alert_dialog,
+    close_on_escape,
+)
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -339,7 +344,7 @@ class TabViewManager:
         overview.set_view(self._tab_view)
         overview_window = Adw.Window()
         overview_window.set_title(_("Tab Overview"))
-        overview_window.set_default_size(900, 600)
+        overview_window.set_default_size(WIDE_CONTENT_WINDOW_WIDTH, WIDE_CONTENT_WINDOW_HEIGHT)
         overview_window.add_css_class("pac-window")
         # Adw.TabOverview draws its own title bar (with the standard window
         # controls), so it is the window content directly rather than wrapped

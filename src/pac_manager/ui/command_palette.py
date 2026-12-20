@@ -23,7 +23,12 @@ gi.require_version("Gtk", "4.0")
 
 from gi.repository import Adw, Gdk, Gtk  # noqa: E402
 
-from pac_manager.ui.dialog_utils import close_on_escape, wrap_with_headerbar  # noqa: E402
+from pac_manager.ui.dialog_utils import (  # noqa: E402
+    COMPACT_WINDOW_HEIGHT,
+    COMPACT_WINDOW_WIDTH,
+    close_on_escape,
+    wrap_with_headerbar,
+)
 
 
 @dataclass(frozen=True)
@@ -82,7 +87,7 @@ class CommandPaletteDialog(Adw.Window):  # type: ignore[misc]
 
         # *parent* is accepted for API compatibility only: the palette is an
         # independent window (transient/modal windows lose maximize/minimize).
-        self.set_default_size(560, 480)
+        self.set_default_size(COMPACT_WINDOW_WIDTH, COMPACT_WINDOW_HEIGHT)
         self.set_title(_("Command Palette"))
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)

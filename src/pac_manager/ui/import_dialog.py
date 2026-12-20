@@ -30,7 +30,12 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.importers import konsole_bookmarks, putty, ssh_config  # noqa: E402
 from pac_manager.importers.asbru import ImportReport, convert  # noqa: E402
-from pac_manager.ui.dialog_utils import close_on_escape, wrap_with_headerbar  # noqa: E402
+from pac_manager.ui.dialog_utils import (  # noqa: E402
+    CONTENT_WINDOW_HEIGHT,
+    CONTENT_WINDOW_WIDTH,
+    close_on_escape,
+    wrap_with_headerbar,
+)
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -146,7 +151,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         # *parent* is accepted for API compatibility. Like the other content
         # windows this is independent (non-modal, not transient): modal or
         # transient title bars lose minimize/maximize in libadwaita.
-        self.set_default_size(700, 550)
+        self.set_default_size(CONTENT_WINDOW_WIDTH, CONTENT_WINDOW_HEIGHT)
         self.set_hide_on_close(True)
 
         self._build_ui()

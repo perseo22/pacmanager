@@ -26,6 +26,8 @@ from pac_manager.core.model import (  # noqa: E402
     TimeoutAction,
 )
 from pac_manager.ui.dialog_utils import (  # noqa: E402
+    CONTENT_WINDOW_HEIGHT,
+    CONTENT_WINDOW_WIDTH,
     alert_dialog,
     close_on_escape,
     configure_dialog,
@@ -133,7 +135,7 @@ class ExpectEditor(Adw.Window):  # type: ignore[misc]
         on_save: Callable[[ExpectSettings], None] | None = None,
     ) -> None:
         super().__init__()
-        self.set_default_size(700, 500)
+        self.set_default_size(CONTENT_WINDOW_WIDTH, CONTENT_WINDOW_HEIGHT)
         self.set_title(_("Expect Rules Editor"))
 
         self._config_store = config_store

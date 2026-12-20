@@ -55,6 +55,12 @@ needs_display = pytest.mark.skipif(
     reason="GUI tests require DISPLAY or WAYLAND_DISPLAY",
 )
 
+#: Floor for a content window's default width. The field-heavy editors and
+#: Preferences used to open at 600 px, which was cramped; they are resizable,
+#: but the default is what the user sees first. See ``dialog_utils`` for the
+#: shared sizes.
+MIN_CONTENT_WINDOW_WIDTH = 800
+
 
 def _pump(seconds: float = 0.15) -> None:
     """Run pending GLib iterations so present()/close() take effect."""
@@ -104,6 +110,7 @@ def test_editors_are_resizable_adw_windows(tmp_path: Path) -> None:
         KeybindingsEditor(parent, store),
         ExpectEditor(parent, store, ExpectSettings()),
         DiagnosticsDialog(store, parent),
+        PreferencesWindow(store, parent),
     ]
     try:
         for editor in editors:
@@ -111,6 +118,12 @@ def test_editors_are_resizable_adw_windows(tmp_path: Path) -> None:
             assert isinstance(editor, Adw.Window), f"{name} is not an Adw.Window"
             width, height = editor.get_default_size()
             assert width > 0 and height > 0, f"{name} has no default size"
+            # Regression: the field-heavy editors and Preferences opened at
+            # 600 px, which was cramped. They are resizable, but the default is
+            # what the user sees first, so keep a floor.
+            assert width >= MIN_CONTENT_WINDOW_WIDTH, (
+                f"{name} opens {width}px wide, below the {MIN_CONTENT_WINDOW_WIDTH}px floor"
+            )
             # Without an Adw.ToolbarView + Adw.HeaderBar there is no client-side
             # title bar (no border, drag area or close/minimize/maximize buttons)
             # on GTK4/Wayland.

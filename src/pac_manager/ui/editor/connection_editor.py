@@ -40,6 +40,8 @@ from pac_manager.core.model import (  # noqa: E402
     Variable,
 )
 from pac_manager.ui.dialog_utils import (  # noqa: E402
+    CONTENT_WINDOW_WIDTH,
+    TALL_CONTENT_WINDOW_HEIGHT,
     EntryDialog,
     alert_dialog,
     clear_row_error,
@@ -105,7 +107,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         secret_service: SecretService | None = None,
     ) -> None:
         super().__init__()
-        self.set_default_size(600, 700)
+        self.set_default_size(CONTENT_WINDOW_WIDTH, TALL_CONTENT_WINDOW_HEIGHT)
         self.set_title(_("Connection Editor"))
         # True while _populate_form() fills the widgets: change handlers
         # wired during page building (e.g. the terminal-inherit switch) fire

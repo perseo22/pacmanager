@@ -25,7 +25,13 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
-from pac_manager.ui.dialog_utils import close_on_escape, present_dialog, wrap_with_headerbar  # noqa: E402
+from pac_manager.ui.dialog_utils import (  # noqa: E402
+    CONTENT_WINDOW_HEIGHT,
+    CONTENT_WINDOW_WIDTH,
+    close_on_escape,
+    present_dialog,
+    wrap_with_headerbar,
+)
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -139,7 +145,7 @@ class ShortcutsWindow(Adw.Window):  # type: ignore[misc]
     def __init__(self, parent: Gtk.Window | None = None) -> None:
         super().__init__()
         self.set_title(_("Keyboard Shortcuts"))
-        self.set_default_size(640, 560)
+        self.set_default_size(CONTENT_WINDOW_WIDTH, CONTENT_WINDOW_HEIGHT)
         # *parent* is accepted for API compatibility; the window is
         # independent (not transient-for/modular) like the other editors.
         self._build_sections()
@@ -221,7 +227,7 @@ class DiagnosticsDialog(Adw.Window):  # type: ignore[misc]
         super().__init__()
         self._config_store = config_store
         self._parent = parent
-        self.set_default_size(700, 500)
+        self.set_default_size(CONTENT_WINDOW_WIDTH, CONTENT_WINDOW_HEIGHT)
         self.set_title(_("Diagnostics"))
 
         self._build_content()

@@ -32,6 +32,8 @@ from gi.repository import Adw, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
 from pac_manager.ui.dialog_utils import (  # noqa: E402
+    CONTENT_WINDOW_HEIGHT,
+    CONTENT_WINDOW_WIDTH,
     alert_dialog,
     close_on_escape,
     wrap_with_headerbar,
@@ -180,7 +182,7 @@ class RecordingBrowserWindow(Adw.Window):  # type: ignore[misc]
         self._recordings: list[RecordingInfo] = []
 
         self.set_title(_("Session Recordings"))
-        self.set_default_size(760, 560)
+        self.set_default_size(CONTENT_WINDOW_WIDTH, CONTENT_WINDOW_HEIGHT)
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         content.set_margin_top(12)

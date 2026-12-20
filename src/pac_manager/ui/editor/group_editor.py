@@ -28,6 +28,8 @@ from pac_manager.core.model import (  # noqa: E402
     Variable,
 )
 from pac_manager.ui.dialog_utils import (  # noqa: E402
+    CONTENT_WINDOW_WIDTH,
+    TALL_CONTENT_WINDOW_HEIGHT,
     EntryDialog,
     alert_dialog,
     clear_row_error,
@@ -67,7 +69,7 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
         on_save: Callable[[Group], None] | None = None,
     ) -> None:
         super().__init__()
-        self.set_default_size(600, 700)
+        self.set_default_size(CONTENT_WINDOW_WIDTH, TALL_CONTENT_WINDOW_HEIGHT)
         self.set_title(_("Group Editor"))
 
         self._config_store = config_store

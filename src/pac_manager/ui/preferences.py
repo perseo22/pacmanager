@@ -28,7 +28,13 @@ from pac_manager.core.model import (  # noqa: E402
     Settings,
     WhenNoTabs,
 )
-from pac_manager.ui.dialog_utils import alert_dialog, close_on_escape, wrap_with_headerbar  # noqa: E402
+from pac_manager.ui.dialog_utils import (  # noqa: E402
+    CONTENT_WINDOW_HEIGHT,
+    CONTENT_WINDOW_WIDTH,
+    alert_dialog,
+    close_on_escape,
+    wrap_with_headerbar,
+)
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -56,7 +62,7 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         super().__init__()
         self._config_store = config_store
         self.set_title(_("Preferences"))
-        self.set_default_size(600, 500)
+        self.set_default_size(CONTENT_WINDOW_WIDTH, CONTENT_WINDOW_HEIGHT)
         self._build_ui()
         close_on_escape(self)
 

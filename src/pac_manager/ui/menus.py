@@ -170,6 +170,7 @@ def build_menubar_model(
         _item(_("Command Palette"), "win.command-palette"),
         _item(_("Power Cluster Controller…"), "app.pcc"),
         _item(_("Pipe Output…"), "app.pipe"),
+        _item(_("Session Recordings…"), "app.recordings"),
     ]
     if macros:
         macro_menu = Gio.Menu()

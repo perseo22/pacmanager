@@ -103,6 +103,12 @@ _APP_ACTIONS: tuple[ActionDef, ...] = (
         _("Run a local command and display or inject its output"),
     ),
     ActionDef(
+        "recordings",
+        ActionScope.APP,
+        _("Session Recordings…"),
+        _("Browse the recordings every session keeps"),
+    ),
+    ActionDef(
         "preferences",
         ActionScope.APP,
         _("Preferences"),

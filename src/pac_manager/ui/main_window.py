@@ -451,6 +451,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             "export": self._on_export_all_action,
             "pcc": self._on_pcc_action,
             "pipe": self._on_pipe_action,
+            "recordings": self._on_recordings_action,
             "preferences": self._on_preferences,
             "shortcuts": self._on_shortcuts,
             "diagnostics": self._on_diagnostics,
@@ -2583,6 +2584,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if self._config_store is None or self._session_manager is None:
             return
         show_pcc_window(self, self._session_manager, self._config_store)
+
+    def _on_recordings_action(
+        self, action: Gio.SimpleAction | None = None, param: GLib.Variant | None = None
+    ) -> None:
+        """Open the session recording browser (``app.recordings``)."""
+        from pac_manager.ui.recording_browser import show_recording_browser
+
+        show_recording_browser(self._config_store, self._session_manager)
 
     def _on_pipe_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
         """Show the Pipe Output window."""

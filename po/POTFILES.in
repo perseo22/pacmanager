@@ -35,6 +35,7 @@ src/pac_manager/ui/tree_view.py
 src/pac_manager/ui/import_dialog.py
 src/pac_manager/ui/pipe_view.py
 src/pac_manager/ui/pcc.py
+src/pac_manager/ui/recording_browser.py
 src/pac_manager/ui/quick_connect.py
 src/pac_manager/ui/menus.py
 src/pac_manager/ui/terminal_themes.py

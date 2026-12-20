@@ -661,3 +661,141 @@ def test_key_auth_password_fallback_only_when_password_available() -> None:
 
     spec = build_ssh(conn, password_available=True)
     assert "PreferredAuthentications=publickey,password,keyboard-interactive" in spec.argv
+
+
+# ---------------------------------------------------------------------------
+# P4-11: SSH port forwards (-L / -R / -D)
+# ---------------------------------------------------------------------------
+
+
+def local_forward(**overrides: Any):  # type: ignore[no-untyped-def]
+    from pac_manager.core.model import ForwardKind, PortForward
+
+    defaults: dict[str, Any] = {
+        "kind": ForwardKind.LOCAL,
+        "listen_host": "127.0.0.1",
+        "listen_port": 5432,
+        "target_host": "db.internal",
+        "target_port": 5432,
+    }
+    defaults.update(overrides)
+    return PortForward(**defaults)
+
+
+def test_ssh_local_forward_golden_argv() -> None:
+    """A local forward becomes ``-L bind:listen:target:targetport``."""
+    spec = build_ssh(conn(forwards=[local_forward()]))
+    assert spec.argv[-3:] == [
+        "-L",
+        "127.0.0.1:5432:db.internal:5432",
+        "prod.example.com",
+    ], spec.argv
+
+
+def test_ssh_remote_forward_golden_argv() -> None:
+    from pac_manager.core.model import ForwardKind
+
+    spec = build_ssh(
+        conn(
+            forwards=[
+                local_forward(
+                    kind=ForwardKind.REMOTE,
+                    listen_port=9000,
+                    target_host="localhost",
+                    target_port=80,
+                )
+            ]
+        )
+    )
+    assert "-R" in spec.argv
+    assert "127.0.0.1:9000:localhost:80" in spec.argv
+
+
+def test_ssh_dynamic_forward_golden_argv() -> None:
+    """A SOCKS forward needs no target."""
+    from pac_manager.core.model import ForwardKind
+
+    spec = build_ssh(
+        conn(
+            forwards=[
+                local_forward(
+                    kind=ForwardKind.DYNAMIC, listen_port=1080, target_host="", target_port=0
+                )
+            ]
+        )
+    )
+    assert "-D" in spec.argv
+    assert "127.0.0.1:1080" in spec.argv
+
+
+def test_ssh_forwards_keep_their_list_order() -> None:
+    from pac_manager.core.model import ForwardKind
+
+    spec = build_ssh(
+        conn(
+            forwards=[
+                local_forward(listen_port=5432),
+                local_forward(kind=ForwardKind.DYNAMIC, listen_port=1080),
+                local_forward(kind=ForwardKind.REMOTE, listen_port=9000),
+            ]
+        )
+    )
+    flags = [spec.argv[i] for i in range(len(spec.argv)) if spec.argv[i] in {"-L", "-R", "-D"}]
+    assert flags == ["-L", "-D", "-R"]
+
+
+def test_ssh_disabled_forward_is_skipped() -> None:
+    spec = build_ssh(conn(forwards=[local_forward(enabled=False), local_forward(listen_port=8443)]))
+    assert spec.argv.count("-L") == 1
+    assert "127.0.0.1:8443:db.internal:5432" in spec.argv
+
+
+def test_ssh_forward_without_a_listen_host_omits_the_bind() -> None:
+    """An empty bind address lets ssh choose, rather than emitting ``:5432``."""
+    spec = build_ssh(conn(forwards=[local_forward(listen_host="")]))
+    assert "5432:db.internal:5432" in spec.argv
+    assert "127.0.0.1:5432:db.internal:5432" not in spec.argv
+
+
+def test_ssh_forward_before_a_jump_proxy() -> None:
+    """Forwards are emitted before the destination, after the jump proxy."""
+    spec = build_ssh(conn(forwards=[local_forward()]), jump="jump.example.com:22")
+    jump_at = spec.argv.index("-J")
+    forward_at = spec.argv.index("-L")
+    assert jump_at < forward_at < len(spec.argv) - 1
+
+
+def test_ssh_local_forward_requires_a_target() -> None:
+    with pytest.raises(CommandError) as excinfo:
+        build_ssh(conn(forwards=[local_forward(target_host="", target_port=0)]))
+    assert excinfo.value.code == "forward"
+    assert "forwards[0].target" in str(excinfo.value)
+
+
+def test_ssh_forward_requires_a_listen_port() -> None:
+    with pytest.raises(CommandError) as excinfo:
+        build_ssh(conn(forwards=[local_forward(listen_port=0)]))
+    assert excinfo.value.code == "forward"
+    assert "forwards[0].listen_port" in str(excinfo.value)
+
+
+def test_ssh_forward_path_names_the_offending_index() -> None:
+    from pac_manager.core.model import ForwardKind
+
+    with pytest.raises(CommandError) as excinfo:
+        build_ssh(
+            conn(
+                forwards=[
+                    local_forward(),
+                    local_forward(kind=ForwardKind.DYNAMIC, listen_port=0),
+                ]
+            )
+        )
+    assert "forwards[1]" in str(excinfo.value)
+
+
+def test_non_ssh_connections_ignore_forwards() -> None:
+    """Forwards are an SSH concept; a local shell must not grow ``-L``."""
+    spec = build_local(conn(ConnectionType.LOCAL, host=None, forwards=[local_forward()]))
+    assert "-L" not in spec.argv
+    assert "-D" not in spec.argv

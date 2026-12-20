@@ -26,6 +26,8 @@ from pac_manager.core.model import (
     AuthMethod,
     Connection,
     ConnectionType,
+    ForwardKind,
+    PortForward,
     ProxyType,
     Settings,
 )
@@ -298,6 +300,15 @@ def build_ssh(
             code="proxy",
         )
 
+    # Port forwards (P4-11). Emitted in list order so the argv stays
+    # reproducible; an incomplete forward fails the connect with a clear
+    # message instead of being silently dropped, because a tunnel that is not
+    # up is worse than one that refuses to start.
+    for index, forward in enumerate(connection.forwards):
+        if not forward.enabled:
+            continue
+        argv.extend(_forward_args(forward, index))
+
     # Destination
     argv.append(_destination(connection))
 
@@ -305,6 +316,32 @@ def build_ssh(
     argv.extend(_extra_args(connection))
 
     return _spec(argv, connection, env=env, cwd=cwd)
+
+
+def _forward_args(forward: PortForward, index: int) -> list[str]:
+    """Translate one :class:`PortForward` into ``ssh`` arguments (P4-11)."""
+    path = f"forwards[{index}]"
+    if forward.listen_port <= 0:
+        raise CommandError(
+            "a port forward needs a listen port",
+            path=f"{path}.listen_port",
+            code="forward",
+        )
+    listen = (
+        f"{forward.listen_host}:{forward.listen_port}"
+        if forward.listen_host
+        else str(forward.listen_port)
+    )
+    if forward.kind == ForwardKind.DYNAMIC:
+        return ["-D", listen]
+    if not forward.target_host or forward.target_port <= 0:
+        raise CommandError(
+            "a local or remote port forward needs a target host and port",
+            path=f"{path}.target",
+            code="forward",
+        )
+    flag = "-L" if forward.kind == ForwardKind.LOCAL else "-R"
+    return [flag, f"{listen}:{forward.target_host}:{forward.target_port}"]
 
 
 def build_local(

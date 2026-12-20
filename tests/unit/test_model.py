@@ -26,6 +26,7 @@ from pac_manager.core.model import (
     Entity,
     ExpectRule,
     ExpectSettings,
+    ForwardKind,
     Group,
     GroupDefaults,
     KeepassSettings,
@@ -36,6 +37,7 @@ from pac_manager.core.model import (
     MacroScope,
     MigrationSettings,
     OpenIn,
+    PortForward,
     ProxySettings,
     ProxyType,
     ReconnectPolicy,
@@ -648,3 +650,97 @@ def test_validation_error_exposes_plan_issue_format() -> None:
     }
     assert str(error) == "connections[3].port: port must be 1..65535"
     assert isinstance(error, ValueError)
+
+
+# ---------------------------------------------------------------------------
+# P4-11: SSH port forwards
+# ---------------------------------------------------------------------------
+
+
+def test_port_forward_defaults() -> None:
+    forward = PortForward()
+    assert forward.kind is ForwardKind.LOCAL
+    assert forward.listen_host == "127.0.0.1"
+    assert forward.listen_port == 0
+    assert forward.target_host == ""
+    assert forward.target_port == 0
+    assert forward.enabled is True
+
+
+@pytest.mark.parametrize("port", [-1, 65536, 100000])
+def test_port_forward_rejects_out_of_range_ports(port: int) -> None:
+    with pytest.raises(ValidationError) as excinfo:
+        PortForward(listen_port=port)
+    assert "listen_port" in str(excinfo.value)
+    with pytest.raises(ValidationError):
+        PortForward(target_port=port)
+
+
+def test_port_forward_accepts_the_port_range() -> None:
+    assert PortForward(listen_port=1).listen_port == 1
+    assert PortForward(listen_port=65535, target_port=65535).target_port == 65535
+
+
+def test_port_forward_kind_is_an_enum() -> None:
+    assert PortForward(kind="remote").kind is ForwardKind.REMOTE
+    assert PortForward(kind="dynamic").kind is ForwardKind.DYNAMIC
+    with pytest.raises(ValidationError):
+        PortForward(kind="sideways")
+
+
+def test_port_forward_validate_requires_a_target_for_local_and_remote() -> None:
+    PortForward(listen_port=5432, target_host="db", target_port=5432).validate()
+    with pytest.raises(ValidationError):
+        PortForward(listen_port=5432).validate()
+    with pytest.raises(ValidationError):
+        PortForward(listen_port=5432, target_host="db").validate()
+
+
+def test_port_forward_validate_dynamic_needs_no_target() -> None:
+    PortForward(kind=ForwardKind.DYNAMIC, listen_port=1080).validate()
+
+
+def test_port_forward_validate_requires_a_listen_port() -> None:
+    with pytest.raises(ValidationError):
+        PortForward(target_host="db", target_port=5432).validate()
+
+
+def test_connection_forwards_round_trip() -> None:
+    forwards = [
+        PortForward(listen_port=5432, target_host="db.internal", target_port=5432),
+        PortForward(
+            kind=ForwardKind.DYNAMIC,
+            listen_port=1080,
+            enabled=False,
+        ),
+    ]
+    connection = make_connection(forwards=forwards)
+    restored = Connection.from_dict(connection.to_dict())
+
+    assert len(restored.forwards) == 2
+    assert restored.forwards[0].kind is ForwardKind.LOCAL
+    assert restored.forwards[0].listen_port == 5432
+    assert restored.forwards[0].target_host == "db.internal"
+    assert restored.forwards[1].kind is ForwardKind.DYNAMIC
+    assert restored.forwards[1].enabled is False
+
+
+def test_connection_without_forwards_serialises_an_empty_list() -> None:
+    assert make_connection().to_dict()["forwards"] == []
+
+
+def test_connection_rejects_more_than_sixteen_forwards() -> None:
+    forwards = [PortForward(listen_port=5000 + i) for i in range(17)]
+    with pytest.raises(ValidationError) as excinfo:
+        make_connection(forwards=forwards)
+    assert "forwards" in str(excinfo.value)
+
+
+def test_connection_rejects_a_non_port_forward_list() -> None:
+    with pytest.raises(ValidationError):
+        make_connection(forwards=["not a forward"])  # type: ignore[list-item]
+
+
+def test_connection_allows_sixteen_forwards() -> None:
+    forwards = [PortForward(listen_port=5000 + i) for i in range(16)]
+    assert len(make_connection(forwards=forwards).forwards) == 16

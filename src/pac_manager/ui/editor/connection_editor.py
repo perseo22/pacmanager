@@ -24,6 +24,7 @@ gi.require_version("Gtk", "4.0")
 
 from gi.repository import Adw, Gtk  # noqa: E402
 
+from pac_manager.core.errors import ValidationError  # noqa: E402
 from pac_manager.core.model import (  # noqa: E402
     AuthMethod,
     AuthSettings,
@@ -32,7 +33,9 @@ from pac_manager.core.model import (  # noqa: E402
     ConnectionType,
     ExpectRule,
     ExpectSettings,
+    ForwardKind,
     OpenIn,
+    PortForward,
     ProxyType,
     Variable,
 )
@@ -59,6 +62,28 @@ if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
 
 log = logging.getLogger(__name__)
+
+#: Maximum port forwards per connection (mirrors the model's cap).
+MAX_PORT_FORWARDS = 16
+
+
+def _port_field(entry: Gtk.Entry, index: int, field: str) -> int:
+    """Read a port entry; empty means "not set", garbage is an error.
+
+    Reporting the row index matters once a connection has several forwards —
+    "port must be a number" without it is useless.
+    """
+    text = entry.get_text().strip()
+    if not text:
+        return 0
+    try:
+        return int(text)
+    except ValueError:
+        raise ValidationError(
+            f"forwards[{index}].{field}",
+            "type",
+            f"port forward {index + 1}: {field} must be a number",
+        ) from None
 
 
 class ConnectionEditor(Adw.Window):  # type: ignore[misc]
@@ -126,6 +151,10 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
                 expect=connection.expect,
                 commands=connection.commands,
                 proxy=connection.proxy,
+                # P4-11: copied, not shared — _collect_forwards() builds new
+                # PortForward objects, so the saved profile is never mutated
+                # while the editor is open.
+                forwards=list(connection.forwards),
                 logging=connection.logging,
                 wol=connection.wol,
                 cluster_ids=list(connection.cluster_ids),
@@ -810,6 +839,170 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
         self._network_page.add(wol_group)
 
+        # Port forwards (P4-11): tunnels opened with the connection.
+        forward_group = Adw.PreferencesGroup()
+        forward_group.set_title(_("Port Forwards"))
+        forward_group.set_description(
+            _(
+                "Tunnels opened with this SSH connection: local (-L), remote (-R) "
+                "or a dynamic SOCKS proxy (-D)"
+            )
+        )
+        add_button = Gtk.Button(label=_("Add…"))
+        add_button.set_icon_name("list-add-symbolic")
+        add_button.connect("clicked", self._on_add_forward)
+        forward_group.set_header_suffix(add_button)
+
+        self._forwards_list = Gtk.ListBox()
+        self._forwards_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        forward_group.add(self._forwards_list)
+        self._network_page.add(forward_group)
+
+    # -- Port forwards (P4-11) -------------------------------------------------
+
+    def _forward_kind_labels(self) -> list[str]:
+        return [_("Local (-L)"), _("Remote (-R)"), _("Dynamic SOCKS (-D)")]
+
+    def _forward_rows(self) -> list[Gtk.ListBoxRow]:
+        rows: list[Gtk.ListBoxRow] = []
+        index = 0
+        row = self._forwards_list.get_row_at_index(index)
+        while row is not None:
+            rows.append(row)
+            index += 1
+            row = self._forwards_list.get_row_at_index(index)
+        return rows
+
+    def _populate_forwards(self) -> None:
+        for row in self._forward_rows():
+            self._forwards_list.remove(row)
+        for forward in self._connection.forwards:
+            self._append_forward_row(forward)
+
+    def _on_add_forward(self, _button: Gtk.Button) -> None:
+        if len(self._forward_rows()) >= MAX_PORT_FORWARDS:
+            alert_dialog(
+                _("Too Many Port Forwards"),
+                _("A connection supports at most 16 port forwards."),
+                [("ok", _("OK"))],
+                suggested_response="ok",
+                close_response="ok",
+            ).present()
+            return
+        self._append_forward_row()
+        self._mark_dirty()
+
+    def _on_remove_forward(self, row: Gtk.ListBoxRow) -> None:
+        self._forwards_list.remove(row)
+        self._mark_dirty()
+
+    def _append_forward_row(self, forward: PortForward | None = None) -> None:
+        """Add one port-forward row, optionally pre-filled from *forward*."""
+        forward = forward if forward is not None else PortForward()
+        row = Gtk.ListBoxRow()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.set_margin_top(8)
+        box.set_margin_bottom(8)
+        box.set_margin_start(12)
+        box.set_margin_end(12)
+
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        kind = Gtk.DropDown.new_from_strings(self._forward_kind_labels())
+        kind.set_selected(list(ForwardKind).index(forward.kind))
+        kind.set_hexpand(True)
+        top.append(kind)
+
+        enabled = Gtk.Switch()
+        enabled.set_active(forward.enabled)
+        enabled.set_tooltip_text(_("Enable this forward"))
+        enabled.set_valign(Gtk.Align.CENTER)
+        top.append(enabled)
+
+        remove = Gtk.Button()
+        remove.set_icon_name("user-trash-symbolic")
+        remove.set_tooltip_text(_("Remove this forward"))
+        remove.add_css_class("flat")
+        remove.connect("clicked", lambda _b, target=row: self._on_remove_forward(target))
+        top.append(remove)
+
+        fields = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        listen_host = Gtk.Entry()
+        set_placeholder(listen_host, _("Bind address"))
+        listen_host.set_text(forward.listen_host)
+        listen_host.set_hexpand(True)
+        listen_port = Gtk.Entry()
+        set_placeholder(listen_port, _("Listen port"))
+        listen_port.set_text(str(forward.listen_port) if forward.listen_port else "")
+        listen_port.set_width_chars(8)
+        arrow = Gtk.Label(label="→")
+        target_host = Gtk.Entry()
+        set_placeholder(target_host, _("Target host"))
+        target_host.set_text(forward.target_host)
+        target_host.set_hexpand(True)
+        target_port = Gtk.Entry()
+        set_placeholder(target_port, _("Target port"))
+        target_port.set_text(str(forward.target_port) if forward.target_port else "")
+        target_port.set_width_chars(8)
+        for widget in (listen_host, listen_port, arrow, target_host, target_port):
+            fields.append(widget)
+
+        box.append(top)
+        box.append(fields)
+        row.set_child(box)
+
+        # PyGObject forbids set_data on widgets; keep the row's widgets as
+        # plain attributes (the same trick the tab→session link uses).
+        row._pac_kind = kind
+        row._pac_enabled = enabled
+        row._pac_listen_host = listen_host
+        row._pac_listen_port = listen_port
+        row._pac_target_host = target_host
+        row._pac_target_port = target_port
+        row._pac_arrow = arrow
+
+        for widget in (listen_host, listen_port, target_host, target_port):
+            widget.connect("changed", lambda *_a: self._mark_dirty())
+        kind.connect("notify::selected", lambda *_a: self._on_forward_kind_changed(row))
+        enabled.connect("notify::active", lambda *_a: self._mark_dirty())
+
+        self._forwards_list.append(row)
+        self._update_forward_row_visibility(row)
+
+    def _on_forward_kind_changed(self, row: Gtk.ListBoxRow) -> None:
+        self._update_forward_row_visibility(row)
+        self._mark_dirty()
+
+    def _update_forward_row_visibility(self, row: Gtk.ListBoxRow) -> None:
+        """A dynamic SOCKS forward has no target, so hide its fields."""
+        kind = list(ForwardKind)[row._pac_kind.get_selected()]
+        dynamic = kind == ForwardKind.DYNAMIC
+        for widget in (
+            row._pac_target_host,
+            row._pac_target_port,
+            row._pac_arrow,
+        ):
+            widget.set_visible(not dynamic)
+
+    def _collect_forwards(self) -> list[PortForward]:
+        """Read the rows back into validated :class:`PortForward` objects."""
+        forwards: list[PortForward] = []
+        for index, row in enumerate(self._forward_rows()):
+            kind = list(ForwardKind)[row._pac_kind.get_selected()]
+            dynamic = kind == ForwardKind.DYNAMIC
+            forward = PortForward(
+                kind=kind,
+                listen_host=row._pac_listen_host.get_text().strip(),
+                listen_port=_port_field(row._pac_listen_port, index, "listen_port"),
+                target_host="" if dynamic else row._pac_target_host.get_text().strip(),
+                target_port=0
+                if dynamic
+                else _port_field(row._pac_target_port, index, "target_port"),
+                enabled=row._pac_enabled.get_active(),
+            )
+            forward.validate()
+            forwards.append(forward)
+        return forwards
+
     def _build_logging_page(self) -> None:
         """Build the Logging page with log path preview."""
         self._logging_page = Adw.PreferencesPage()
@@ -1376,6 +1569,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self._wol_mac_entry.set_text(conn.wol.mac or "")
         self._wol_broadcast_entry.set_text(conn.wol.broadcast)
         self._wol_port_entry.set_text(str(conn.wol.port))
+        self._populate_forwards()
 
         # Logging page
         self._log_enabled_switch.set_active(conn.logging.enabled)
@@ -2147,6 +2341,10 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         """
         if not self._validate_form():
             return
+        # Port forwards (P4-11) are validated here rather than on every
+        # keystroke — see _validate_forwards.
+        if not self._validate_forwards():
+            return
 
         if self._needs_master_password():
             store = self._password_store()
@@ -2211,6 +2409,30 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         """Validate form data."""
         # Use the new validation with inline errors
         return self._validate_form_with_errors()
+
+    def _validate_forwards(self) -> bool:
+        """Check the port-forward rows and report the first problem (P4-11).
+
+        Deliberately *not* part of :meth:`_validate_form_with_errors`: that
+        runs on every keystroke (``_mark_dirty``), and a modal dialog per
+        character would be unbearable. The rows are plain widgets rather than
+        ``Adw.PreferencesRow``s, so there is no inline error label to hang a
+        message on either — Save is where the problem is reported, naming the
+        exact row and field.
+        """
+        try:
+            self._collect_forwards()
+        except ValidationError as exc:
+            dialog = alert_dialog(
+                _("Invalid Port Forward"),
+                str(exc),
+                [("ok", _("OK"))],
+                suggested_response="ok",
+                close_response="ok",
+            )
+            dialog.present(self)
+            return False
+        return True
 
     def _collect_form_data(self) -> None:
         """Collect form data into connection object."""
@@ -2344,6 +2566,8 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         conn.wol.broadcast = self._wol_broadcast_entry.get_text().strip() or "255.255.255.255"
         wol_port = self._wol_port_entry.get_text().strip()
         conn.wol.port = int(wol_port) if wol_port else 9
+        # Port forwards (P4-11); already validated by _validate_form_with_errors.
+        conn.forwards = self._collect_forwards()
 
         # Logging
         conn.logging.enabled = self._log_enabled_switch.get_active()

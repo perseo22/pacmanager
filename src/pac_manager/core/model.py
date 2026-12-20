@@ -58,6 +58,17 @@ class ProxyType(StrEnum):
     COMMAND = "command"
 
 
+class ForwardKind(StrEnum):
+    """Kind of SSH port forward attached to a connection (P4-11)."""
+
+    #: ``-L`` — reach a service on the *remote* side from here.
+    LOCAL = "local"
+    #: ``-R`` — expose a service on *this* machine to the remote side.
+    REMOTE = "remote"
+    #: ``-D`` — a SOCKS proxy through the connection.
+    DYNAMIC = "dynamic"
+
+
 class OpenIn(StrEnum):
     """Where a VTE-backed session opens."""
 
@@ -750,6 +761,62 @@ class ProxySettings(_Model):
 
 
 @dataclass
+class PortForward(_Model):
+    """One SSH port forward opened with a connection (P4-11, plan §3.2).
+
+    Translated into ``ssh`` arguments by :mod:`pac_manager.core.commands`:
+
+    ==================  ==========================================
+    ``ForwardKind``     argv
+    ==================  ==========================================
+    ``LOCAL``           ``-L [bind:]listen_port:target_host:target_port``
+    ``REMOTE``          ``-R [bind:]listen_port:target_host:target_port``
+    ``DYNAMIC``         ``-D [bind:]listen_port``
+    ==================  ==========================================
+
+    ``listen_host`` empty means "let ssh decide" (it binds to loopback for
+    ``-L``/``-R`` and to every interface for ``-D``, which is rarely what a
+    user wants, so the UI defaults it to ``127.0.0.1``).
+    """
+
+    kind: ForwardKind = ForwardKind.LOCAL
+    listen_host: str = "127.0.0.1"
+    listen_port: int = 0
+    target_host: str = ""
+    target_port: int = 0
+    enabled: bool = True
+
+    def __post_init__(self) -> None:
+        self.kind = _enum_value(self.kind, ForwardKind, "kind")
+        _optional_text(self.listen_host, "listen_host")
+        _optional_text(self.target_host, "target_host")
+        _int_in_range(self.listen_port, "listen_port", 0, 65535)
+        _int_in_range(self.target_port, "target_port", 0, 65535)
+
+    def validate(self) -> None:
+        """Check the fields that only make sense together.
+
+        A dynamic forward needs just a listen port; local and remote ones need
+        a complete target. Kept out of ``__post_init__`` so a partially filled
+        row in the editor does not raise while the user is still typing.
+        """
+        if self.listen_port <= 0:
+            raise ValidationError(
+                "forwards.listen_port", "range", "a port forward needs a listen port"
+            )
+        if self.kind == ForwardKind.DYNAMIC:
+            return
+        if not self.target_host:
+            raise ValidationError(
+                "forwards.target_host", "required", "a local/remote forward needs a target host"
+            )
+        if self.target_port <= 0:
+            raise ValidationError(
+                "forwards.target_port", "range", "a local/remote forward needs a target port"
+            )
+
+
+@dataclass
 class LoggingOverrides(_Model):
     """Per-connection session logging overrides."""
 
@@ -926,6 +993,8 @@ class Connection(_EntityBase):
     expect: ExpectSettings = field(default_factory=ExpectSettings)
     commands: CommandSettings = field(default_factory=CommandSettings)
     proxy: ProxySettings = field(default_factory=ProxySettings)
+    # P4-11: SSH port forwards opened with the connection (-L/-R/-D).
+    forwards: list[PortForward] = field(default_factory=list)
     logging: LoggingOverrides = field(default_factory=LoggingOverrides)
     wol: WolSettings = field(default_factory=WolSettings)
     rdp: RdpSettings = field(default_factory=RdpSettings)
@@ -945,6 +1014,9 @@ class Connection(_EntityBase):
         _optional_int(self.port, "port", 1, 65535)
         _optional_text(self.user, "user")
         _text_list(self.cluster_ids, "cluster_ids", uuid_items=True)
+        _model_list(self.forwards, PortForward, "forwards")
+        if len(self.forwards) > 16:
+            raise ValidationError("forwards", "range", "at most 16 port forwards")
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize including the ``kind`` discriminator."""

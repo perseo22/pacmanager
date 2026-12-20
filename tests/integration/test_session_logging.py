@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from pac_manager import constants
 from pac_manager.core.config import ConfigStore
 from pac_manager.core.log_rules import LogContext, resolve_log_path
 from pac_manager.core.model import (
@@ -67,9 +68,17 @@ def test_resolve_log_path_collision() -> None:
         assert path2.name == "test_1.log"
 
 
-def test_session_manager_build_log_config_disabled() -> None:
-    """Test that log config is disabled when both global and connection are disabled."""
+def test_session_manager_build_log_config_disabled_is_scratch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Recording is always on (P3-14): "logging off" now means a scratch file.
+
+    There is no longer a way to have *no* recording; the only choice is whether
+    it is disposable (scratch, deleted with the tab) or kept (written straight
+    into the configured log folder).
+    """
     with tempfile.TemporaryDirectory() as tmpdir:
+        monkeypatch.setattr(constants, "scratch_logs_dir", lambda: Path(tmpdir) / "scratch")
         config_path = Path(tmpdir) / "config.yml"
         config_store = ConfigStore(config_path)
         config_store.load()
@@ -86,14 +95,21 @@ def test_session_manager_build_log_config_disabled() -> None:
         )
 
         manager = SessionManager(config_store=config_store)
-        log_config = manager._build_log_config(connection, None, config_store)
+        log_config, scratch = manager._build_log_config(connection, None, config_store, "sess1")
 
-        assert log_config.enabled is False
+        assert log_config.enabled is True
+        assert scratch is True
+        assert log_config.path == str(Path(tmpdir) / "scratch" / "sess1.log")
+        # "No matter the size": a scratch recording is never rotated.
+        assert log_config.rotate_size_mb == 0
 
 
-def test_session_manager_build_log_config_connection_enabled() -> None:
-    """Test that connection logging override enables logging."""
+def test_session_manager_build_log_config_connection_enabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A connection logging override writes straight into the log folder."""
     with tempfile.TemporaryDirectory() as tmpdir:
+        monkeypatch.setattr(constants, "scratch_logs_dir", lambda: Path(tmpdir) / "scratch")
         config_path = Path(tmpdir) / "config.yml"
         config_store = ConfigStore(config_path)
         config_store.load()
@@ -120,16 +136,20 @@ def test_session_manager_build_log_config_connection_enabled() -> None:
         config_store.add_connection(connection)
         profile = resolve_profile(config_store.config, connection.id)
 
-        log_config = manager._build_log_config(connection, profile, config_store)
+        log_config, scratch = manager._build_log_config(connection, profile, config_store, "sess1")
 
         assert log_config.enabled is True
+        assert scratch is False
         assert log_config.path != ""
         assert "test-conn_" in log_config.path
 
 
-def test_session_manager_build_log_config_global_enabled() -> None:
-    """Test that global logging enables logging when connection doesn't override."""
+def test_session_manager_build_log_config_global_enabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Global logging keeps the recording when the connection doesn't override."""
     with tempfile.TemporaryDirectory() as tmpdir:
+        monkeypatch.setattr(constants, "scratch_logs_dir", lambda: Path(tmpdir) / "scratch")
         config_path = Path(tmpdir) / "config.yml"
         config_store = ConfigStore(config_path)
         config_store.load()
@@ -155,16 +175,20 @@ def test_session_manager_build_log_config_global_enabled() -> None:
         config_store.add_connection(connection)
         profile = resolve_profile(config_store.config, connection.id)
 
-        log_config = manager._build_log_config(connection, profile, config_store)
+        log_config, scratch = manager._build_log_config(connection, profile, config_store, "sess1")
 
         assert log_config.enabled is True
+        assert scratch is False
         assert log_config.path != ""
         assert "test-conn_" in log_config.path
 
 
-def test_session_manager_log_path_resolution() -> None:
+def test_session_manager_log_path_resolution(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Test that log path is properly resolved with context variables."""
     with tempfile.TemporaryDirectory() as tmpdir:
+        monkeypatch.setattr(constants, "scratch_logs_dir", lambda: Path(tmpdir) / "scratch")
         config_path = Path(tmpdir) / "config.yml"
         config_store = ConfigStore(config_path)
         config_store.load()
@@ -191,17 +215,26 @@ def test_session_manager_log_path_resolution() -> None:
         config_store.add_connection(connection)
         profile = resolve_profile(config_store.config, connection.id)
 
-        log_config = manager._build_log_config(connection, profile, config_store)
+        log_config, scratch = manager._build_log_config(connection, profile, config_store, "sess1")
 
         assert log_config.enabled is True
+        assert scratch is False
         assert "my-server" in log_config.path
         assert "server.example.com" in log_config.path
         assert "admin" in log_config.path
 
 
-def test_session_manager_log_path_unwritable() -> None:
-    """Test that unwritable log directory is handled gracefully."""
+def test_session_manager_log_path_unwritable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An unwritable log directory falls back to a scratch recording.
+
+    Recording is always on (P3-14), so a failure to reach the configured folder
+    must not silently drop the session's transcript — it degrades to the
+    disposable file instead.
+    """
     with tempfile.TemporaryDirectory() as tmpdir:
+        monkeypatch.setattr(constants, "scratch_logs_dir", lambda: Path(tmpdir) / "scratch")
         config_path = Path(tmpdir) / "config.yml"
         config_store = ConfigStore(config_path)
         config_store.load()
@@ -227,10 +260,12 @@ def test_session_manager_log_path_unwritable() -> None:
         config_store.add_connection(connection)
         profile = resolve_profile(config_store.config, connection.id)
 
-        log_config = manager._build_log_config(connection, profile, config_store)
+        log_config, scratch = manager._build_log_config(connection, profile, config_store, "sess1")
 
-        # Should return disabled config when path resolution fails
-        assert log_config.enabled is False
+        # Path resolution failed, but recording still happens — in scratch.
+        assert log_config.enabled is True
+        assert scratch is True
+        assert log_config.path.endswith(".log")
 
 
 def test_session_manager_toggle_logging_off() -> None:

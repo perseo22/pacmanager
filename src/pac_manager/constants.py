@@ -18,6 +18,7 @@ VERSION = __version__
 
 CONFIG_FILE_NAME = "pac.yml"
 LOGS_DIR_NAME = "logs"
+SCRATCH_LOGS_DIR_NAME = "session-logs"
 APP_LOG_FILE_NAME = "app.log"
 CRASH_LOG_FILE_NAME = "crash.log"
 
@@ -70,6 +71,19 @@ def data_dir() -> Path:
 def logs_dir() -> Path:
     """Return the session-log directory (``<state>/logs``)."""
     return state_dir() / LOGS_DIR_NAME
+
+
+def scratch_logs_dir() -> Path:
+    """Return the disposable session-recording directory (``<state>/session-logs``).
+
+    Every terminal session is recorded here from the moment it starts (P3-14),
+    so nothing the terminal shows is ever missed regardless of size. These
+    recordings are temporary: they are deleted when the session's tab closes
+    and when the application stops, and any leftovers from a previous run are
+    purged at startup. The "Save Session Log…" action promotes one into
+    :func:`logs_dir` when the user wants to keep it.
+    """
+    return state_dir() / SCRATCH_LOGS_DIR_NAME
 
 
 def app_log_file() -> Path:

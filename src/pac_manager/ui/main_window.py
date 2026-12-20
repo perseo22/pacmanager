@@ -26,7 +26,12 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 from pac_manager import constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.core.errors import ConfigConflictError, ConfigLockError  # noqa: E402
-from pac_manager.sessions import shared_session_manager, tab_page_owner  # noqa: E402
+from pac_manager.sessions import (  # noqa: E402
+    delete_session_log,
+    save_session_log,
+    shared_session_manager,
+    tab_page_owner,
+)
 from pac_manager.ui import actions, menus, window_layout  # noqa: E402
 from pac_manager.ui.dialog_utils import (  # noqa: E402
     EntryDialog,
@@ -476,6 +481,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             "assign-cluster-multi": self._on_assign_cluster_multi_action,
             "toggle-broadcast": self._on_toggle_broadcast_action,
             "reconnect": self._on_reconnect_action,
+            "save-session-log": self._on_save_session_log_action,
             "explode-tabs": self._on_explode_tabs,
             "gather-windows": self._on_gather_windows,
             "toggle-logging": self._on_toggle_logging_action,
@@ -2145,6 +2151,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             if not reap_all and not self._owns_session(record):
                 continue
             log.info("window closing; terminating session %s", record.session_id)
+            delete_session_log(record)
             with contextlib.suppress(Exception):
                 manager.close_session(record.session_id, grace_ms=grace_ms)
 
@@ -2175,15 +2182,22 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         records for every window, so only pages owned by *this* window are
         reaped here.
         """
-        if self._session_manager is None:
+        manager = self._session_manager
+        if manager is None:
             return
-        for record in self._session_manager.get_all_sessions():
+        for record in manager.get_all_sessions():
             if record.tab_page is not page:
                 continue
             if not self._owns_session(record):
                 continue
             log.info("tab closed; terminating session %s", record.session_id)
-            self._session_manager.close_session(record.session_id)
+            # The disposable recording goes with the tab (P3-14) unless the
+            # user saved it.
+            delete_session_log(record)
+            manager.close_session(record.session_id)
+        # ... and so do the recordings of sessions that already ended while
+        # this tab stayed open.
+        manager.discard_scratch_logs_for_page(page)
 
     def _on_toggle_sidebar_state(
         self, action: Gio.SimpleAction | None, value: GLib.Variant | None
@@ -2430,6 +2444,56 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._show_toast(_("Logging disabled"))
         else:
             self._show_toast(_("Logging could not be changed for this session"))
+
+    def _on_save_session_log_action(
+        self, action: Gio.SimpleAction | None = None, param: GLib.Variant | None = None
+    ) -> None:
+        """Keep the focused session's recording (``win.save-session-log``).
+
+        Every terminal session is recorded to a disposable file (P3-14) that is
+        deleted with the tab, at program stop and at the next startup. This
+        moves it into the configured log folder so the user keeps it.
+        """
+        record = self._focused_session_record()
+        if record is None:
+            self._show_toast(_("No active session for focused terminal"))
+            return
+        if not getattr(record, "log_path", None):
+            self._show_toast(_("This session has no recording to save"))
+            return
+        if not getattr(record, "log_scratch", False):
+            self._show_toast(_("This session's recording is already saved"))
+            return
+        if self._config_store is None:
+            return
+
+        logging_settings = self._config_store.config.settings.logging
+        directory = logging_settings.directory or str(constants.logs_dir())
+        manager = self._session_manager
+        try:
+            destination = save_session_log(
+                record,
+                directory=directory,
+                pattern=logging_settings.filename_pattern,
+            )
+        except Exception as exc:
+            log.exception("could not save the session recording")
+            self._show_error(_("Could not save the session log: {error}").format(error=exc))
+            return
+
+        log.info("saved session recording %s to %s", record.session_id, destination)
+        if manager is None:
+            self._show_toast(_("Session log saved"))
+            return
+
+        def open_folder() -> None:
+            manager.open_log_folder(record.session_id)
+
+        self.feedback.toast(
+            _("Session log saved"),
+            action_label=_("Open Folder"),
+            callback=open_folder,
+        )
 
     def _on_open_log_folder_action(
         self, action: Gio.SimpleAction, param: GLib.Variant | None

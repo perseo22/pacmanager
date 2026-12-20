@@ -337,6 +337,12 @@ _WIN_ACTIONS: tuple[ActionDef, ...] = (
         _("Move the current tab to a new window"),
     ),
     ActionDef(
+        "save-session-log",
+        ActionScope.WIN,
+        _("Save Session Log…"),
+        _("Keep this session's recording instead of deleting it when the tab closes"),
+    ),
+    ActionDef(
         "explode-tabs",
         ActionScope.WIN,
         _("Explode Tabs into Windows"),

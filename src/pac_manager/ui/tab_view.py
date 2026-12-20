@@ -216,6 +216,7 @@ class TabViewManager:
         menu.append_item(_item(_("Move to New Window"), "win.move-to-new-window"))
         menu.append_item(_item(_("Explode Tabs into Windows"), "win.explode-tabs"))
         menu.append_item(_item(_("Gather Windows into Tabs"), "win.gather-windows"))
+        menu.append_item(_item(_("Save Session Log…"), "win.save-session-log"))
         menu.append_item(_item(_("Close Tab"), "win.close-tab"))
 
         if tab_count > 1:

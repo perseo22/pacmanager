@@ -11,6 +11,7 @@ import contextlib
 import logging
 import os
 import re
+import shutil
 import time
 import uuid
 from collections.abc import Callable
@@ -20,6 +21,7 @@ from typing import Any, cast
 
 from gi.repository import GLib
 
+from pac_manager import constants
 from pac_manager.backends.client import SessionClient
 from pac_manager.backends.external import ExternalHandle
 from pac_manager.backends.external import launch as launch_external
@@ -64,6 +66,13 @@ class SessionRecord:
     # Logging state
     log_path: str | None = None
     log_enabled: bool = False
+    # P3-14: True while the recording is a disposable scratch file that must be
+    # deleted when the session's tab closes (and at program stop/start). Set to
+    # False once the user saved it, or when it was written straight into the
+    # configured log folder.
+    log_scratch: bool = False
+    # True once the user kept this recording ("Save Session Log…").
+    log_kept: bool = False
     # External process tracking
     external_handle: ExternalHandle | None = None
     is_external: bool = False
@@ -126,6 +135,101 @@ def tab_page_owner(tab_page: Any) -> Any | None:
         return get_root()
     except Exception:
         return None
+
+
+def harden_log_permissions(path: str | os.PathLike[str]) -> None:
+    """Make a session log private (``0600``).
+
+    A recording contains everything the terminal showed, which can be
+    anything; plan §9.5 requires log files to be `0600`. The backend opens
+    them with the process umask, so the UI tightens them once it knows the
+    path. Best effort — never raises.
+    """
+    with contextlib.suppress(OSError):
+        os.chmod(path, 0o600)
+
+
+def prune_session_logs(directory: Path | None = None) -> int:
+    """Delete leftover scratch recordings; return how many were removed.
+
+    Called at program start (to clear what a crashed or killed previous run
+    left behind) and at program stop. Only ``*.log`` files in the disposable
+    directory are touched, so a user's own log folder is never at risk.
+    """
+    target = directory if directory is not None else constants.scratch_logs_dir()
+    try:
+        entries = list(target.iterdir())
+    except OSError:
+        return 0
+    removed = 0
+    for entry in entries:
+        if entry.is_file() and entry.name.endswith(".log"):
+            with contextlib.suppress(OSError):
+                entry.unlink()
+                removed += 1
+    if removed:
+        logger.info("pruned %d leftover session recording(s) from %s", removed, target)
+    return removed
+
+
+def delete_session_log(record: SessionRecord) -> None:
+    """Remove a session's scratch recording, unless the user kept it."""
+    if not record.log_scratch or record.log_kept or not record.log_path:
+        return
+    with contextlib.suppress(OSError):
+        os.remove(record.log_path)
+        logger.debug("removed temporary session recording %s", record.log_path)
+
+
+def save_session_log(
+    record: SessionRecord,
+    *,
+    directory: str,
+    pattern: str,
+) -> Path:
+    """Promote a session's scratch recording into the user's log folder.
+
+    The file is *moved*, not copied, so the disposable original cannot
+    outlive the session, and it is chmod `0600` like every other log. The
+    destination name comes from the configured pattern (plan §9.5 tokens),
+    with the usual collision suffix.
+
+    Returns the kept path. Raises :class:`CommandError` when there is nothing
+    to save (no recording, or it is already kept).
+    """
+    from pac_manager.core.log_rules import LogContext, resolve_log_path
+
+    if not record.log_path:
+        raise CommandError("this session has no log to save", code="no_log")
+    if not record.log_scratch:
+        # Already kept — written straight to the log folder, or saved earlier.
+        return Path(record.log_path)
+
+    source = Path(record.log_path)
+    if not source.exists():
+        raise CommandError("the session log file no longer exists", code="no_log")
+
+    connection = record.connection
+    profile = record.profile
+    context = LogContext(
+        name=profile.name if profile else connection.name,
+        group=profile.group_names[-1] if profile and profile.group_names else "",
+        host=(profile.host if profile else connection.host) or "",
+        user=(profile.user if profile else connection.user) or "",
+        type=profile.type.value if profile else connection.type.value,
+        connection_id=connection.id,
+    )
+    target_dir = Path(directory).expanduser()
+    target_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    destination = resolve_log_path(target_dir, pattern, context=context)
+    shutil.move(str(source), str(destination))
+    harden_log_permissions(destination)
+
+    record.log_kept = True
+    record.log_scratch = False
+    record.log_path = str(destination)
+    logger.info("saved session log for %s to %s", connection.id, destination)
+    return destination
 
 
 def _maybe_autosend_password(client: SessionClient, state: dict[str, object], data: bytes) -> None:
@@ -229,6 +333,11 @@ class SessionManager:
         # Registry: session_id -> SessionRecord
         self._sessions: dict[str, SessionRecord] = {}
 
+        # Finished sessions whose disposable recording outlives the record
+        # because their tab is still open (P3-14):
+        # session_id -> (tab_page, path). Deleted when that tab closes.
+        self._scratch_logs: dict[str, tuple[Any, str]] = {}
+
         # Windows that want running-state changes for sessions they do not
         # own (sidebar badges, P2-12). A shared manager serves several
         # windows, and only the owner gets the session callbacks — everyone
@@ -323,24 +432,33 @@ class SessionManager:
         connection: Connection,
         profile: EffectiveProfile | None,
         config_store: Any,
-    ) -> LogConfig:
-        """Build LogConfig from connection and global settings.
+        session_id: str,
+    ) -> tuple[LogConfig, bool]:
+        """Build the recording config for a session; returns ``(config, scratch)``.
 
-        Resolves the log path using the pattern from connection overrides or global settings.
+        Recording is **always on** (P3-14): every terminal session captures
+        everything it shows, with no size limit and no rotation. By default the
+        file is a disposable *scratch* recording under
+        ``<state>/session-logs`` — deleted when the session's tab closes, when
+        the application stops, and at the next startup. The "Save Session
+        Log…" action promotes one into the user's log folder.
+
+        When session logging is switched on (globally, or per connection) *and*
+        a directory and pattern are configured, the recording is written
+        straight into that folder instead and kept, so ``scratch`` is False.
         """
-        # Default to disabled
-        enabled = False
-        pattern = None
-        directory = None
+        pattern: str | None = None
+        directory: str | None = None
         timestamp_lines = False
         rotate_size_mb = 0
+        keep = False
 
         if config_store:
             global_log = config_store.config.settings.logging
             conn_log = connection.logging
 
-            # Determine if logging is enabled (connection override takes precedence)
-            enabled = True if conn_log.enabled else global_log.enabled
+            # Logging switched on (globally or per connection) means "keep it".
+            keep = bool(conn_log.enabled) or bool(global_log.enabled)
 
             # Get pattern (connection override takes precedence)
             pattern = conn_log.pattern or global_log.filename_pattern
@@ -355,17 +473,7 @@ class SessionManager:
             # Note: connection logging doesn't have rotate_size_mb, so use global
             rotate_size_mb = global_log.rotate_size_mb
 
-        # If logging is not enabled, return disabled config
-        if not enabled:
-            return LogConfig(
-                enabled=False,
-                path="",
-                timestamp_lines=False,
-                rotate_size_mb=0,
-            )
-
-        # Resolve log path using the pattern and directory
-        if pattern and directory:
+        if keep and pattern and directory:
             try:
                 from pac_manager.core.log_rules import LogContext, resolve_log_path
 
@@ -380,30 +488,47 @@ class SessionManager:
                 log_dir = Path(directory).expanduser()
                 log_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
                 log_path = resolve_log_path(log_dir, pattern, context=log_context)
-                log_path_str = str(log_path)
+                return (
+                    LogConfig(
+                        enabled=True,
+                        path=str(log_path),
+                        timestamp_lines=timestamp_lines,
+                        rotate_size_mb=rotate_size_mb,
+                    ),
+                    False,
+                )
             except Exception as e:
-                logger.error("Failed to resolve log path for %s: %s", connection.id, e)
-                # Return disabled config on error
-                return LogConfig(
+                logger.error(
+                    "Failed to resolve log path for %s; recording to a temporary file instead: %s",
+                    connection.id,
+                    e,
+                )
+
+        # Disposable scratch recording. Never rotated: the user asked for
+        # "no matter the size", and rotating a file that is about to be deleted
+        # would only strand the rotated copy.
+        scratch_dir = constants.scratch_logs_dir()
+        try:
+            scratch_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        except OSError as e:
+            logger.error("Cannot create the session-recording directory %s: %s", scratch_dir, e)
+            return (
+                LogConfig(
                     enabled=False,
                     path="",
                     timestamp_lines=False,
                     rotate_size_mb=0,
-                )
-        else:
-            # No pattern or directory, return disabled
-            return LogConfig(
-                enabled=False,
-                path="",
-                timestamp_lines=False,
-                rotate_size_mb=0,
+                ),
+                False,
             )
-
-        return LogConfig(
-            enabled=True,
-            path=log_path_str,
-            timestamp_lines=timestamp_lines,
-            rotate_size_mb=rotate_size_mb,
+        return (
+            LogConfig(
+                enabled=True,
+                path=str(scratch_dir / f"{session_id}.log"),
+                timestamp_lines=timestamp_lines,
+                rotate_size_mb=0,
+            ),
+            True,
         )
 
     def _should_run_local_commands(self, connection: Connection, config_store: Any) -> bool:
@@ -826,10 +951,25 @@ class SessionManager:
             logger.error("Session %s error: %s - %s", session_id, code, message)
             self._notify_error(connection.id, code, message)
 
+        # The backend resolves the recording path itself (it adds a collision
+        # suffix if the name is taken), so capture what it actually opened,
+        # keep the record in step, and tighten the file's permissions.
+        resolved_log_path: list[str | None] = [None]
+
+        def on_log(path: str, started: bool) -> None:
+            if not started:
+                return
+            resolved_log_path[0] = path
+            harden_log_permissions(path)
+            rec = self._sessions.get(session_id)
+            if rec is not None:
+                rec.log_path = path
+
         client.on_ready = on_ready
         client.on_output = on_output
         client.on_exit = on_exit
         client.on_error = on_error
+        client.on_log = on_log
 
         # Build expansion context for pre/post commands
         if profile:
@@ -908,7 +1048,9 @@ class SessionManager:
         autosend_state["expect_handlers"] = expect_handlers
 
         # Logging config - resolve path from connection and global settings
-        log_config = self._build_log_config(connection, profile, config_store)
+        log_config, log_scratch = self._build_log_config(
+            connection, profile, config_store, session_id
+        )
 
         # Environment
         env = dict(os.environ)
@@ -1012,9 +1154,17 @@ class SessionManager:
             expansion_context=expansion_context,
             log_path=log_config.path if log_config.enabled else None,
             log_enabled=log_config.enabled,
+            log_scratch=log_scratch,
         )
 
         self._sessions[session_id] = record
+
+        # The backend may have opened a different (collision-free) name than
+        # the one we proposed, and the event can land before the record
+        # existed; prefer whatever it actually reported.
+        if resolved_log_path[0] and resolved_log_path[0] != record.log_path:
+            record.log_path = resolved_log_path[0]
+            harden_log_permissions(record.log_path)
 
         # Notify broadcast coordinator about new session
         for cluster_id in connection.cluster_ids:
@@ -1150,6 +1300,48 @@ class SessionManager:
         for session_id in list(self._sessions.keys()):
             self.close_session(session_id, grace_ms)
 
+    # -- Scratch recording bookkeeping (P3-14) --------------------------------
+
+    def _remember_scratch_log(self, record: SessionRecord) -> None:
+        """Track a finished session's disposable recording until its tab goes.
+
+        The session is over, but the tab may be kept open (a failed session, or
+        ``close_tab_on_exit`` off), so the file outlives the record and is
+        deleted when that tab closes instead of immediately.
+        """
+        if record.log_scratch and not record.log_kept and record.log_path:
+            self._scratch_logs[record.session_id] = (record.tab_page, record.log_path)
+
+    def discard_scratch_log(self, session_id: str) -> bool:
+        """Delete a finished session's scratch recording, if still tracked."""
+        entry = self._scratch_logs.pop(session_id, None)
+        if entry is None:
+            return False
+        _page, path = entry
+        with contextlib.suppress(OSError):
+            os.remove(path)
+            logger.debug("removed temporary session recording %s", path)
+            return True
+        return False
+
+    def discard_scratch_logs_for_page(self, tab_page: Any) -> int:
+        """Delete every finished session's recording that lived on *tab_page*."""
+        stale = [
+            session_id
+            for session_id, (page, _path) in self._scratch_logs.items()
+            if page is tab_page
+        ]
+        return sum(1 for session_id in stale if self.discard_scratch_log(session_id))
+
+    def discard_all_scratch_logs(self) -> int:
+        """Delete every tracked scratch recording (application shutdown)."""
+        removed = 0
+        for session_id in list(self._scratch_logs):
+            if self.discard_scratch_log(session_id):
+                removed += 1
+        self._scratch_logs.clear()
+        return removed
+
     def _cleanup_session(self, session_id: str, code: int | None, signal: str | None) -> None:
         """Clean up a session after it exits."""
         record = self._sessions.pop(session_id, None)
@@ -1159,6 +1351,11 @@ class SessionManager:
         # object on exit, so poll() is unavailable by the time the ended
         # callback runs.
         record.exit_code = code
+
+        # The recording is disposable unless the user saved it (P3-14). The tab
+        # may stay open, so hand the file to the bookkeeping above and let the
+        # window delete it when the tab goes.
+        self._remember_scratch_log(record)
 
         # Run post-commands after session ends
         if record.profile and record.expansion_context and self._config_store:

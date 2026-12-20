@@ -25,6 +25,7 @@ from gi.repository import Adw, Gio, GLib  # noqa: E402  (require_version must ru
 from pac_manager import cli, constants  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.core.errors import ConfigError, ConfigLockError  # noqa: E402
+from pac_manager.sessions import prune_session_logs  # noqa: E402
 from pac_manager.ui import actions  # noqa: E402
 from pac_manager.ui.dialog_utils import alert_dialog  # noqa: E402
 from pac_manager.ui.import_dialog import ImportWizardResult, show_import_dialog  # noqa: E402
@@ -68,6 +69,7 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         self._accel_overrides: dict[str, str] = {}
         self._first_run_handled = False
         self._secrets_unlock_prompted = False
+        self._stale_logs_pruned = False
         self._startup_error: str | None = None
         try:
             load_result = self._config_store.load()
@@ -202,6 +204,8 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
             self._show_startup_error(self._startup_error)
             return
 
+        self._prune_stale_session_logs()
+
         window = self.get_active_window()
         if window is None:
             window = PacManagerWindow(
@@ -218,6 +222,23 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         window.present()
         self._maybe_unlock_secrets(window)
         self._drain_pending_commands(window)
+
+    def _prune_stale_session_logs(self) -> None:
+        """Delete session recordings left behind by a previous run (P3-14).
+
+        Recordings are disposable: they exist so nothing the terminal shows is
+        ever missed, and they are removed at session end, at program stop and
+        here at program start. Only the primary instance reaches
+        ``do_activate``, so a process that is merely forwarding its command
+        line never touches the running instance's live recordings.
+        """
+        if self._stale_logs_pruned:
+            return
+        self._stale_logs_pruned = True
+        try:
+            prune_session_logs()
+        except Exception:
+            log.exception("could not prune leftover session recordings")
 
     def _maybe_unlock_secrets(self, window: PacManagerWindow) -> None:
         """Prompt once at startup to unlock the encrypted secret store.
@@ -393,6 +414,13 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
                 self._config_store.save()
             except Exception:
                 log.exception("failed to save config on shutdown")
+
+        # Disposable session recordings do not survive the application
+        # (P3-14); anything the user kept already lives in their log folder.
+        try:
+            prune_session_logs()
+        except Exception:
+            log.exception("failed to prune session recordings on shutdown")
 
         # Clear secret service cache on quit
         from pac_manager.secrets import get_secret_service

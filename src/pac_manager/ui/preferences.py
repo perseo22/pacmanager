@@ -437,9 +437,16 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         log_group.set_title(_("Session Logging"))
         page.add(log_group)
 
-        # Enabled
+        # Enabled — recording itself is always on (P3-14); this decides whether
+        # a recording is kept automatically or stays disposable.
         self._log_enabled_row = Adw.SwitchRow.new()
-        self._log_enabled_row.set_title(_("Enable Session Logging"))
+        self._log_enabled_row.set_title(_("Automatically Keep Session Logs"))
+        self._log_enabled_row.set_subtitle(
+            _(
+                "Every session is recorded. With this off, recordings are temporary "
+                "and are kept only with the Save Session Log action."
+            )
+        )
         self._log_enabled_row.set_active(logging.enabled)
         self._log_enabled_row.connect("notify::active", self._on_log_enabled_changed)
         log_group.add(self._log_enabled_row)

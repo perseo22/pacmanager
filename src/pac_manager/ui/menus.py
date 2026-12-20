@@ -275,6 +275,21 @@ def build_tab_context_menu(tab_index: int, tab_count: int) -> Gio.Menu:
     return menu
 
 
+def build_tree_background_menu() -> Gio.Menu:
+    """Build the context menu for empty space in the connection tree.
+
+    Right-clicking below the rows (or on a collapsed tree) used to either do
+    nothing or pop the menu of whatever happened to be selected earlier. These
+    are the tree's own actions, so a right-click always does something.
+    """
+    menu = Gio.Menu()
+    menu.append_item(_item(_("New Connection…"), "app.new-connection"))
+    menu.append_item(_item(_("New Group…"), "app.new-group"))
+    menu.append_item(_item(_("Quick Connect…"), "app.quick-connect"))
+    menu.append_section(None, _section(_item(_("Import…"), "app.import")))
+    return menu
+
+
 def build_pane_context_menu() -> Gio.Menu:
     """Build the right-click context menu for a terminal pane."""
     menu = Gio.Menu()

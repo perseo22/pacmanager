@@ -1136,7 +1136,14 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         if pos >= 0:
             self._selection_model.unselect_all()
             self._selection_model.select_item(pos)
-        self._show_context_menu_at(x, y)
+            self._show_context_menu_at(x, y)
+        else:
+            # Empty space (below the rows, or a collapsed tree): offer the
+            # tree's own actions. Falling through to _show_context_menu_at
+            # here would either do nothing at all or — worse — pop the menu of
+            # whatever happened to be selected earlier, which reads as "the
+            # right-click menu is broken / shows the wrong thing".
+            self._show_background_menu_at(x, y)
 
     def _on_click(self, gesture: Gtk.GestureClick, n_press: int, x: float, y: float) -> None:
         """Single click selects; double click connects/toggles a group."""
@@ -1235,28 +1242,8 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             index += 1
         return None
 
-    def _show_context_menu_at(self, x: float, y: float) -> None:
-        """Show context menu at the given coordinates."""
-        selected_ids = self._get_selected_entity_ids()
-        if not selected_ids:
-            return
-
-        # Determine selection type
-        multi_select = len(selected_ids) > 1
-        is_group = False
-        is_connection = False
-        if not multi_select:
-            item = self._get_item_at(self._get_selected_position())
-            if item:
-                is_group = item.is_group
-                is_connection = item.is_connection
-
-        menu = menus.build_tree_context_menu(
-            is_group=is_group,
-            is_connection=is_connection,
-            multi_select=multi_select,
-        )
-
+    def _popup_menu(self, menu: Gio.Menu, x: float, y: float) -> None:
+        """Pop *menu* up at widget coordinates (x, y)."""
         popover = Gtk.PopoverMenu.new_from_model(menu)
         popover.set_parent(self)
         # Gdk.Rectangle is a Boxed struct: Gdk.Rectangle.new() does not exist
@@ -1270,19 +1257,54 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         popover.set_pointing_to(pointing)
         popover.popup()
 
+    def _selection_menu(self) -> Gio.Menu | None:
+        """The context menu for the current selection, or None if there is none."""
+        selected_ids = self._get_selected_entity_ids()
+        if not selected_ids:
+            return None
+
+        multi_select = len(selected_ids) > 1
+        is_group = False
+        is_connection = False
+        if not multi_select:
+            item = self._get_item_at(self._get_selected_position())
+            if item:
+                is_group = item.is_group
+                is_connection = item.is_connection
+
+        return menus.build_tree_context_menu(
+            is_group=is_group,
+            is_connection=is_connection,
+            multi_select=multi_select,
+        )
+
+    def _show_context_menu_at(self, x: float, y: float) -> None:
+        """Show context menu at the given coordinates."""
+        menu = self._selection_menu()
+        if menu is None:
+            self._show_background_menu_at(x, y)
+            return
+        self._popup_menu(menu, x, y)
+
+    def _show_background_menu_at(self, x: float, y: float) -> None:
+        """Show the tree's own menu (right-click on empty space)."""
+        self._popup_menu(menus.build_tree_background_menu(), x, y)
+
     def _show_context_menu_at_cursor(self) -> None:
         """Show context menu at the current cursor position (Shift+F10)."""
         pos = self._get_selected_position()
         if pos < 0:
             return
-        # Get approximate position of the selected row
-        item = self._get_item_at(pos)
-        if not item:
+        menu = self._selection_menu() or menus.build_tree_background_menu()
+        row = self._get_row_widget(pos)
+        ok, bounds = row.compute_bounds(self) if row is not None else (False, None)
+        if ok and bounds is not None:
+            # The row's real geometry: the old `pos * 30` estimate drifted
+            # further down with every row, so the menu appeared away from the
+            # cursor.
+            self._popup_menu(menu, bounds.get_x() + 20, bounds.get_y() + bounds.get_height() / 2)
             return
-        # Use a reasonable default position
-        x = 50
-        y = pos * 30  # approximate
-        self._show_context_menu_at(x, y)
+        self._popup_menu(menu, 20, max(0, pos) * 30)
 
     def _on_focus_changed(self, _view: Gtk.ListView, _pspec: GObject.ParamSpec) -> None:
         """Handle focus changes."""

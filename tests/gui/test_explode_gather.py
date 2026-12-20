@@ -229,6 +229,9 @@ def test_explode_moves_every_live_tab_into_its_own_window(
             assert detached._explode_origin_window is window
             assert detached._explode_origin_order == index
             assert len(_pages_in(detached)) == 1
+            # The no-tabs overlay must not be painted over the tab it received
+            # (a transfer emits no page-count signal — regression, P2-12).
+            assert detached._content_empty_state.get_visible() is False
             # Every window gets the same cell of the grid.
             assert tuple(detached.get_default_size()) == (grid.cell_width, grid.cell_height)
             # The session followed its tab.
@@ -604,6 +607,7 @@ def test_gather_restores_tabs_in_explode_order(
         view_pages = _pages_in(window)
         assert len(view_pages) == 3, "gather did not restore every tab"
         assert [page.get_title() for page in view_pages] == titles
+        assert window._content_empty_state.get_visible() is False
         assert window._exploded_windows == []
         assert window._explode_group_id is None
         for detached in exploded:

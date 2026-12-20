@@ -1,0 +1,363 @@
+"""GUI tests for the tab and connection-tree context menus.
+
+Two handlers were silently dead and a third was misleading:
+
+* **Tab right-click / middle-click** called ``Adw.TabBar.get_position_at_coords()``,
+  which does not exist in libadwaita — every click raised ``AttributeError``
+  into GTK's log, so the menu never appeared and middle-click never closed
+  anything. A second latent bug (``Gdk.Rectangle.new()``) sat behind it.
+* **Tree right-click on empty space** either did nothing or popped the menu of
+  whatever happened to be selected earlier.
+* **Shift+F10** positioned the menu from ``pos * 30`` instead of the row's
+  real geometry, so it drifted further from the cursor the lower the row.
+
+These drive the handlers directly (which is what caught the ``AttributeError``)
+and assert the popover is really visible and populated — a menu that is built
+but never shown counts as broken.
+
+Runs headlessly under ``xvfb-run``; never touches the live display.
+"""
+
+from __future__ import annotations
+
+import os
+import time
+import uuid
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+gi = pytest.importorskip("gi")
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+
+from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.core.model import Connection, ConnectionType  # noqa: E402
+from pac_manager.ui import main_window as main_window_module  # noqa: E402
+from pac_manager.ui import menus as menus_module  # noqa: E402
+
+pytestmark = pytest.mark.skipif(
+    not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
+    reason="GUI tests require DISPLAY or WAYLAND_DISPLAY",
+)
+
+
+@pytest.fixture(scope="module")
+def application() -> Iterator[Adw.Application]:
+    Adw.init()
+    app = Adw.Application(
+        application_id=f"org.pacmanager.ContextMenus{os.getpid()}",
+        flags=Gio.ApplicationFlags.NON_UNIQUE,
+    )
+    yield app
+
+
+def _pump(seconds: float = 0.3) -> None:
+    ctx = GLib.MainContext.default()
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        while ctx.pending():
+            ctx.iteration(False)
+        time.sleep(0.005)
+
+
+def _store(tmp_path: Path, connections: int = 2) -> ConfigStore:
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    for index in range(connections):
+        store.add_connection(
+            Connection(
+                id=uuid.uuid4().hex,
+                name=f"conn-{index}",
+                type=ConnectionType.SSH,
+                host="example.com",
+            )
+        )
+    return store
+
+
+def _open(application: Adw.Application, store: ConfigStore):  # type: ignore[no-untyped-def]
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    window.present()
+    _pump(0.4)
+    return window
+
+
+def _visible_popovers(widget: Gtk.Widget) -> list[Gtk.Popover]:
+    found: list[Gtk.Popover] = []
+
+    def walk(node: Gtk.Widget) -> None:
+        if isinstance(node, Gtk.Popover):
+            found.append(node)
+        child = node.get_first_child()
+        while child is not None:
+            walk(child)
+            child = child.get_next_sibling()
+
+    walk(widget)
+    return [popover for popover in found if popover.get_visible()]
+
+
+def _menu_items(popover: Gtk.Popover) -> int:
+    model = popover.get_menu_model()
+    return model.get_n_items() if model is not None else -1
+
+
+def _row_center(tree: Gtk.Widget, position: int) -> tuple[float, float]:  # type: ignore[type-arg]
+    row = tree._get_row_widget(position)  # type: ignore[attr-defined]
+    assert row is not None
+    ok, bounds = row.compute_bounds(tree)
+    assert ok
+    return bounds.get_x() + 20, bounds.get_y() + bounds.get_height() / 2
+
+
+# ---------------------------------------------------------------------------
+# Tab context menu / middle-click
+# ---------------------------------------------------------------------------
+
+
+def test_tab_right_click_does_not_raise(application: Adw.Application, tmp_path: Path) -> None:
+    """Regression: ``Adw.TabBar.get_position_at_coords`` does not exist.
+
+    The handler called it unconditionally, so every right-click died with
+    ``AttributeError`` inside GTK's event dispatch — the menu never appeared.
+    """
+    window = _open(application, _store(tmp_path, 0))
+    try:
+        manager = window._tab_manager
+        assert manager is not None
+        page = manager.append_page("terminal")
+        manager._tab_view.set_selected_page(page)
+        _pump(0.2)
+
+        # Must not raise.
+        manager._on_tab_right_click(None, 1, 10, 10)
+        _pump(0.2)
+
+        popovers = _visible_popovers(window)
+        assert len(popovers) == 1, "no context menu appeared"
+        assert _menu_items(popovers[0]) > 0, "the context menu is empty"
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_tab_right_click_without_tabs_does_nothing(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    window = _open(application, _store(tmp_path, 0))
+    try:
+        manager = window._tab_manager
+        assert manager is not None
+        manager._on_tab_right_click(None, 1, 10, 10)
+        _pump(0.2)
+        assert _visible_popovers(window) == []
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_middle_click_closes_the_selected_tab(application: Adw.Application, tmp_path: Path) -> None:
+    """Regression: middle-click was dead for the same missing-method reason."""
+    window = _open(application, _store(tmp_path, 0))
+    try:
+        manager = window._tab_manager
+        assert manager is not None
+        page = manager.append_page("terminal")
+        manager._tab_view.set_selected_page(page)
+        _pump(0.2)
+        assert window._tab_manager._tab_view.get_n_pages() == 1
+
+        manager._on_middle_click(None, 1, 10, 10)
+        _pump(0.3)
+        assert window._tab_manager._tab_view.get_n_pages() == 0
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_tab_context_menu_offers_the_window_actions(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """The menu the user could never see: rename, move, explode, gather, save log."""
+    recorded: list[str] = []
+    original = menus_module._item
+
+    def spy(label: str, action: str, *, parameter: str | None = None):  # type: ignore[no-untyped-def]
+        recorded.append(action)
+        return original(label, action, parameter=parameter)
+
+    import unittest.mock as mock
+
+    with mock.patch.object(menus_module, "_item", spy):
+        menus_module.build_tab_context_menu(tab_index=0, tab_count=2)
+
+    for expected in (
+        "win.rename-tab",
+        "win.duplicate-tab",
+        "win.move-to-new-window",
+        "win.explode-tabs",
+        "win.gather-windows",
+        "win.save-session-log",
+        "win.close-tab",
+    ):
+        assert expected in recorded, f"{expected} is missing from the tab menu"
+
+
+# ---------------------------------------------------------------------------
+# Tree context menu
+# ---------------------------------------------------------------------------
+
+
+def test_tree_right_click_on_a_row_shows_its_menu(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    window = _open(application, _store(tmp_path, 2))
+    try:
+        tree = window.sidebar.tree_view
+        x, y = _row_center(tree, 0)
+        tree._on_right_click(None, 1, x, y)
+        _pump(0.2)
+
+        popovers = _visible_popovers(window)
+        assert len(popovers) == 1, "no context menu appeared"
+        assert _menu_items(popovers[0]) > 0
+        # The row under the cursor became the selection.
+        assert len(tree._get_selected_entity_ids()) == 1
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_tree_right_click_on_empty_space_shows_the_tree_menu(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """Regression: blank space did nothing, or showed a stale selection's menu."""
+    window = _open(application, _store(tmp_path, 1))
+    try:
+        tree = window.sidebar.tree_view
+        # Below the last row: nothing is hittable there.
+        assert tree._get_position_at(20, tree.get_height() - 2) == -1
+
+        recorded: list[str] = []
+        original = menus_module._item
+
+        def spy(label: str, action: str, *, parameter: str | None = None):  # type: ignore[no-untyped-def]
+            recorded.append(action)
+            return original(label, action, parameter=parameter)
+
+        import unittest.mock as mock
+
+        with mock.patch.object(menus_module, "_item", spy):
+            tree._on_right_click(None, 1, 20, tree.get_height() - 2)
+        _pump(0.2)
+
+        popovers = _visible_popovers(window)
+        assert len(popovers) == 1, "no menu appeared on empty space"
+        assert "app.new-connection" in recorded
+        assert "app.new-group" in recorded
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_background_menu_model_is_wired() -> None:
+    """The background menu references real, registered actions."""
+    from pac_manager.ui import actions as actions_module
+
+    registered = {d.name for d in actions_module.ALL_ACTIONS}
+    recorded: list[str] = []
+    original = menus_module._item
+
+    def spy(label: str, action: str, *, parameter: str | None = None):  # type: ignore[no-untyped-def]
+        recorded.append(action)
+        return original(label, action, parameter=parameter)
+
+    import unittest.mock as mock
+
+    with mock.patch.object(menus_module, "_item", spy):
+        menus_module.build_tree_background_menu()
+
+    assert recorded, "the background menu is empty"
+    for action in recorded:
+        assert action.split(".", 1)[1] in registered, f"{action} is not a registered action"
+
+
+def test_shift_f10_positions_the_menu_over_the_selected_row(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """The menu lands on the selected row, not at a guessed ``pos * 30``."""
+    window = _open(application, _store(tmp_path, 4))
+    try:
+        tree = window.sidebar.tree_view
+        tree._selection_model.unselect_all()
+        tree._selection_model.select_item(2)
+        _pump(0.1)
+
+        row = tree._get_row_widget(2)
+        assert row is not None
+        ok, bounds = row.compute_bounds(tree)
+        assert ok
+
+        tree._show_context_menu_at_cursor()
+        _pump(0.2)
+
+        popovers = _visible_popovers(window)
+        assert len(popovers) == 1, "Shift+F10 showed no menu"
+        # get_pointing_to() returns (ok, Gdk.Rectangle).
+        ok, pointing = popovers[0].get_pointing_to()
+        assert ok
+        assert bounds.get_y() <= pointing.y <= bounds.get_y() + bounds.get_height(), (
+            f"menu at y={pointing.y} is outside the row "
+            f"({bounds.get_y()}..{bounds.get_y() + bounds.get_height()})"
+        )
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+# ---------------------------------------------------------------------------
+# Page transfer must refresh both windows
+# ---------------------------------------------------------------------------
+
+
+def test_transfer_refreshes_both_windows_empty_states(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """Regression: the receiving window kept "No sessions" over the new tab.
+
+    ``Adw.TabView.transfer_page`` emits no page-count signal, so the target's
+    no-tabs overlay — visible from startup — was never hidden and painted
+    straight over the tab it had just received.
+    """
+    store = _store(tmp_path, 0)
+    source = _open(application, store)
+    target = main_window_module.PacManagerWindow(
+        application=application, config_store=store, is_secondary=True
+    )
+    target.present()
+    _pump(0.4)
+    try:
+        manager = source._tab_manager
+        assert manager is not None
+        page = manager.append_page("terminal")
+
+        # Both start empty-state visible.
+        assert source._content_empty_state.get_visible() is True
+        assert target._content_empty_state.get_visible() is True
+
+        manager.transfer_page_to(page, target._tab_manager)
+        _pump(0.3)
+
+        assert target._content_empty_state.get_visible() is False, (
+            "the receiving window still shows 'No sessions' over its tab"
+        )
+        assert source._content_empty_state.get_visible() is True
+        assert target._tab_manager._tab_view.get_n_pages() == 1
+    finally:
+        target.destroy()
+        source.destroy()
+        _pump(0.2)

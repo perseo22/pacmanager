@@ -175,31 +175,49 @@ class TabViewManager:
         return placeholder
 
     def _on_middle_click(self, gesture: Gtk.GestureClick, n_press: int, x: float, y: float) -> None:
-        """Handle middle-click on tab bar to close tab."""
-        pos, _ = self._tab_bar.get_position_at_coords(x, y)
-        if pos >= 0:
-            page = self._tab_view.get_nth_page(pos)
-            if page:
-                self._tab_view.close_page(page)
+        """Middle-click on the tab bar closes a tab.
+
+        Acts on the **selected** tab — see :meth:`_on_tab_right_click` for
+        why the tab under the cursor cannot be identified.
+        """
+        page = self._tab_view.get_selected_page()
+        if page is not None:
+            self._tab_view.close_page(page)
 
     def _on_tab_right_click(
         self, gesture: Gtk.GestureClick, n_press: int, x: float, y: float
     ) -> None:
-        """Show context menu for tab."""
-        pos, _ = self._tab_bar.get_position_at_coords(x, y)
-        if pos < 0:
+        """Show the tab context menu.
+
+        .. note::
+           The menu targets the **selected** tab, not necessarily the one
+           under the cursor. ``Adw.TabBar`` draws its tabs inside
+           ``snapshot`` and exposes no hit-test API — libadwaita 1.10 has no
+           ``get_position_at_coords`` and no per-tab child widgets to measure
+           — so which tab a click landed on is not knowable from the widget.
+
+           This used to call ``Adw.TabBar.get_position_at_coords()``, which
+           does not exist: every right-click (and every middle-click) raised
+           ``AttributeError`` into GTK's log, so the menu never appeared and
+           middle-click never closed anything. A second latent bug sat behind
+           it — ``Gdk.Rectangle.new()`` does not exist either (it is a boxed
+           struct), so even a working hit-test would have crashed here.
+        """
+        page = self._tab_view.get_selected_page()
+        if page is None:
             return
 
-        # Select the tab under cursor
-        page = self._tab_view.get_nth_page(pos)
-        if not page:
-            return
-        self._tab_view.set_selected_page(page)
-
-        menu = self._build_tab_context_menu(pos)
+        menu = self._build_tab_context_menu(self._tab_view.get_page_position(page))
         popover = Gtk.PopoverMenu.new_from_model(menu)
         popover.set_parent(self._tab_bar)
-        popover.set_pointing_to(Gdk.Rectangle.new(int(x), int(y), 1, 1))
+        # Gdk.Rectangle is a boxed struct with no .new(): build it empty and
+        # set the fields (same trap as the tree's context menu).
+        pointing = Gdk.Rectangle()
+        pointing.x = int(x)
+        pointing.y = int(y)
+        pointing.width = 1
+        pointing.height = 1
+        popover.set_pointing_to(pointing)
         popover.popup()
 
     def _build_tab_context_menu(self, tab_index: int) -> Gio.Menu:
@@ -723,6 +741,14 @@ class TabViewManager:
         controller = self._pane_controllers.pop(page, None)
         if controller is not None:
             target._pane_controllers[page] = controller
+
+        # A transfer changes both page counts but emits no signal of its own,
+        # so fire the owner hook on both sides. Without this the receiving
+        # window keeps the no-tabs overlay it showed at startup — "No
+        # sessions" painted straight over the tab it just received — and the
+        # origin keeps thinking it still has tabs.
+        self._fire_pages_changed()
+        target._fire_pages_changed()
 
     def move_to_new_window(self, page: Adw.TabPage) -> None:
         """Move a tab to a new window via the native page transfer.

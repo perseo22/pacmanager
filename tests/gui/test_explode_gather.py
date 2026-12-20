@@ -489,6 +489,37 @@ def test_shared_manager_is_per_application_and_config_store(
 
 
 @needs_display
+def test_closing_a_window_reaps_the_sessions_of_its_own_tabs(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A window close terminates the sessions its tabs own — no orphans.
+
+    This is the default and the expected behaviour: the only sessions that
+    outlive a window are ones whose tabs were explicitly moved or exploded
+    into a window that is still open (see the tests above).
+    """
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+    store = _store(tmp_path, 2)
+    window = _open_window(application, store)
+    window.present()
+    _pump()
+    try:
+        records = _open_all(window)
+        assert window._session_manager.session_count == 2
+
+        window.close()
+        _pump(0.6)
+
+        manager = window._session_manager
+        for record in records:
+            assert record.user_closed is True, "closing the window left a session running"
+            _reap(record)
+        assert manager.session_count == 0, "closing the window orphaned sessions"
+    finally:
+        _cleanup(window)
+
+
+@needs_display
 def test_sidebar_badge_follows_a_session_that_moved_away(
     application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -241,7 +241,11 @@ def build_tree_context_menu(
         if is_connection:
             menu.append_item(_item(_("Connect"), "win.connect"))
         menu.append_item(_item(_("Edit…"), "win.edit"))
-        menu.append_item(_item(_("Edit Expect Rules…"), "win.edit-expect"))
+        # Expect rules belong to a connection, not to a group: on a group this
+        # item did nothing at all (the handler needs a Connection), so it must
+        # not be offered.
+        if is_connection:
+            menu.append_item(_item(_("Edit Expect Rules…"), "win.edit-expect"))
         menu.append_item(_item(_("Duplicate"), "win.duplicate"))
         menu.append_item(_item(_("Rename"), "win.rename"))
         menu.append_item(_item(_("Delete"), "win.delete"))

@@ -724,52 +724,60 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         expect_group.add(expect_buttons)
         self._automation_page.add(expect_group)
 
-        # Pre/Post commands group
-        cmd_group = Adw.PreferencesGroup()
-        cmd_group.set_title(_("Pre/Post Commands"))
-        cmd_group.set_description(_("Local commands to run before connect and after disconnect"))
+        # Pre-commands and post-commands.
+        #
+        # Each gets its own group with the list box as *direct* content. They
+        # used to be Gtk.ListBoxes nested inside an Adw.PreferencesRow inside a
+        # shared group's list box, which rendered as two empty, undeletable
+        # rows and — worse — the wrapper row swallowed the clicks that select
+        # a command, so "Remove" always said "select an entry first".
+        for kind, title, description, on_add, on_edit, on_remove in (
+            (
+                "pre",
+                _("Pre-commands"),
+                _("Local commands to run before connecting"),
+                self._on_add_pre_command,
+                self._on_edit_pre_command,
+                self._on_remove_pre_command,
+            ),
+            (
+                "post",
+                _("Post-commands"),
+                _("Local commands to run after disconnecting"),
+                self._on_add_post_command,
+                self._on_edit_post_command,
+                self._on_remove_post_command,
+            ),
+        ):
+            group = Adw.PreferencesGroup()
+            group.set_title(title)
+            group.set_description(description)
 
-        # Pre-commands
-        self._pre_commands_list = Gtk.ListBox()
-        self._pre_commands_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
-        cmd_group.add(Adw.PreferencesRow(title=_("Pre-commands"), child=self._pre_commands_list))
+            listbox = Gtk.ListBox()
+            listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
+            group.add(listbox)
+            if kind == "pre":
+                self._pre_commands_list = listbox
+            else:
+                self._post_commands_list = listbox
 
-        pre_btns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        pre_btns.set_halign(Gtk.Align.END)
-        pre_btns.set_margin_top(6)
-        self._add_pre_cmd_btn = Gtk.Button(label=_("Add"))
-        self._add_pre_cmd_btn.connect("clicked", self._on_add_pre_command)
-        pre_btns.append(self._add_pre_cmd_btn)
-        self._edit_pre_cmd_btn = Gtk.Button(label=_("Edit"))
-        self._edit_pre_cmd_btn.connect("clicked", self._on_edit_pre_command)
-        pre_btns.append(self._edit_pre_cmd_btn)
-        self._remove_pre_cmd_btn = Gtk.Button(label=_("Remove"))
-        self._remove_pre_cmd_btn.add_css_class("destructive-action")
-        self._remove_pre_cmd_btn.connect("clicked", self._on_remove_pre_command)
-        pre_btns.append(self._remove_pre_cmd_btn)
-        cmd_group.add(pre_btns)
+            buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            buttons.set_halign(Gtk.Align.END)
+            buttons.set_margin_top(6)
+            for label, handler, destructive in (
+                (_("Add"), on_add, False),
+                (_("Edit"), on_edit, False),
+                (_("Remove"), on_remove, True),
+            ):
+                button = Gtk.Button(label=label)
+                if destructive:
+                    button.add_css_class("destructive-action")
+                button.connect("clicked", handler)
+                button.connect("clicked", lambda *_: self._mark_dirty())
+                buttons.append(button)
+            group.add(buttons)
 
-        # Post-commands
-        self._post_commands_list = Gtk.ListBox()
-        self._post_commands_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
-        cmd_group.add(Adw.PreferencesRow(title=_("Post-commands"), child=self._post_commands_list))
-
-        post_btns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        post_btns.set_halign(Gtk.Align.END)
-        post_btns.set_margin_top(6)
-        self._add_post_cmd_btn = Gtk.Button(label=_("Add"))
-        self._add_post_cmd_btn.connect("clicked", self._on_add_post_command)
-        post_btns.append(self._add_post_cmd_btn)
-        self._edit_post_cmd_btn = Gtk.Button(label=_("Edit"))
-        self._edit_post_cmd_btn.connect("clicked", self._on_edit_post_command)
-        post_btns.append(self._edit_post_cmd_btn)
-        self._remove_post_cmd_btn = Gtk.Button(label=_("Remove"))
-        self._remove_post_cmd_btn.add_css_class("destructive-action")
-        self._remove_post_cmd_btn.connect("clicked", self._on_remove_post_command)
-        post_btns.append(self._remove_post_cmd_btn)
-        cmd_group.add(post_btns)
-
-        self._automation_page.add(cmd_group)
+            self._automation_page.add(group)
 
         # Proxy/Jump group
         proxy_group = Adw.PreferencesGroup()
@@ -1287,10 +1295,8 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self._expect_enabled_switch.connect("notify::active", lambda *_: self._mark_dirty())
         self._add_expect_btn.connect("clicked", lambda *_: self._mark_dirty())
         self._remove_expect_btn.connect("clicked", lambda *_: self._mark_dirty())
-        self._add_pre_cmd_btn.connect("clicked", lambda *_: self._mark_dirty())
-        self._remove_pre_cmd_btn.connect("clicked", lambda *_: self._mark_dirty())
-        self._add_post_cmd_btn.connect("clicked", lambda *_: self._mark_dirty())
-        self._remove_post_cmd_btn.connect("clicked", lambda *_: self._mark_dirty())
+        # The pre/post command buttons mark the form dirty when they are built
+        # (see _build_automation_page); they no longer exist as attributes.
         self._proxy_type_combo.connect("notify::selected", lambda *_: self._mark_dirty())
         self._jump_combo.connect("notify::selected", lambda *_: self._mark_dirty())
         self._proxy_command_entry.connect("notify::text", lambda *_: self._mark_dirty())
@@ -1848,11 +1854,26 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
     # -- List helpers (expect rules, commands, args, env) --------------------
 
     def _selected_list_index(self, listbox: Gtk.ListBox) -> int | None:
-        """Index of the selected row in *listbox*, or ``None``."""
+        """Index of the selected row in *listbox*, or ``None``.
+
+        ``Gtk.ListBox`` has **no** ``get_index()`` (only ``get_row_at_index``),
+        so the obvious one-liner raised ``AttributeError`` on every call. GTK
+        swallows exceptions from signal handlers, so every Edit/Remove button
+        that goes through here — expect rules, pre/post commands, extra args,
+        environment variables — silently did nothing. Walk the children
+        instead.
+        """
         row = listbox.get_selected_row()
         if row is None:
             return None
-        return int(listbox.get_index(row))
+        index = 0
+        child: Gtk.Widget | None = listbox.get_first_child()
+        while child is not None:
+            if child is row:
+                return index
+            index += 1
+            child = child.get_next_sibling()
+        return None
 
     def _append_text_row(self, listbox: Gtk.ListBox, text: str) -> None:
         """Append a simple text row to *listbox*."""

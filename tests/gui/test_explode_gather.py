@@ -577,6 +577,67 @@ def test_sidebar_badge_follows_a_session_that_moved_away(
         _cleanup(*exploded, window)
 
 
+@needs_display
+def test_a_detached_window_closes_when_its_last_tab_goes(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An exploded window exists for its session.
+
+    When the session ends and "close tab on exit" takes the tab with it, the
+    window has nothing left to show — it must close instead of sitting there
+    with a "No sessions" background.
+    """
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+    store = _store(tmp_path, 1)  # close_tab_on_exit defaults to True
+    window = _open_window(application, store)
+    window.present()
+    _pump()
+    exploded: list[Any] = []
+    try:
+        records = _open_all(window)
+        window._explode_tabs()
+        _pump(0.5)
+        exploded = list(window._exploded_windows)
+        assert len(exploded) == 1
+        detached = exploded[0]
+        assert detached._tab_manager._tab_view.get_n_pages() == 1
+
+        records[0].client.on_exit(0, None, 100)
+        _pump(0.8)
+
+        assert detached._tab_manager._tab_view.get_n_pages() == 0
+        assert detached._closing is True, "the detached window stayed open with no tabs"
+    finally:
+        _cleanup(*exploded, window)
+
+
+@needs_display
+def test_a_detached_window_survives_while_it_still_has_a_tab(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """...but not before: a kept tab keeps its window (and its recording)."""
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+    store = _store(tmp_path, 1, close_tab_on_exit=False)
+    window = _open_window(application, store)
+    window.present()
+    _pump()
+    exploded: list[Any] = []
+    try:
+        records = _open_all(window)
+        window._explode_tabs()
+        _pump(0.5)
+        exploded = list(window._exploded_windows)
+        detached = exploded[0]
+
+        records[0].client.on_exit(0, None, 100)
+        _pump(0.6)
+
+        assert detached._closing is False, "the window closed while its tab was kept"
+        assert detached._tab_manager._tab_view.get_n_pages() == 1
+    finally:
+        _cleanup(*exploded, window)
+
+
 # ---------------------------------------------------------------------------
 # Gather
 # ---------------------------------------------------------------------------

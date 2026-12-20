@@ -1065,6 +1065,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         if isinstance(entity, Connection):
             self._show_expect_editor(entity)
+        else:
+            # Expect rules are a connection concept. The tree menu no longer
+            # offers this on a group; say so instead of doing nothing if it is
+            # ever reached another way (palette, accelerator, keybinding).
+            self._show_toast(_("Expect rules belong to a connection, not to a group"))
 
     def _show_expect_editor(self, connection: Connection) -> None:
         """Show the Expect rules editor dialog for a connection."""
@@ -2212,6 +2217,23 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # ... and so do the recordings of sessions that already ended while
         # this tab stayed open.
         manager.discard_scratch_logs_for_page(page)
+
+        # A detached window exists for the session it was exploded from. When
+        # its last tab goes — the session ended and "close tab on exit" took
+        # it, or the user closed it — the window has no reason to stay open
+        # showing "No sessions". Deferred: this runs inside the close-page
+        # dispatch, before the page has actually left the view.
+        if self._is_detached:
+            GLib.idle_add(self._maybe_close_detached_window)
+
+    def _maybe_close_detached_window(self) -> bool:
+        """Close a detached window once its last tab is gone. False: one-shot."""
+        if not self._is_detached or self._closing:
+            return False
+        if self.tab_view is not None and self.tab_view.get_n_pages() == 0:
+            log.info("detached window %s has no tabs left; closing", self._window_id)
+            self._close_detached_window()
+        return False
 
     def _on_toggle_sidebar_state(
         self, action: Gio.SimpleAction | None, value: GLib.Variant | None

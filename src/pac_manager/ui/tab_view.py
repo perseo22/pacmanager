@@ -135,16 +135,35 @@ class TabViewManager:
         self._tab_bar.set_view(self._tab_view)
         self._tab_view.set_vexpand(True)
 
-        # Middle-click to close tab
+        # Middle-click to close tab, right-click for the context menu.
+        #
+        # Two libadwaita quirks force an unusual shape here, both found by
+        # probing with synthesised XTEST clicks under Xvfb:
+        #
+        # 1. CAPTURE phase. ``Adw.TabBar`` handles tab selection/dragging with
+        #    its own gestures on the widgets *inside* it, so with the default
+        #    phase our controllers never saw the events at all.
+        # 2. "pressed", not "released". The press reaches every ancestor
+        #    (window → … → tab bar) in capture phase, but the **release is
+        #    consumed by libadwaita's internal gesture and never propagates to
+        #    anyone** — not even a capture-phase controller on the window. A
+        #    ``Gtk.GestureClick`` therefore never emits "released" here, which
+        #    is why right-click did absolutely nothing and middle-click never
+        #    closed a tab, with no error in the log.
+        #
+        # Neither button is button 1, so ordinary tab selection is untouched.
+        # The work is deferred to an idle so a popover is not raised inside the
+        # middle of event dispatch.
         gesture = Gtk.GestureClick.new()
         gesture.set_button(Gdk.BUTTON_MIDDLE)
-        gesture.connect("released", self._on_middle_click)
+        gesture.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        gesture.connect("pressed", self._on_middle_click)
         self._tab_bar.add_controller(gesture)
 
-        # Tab context menu
         gesture_menu = Gtk.GestureClick.new()
         gesture_menu.set_button(Gdk.BUTTON_SECONDARY)
-        gesture_menu.connect("released", self._on_tab_right_click)
+        gesture_menu.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        gesture_menu.connect("pressed", self._on_tab_right_click)
         self._tab_bar.add_controller(gesture_menu)
 
         # Keyboard shortcuts for tab navigation
@@ -177,12 +196,17 @@ class TabViewManager:
     def _on_middle_click(self, gesture: Gtk.GestureClick, n_press: int, x: float, y: float) -> None:
         """Middle-click on the tab bar closes a tab.
 
-        Acts on the **selected** tab — see :meth:`_on_tab_right_click` for
-        why the tab under the cursor cannot be identified.
+        Deferred to an idle: this runs inside a capture-phase press handler,
+        and closing a page mid-dispatch is asking for trouble.
         """
+        GLib.idle_add(self._close_selected_tab)
+
+    def _close_selected_tab(self) -> bool:
+        """Close the selected tab (middle-click). Returns False: one-shot."""
         page = self._tab_view.get_selected_page()
         if page is not None:
             self._tab_view.close_page(page)
+        return False
 
     def _on_tab_right_click(
         self, gesture: Gtk.GestureClick, n_press: int, x: float, y: float
@@ -197,15 +221,19 @@ class TabViewManager:
            — so which tab a click landed on is not knowable from the widget.
 
            This used to call ``Adw.TabBar.get_position_at_coords()``, which
-           does not exist: every right-click (and every middle-click) raised
-           ``AttributeError`` into GTK's log, so the menu never appeared and
-           middle-click never closed anything. A second latent bug sat behind
-           it — ``Gdk.Rectangle.new()`` does not exist either (it is a boxed
-           struct), so even a working hit-test would have crashed here.
+           does not exist: every right-click raised ``AttributeError`` into
+           GTK's log. Fixing that was not enough — libadwaita also swallows the
+           button *release*, so the gesture had to move to "pressed" and the
+           capture phase (see :meth:`_setup_tab_view`).
         """
+        point = (int(x), int(y))
+        GLib.idle_add(self._show_tab_menu, point[0], point[1])
+
+    def _show_tab_menu(self, x: int, y: int) -> bool:
+        """Pop the tab menu up at (x, y). Returns False: one-shot."""
         page = self._tab_view.get_selected_page()
         if page is None:
-            return
+            return False
 
         menu = self._build_tab_context_menu(self._tab_view.get_page_position(page))
         popover = Gtk.PopoverMenu.new_from_model(menu)
@@ -213,12 +241,13 @@ class TabViewManager:
         # Gdk.Rectangle is a boxed struct with no .new(): build it empty and
         # set the fields (same trap as the tree's context menu).
         pointing = Gdk.Rectangle()
-        pointing.x = int(x)
-        pointing.y = int(y)
+        pointing.x = x
+        pointing.y = y
         pointing.width = 1
         pointing.height = 1
         popover.set_pointing_to(pointing)
         popover.popup()
+        return False
 
     def _build_tab_context_menu(self, tab_index: int) -> Gio.Menu:
         """Build context menu for a tab.

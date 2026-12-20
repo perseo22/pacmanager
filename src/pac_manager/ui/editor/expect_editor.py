@@ -18,7 +18,7 @@ import gi
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 
-from gi.repository import Adw, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GObject, Gtk  # noqa: E402
 
 from pac_manager.core.model import (  # noqa: E402
     ExpectRule,
@@ -193,7 +193,9 @@ class ExpectEditor(Adw.Window):  # type: ignore[misc]
         # Rules list
         self._rules_group = Adw.PreferencesGroup()
         self._rules_group.set_title(_("Rules"))
-        self._rules_group.set_description(_("Rules are evaluated in order; first match wins"))
+        self._rules_group.set_description(
+            _("Rules are evaluated in order; first match wins. Drag a rule to reorder it.")
+        )
 
         # Add rule button
         self._add_rule_btn = Gtk.Button(label=_("Add Rule"))
@@ -306,7 +308,66 @@ class ExpectEditor(Adw.Window):  # type: ignore[misc]
             on_move_up=self._on_move_rule_up,
             on_move_down=self._on_move_rule_down,
         )
+        self._attach_reorder_dnd(row, index)
         self._rules_list.append(row)
+
+    def _attach_reorder_dnd(self, row: ExpectRuleRow, index: int) -> None:
+        """Make one rule row draggable onto the others.
+
+        The up/down buttons still work, but rule *order* is what decides which
+        prompt gets answered first, so dragging is the natural way to reorder
+        and the only one that scales past a couple of rules.
+
+        The payload is the row's index as a string: ``ExpectRule`` is a plain
+        dataclass, not a ``GObject``, so it cannot travel in a content
+        provider. Indices are re-computed on every repopulate, and a drag
+        cannot change them, so this stays valid for the lifetime of the drag.
+        """
+        drag = Gtk.DragSource.new()
+        drag.set_actions(Gdk.DragAction.MOVE)
+
+        def prepare(_source: Gtk.DragSource, _x: float, _y: float) -> Gdk.ContentProvider:
+            return Gdk.ContentProvider.new_for_value(GObject.Value(GObject.TYPE_STRING, str(index)))
+
+        drag.connect("prepare", prepare)
+        row.add_controller(drag)
+
+        drop = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
+        drop.connect("drop", self._on_rule_dropped, row)
+        row.add_controller(drop)
+
+    def _on_rule_dropped(
+        self, _target: Gtk.DropTarget, value: GObject.Value, _x: float, _y: float, dest: Any
+    ) -> bool:
+        """Move the dragged rule onto *dest*'s position."""
+        text = value.get_string()
+        if text is None:
+            return False
+        try:
+            source = int(text)
+        except ValueError:
+            return False
+
+        rules = self._settings.rules
+        if not 0 <= source < len(rules):
+            return False
+        try:
+            # Resolve the target's position *before* popping: once the dragged
+            # rule is removed every later index shifts down by one, and reading
+            # it afterwards silently turns "drop onto the next row" into a
+            # no-op.
+            destination = rules.index(dest.rule)
+        except ValueError:
+            return False
+        if source == destination:
+            return False
+
+        # The dragged rule takes the drop target's position.
+        rule = rules.pop(source)
+        rules.insert(destination, rule)
+        self._populate_rules()
+        self._mark_dirty()
+        return True
 
     def _on_add_rule(self, _button: Gtk.Button) -> None:
         """Add a new rule."""

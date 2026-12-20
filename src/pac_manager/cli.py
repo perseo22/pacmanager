@@ -113,11 +113,9 @@ def build_parser(prog: str = "pac") -> PacArgumentParser:
     )
     parser.add_argument("--config", type=Path, metavar="PATH", help="alternate config file")
     parser.add_argument("--debug", action="store_true", help="verbose logging")
-    parser.add_argument(
-        "--new-instance",
-        action="store_true",
-        help="do not forward to an existing instance",
-    )
+    # There is deliberately no --new-instance: PAC Manager is strictly
+    # single-instance (plan §4.7, §10.1). A second launch always forwards to
+    # the running one and exits, so two UI instances can never start.
     parser.add_argument(
         "--start-uuid",
         type=_start_uuid,
@@ -247,8 +245,8 @@ class CommandLineDispatcher:
         rejected = self._non_forwardable(argv)
         if rejected is not None:
             self._error(
-                f"{self._prog}: {rejected} is not forwarded to a running instance; "
-                "use --new-instance"
+                f"{self._prog}: {rejected} cannot be applied to a running instance; "
+                "it is ignored because PAC Manager is single-instance"
             )
             return EXIT_USAGE
         try:
@@ -346,7 +344,7 @@ def _display_available() -> bool:
     return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
-def _launch_gui(argv: Sequence[str], *, new_instance: bool, config_path: Path | None) -> int:
+def _launch_gui(argv: Sequence[str], *, config_path: Path | None) -> int:
     if not _display_available():
         print(
             "pac: no display; cannot open the graphical interface (use --no-ui or --list)",
@@ -358,7 +356,7 @@ def _launch_gui(argv: Sequence[str], *, new_instance: bool, config_path: Path | 
     except ImportError as exc:  # pragma: no cover - depends on host packages
         print(f"pac: GTK4/libadwaita is required for the UI: {exc}", file=sys.stderr)
         return EXIT_ERROR
-    application = create_application(new_instance=new_instance, config_path=config_path)
+    application = create_application(config_path=config_path)
     try:
         return int(application.run([sys.argv[0], *argv]))
     except KeyboardInterrupt:
@@ -450,8 +448,4 @@ def main(argv: Sequence[str] | None = None) -> int:
         assert document is not None
         return _export_document(namespace.export_path.expanduser(), document)
 
-    return _launch_gui(
-        arguments,
-        new_instance=namespace.new_instance,
-        config_path=namespace.config,
-    )
+    return _launch_gui(arguments, config_path=namespace.config)

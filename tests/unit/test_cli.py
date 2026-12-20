@@ -219,7 +219,9 @@ def test_forwarded_positional_uuid_and_cluster() -> None:
     assert received == [cli.ForwardedCommand(uuid="deadbeef", open_cluster="c1")]
 
 
-@pytest.mark.parametrize("option", ["--config", "--geometry", "--debug", "--list"])
+@pytest.mark.parametrize(
+    "option", ["--config", "--geometry", "--debug", "--list", "--new-instance"]
+)
 def test_forwarded_rejects_non_forwardable_options(option: str) -> None:
     messages: list[str] = []
     dispatcher = cli.CommandLineDispatcher(
@@ -228,8 +230,24 @@ def test_forwarded_rejects_non_forwardable_options(option: str) -> None:
     )
 
     assert dispatcher.forwarded([option, "value"]) == cli.EXIT_USAGE
-    assert "not forwarded" in messages[0]
-    assert "--new-instance" in messages[0]
+    assert "cannot be applied to a running instance" in messages[0]
+    assert "single-instance" in messages[0]
+
+
+def test_new_instance_option_is_gone(capsys: pytest.CaptureFixture[str]) -> None:
+    """PAC Manager is strictly single-instance: no second UI, no escape hatch.
+
+    ``--new-instance`` (and ``Gio.ApplicationFlags.NON_UNIQUE``) used to let a
+    second process start beside the running one. That is gone: a second launch
+    always forwards to the running instance and exits.
+    """
+    code, _, err = run_capture(["--new-instance"], capsys)
+    assert code == cli.EXIT_USAGE
+    assert "unrecognized arguments" in err
+
+    parser = cli.build_parser("pac")
+    options = {option for action in parser._actions for option in action.option_strings}
+    assert "--new-instance" not in options
 
 
 def test_initial_command_reaches_primary() -> None:

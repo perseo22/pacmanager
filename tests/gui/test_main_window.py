@@ -277,7 +277,9 @@ def _pump(seconds: float = 0.15) -> None:
         time.sleep(0.005)
 
 
-def test_toggle_sidebar_action_reopens_after_closing(tmp_path: Path) -> None:
+def test_toggle_sidebar_action_reopens_after_closing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """F9 / View -> Toggle Sidebar must keep working after hiding the sidebar.
 
     Regression: the stateful ``app.toggle-sidebar`` action's ``change-state``
@@ -289,7 +291,11 @@ def test_toggle_sidebar_action_reopens_after_closing(tmp_path: Path) -> None:
     """
     from pac_manager.app import PacManagerApplication
 
-    app = PacManagerApplication(new_instance=True, config_path=tmp_path / "pac.yml")
+    # The application is strictly single-instance (no NON_UNIQUE), so give this
+    # test its own app ID: registering the real one would collide with a PAC
+    # Manager that is already running on this session bus.
+    monkeypatch.setattr(constants, "APP_ID", f"org.pacmanager.SidebarTest{os.getpid()}")
+    app = PacManagerApplication(config_path=tmp_path / "pac.yml")
     store = app.config_store
     store.config.settings.ui.window.sidebar_visible = False
     store.save()
@@ -522,3 +528,24 @@ def test_ready_session_exit_is_not_a_failure(
             break
     assert dialogs == []
     assert closed == [page]
+
+
+def test_application_is_strictly_single_instance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No ``NON_UNIQUE``: a second launch forwards to the running instance.
+
+    PAC Manager must never be able to start a second UI instance — two
+    processes editing one config is the corruption the advisory lock exists
+    to prevent, and the single-instance forwarding exists to make it moot.
+    """
+    from pac_manager.app import PacManagerApplication
+
+    monkeypatch.setattr(constants, "APP_ID", f"org.pacmanager.SingleInstance{os.getpid()}")
+    app = PacManagerApplication(config_path=tmp_path / "pac.yml")
+    flags = app.get_flags()
+    assert not flags & Gio.ApplicationFlags.NON_UNIQUE
+    # ... while the forwarding machinery that makes single-instance usable
+    # stays intact.
+    assert flags & Gio.ApplicationFlags.HANDLES_COMMAND_LINE
+    assert flags & Gio.ApplicationFlags.HANDLES_OPEN

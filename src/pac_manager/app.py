@@ -55,12 +55,12 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
     def __init__(
         self,
         *,
-        new_instance: bool = False,
         config_path: Path | None = None,
     ) -> None:
+        # Strictly single-instance (plan §4.7): no Gio.ApplicationFlags.NON_UNIQUE,
+        # so a second launch always forwards its command line to the running
+        # application and exits. Two UI instances can never start.
         flags = Gio.ApplicationFlags.HANDLES_COMMAND_LINE | Gio.ApplicationFlags.HANDLES_OPEN
-        if new_instance:
-            flags |= Gio.ApplicationFlags.NON_UNIQUE
         super().__init__(application_id=constants.APP_ID, flags=flags)
         self._first_command_line = True
         self.pending_commands: list[cli.ForwardedCommand] = []
@@ -74,15 +74,20 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
             if load_result.created:
                 self._config_store.save()
         except ConfigLockError:
-            # Another instance holds the config lock (plan P5-12). A normal
-            # secondary launch forwards its command line and exits without
-            # activating; for --new-instance runs do_activate shows the error
-            # dialog instead of crashing in the constructor.
+            # The advisory config lock is held (plan §4.7 / P5-12).
+            #
+            # This is *normal* for a second launch: GApplication decides
+            # whether this process is the primary only inside run(), i.e. after
+            # the constructor has already tried to load the config. A process
+            # that is merely forwarding its command line therefore always hits
+            # the lock, so it is logged at debug level here — _show_startup_error
+            # (reached from do_activate, which only the primary runs) logs it at
+            # error level and shows the dialog when it really is a problem.
             self._startup_error = _(
                 "The configuration is locked by another running instance.\n"
                 "Close the other instance, or wait for it to exit and try again."
             )
-            log.error("configuration lock held by another instance; deferring error to activate")
+            log.debug("configuration lock held; error deferred to activate (if primary)")
         except ConfigError as exc:
             self._startup_error = _("The configuration could not be loaded:\n{error}").format(
                 error=exc
@@ -248,7 +253,12 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         return window
 
     def _show_startup_error(self, message: str) -> None:
-        """Show a fatal startup error dialog; quit when it is dismissed."""
+        """Show a fatal startup error dialog; quit when it is dismissed.
+
+        Only the primary instance reaches here (a forwarding process never
+        activates), so this is where a startup failure is really reported.
+        """
+        log.error("startup failed: %s", message.replace("\n", " "))
         dialog = alert_dialog(
             _("PAC Manager — Configuration Error"),
             message,
@@ -399,8 +409,11 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         Gio.Application.do_shutdown(self)
 
 
-def create_application(
-    *, new_instance: bool = False, config_path: Path | None = None
-) -> PacManagerApplication:
-    """Create the ``Adw.Application`` used by the ``pac`` entry point."""
-    return PacManagerApplication(new_instance=new_instance, config_path=config_path)
+def create_application(*, config_path: Path | None = None) -> PacManagerApplication:
+    """Create the ``Adw.Application`` used by the ``pac`` entry point.
+
+    Single-instance: ``Gio.Application`` claims ``constants.APP_ID`` on the
+    session bus, so a second ``pac`` launch is forwarded to this one instead
+    of starting a second UI.
+    """
+    return PacManagerApplication(config_path=config_path)

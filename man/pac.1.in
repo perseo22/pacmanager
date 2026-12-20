@@ -18,6 +18,12 @@ lets you group them, attach per-connection and global variables, open terminals
 in tabs and recursive split panes, automate login sequences with Expect-style
 rules, run pre/post commands, keep session logs, and synchronize a set of
 terminals ("clusters") to send the same input to all of them.
+.PP
+PAC Manager is a single-instance application. Starting it again does not open
+a second window set: the command line (for example
+.BR \-\-start-uuid " or " \-\-open-cluster )
+is forwarded to the running instance and the new process exits. There is no
+option to start a second instance.
 .SH OPTIONS
 .TP
 .BR \-h ", " \-\-help
@@ -31,9 +37,6 @@ Use alternate configuration file.
 .TP
 .BR \-\-debug
 Enable verbose debug logging.
-.TP
-.BR \-\-new-instance
-Do not forward to an existing instance; start a new one.
 .TP
 .BR \-\-start-uuid " UUID[:CLUSTER]"
 Open a connection by UUID, optionally within a cluster.

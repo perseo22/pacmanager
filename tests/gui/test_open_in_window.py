@@ -28,7 +28,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gio, GLib  # noqa: E402
 
-from pac_manager import cli  # noqa: E402
+from pac_manager import cli, constants  # noqa: E402
 from pac_manager.backends.client import SessionClient  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.core.model import (  # noqa: E402
@@ -189,8 +189,11 @@ def test_cli_separate_window_honoured(
 
     application.create_window = create_window  # type: ignore[attr-defined]
     # The real app object, constructed without activation: it owns the
-    # pending-command queue that _drain_pending_commands pops.
-    pac_app = PacManagerApplication(new_instance=True, config_path=tmp_path / "app-pac.yml")
+    # pending-command queue that _drain_pending_commands pops. It is
+    # single-instance, so give it its own app ID to stay clear of a PAC
+    # Manager that is already running on this session bus.
+    monkeypatch.setattr(constants, "APP_ID", f"org.pacmanager.SeparateWindow{os.getpid()}")
+    pac_app = PacManagerApplication(config_path=tmp_path / "app-pac.yml")
     try:
         pac_app.open_for_command(cli.ForwardedCommand(uuid=conn.id, separate_window=True))
         pac_app._drain_pending_commands(window)

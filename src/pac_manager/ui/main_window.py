@@ -1665,6 +1665,19 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         show_import_dialog(self, self._config_store)
 
+    def open_import_file(self, path: Path) -> None:
+        """Open the import wizard with *path* already chosen (P2-16).
+
+        Reached when a connection file is opened from the desktop ("Open with
+        PAC Manager", i.e. the desktop entry's ``Exec=pac %F``): the wizard
+        sniffs which source the file is and lands on the dry-run page instead
+        of making the user pick the file again.
+        """
+        from pac_manager.ui.import_dialog import show_import_dialog
+
+        log.info("opening connection file %s in the import wizard", path)
+        show_import_dialog(self, self._config_store, open_path=path)
+
     def _on_import_pac_export_action(
         self, action: Gio.SimpleAction, param: GLib.Variant | None
     ) -> None:

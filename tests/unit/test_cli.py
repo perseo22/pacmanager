@@ -264,3 +264,134 @@ def test_empty_forwarded_command() -> None:
 
     assert dispatcher.forwarded([]) == 0
     assert received[0].is_empty
+
+
+# ---------------------------------------------------------------------------
+# P2-15: launcher quick actions
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("flag", "action"),
+    [
+        ("--new-local-shell", "new-local-shell"),
+        ("--quick-connect", "quick-connect"),
+        ("--new-connection", "new-connection"),
+        ("--preferences", "preferences"),
+    ],
+)
+def test_quick_action_flag_maps_to_an_app_action(flag: str, action: str) -> None:
+    """Each launcher action flag becomes a forwardable app-action request."""
+    namespace = cli.build_parser("pac").parse_args([flag])
+    command = cli.forwarded_command(namespace)
+
+    assert command.action == action
+    assert not command.is_empty
+    assert command.start_uuid is None
+    assert command.open_cluster is None
+
+
+@pytest.mark.parametrize(
+    ("flag", "action"),
+    [
+        ("--new-local-shell", "new-local-shell"),
+        ("--quick-connect", "quick-connect"),
+        ("--new-connection", "new-connection"),
+        ("--preferences", "preferences"),
+    ],
+)
+def test_quick_action_flags_survive_forwarding(flag: str, action: str) -> None:
+    """They are forwardable: a second launch must not be rejected (P2-14)."""
+    received: list[cli.ForwardedCommand] = []
+    dispatcher = cli.CommandLineDispatcher(received.append, error=lambda message: None)
+
+    assert dispatcher.forwarded([flag]) == 0
+    assert received == [cli.ForwardedCommand(action=action)]
+
+
+def test_no_action_flag_means_no_action() -> None:
+    namespace = cli.build_parser("pac").parse_args(["--start-uuid", "abc"])
+    assert cli.forwarded_command(namespace).action is None
+
+
+def test_only_the_first_action_flag_wins() -> None:
+    namespace = cli.build_parser("pac").parse_args(["--quick-connect", "--preferences"])
+    assert cli.forwarded_command(namespace).action == "quick-connect"
+
+
+# ---------------------------------------------------------------------------
+# P2-16: opening a connection file from the desktop
+# ---------------------------------------------------------------------------
+
+
+def test_positional_path_becomes_an_open_request(tmp_path: Path) -> None:
+    """``Exec=pac %F`` delivers the file through the positional uuid slot."""
+    connection_file = tmp_path / "export.yml"
+    connection_file.write_text("version: 5\n")
+
+    namespace = cli.build_parser("pac").parse_args([str(connection_file)])
+    command = cli.forwarded_command(namespace)
+
+    assert command.open_path == str(connection_file)
+    assert command.uuid is None
+    assert not command.is_empty
+
+
+def test_positional_connection_id_is_not_a_file(tmp_path: Path) -> None:
+    """A hex id must keep being treated as a connection id."""
+    identifier = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+    namespace = cli.build_parser("pac").parse_args([identifier])
+    command = cli.forwarded_command(namespace)
+
+    assert command.uuid == identifier
+    assert command.open_path is None
+
+
+def test_missing_positional_path_is_still_an_id(tmp_path: Path) -> None:
+    """A path that does not exist must not silently become an import request."""
+    missing = str(tmp_path / "nope.yml")
+    namespace = cli.build_parser("pac").parse_args([missing])
+    command = cli.forwarded_command(namespace)
+
+    assert command.uuid == missing
+    assert command.open_path is None
+
+
+def test_is_openable_file() -> None:
+    assert cli.is_openable_file("") is False
+    assert cli.is_openable_file("a1b2c3d4e5f60718293a4b5c6d7e8f90") is False
+    assert cli.is_openable_file("/definitely/not/a/file") is False
+
+
+def test_directory_positional_is_not_a_file(tmp_path: Path) -> None:
+    namespace = cli.build_parser("pac").parse_args([str(tmp_path)])
+    assert cli.forwarded_command(namespace).open_path is None
+
+
+def test_forwardable_options_and_forward_parser_stay_in_sync() -> None:
+    """Every option the forward parser accepts must be declared forwardable.
+
+    The two drifted once already (P2-15): the flags were added to the main
+    parser and ``_FORWARDABLE_OPTIONS`` but not to ``build_forward_parser``,
+    so a forwarded quick action was rejected with exit 2. This pins them
+    together.
+    """
+    parser = cli.build_forward_parser("pac")
+    accepted = {
+        option
+        for action in parser._actions
+        for option in action.option_strings
+        if option.startswith("--")
+    }
+    undeclared = sorted(accepted - cli._FORWARDABLE_OPTIONS)
+    assert undeclared == [], f"forward parser accepts non-forwardable options: {undeclared}"
+
+    # ... and every declared action flag has a parser to land in.
+    missing = sorted(
+        flag
+        for flag in cli._FORWARDABLE_OPTIONS
+        if flag.startswith("--")
+        and flag not in accepted
+        and flag not in {"--config", "--debug", "--list", "--geometry", "--log-level"}
+    )
+    assert missing == [], f"forwardable options missing from the forward parser: {missing}"

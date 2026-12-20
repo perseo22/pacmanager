@@ -32,7 +32,30 @@ EXIT_IMPORT_FAILED = 4
 CONNECTION_TYPES = frozenset({"ssh", "local", "rdp", "vnc", "telnet", "mosh", "command"})
 _GEOMETRY_PATTERN = re.compile(r"^[0-9]+x[0-9]+(?:[+-][0-9]+[+-][0-9]+)?$")
 
-_FORWARDABLE_OPTIONS = frozenset({"--start-uuid", "--open-cluster", "--separate-window"})
+_FORWARDABLE_OPTIONS = frozenset(
+    {
+        "--start-uuid",
+        "--open-cluster",
+        "--separate-window",
+        # P2-15: app-level quick actions. A launcher right-click (the desktop
+        # file's ``Actions=``) or a user-written shortcut can drive a running
+        # instance through these, so they must survive forwarding.
+        "--new-local-shell",
+        "--quick-connect",
+        "--new-connection",
+        "--preferences",
+    }
+)
+
+# CLI flag -> the ``app.*`` action name it triggers. The desktop file's action
+# groups call these; :func:`forwarded_command` turns them into a single
+# ``ForwardedCommand.action``.
+_ACTION_FLAGS: dict[str, str] = {
+    "--new-local-shell": "new-local-shell",
+    "--quick-connect": "quick-connect",
+    "--new-connection": "new-connection",
+    "--preferences": "preferences",
+}
 
 
 class UsageError(Exception):
@@ -64,11 +87,26 @@ class ForwardedCommand:
     open_cluster: str | None = None
     uuid: str | None = None
     separate_window: bool = False
+    # P2-15: an app-level quick action (``app.*`` name), e.g. from a desktop
+    # file ``Actions=`` entry. See ``_ACTION_FLAGS``.
+    action: str | None = None
+    # P2-16: a connection file to import, opened from the desktop ("Open with
+    # PAC Manager", i.e. ``Exec=pac %F``) or passed as a path argument.
+    open_path: str | None = None
 
     @property
     def is_empty(self) -> bool:
         """Return whether the command asks the application to do nothing."""
-        return not any((self.start_uuid, self.open_cluster, self.uuid, self.separate_window))
+        return not any(
+            (
+                self.start_uuid,
+                self.open_cluster,
+                self.uuid,
+                self.separate_window,
+                self.action,
+                self.open_path,
+            )
+        )
 
 
 ForwardHandler = Callable[[ForwardedCommand], None]
@@ -98,6 +136,28 @@ def split_start_uuid(value: str) -> tuple[str, str | None]:
     """Split ``UUID[:CLUSTER]`` into its identifier and optional cluster."""
     identifier, separator, cluster = value.partition(":")
     return identifier, cluster if separator else None
+
+
+# A connection id is a canonical lowercase UUID4 hex string (32 chars); older
+# fixtures used shorter hex. Anything that does not look like one *may* be a
+# file path.
+_HEX_ID_RE = re.compile(r"^[0-9a-f]{8,64}$", re.IGNORECASE)
+
+
+def is_openable_file(value: str) -> bool:
+    """True when *value* names an existing file rather than a connection id.
+
+    The positional ``uuid`` argument is a compatibility hook, and a desktop
+    entry's ``Exec=pac %F`` delivers an opened file through exactly that slot.
+    Telling the two apart means "Open with PAC Manager" imports the file
+    instead of looking for a connection with that name (P2-16).
+    """
+    if not value or _HEX_ID_RE.match(value):
+        return False
+    try:
+        return Path(value).is_file()
+    except (OSError, ValueError):
+        return False
 
 
 def build_parser(prog: str = "pac") -> PacArgumentParser:
@@ -164,6 +224,28 @@ def build_parser(prog: str = "pac") -> PacArgumentParser:
         metavar="WxH+X+Y",
         help="initial window geometry (X11; ignored on Wayland)",
     )
+    # P2-15: launcher quick actions. Each maps to an existing ``app.*`` action
+    # and is forwardable, so it works whether or not PAC Manager is running.
+    parser.add_argument(
+        "--new-local-shell",
+        action="store_true",
+        help="open a local shell (launcher quick action)",
+    )
+    parser.add_argument(
+        "--quick-connect",
+        action="store_true",
+        help="open the quick connect dialog (launcher quick action)",
+    )
+    parser.add_argument(
+        "--new-connection",
+        action="store_true",
+        help="create a new connection profile (launcher quick action)",
+    )
+    parser.add_argument(
+        "--preferences",
+        action="store_true",
+        help="open preferences (launcher quick action)",
+    )
     parser.add_argument(
         "--separate-window",
         action="store_true",
@@ -179,11 +261,21 @@ def build_parser(prog: str = "pac") -> PacArgumentParser:
 
 
 def build_forward_parser(prog: str = "pac") -> PacArgumentParser:
-    """Build the restricted parser used for secondary-instance arguments."""
+    """Build the restricted parser used for secondary-instance arguments.
+
+    Every option here must also appear in :data:`_FORWARDABLE_OPTIONS`; the
+    dispatcher rejects anything the running instance cannot act on, so a
+    secondary launch can never change the primary's configuration.
+    """
     parser = PacArgumentParser(prog=prog, add_help=False)
     parser.add_argument("--start-uuid", type=_start_uuid, metavar="UUID[:CLUSTER]")
     parser.add_argument("--open-cluster", type=_non_empty, metavar="ID")
     parser.add_argument("--separate-window", action="store_true")
+    # P2-15: launcher quick actions.
+    parser.add_argument("--new-local-shell", action="store_true")
+    parser.add_argument("--quick-connect", action="store_true")
+    parser.add_argument("--new-connection", action="store_true")
+    parser.add_argument("--preferences", action="store_true")
     parser.add_argument("uuid", nargs="?")
     return parser
 
@@ -195,12 +287,27 @@ def forwarded_command(namespace: argparse.Namespace) -> ForwardedCommand:
     cluster: str | None = None
     if start_uuid:
         identifier, cluster = split_start_uuid(start_uuid)
+    action: str | None = None
+    for flag, name in _ACTION_FLAGS.items():
+        attribute = flag[2:].replace("-", "_")
+        if getattr(namespace, attribute, False):
+            action = name
+            break
+    # P2-16: a positional that is an existing file is a connection file to
+    # import ("Open with PAC Manager"), not a connection id.
+    positional = getattr(namespace, "uuid", None)
+    open_path: str | None = None
+    if positional and is_openable_file(positional):
+        open_path = positional
+        positional = None
     return ForwardedCommand(
         start_uuid=identifier,
         cluster=cluster,
         open_cluster=getattr(namespace, "open_cluster", None),
-        uuid=getattr(namespace, "uuid", None),
+        uuid=positional,
         separate_window=bool(getattr(namespace, "separate_window", False)),
+        action=action,
+        open_path=open_path,
     )
 
 

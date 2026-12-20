@@ -319,6 +319,16 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
                     window.run_app_action("open-connection", GLib.Variant("s", identifier))
             elif command.open_cluster:
                 window.run_app_action("open-cluster", GLib.Variant("s", command.open_cluster))
+            elif command.action:
+                # P2-15: an app-level quick action, typically from a desktop
+                # file ``Actions=`` entry (launcher right-click). The action
+                # already exists and is bound to the window; running it here is
+                # what makes it work both when the app was already up and when
+                # this launch started it.
+                window.run_app_action(command.action, None)
+            elif command.open_path:
+                # P2-16: a connection file opened from the desktop.
+                window.open_import_file(Path(command.open_path))
 
     def _maybe_show_first_run_wizard(self, window: PacManagerWindow) -> None:
         """Show the import wizard on first run if no config exists and legacy config is detected."""

@@ -129,6 +129,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         config_store: ConfigStore | None = None,
         welcome_mode: bool = False,
         on_done: Callable[[ImportWizardResult], None] | None = None,
+        open_path: Path | None = None,
     ) -> None:
         super().__init__()
         self._config_store = config_store
@@ -150,6 +151,40 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
 
         self._build_ui()
         close_on_escape(self)
+        # P2-16: a file opened from the desktop ("Open with PAC Manager")
+        # starts here instead of making the user pick it again.
+        if open_path is not None:
+            self.preload_file(open_path)
+
+    def preload_file(self, path: Path) -> None:
+        """Choose *path* as the import source and validate its format.
+
+        The source is picked by asking each source definition's ``sniff``
+        predicate, so an OpenSSH config or a Konsole bookmark file lands on the
+        right parser instead of always trying the Ásbrú one. Order matters: the
+        combo assignment fires ``_on_source_changed``, which clears the file
+        selection, so the file is assigned *after* it.
+        """
+        for index, definition in enumerate(_SOURCE_DEFS):
+            sniff = definition.get("sniff")
+            if sniff is None:
+                continue
+            try:
+                if not sniff(path):
+                    continue
+            except Exception:
+                log.debug("could not sniff %s as %s", path, definition.get("id"), exc_info=True)
+                continue
+            if self._source_combo is not None:
+                self._source_combo.set_selected(index)
+            self._source_id = str(definition["id"])
+            break
+
+        self._legacy_file = path
+        self._file_label.set_label(str(path))
+        self._file_label.set_visible(True)
+        self._file_next_btn.set_sensitive(True)
+        self._check_legacy_format(path)
 
     def _build_ui(self) -> None:
         """Build the main UI."""
@@ -919,13 +954,19 @@ def show_import_dialog(
     config_store: ConfigStore | None = None,
     welcome_mode: bool = False,
     on_done: Callable[[ImportWizardResult], None] | None = None,
+    open_path: Path | None = None,
 ) -> None:
-    """Show the import wizard dialog."""
+    """Show the import wizard dialog.
+
+    *open_path* pre-selects a file (P2-16: a connection file opened from the
+    desktop), so the user lands on the dry-run page instead of re-picking it.
+    """
     dialog = ImportWizard(
         parent=parent,
         config_store=config_store,
         welcome_mode=welcome_mode,
         on_done=on_done,
+        open_path=open_path,
     )
     dialog.present()
 

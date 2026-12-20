@@ -7,7 +7,7 @@ validation, keybinding assignment, and confirmation options.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from gettext import gettext as _
 from typing import TYPE_CHECKING
@@ -22,6 +22,7 @@ from gi.repository import Adw, Gtk  # noqa: E402
 from pac_manager.core.model import (  # noqa: E402
     Macro,
     MacroScope,
+    Variable,
 )
 from pac_manager.ui.dialog_utils import (  # noqa: E402
     CONTENT_WINDOW_HEIGHT,
@@ -30,6 +31,11 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     close_on_escape,
     configure_dialog,
     wrap_with_headerbar,
+)
+from pac_manager.ui.variable_insert import (  # noqa: E402
+    TokenSection,
+    variable_menu_button,
+    variable_sections,
 )
 from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402
 
@@ -244,12 +250,19 @@ class MacroEditor(Adw.Window):  # type: ignore[misc]
 
     def _on_add_macro(self, _button: Gtk.Button) -> None:
         """Add a new macro."""
-        dialog = MacroDialog(self, _("Add Macro"))
+        dialog = MacroDialog(
+            self, _("Add Macro"), global_variables=self._config_store.config.global_variables
+        )
         dialog.present(self)
 
     def _on_edit_macro(self, macro: Macro) -> None:
         """Edit an existing macro."""
-        dialog = MacroDialog(self, _("Edit Macro"), macro)
+        dialog = MacroDialog(
+            self,
+            _("Edit Macro"),
+            macro,
+            global_variables=self._config_store.config.global_variables,
+        )
         dialog.present(self)
 
     def _on_remove_macro(self, macro: Macro) -> None:
@@ -309,6 +322,7 @@ class MacroDialog(Adw.Dialog):  # type: ignore[misc]
         parent: Gtk.Window,
         title: str,
         macro: Macro | None = None,
+        global_variables: Sequence[Variable] | None = None,
     ) -> None:
         super().__init__()
         configure_dialog(self, 500, 400)
@@ -317,6 +331,10 @@ class MacroDialog(Adw.Dialog):  # type: ignore[misc]
         self._original_macro = macro
         self._is_new = macro is None
         self._on_save_callback: Callable[[Macro], None] | None = None
+        # P5-13: macros are global (not tied to a connection), so at runtime
+        # their command is expanded with the global variables and the literal
+        # set — there are no <V:> connection variables to offer.
+        self._tokens: list[TokenSection] = variable_sections(None, global_variables or [])
 
         # Working copy. The Macro model requires non-empty id/name/command,
         # so a new macro has no working copy; _populate_form handles None and
@@ -366,6 +384,8 @@ class MacroDialog(Adw.Dialog):  # type: ignore[misc]
         set_placeholder(
             self._command_entry, _("Command to send to the terminal (supports variable expansion)")
         )
+        # P5-13: macro commands are expanded at run time, so offer the tokens.
+        self._command_entry.add_suffix(variable_menu_button(self._command_entry, self._tokens))
         group.add(self._command_entry)
 
         # Scope

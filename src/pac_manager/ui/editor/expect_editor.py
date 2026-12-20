@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from gettext import gettext as _
 from typing import TYPE_CHECKING, Any
@@ -33,10 +33,16 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     configure_dialog,
     wrap_with_headerbar,
 )
+from pac_manager.ui.variable_insert import (  # noqa: E402
+    TokenSection,
+    sections_for_connection,
+    variable_menu_button,
+)
 from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
+    from pac_manager.core.model import Connection
 
 log = logging.getLogger(__name__)
 
@@ -133,6 +139,7 @@ class ExpectEditor(Adw.Window):  # type: ignore[misc]
         config_store: ConfigStore,
         expect_settings: ExpectSettings,
         on_save: Callable[[ExpectSettings], None] | None = None,
+        connection: Connection | None = None,
     ) -> None:
         super().__init__()
         self.set_default_size(CONTENT_WINDOW_WIDTH, CONTENT_WINDOW_HEIGHT)
@@ -142,6 +149,15 @@ class ExpectEditor(Adw.Window):  # type: ignore[misc]
         self._original_settings = expect_settings
         self._on_save_callback: Callable[[ExpectSettings], None] | None = on_save
         self._dirty = False
+        # P5-13: the <V:>… tokens the backend will resolve for this
+        # connection's Expect send strings (plan §9.2 — the backend's
+        # simplified expander handles <V:> and <GV:> only, hence
+        # backend_only). None when editing rules outside a connection.
+        self._send_tokens: list[TokenSection] | None = (
+            sections_for_connection(connection, config_store, backend_only=True)
+            if connection is not None
+            else None
+        )
 
         # Working copy of settings
         self._settings = ExpectSettings(
@@ -373,12 +389,12 @@ class ExpectEditor(Adw.Window):  # type: ignore[misc]
 
     def _on_add_rule(self, _button: Gtk.Button) -> None:
         """Add a new rule."""
-        dialog = ExpectRuleDialog(self, _("Add Rule"))
+        dialog = ExpectRuleDialog(self, _("Add Rule"), tokens=self._send_tokens)
         dialog.present(self)
 
     def _on_edit_rule(self, rule: ExpectRule) -> None:
         """Edit an existing rule."""
-        dialog = ExpectRuleDialog(self, _("Edit Rule"), rule)
+        dialog = ExpectRuleDialog(self, _("Edit Rule"), rule, tokens=self._send_tokens)
         dialog.present(self)
 
     def _on_remove_rule(self, rule: ExpectRule) -> None:
@@ -500,6 +516,7 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
         parent: Gtk.Window,
         title: str,
         rule: ExpectRule | None = None,
+        tokens: Sequence[TokenSection] | None = None,
     ) -> None:
         super().__init__()
         configure_dialog(self, 500, 400)
@@ -508,6 +525,9 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
         self._original_rule = rule
         self._is_new = rule is None
         self._on_save_callback: Callable[[ExpectRule], None] | None = None
+        # P5-13: <V:>… tokens for the Send field (the Expect *pattern* is a
+        # regex and is never expanded, so it gets no button).
+        self._tokens = tokens
 
         # Working copy
         if rule:
@@ -554,6 +574,11 @@ class ExpectRuleDialog(Adw.Dialog):  # type: ignore[misc]
         self._send_entry = Adw.EntryRow()
         self._send_entry.set_title(_("Send Text"))
         set_placeholder(self._send_entry, _("Text to send when pattern matches"))
+        if self._tokens:
+            # P5-13: send strings are expanded by the backend (plan §9.2), so
+            # offer the in-scope <V:>… tokens. The pattern above is a regex and
+            # is never expanded, so it deliberately gets no button.
+            self._send_entry.add_suffix(variable_menu_button(self._send_entry, self._tokens))
         group.add(self._send_entry)
 
         # Delay
@@ -705,7 +730,12 @@ def show_expect_editor(
     config_store: ConfigStore,
     expect_settings: ExpectSettings,
     on_save: Callable[[ExpectSettings], None] | None = None,
+    connection: Connection | None = None,
 ) -> None:
-    """Show the Expect rules editor as an independent, non-modal window."""
-    editor = ExpectEditor(parent, config_store, expect_settings, on_save)
+    """Show the Expect rules editor as an independent, non-modal window.
+
+    *connection* is optional; when given, the rule dialogs offer the
+    ``<V:>``… tokens that resolve for that connection (P5-13).
+    """
+    editor = ExpectEditor(parent, config_store, expect_settings, on_save, connection)
     editor.present()

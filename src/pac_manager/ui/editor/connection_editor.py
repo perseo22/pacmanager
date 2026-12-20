@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from gettext import gettext as _
 from typing import TYPE_CHECKING, Any
 
@@ -50,6 +50,7 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     wrap_with_headerbar,
 )
 from pac_manager.ui.master_password import ensure_for_save  # noqa: E402
+from pac_manager.ui.variable_insert import TokenSection, sections_for_connection  # noqa: E402
 from pac_manager.ui.widgets import (  # noqa: E402
     clear_string_list,
     iter_children,
@@ -1908,8 +1909,21 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             row = listbox.get_row_at_index(index)
         return texts
 
+    def _variable_tokens(self) -> list[TokenSection]:
+        """Token catalogue for the command prompts (plan §9.1).
+
+        Built fresh per prompt: the Variables page can change while the
+        editor is open, and the catalogue is a handful of names — cheap
+        enough that caching would only risk staleness.
+        """
+        return sections_for_connection(self._connection, self._config_store)
+
     def _prompt_new_command(
-        self, title: str, target: list[str], repopulate: Callable[[], None]
+        self,
+        title: str,
+        target: list[str],
+        repopulate: Callable[[], None],
+        tokens: Sequence[TokenSection] | None = None,
     ) -> None:
         """Prompt for a new command line and append it to *target*."""
         dialog = EntryDialog.new(
@@ -1919,6 +1933,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             "",
             default_response="ok",
             close_response="cancel",
+            tokens=tokens,
         )
 
         def on_response(dialog: EntryDialog, response: str) -> None:
@@ -1938,6 +1953,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         target: list[str],
         title: str,
         repopulate: Callable[[], None],
+        tokens: Sequence[TokenSection] | None = None,
     ) -> None:
         """Edit the selected command line in *target*."""
         index = self._selected_list_index(listbox)
@@ -1952,6 +1968,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             current,
             default_response="ok",
             close_response="cancel",
+            tokens=tokens,
         )
 
         def on_response(dialog: EntryDialog, response: str) -> None:
@@ -2029,6 +2046,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             self._config_store,
             self._connection.expect,
             on_save=self._on_expect_rules_saved,
+            connection=self._connection,
         )
 
     def _on_expect_rules_saved(self, settings: ExpectSettings) -> None:
@@ -2072,6 +2090,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             _("Add Pre-Command"),
             self._connection.commands.pre,
             self._populate_pre_commands,
+            tokens=self._variable_tokens(),
         )
 
     def _on_edit_pre_command(self, _button: Gtk.Button) -> None:
@@ -2081,6 +2100,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             self._connection.commands.pre,
             _("Edit Pre-Command"),
             self._populate_pre_commands,
+            tokens=self._variable_tokens(),
         )
 
     def _on_remove_pre_command(self, _button: Gtk.Button) -> None:
@@ -2108,6 +2128,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             _("Add Post-Command"),
             self._connection.commands.post,
             self._populate_post_commands,
+            tokens=self._variable_tokens(),
         )
 
     def _on_edit_post_command(self, _button: Gtk.Button) -> None:
@@ -2117,6 +2138,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             self._connection.commands.post,
             _("Edit Post-Command"),
             self._populate_post_commands,
+            tokens=self._variable_tokens(),
         )
 
     def _on_remove_post_command(self, _button: Gtk.Button) -> None:

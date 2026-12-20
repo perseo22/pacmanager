@@ -19,6 +19,8 @@ gi.require_version("Gtk", "4.0")
 
 from gi.repository import Adw, Gdk, Gtk  # noqa: E402
 
+from pac_manager.ui.variable_insert import TokenSection, attach_variable_icon  # noqa: E402
+
 # ---------------------------------------------------------------------------
 # Content-window sizes
 # ---------------------------------------------------------------------------
@@ -215,6 +217,7 @@ class EntryDialog(Adw.AlertDialog):  # type: ignore[misc]
         *,
         default_response: str | None = None,
         close_response: str | None = None,
+        tokens: Sequence[TokenSection] | None = None,
     ) -> None:
         super().__init__()
         self._parent = parent
@@ -222,6 +225,10 @@ class EntryDialog(Adw.AlertDialog):  # type: ignore[misc]
         self._entry.set_text(initial)
         self._entry.set_activates_default(True)
         self._entry.set_hexpand(True)
+        if tokens:
+            # P5-13: this prompt's text accepts <V:>… tokens, so offer the
+            # ones actually in scope (plan §9.1/§9.2).
+            attach_variable_icon(self._entry, tokens)
         self.set_title(title)
         self.set_body(body)
         self.set_extra_child(self._entry)
@@ -243,6 +250,7 @@ class EntryDialog(Adw.AlertDialog):  # type: ignore[misc]
         *,
         default_response: str | None = None,
         close_response: str | None = None,
+        tokens: Sequence[TokenSection] | None = None,
     ) -> EntryDialog:
         """Create a prompt with the historical ``Adw.EntryDialog.new`` signature."""
         return cls(
@@ -252,6 +260,7 @@ class EntryDialog(Adw.AlertDialog):  # type: ignore[misc]
             parent,
             default_response=default_response,
             close_response=close_response,
+            tokens=tokens,
         )
 
     def get_text(self) -> str:

@@ -7,7 +7,7 @@ name, members multi-select, variables, and scripts.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from gettext import gettext as _
 from typing import TYPE_CHECKING, Any
@@ -31,6 +31,11 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     close_on_escape,
     configure_dialog,
     wrap_with_headerbar,
+)
+from pac_manager.ui.variable_insert import (  # noqa: E402
+    TokenSection,
+    variable_menu_button,
+    variable_sections,
 )
 from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402
 
@@ -461,7 +466,9 @@ class ClusterDialog(Adw.Window):  # type: ignore[misc]
 
     def _on_add_script(self, _button: Gtk.Button) -> None:
         """Add a new script."""
-        dialog = ScriptDialog(self, _("Add Script"))
+        dialog = ScriptDialog(
+            self, _("Add Script"), global_variables=self._config_store.config.global_variables
+        )
         dialog.present(self)
 
     def _add_variable_row(self, var: Variable) -> None:
@@ -539,7 +546,12 @@ class ClusterDialog(Adw.Window):  # type: ignore[misc]
 
     def _on_edit_script(self, script: ClusterScript) -> None:
         """Edit a script."""
-        dialog = ScriptDialog(self, _("Edit Script"), script)
+        dialog = ScriptDialog(
+            self,
+            _("Edit Script"),
+            script,
+            global_variables=self._config_store.config.global_variables,
+        )
         dialog.present(self)
 
     def _on_remove_script(self, script: ClusterScript) -> None:
@@ -736,12 +748,17 @@ class ScriptDialog(Adw.Dialog):  # type: ignore[misc]
         parent: Gtk.Window,
         title: str,
         script: ClusterScript | None = None,
+        global_variables: Sequence[Variable] | None = None,
     ) -> None:
         super().__init__()
         configure_dialog(self, 500, 300)
         self.set_title(title)
 
         self._original_script = script
+        # P5-13: cluster scripts are expanded per member session with the
+        # global variables (plan §9.1); the member connection's own variables
+        # are not known at edit time, so no <V:> names are offered.
+        self._tokens: list[TokenSection] = variable_sections(None, global_variables or [])
         self._is_new = script is None
         self._on_save_callback: Callable[[ClusterScript], None] | None = None
 
@@ -785,6 +802,9 @@ class ScriptDialog(Adw.Dialog):  # type: ignore[misc]
         self._command_entry = Adw.EntryRow()
         self._command_entry.set_title(_("Command"))
         set_placeholder(self._command_entry, _("Command to send to cluster members"))
+        # P5-13: cluster script commands are expanded at run time, so offer
+        # the global-variable tokens.
+        self._command_entry.add_suffix(variable_menu_button(self._command_entry, self._tokens))
         group.add(self._command_entry)
 
         # Send on open

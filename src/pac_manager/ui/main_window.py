@@ -1092,7 +1092,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._save_config()
             log.info("Expect settings updated for %s", connection.name)
 
-        show_expect_editor(self, config_store, connection.expect, on_save=on_save)
+        show_expect_editor(
+            self, config_store, connection.expect, on_save=on_save, connection=connection
+        )
 
     def _show_connection_editor(self, connection: Connection) -> None:
         """Show the connection editor dialog for an existing connection."""

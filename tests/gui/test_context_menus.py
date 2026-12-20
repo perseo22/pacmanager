@@ -179,6 +179,34 @@ def test_middle_click_closes_the_selected_tab(application: Adw.Application, tmp_
         _pump(0.2)
 
 
+def test_tab_bar_gestures_run_in_capture_phase(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """Guard the phase, not just the handler.
+
+    ``Adw.TabBar``'s internal tab gesture claims the button sequence, so a
+    bubble/target-phase controller on the bar never sees the events at all —
+    the menu silently did nothing. libadwaita also swallows the *release*,
+    which is why the handlers are wired to "pressed" (see ``_setup_tab_view``).
+    A direct handler call cannot catch either regression; this can.
+    """
+    window = _open(application, _store(tmp_path, 0))
+    try:
+        manager = window._tab_manager
+        assert manager is not None
+        bar = manager._tab_bar
+        clicks = [c for c in bar.observe_controllers() if isinstance(c, Gtk.GestureClick)]
+        assert len(clicks) >= 2, "the middle-click and context-menu gestures are missing"
+        for controller in clicks:
+            assert controller.get_propagation_phase() == Gtk.PropagationPhase.CAPTURE, (
+                "a tab-bar gesture left capture phase; libadwaita will claim the "
+                "sequence first and the menu will silently do nothing"
+            )
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
 def test_tab_context_menu_offers_the_window_actions(
     application: Adw.Application, tmp_path: Path
 ) -> None:

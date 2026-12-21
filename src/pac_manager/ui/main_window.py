@@ -480,6 +480,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             "copy-id": self._on_copy_id_action,
             "assign-cluster": self._on_assign_cluster_action,
             "assign-cluster-multi": self._on_assign_cluster_multi_action,
+            "assign-session-cluster": self._on_assign_session_cluster_action,
             "toggle-broadcast": self._on_toggle_broadcast_action,
             "reconnect": self._on_reconnect_action,
             "save-session-log": self._on_save_session_log_action,
@@ -2756,6 +2757,39 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # parameterized action without one), so fall back to the selection.
         conn_id = param.get_string() if param else self._get_selected_entity_id()
         if not conn_id:
+            return
+        self._show_assign_cluster_dialog([conn_id])
+
+    def _focused_session_connection_id(self) -> str | None:
+        """The saved connection id behind the focused terminal's session.
+
+        Returns None when there is no focused terminal, no session on it, or
+        the session is ad-hoc (Quick Connect / local shell) — those have no
+        saved connection for a cluster to reference.
+        """
+        tm = self._tab_manager
+        if tm is None or self._session_manager is None or self._config_store is None:
+            return None
+        terminal = tm.get_focused_terminal()
+        if terminal is None:
+            return None
+        for record in self._session_manager.get_all_sessions():
+            if record.terminal_widget is terminal:
+                conn = record.connection
+                if conn is not None and conn.id in self._config_store.tree:
+                    return conn.id
+                return None
+        return None
+
+    def _on_assign_session_cluster_action(
+        self, _action: Gio.SimpleAction, _param: GLib.Variant | None
+    ) -> None:
+        """Assign the focused terminal's open session (its connection) to a cluster."""
+        if self._config_store is None:
+            return
+        conn_id = self._focused_session_connection_id()
+        if not conn_id:
+            self._show_toast(_("No saved connection for this session to assign"))
             return
         self._show_assign_cluster_dialog([conn_id])
 

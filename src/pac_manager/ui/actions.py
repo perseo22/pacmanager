@@ -422,6 +422,12 @@ _WIN_ACTIONS: tuple[ActionDef, ...] = (
         _("Assign to Cluster…"),
         _("Assign the selected connection to a cluster"),
     ),
+    ActionDef(
+        "assign-session-cluster",
+        ActionScope.WIN,
+        _("Assign Open Session to Cluster…"),
+        _("Assign the connection of the focused terminal's open session to a cluster"),
+    ),
     ActionDef("copy-id", ActionScope.WIN, _("Copy ID"), _("Copy the connection ID to clipboard")),
     ActionDef("export", ActionScope.WIN, _("Export…"), _("Export the selected connection")),
     ActionDef(

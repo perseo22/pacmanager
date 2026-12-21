@@ -166,3 +166,32 @@ def test_dialog_row_activation_via_click_path(adw_initialized: None) -> None:
     dialog._on_row_activated(dialog._list, dialog._rows[2])
     assert len(activated) == 1
     assert activated[0].payload == "cid-1"
+
+
+@needs_display
+def test_search_key_controller_uses_capture_phase(adw_initialized: None) -> None:
+    """Regression: the palette key controller MUST be CAPTURE phase.
+
+    ``Gtk.SearchEntry``'s default handler consumes Enter (it emits
+    "activate"), so a bubble-phase controller never sees the key and pressing
+    Enter did not run the selected item — the user-visible bug. Capture phase
+    fires before the entry's own handling, so Enter/Up/Down/Esc reach
+    ``_on_key_pressed`` first. Confirmed with a real XTEST Enter press under
+    Xvfb (bubble entry: only "activate" fired, controller saw nothing; capture
+    entry: controller saw ENTER). The direct-call tests above exercise the
+    handler; this pins the propagation phase that makes a *real* Enter arrive.
+    """
+    parent = Adw.ApplicationWindow()
+    dialog = CommandPaletteDialog(parent=parent, items=_items(), on_activate=lambda _i: None)
+    try:
+        controllers = dialog._search.observe_controllers()
+        key_controllers = [c for c in controllers if isinstance(c, Gtk.EventControllerKey)]
+        assert key_controllers, "no key-event controller on the search entry"
+        phases = {c.get_propagation_phase() for c in key_controllers}
+        assert Gtk.PropagationPhase.CAPTURE in phases, (
+            "the search key controller must use CAPTURE phase so a real Enter "
+            f"is not swallowed by the entry; got phases {phases}"
+        )
+    finally:
+        parent.destroy()
+        dialog.destroy()

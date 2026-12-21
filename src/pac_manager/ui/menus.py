@@ -169,6 +169,11 @@ def build_menubar_model(
     tools_items = [
         _item(_("Command Palette"), "win.command-palette"),
         _item(_("Power Cluster Controller…"), "app.pcc"),
+        # Always present: this is the ONLY entry point to ClusterEditor, where
+        # clusters are created. The "Clusters" submenu below is gated on there
+        # already being clusters, so without this item a user with zero clusters
+        # had no way to make the first one (chicken-and-egg).
+        _item(_("Edit Clusters…"), "app.edit-clusters"),
         _item(_("Pipe Output…"), "app.pipe"),
         _item(_("Session Recordings…"), "app.recordings"),
     ]
@@ -314,6 +319,10 @@ def build_terminal_context_menu() -> Gio.Menu:
             _item(_("Copy"), "win.copy"),
             _item(_("Paste"), "win.paste"),
         ),
+        # Assign this open session's connection to a cluster (P5 follow-up).
+        # The label reuses the tree menu's existing "Assign to Cluster…" msgid;
+        # the action resolves the focused terminal's session, not the selection.
+        _section(_item(_("Assign to Cluster…"), "win.assign-session-cluster")),
         _section(_item(_("Terminal Search…"), "win.terminal-search")),
         _section(
             _item(_("Zoom In"), "win.zoom-in"),

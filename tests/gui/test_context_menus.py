@@ -459,9 +459,116 @@ def test_terminal_context_menu_actions_are_registered(
             "split-right",
             "split-down",
             "close-pane",
+            "assign-session-cluster",
         }
         for name in expected:
             assert window.lookup_action(name) is not None, f"win.{name} is not registered"
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+# ---------------------------------------------------------------------------
+# Cluster creation reachability + assign-an-open-session (P5 follow-up)
+# ---------------------------------------------------------------------------
+
+
+def test_cluster_actions_are_registered(application: Adw.Application, tmp_path: Path) -> None:
+    """The two cluster actions the menus reference must exist.
+
+    * ``app.edit-clusters`` is the ONLY entry point to ClusterEditor (where
+      clusters are created) — it was an orphan action in no menu, so a user
+      with zero clusters could not make the first one.
+    * ``win.assign-session-cluster`` backs the terminal right-click menu's
+      "Assign to Cluster…".
+    """
+    from pac_manager.ui.actions import ALL_ACTIONS
+
+    by_name = {d.name: d for d in ALL_ACTIONS}
+    assert "edit-clusters" in by_name, "app.edit-clusters missing from ALL_ACTIONS"
+    assert by_name["edit-clusters"].scope.value == "app"
+    assert "assign-session-cluster" in by_name
+    assert by_name["assign-session-cluster"].scope.value == "win"
+
+    window = _open(application, _store(tmp_path, 0))
+    try:
+        # win action resolvable on the window (so the menu item activates)
+        assert window.lookup_action("assign-session-cluster") is not None
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_tools_menu_offers_edit_clusters(application: Adw.Application, tmp_path: Path) -> None:
+    """The Tools menu must reference app.edit-clusters, and that action must
+    exist (so the item is live, not greyed).
+
+    GMenu sections are not introspectable through this binding, so instead of
+    reading the model back we assert the two halves that make the item work:
+    build_menubar_model() builds cleanly with the new item, and the fully
+    qualified action name the item uses ("app.edit-clusters") is a real,
+    app-scoped action.
+    """
+    from pac_manager.ui import menus as mm
+    from pac_manager.ui.actions import ALL_ACTIONS
+
+    model = mm.build_menubar_model(macros=[], clusters=[])
+    assert model is not None and model.get_n_items() > 0
+
+    win_action_names = {f"{d.scope.value}.{d.name}" for d in ALL_ACTIONS}
+    assert "app.edit-clusters" in win_action_names, (
+        "the Tools menu item references app.edit-clusters but no such action "
+        "is defined — the menu item would be dead"
+    )
+
+
+def test_focused_session_connection_id_resolution(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """``_focused_session_connection_id`` maps the focused terminal to its
+    SAVED connection, and returns None for ad-hoc / absent sessions."""
+    store = _store(tmp_path, 1)
+    saved = next(iter(store.tree.entities.values()))  # the one saved connection
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+
+        class FakeTerminal:
+            pass
+
+        term = FakeTerminal()
+
+        class Rec:
+            def __init__(self, tw: object, conn: object) -> None:
+                self.terminal_widget = tw
+                self.connection = conn
+
+        class FakeTM:
+            def __init__(self, t: object) -> None:
+                self._t = t
+
+            def get_focused_terminal(self) -> object:
+                return self._t
+
+        class FakeSM:
+            def __init__(self, recs: object) -> None:
+                self._recs = recs
+
+            def get_all_sessions(self) -> object:
+                return self._recs
+
+        # 1. focused terminal has a session on a SAVED connection -> its id
+        window._tab_manager = FakeTM(term)  # type: ignore[assignment]
+        window._session_manager = FakeSM([Rec(term, saved)])  # type: ignore[assignment]
+        assert window._focused_session_connection_id() == saved.id
+
+        # 2. no session on the focused terminal -> None
+        window._session_manager = FakeSM([])  # type: ignore[assignment]
+        assert window._focused_session_connection_id() is None
+
+        # 3. session on an AD-HOC connection (id not in the tree) -> None
+        adhoc = Connection(id=uuid.uuid4().hex, name="quick", type=ConnectionType.SSH, host="h")
+        window._session_manager = FakeSM([Rec(term, adhoc)])  # type: ignore[assignment]
+        assert window._focused_session_connection_id() is None
     finally:
         window.destroy()
         _pump(0.2)

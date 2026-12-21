@@ -115,7 +115,12 @@ class CommandPaletteDialog(Adw.Window):  # type: ignore[misc]
 
         # The search entry keeps focus while the palette is open, so arrow
         # keys and Enter are intercepted here and drive the list selection.
+        # CAPTURE phase is essential: Gtk.SearchEntry's default handler consumes
+        # Enter (it emits "activate"), so a bubble-phase controller never sees
+        # it and the selected item was never run. Capture fires before the
+        # entry, so Enter/Up/Down/Esc reach us first (verified under Xvfb).
         key_controller = Gtk.EventControllerKey.new()
+        key_controller.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         key_controller.connect("key-pressed", self._on_key_pressed)
         self._search.add_controller(key_controller)
 

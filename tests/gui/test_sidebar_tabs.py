@@ -246,7 +246,12 @@ def test_clusters_tab_lists_clusters_and_opens_members(
         activated_signals: list[str] = []
         sidebar.connect("cluster-activated", lambda _s, cid: activated_signals.append(cid))
         opened: list[Connection] = []
-        window._open_connection = lambda conn: opened.append(conn)  # type: ignore[method-assign]
+
+        def _fake_open(conn: Connection) -> bool:
+            opened.append(conn)
+            return True
+
+        window._open_connection = _fake_open  # type: ignore[method-assign]
 
         row.emit("activated")
         _pump(0.2)
@@ -259,6 +264,48 @@ def test_clusters_tab_lists_clusters_and_opens_members(
         assert _rows(sidebar._clusters_list) == []
         assert sidebar._clusters_scrolled.get_visible() is False
         assert sidebar._clusters_empty.get_visible() is True
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_open_cluster_reports_members_that_fail_to_start(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """A cluster open counts real sessions and surfaces failed/missing members."""
+    first = _connection("first")
+    second = _connection("second")
+    store = _store(tmp_path, [first, second])
+    window = _open(application, store)
+    try:
+        cluster = Cluster(
+            id=uuid.uuid4().hex,
+            name="prod",
+            members=[first.id, second.id, uuid.uuid4().hex],
+        )
+        window._on_clusters_saved([cluster])
+        _pump(0.3)
+
+        opened: list[Connection] = []
+        errors: list[str] = []
+
+        def _fake_open(conn: Connection) -> bool:
+            opened.append(conn)
+            # The first member fails to start, the second succeeds.
+            return conn.id == second.id
+
+        window._open_connection = _fake_open  # type: ignore[method-assign]
+        window._show_error = errors.append  # type: ignore[method-assign]
+
+        window._open_cluster(cluster.id)
+        _pump(0.2)
+
+        assert [conn.id for conn in opened] == [first.id, second.id]
+        assert len(errors) == 1
+        message = errors[0]
+        assert "1 connection(s)" in message
+        assert "1 member(s) not found" in message
+        assert "1 failed to start" in message
     finally:
         window.destroy()
         _pump(0.2)

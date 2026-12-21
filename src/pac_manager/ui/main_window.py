@@ -1866,19 +1866,25 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if hasattr(self, "toast_overlay") and self.toast_overlay:
             self.toast_overlay.add_toast(toast)
 
-    def _open_connection(self, connection: Connection) -> None:
-        """Open a connection in a new tab with a real session."""
+    def _open_connection(self, connection: Connection) -> bool:
+        """Open a connection in a new tab with a real session.
+
+        Returns True when the open was started (a tab was created, or an ASK
+        dialog will continue it), False when it could not be started. Used by
+        cluster open to report per-member failures instead of silently
+        closing dead tabs.
+        """
         if not self._tab_manager or not self._session_manager:
-            return
+            return False
 
         # Collect ASK prompts before creating tab
         ask_prompts = collect_all_ask_prompts(connection)
         if ask_prompts:
             # Show ASK dialog and wait for user response
             self._show_ask_dialog_and_connect(connection, ask_prompts)
-            return
+            return True
 
-        self._open_connection_impl(connection)
+        return self._open_connection_impl(connection)
 
     def _show_ask_dialog_and_connect(
         self, connection: Connection, prompts: list[AskPrompt]
@@ -1953,10 +1959,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         ask_values: dict[str, str] | None = None,
         *,
         in_dedicated_window: bool = False,
-    ) -> None:
-        """Open a connection in a new tab with a real session (internal implementation)."""
+    ) -> bool:
+        """Open a connection in a new tab with a real session (internal implementation).
+
+        Returns True when a session was opened (or delegated to a dedicated
+        window), False when the open failed and the empty tab was closed.
+        """
         if not self._tab_manager or not self._session_manager:
-            return
+            return False
 
         # "Open In: Window" (and --separate-window): give the session its
         # own window. The option existed in the model and the editor but
@@ -1970,7 +1980,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             and not in_dedicated_window
             and self._open_connection_in_new_window(connection, ask_values)
         ):
-            return
+            return True
 
         # Add to recent connections
         self._add_to_recent(connection.id)
@@ -1992,7 +2002,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             )
             self._set_tab_loading(page, False)
             self._tab_manager.close_page_without_confirmation(page)
-            return
+            return False
 
         terminal_widget = controller.focused_leaf.terminal
 
@@ -2013,7 +2023,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             log.warning("Could not open a session for %s; closing the empty tab", connection.name)
             self._set_tab_loading(page, False)
             self._tab_manager.close_page_without_confirmation(page)
-            return
+            return False
 
         # Store the session record in the tab page for later reference
         # PyGObject forbids set_data/get_data on widgets; keep the tab→record
@@ -2024,6 +2034,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         # Set up tab close handler to clean up session
         self._setup_tab_session_close(page)
+        return True
 
     def _show_exit_page(self, record: SessionRecord) -> None:
         """Show an exit page with Reconnect/Close options."""
@@ -2787,8 +2798,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._show_toast(_("Cluster has no members"))
             return
 
-        # Get connection entities for each member
+        # Get connection entities for each member. _open_connection() reports
+        # whether the session actually started; a failed member no longer
+        # disappears silently (its dead tab is closed), so the summary can be
+        # honest about how many connections really opened.
         opened = 0
+        failed = 0
         missing = []
         for conn_id in cluster.members:
             if conn_id not in self._config_store.tree:
@@ -2796,16 +2811,19 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 continue
             entity = self._config_store.tree.get(conn_id)
             if entity.kind == "connection":
-                self._open_connection(entity)  # type: ignore[arg-type]
-                opened += 1
+                if self._open_connection(entity):  # type: ignore[arg-type]
+                    opened += 1
+                else:
+                    failed += 1
             else:
                 missing.append(conn_id)
 
-        if missing:
+        if missing or failed:
             self._show_error(
-                _("Cluster opened with {opened} connections; {missing} member(s) not found").format(
-                    opened=opened, missing=len(missing)
-                )
+                _(
+                    "Cluster '{name}' opened with {opened} connection(s); "
+                    "{missing} member(s) not found, {failed} failed to start"
+                ).format(name=cluster.name, opened=opened, missing=len(missing), failed=failed)
             )
         else:
             self._show_toast(

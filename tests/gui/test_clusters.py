@@ -243,6 +243,48 @@ class TestClusterEditorFlow:
         not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
         reason="GUI tests require DISPLAY or WAYLAND_DISPLAY",
     )
+    def test_cluster_dialog_member_search_filters_rows(self, tmp_path: Path) -> None:
+        """The member list has a search box that filters by name/host."""
+        import uuid
+
+        import gi
+
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Gtk
+
+        from pac_manager.core.config import ConfigStore
+        from pac_manager.ui.editor.cluster_editor import ClusterDialog
+
+        store = ConfigStore(tmp_path / "pac.yml")
+        store.load()
+        parent = Gtk.Window()
+        web = Connection(
+            id=uuid.uuid4().hex, name="web-01", type=ConnectionType.SSH, host="web.example"
+        )
+        db = Connection(
+            id=uuid.uuid4().hex, name="db-01", type=ConnectionType.SSH, host="db.example"
+        )
+        dialog = ClusterDialog(parent, "Add Cluster", [web, db])
+        try:
+            assert dialog._member_row_widgets[web.id].get_visible() is True
+            assert dialog._member_row_widgets[db.id].get_visible() is True
+
+            dialog._member_search.set_text("db")
+            assert dialog._member_row_widgets[web.id].get_visible() is False
+            assert dialog._member_row_widgets[db.id].get_visible() is True
+
+            dialog._member_search.set_text("")
+            assert dialog._member_row_widgets[web.id].get_visible() is True
+            assert dialog._member_row_widgets[db.id].get_visible() is True
+        finally:
+            parent.destroy()
+            store.close()
+
+    @pytest.mark.skipif(
+        not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
+        reason="GUI tests require DISPLAY or WAYLAND_DISPLAY",
+    )
     def test_variable_and_script_dialogs_save_into_cluster(self, tmp_path: Path) -> None:
         """Variable/Script dialogs apply their result to the edited cluster."""
         import uuid

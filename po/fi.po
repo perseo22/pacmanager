@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/david/pac-manager/issues\n"
-"POT-Creation-Date: 2026-12-21 17:57+0100\n"
+"POT-Creation-Date: 2026-12-21 21:05+0100\n"
 "PO-Revision-Date: 2026-12-21 08:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -40,7 +40,7 @@ msgid "PAC Manager — Configuration Error"
 msgstr "PAC Manager — asetusvirhe"
 
 #: src/pac_manager/app.py:286 src/pac_manager/ui/dialogs.py:361
-#: src/pac_manager/ui/tab_view.py:383 src/pac_manager/ui/main_window.py:2051
+#: src/pac_manager/ui/tab_view.py:383 src/pac_manager/ui/main_window.py:2062
 msgid "Close"
 msgstr "Sulje"
 
@@ -75,9 +75,9 @@ msgstr "Toimintoa ei voi perua."
 #: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:383
 #: src/pac_manager/ui/preferences.py:910 src/pac_manager/ui/main_window.py:1451
 #: src/pac_manager/ui/main_window.py:1618
-#: src/pac_manager/ui/main_window.py:2930
-#: src/pac_manager/ui/main_window.py:3150
-#: src/pac_manager/ui/main_window.py:4093
+#: src/pac_manager/ui/main_window.py:2948
+#: src/pac_manager/ui/main_window.py:3168
+#: src/pac_manager/ui/main_window.py:4111
 #: src/pac_manager/ui/editor/connection_editor.py:231
 #: src/pac_manager/ui/editor/connection_editor.py:1836
 #: src/pac_manager/ui/editor/connection_editor.py:1988
@@ -85,13 +85,13 @@ msgstr "Toimintoa ei voi perua."
 #: src/pac_manager/ui/editor/keybindings_editor.py:233
 #: src/pac_manager/ui/editor/keybindings_editor.py:391
 #: src/pac_manager/ui/editor/keybindings_editor.py:469
-#: src/pac_manager/ui/editor/cluster_editor.py:151
-#: src/pac_manager/ui/editor/cluster_editor.py:236
-#: src/pac_manager/ui/editor/cluster_editor.py:409
-#: src/pac_manager/ui/editor/cluster_editor.py:508
-#: src/pac_manager/ui/editor/cluster_editor.py:562
-#: src/pac_manager/ui/editor/cluster_editor.py:690
-#: src/pac_manager/ui/editor/cluster_editor.py:827
+#: src/pac_manager/ui/editor/cluster_editor.py:166
+#: src/pac_manager/ui/editor/cluster_editor.py:268
+#: src/pac_manager/ui/editor/cluster_editor.py:454
+#: src/pac_manager/ui/editor/cluster_editor.py:590
+#: src/pac_manager/ui/editor/cluster_editor.py:652
+#: src/pac_manager/ui/editor/cluster_editor.py:780
+#: src/pac_manager/ui/editor/cluster_editor.py:917
 #: src/pac_manager/ui/editor/macro_editor.py:208
 #: src/pac_manager/ui/editor/macro_editor.py:273
 #: src/pac_manager/ui/editor/macro_editor.py:424
@@ -126,18 +126,18 @@ msgstr "Suosikit"
 #: src/pac_manager/ui/tree_view.py:1517 src/pac_manager/ui/import_dialog.py:712
 #: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:569
 #: src/pac_manager/ui/editor/connection_editor.py:376
-#: src/pac_manager/ui/editor/cluster_editor.py:69
-#: src/pac_manager/ui/editor/cluster_editor.py:110
-#: src/pac_manager/ui/editor/cluster_editor.py:130
+#: src/pac_manager/ui/editor/cluster_editor.py:84
+#: src/pac_manager/ui/editor/cluster_editor.py:125
+#: src/pac_manager/ui/editor/cluster_editor.py:145
 #: src/pac_manager/ui/command_palette.py:59
 msgid "Clusters"
 msgstr "Klusterit"
 
-#: src/pac_manager/ui/tree_view.py:1551 src/pac_manager/ui/main_window.py:4193
+#: src/pac_manager/ui/tree_view.py:1551 src/pac_manager/ui/main_window.py:4211
 msgid "Filter connections"
 msgstr "Suodata yhteyksiä"
 
-#: src/pac_manager/ui/tree_view.py:1564 src/pac_manager/ui/main_window.py:4201
+#: src/pac_manager/ui/tree_view.py:1564 src/pac_manager/ui/main_window.py:4219
 msgid "No connections"
 msgstr "Ei yhteyksiä"
 
@@ -344,9 +344,9 @@ msgstr "Asetusten analysointi epäonnistui: {error}"
 #: src/pac_manager/ui/editor/connection_editor.py:2474
 #: src/pac_manager/ui/editor/connection_editor.py:2652
 #: src/pac_manager/ui/editor/connection_editor.py:2669
-#: src/pac_manager/ui/editor/cluster_editor.py:608
-#: src/pac_manager/ui/editor/cluster_editor.py:736
-#: src/pac_manager/ui/editor/cluster_editor.py:874
+#: src/pac_manager/ui/editor/cluster_editor.py:698
+#: src/pac_manager/ui/editor/cluster_editor.py:826
+#: src/pac_manager/ui/editor/cluster_editor.py:964
 #: src/pac_manager/ui/editor/macro_editor.py:500
 #: src/pac_manager/ui/editor/expect_editor.py:504
 #: src/pac_manager/ui/editor/expect_editor.py:721
@@ -373,7 +373,7 @@ msgstr "Ryhmät"
 
 #: src/pac_manager/ui/import_dialog.py:713
 #: src/pac_manager/ui/editor/connection_editor.py:651
-#: src/pac_manager/ui/editor/cluster_editor.py:372
+#: src/pac_manager/ui/editor/cluster_editor.py:417
 #: src/pac_manager/ui/editor/group_editor.py:296
 #: src/pac_manager/ui/variable_insert.py:156
 msgid "Variables"
@@ -464,7 +464,7 @@ msgid "Show standard error in the output view"
 msgstr "Näytä standardivirhe tulostenäkymässä"
 
 #: src/pac_manager/ui/pipe_view.py:162 src/pac_manager/ui/pcc.py:493
-#: src/pac_manager/ui/main_window.py:3150
+#: src/pac_manager/ui/main_window.py:3168
 msgid "Run"
 msgstr "Suorita"
 
@@ -621,9 +621,9 @@ msgstr "Tuloste tallennettu kohteeseen {}"
 
 #: src/pac_manager/ui/pipe_view.py:699 src/pac_manager/ui/quick_connect.py:595
 #: src/pac_manager/ui/main_window.py:1843
-#: src/pac_manager/ui/editor/cluster_editor.py:606
-#: src/pac_manager/ui/editor/cluster_editor.py:734
-#: src/pac_manager/ui/editor/cluster_editor.py:872
+#: src/pac_manager/ui/editor/cluster_editor.py:696
+#: src/pac_manager/ui/editor/cluster_editor.py:824
+#: src/pac_manager/ui/editor/cluster_editor.py:962
 #: src/pac_manager/ui/editor/macro_editor.py:498
 #: src/pac_manager/ui/editor/expect_editor.py:502
 #: src/pac_manager/ui/editor/expect_editor.py:719
@@ -641,7 +641,7 @@ msgid "No cluster"
 msgstr "Ei klusteria"
 
 #: src/pac_manager/ui/pcc.py:101
-#: src/pac_manager/ui/editor/cluster_editor.py:355
+#: src/pac_manager/ui/editor/cluster_editor.py:398
 msgid "(local)"
 msgstr "(paikallinen)"
 
@@ -660,7 +660,7 @@ msgid "Power Cluster Controller"
 msgstr "Klusterihallinta"
 
 #: src/pac_manager/ui/pcc.py:187 src/pac_manager/ui/main_window.py:597
-#: src/pac_manager/ui/main_window.py:2901
+#: src/pac_manager/ui/main_window.py:2919
 #: src/pac_manager/ui/editor/macro_editor.py:84
 #: src/pac_manager/ui/editor/macro_editor.py:398
 msgid "Cluster"
@@ -715,7 +715,7 @@ msgid "All Clusters"
 msgstr "Kaikki klusterit"
 
 #: src/pac_manager/ui/pcc.py:486
-#: src/pac_manager/ui/editor/cluster_editor.py:528
+#: src/pac_manager/ui/editor/cluster_editor.py:610
 #, python-brace-format
 msgid "{command} | Send on open: {send}"
 msgstr "{command} | Lähetä avattaessa: {send}"
@@ -723,8 +723,8 @@ msgstr "{command} | Lähetä avattaessa: {send}"
 #: src/pac_manager/ui/pcc.py:488 src/pac_manager/ui/dialogs.py:273
 #: src/pac_manager/ui/dialogs.py:313 src/pac_manager/ui/dialogs.py:325
 #: src/pac_manager/ui/dialogs.py:328
-#: src/pac_manager/ui/editor/cluster_editor.py:481
-#: src/pac_manager/ui/editor/cluster_editor.py:530
+#: src/pac_manager/ui/editor/cluster_editor.py:555
+#: src/pac_manager/ui/editor/cluster_editor.py:612
 #: src/pac_manager/ui/editor/macro_editor.py:87
 #: src/pac_manager/ui/editor/expect_editor.py:85
 #: src/pac_manager/ui/editor/expect_editor.py:87
@@ -734,8 +734,8 @@ msgstr "Kyllä"
 #: src/pac_manager/ui/pcc.py:488 src/pac_manager/ui/dialogs.py:273
 #: src/pac_manager/ui/dialogs.py:313 src/pac_manager/ui/dialogs.py:325
 #: src/pac_manager/ui/dialogs.py:328
-#: src/pac_manager/ui/editor/cluster_editor.py:481
-#: src/pac_manager/ui/editor/cluster_editor.py:530
+#: src/pac_manager/ui/editor/cluster_editor.py:555
+#: src/pac_manager/ui/editor/cluster_editor.py:612
 #: src/pac_manager/ui/editor/macro_editor.py:87
 #: src/pac_manager/ui/editor/expect_editor.py:85
 #: src/pac_manager/ui/editor/expect_editor.py:87
@@ -750,7 +750,7 @@ msgstr "Ei klusteria valittu"
 msgid "Cluster not found"
 msgstr "Klusteria ei löytynyt"
 
-#: src/pac_manager/ui/pcc.py:536 src/pac_manager/ui/main_window.py:3038
+#: src/pac_manager/ui/pcc.py:536 src/pac_manager/ui/main_window.py:3056
 msgid "No active sessions for cluster members"
 msgstr "Klusterin jäsenillä ei ole aktiivisia istuntoja"
 
@@ -1074,7 +1074,7 @@ msgstr "Portin on oltava numero"
 #: src/pac_manager/ui/quick_connect.py:410
 #: src/pac_manager/ui/quick_connect.py:511
 #: src/pac_manager/ui/editor/connection_editor.py:1448
-#: src/pac_manager/ui/editor/cluster_editor.py:854
+#: src/pac_manager/ui/editor/cluster_editor.py:944
 #: src/pac_manager/ui/editor/macro_editor.py:471
 msgid "Command is required"
 msgstr "Komento on pakollinen"
@@ -1440,7 +1440,7 @@ msgstr "Avaa klusteri"
 msgid "Open all members of a cluster"
 msgstr "Avaa kaikki klusterin jäsenet"
 
-#: src/pac_manager/ui/actions.py:155 src/pac_manager/ui/main_window.py:3146
+#: src/pac_manager/ui/actions.py:155 src/pac_manager/ui/main_window.py:3164
 msgid "Run Macro"
 msgstr "Suorita makro"
 
@@ -1644,7 +1644,7 @@ msgstr "Vaihda lähetystila"
 msgid "Toggle cluster broadcast for the focused tab"
 msgstr "Vaihda aktiivisen välilehden klusterilähetystä"
 
-#: src/pac_manager/ui/actions.py:404 src/pac_manager/ui/main_window.py:2047
+#: src/pac_manager/ui/actions.py:404 src/pac_manager/ui/main_window.py:2058
 msgid "Reconnect"
 msgstr "Yhdistä uudelleen"
 
@@ -1824,9 +1824,9 @@ msgstr "Diagnostiikka"
 
 #: src/pac_manager/ui/dialogs.py:256
 #: src/pac_manager/ui/editor/connection_editor.py:327
-#: src/pac_manager/ui/editor/cluster_editor.py:338
-#: src/pac_manager/ui/editor/cluster_editor.py:663
-#: src/pac_manager/ui/editor/cluster_editor.py:797
+#: src/pac_manager/ui/editor/cluster_editor.py:373
+#: src/pac_manager/ui/editor/cluster_editor.py:753
+#: src/pac_manager/ui/editor/cluster_editor.py:887
 #: src/pac_manager/ui/editor/macro_editor.py:377
 #: src/pac_manager/ui/editor/group_editor.py:254
 msgid "Name"
@@ -1966,7 +1966,7 @@ msgstr "Kopioi leikepöydälle"
 msgid "Diagnostics copied to clipboard"
 msgstr "Diagnostiikka kopioitu leikepöydälle"
 
-#: src/pac_manager/ui/tab_view.py:196 src/pac_manager/ui/main_window.py:4244
+#: src/pac_manager/ui/tab_view.py:196 src/pac_manager/ui/main_window.py:4262
 msgid "No sessions"
 msgstr "Ei istuntoja"
 
@@ -1983,8 +1983,8 @@ msgid "Are you sure you want to close this tab?"
 msgstr "Haluatko todella sulkea tämän välilehden?"
 
 #: src/pac_manager/ui/tab_view.py:615 src/pac_manager/ui/preferences.py:293
-#: src/pac_manager/ui/main_window.py:2152
-#: src/pac_manager/ui/main_window.py:2463
+#: src/pac_manager/ui/main_window.py:2163
+#: src/pac_manager/ui/main_window.py:2474
 msgid "Local Shell"
 msgstr "Paikallinen shell"
 
@@ -2550,7 +2550,7 @@ msgid "Exported {count} item(s)"
 msgstr "Viety {count} kohdetta"
 
 #: src/pac_manager/ui/main_window.py:1756
-#: src/pac_manager/ui/main_window.py:2529
+#: src/pac_manager/ui/main_window.py:2540
 #, python-brace-format
 msgid "Export failed: {error}"
 msgstr "Vienti epäonnistui: {error}"
@@ -2569,196 +2569,198 @@ msgstr "Tuotu {count} kohdetta"
 msgid "Import failed: {error}"
 msgstr "Tuonti epäonnistui: {error}"
 
-#: src/pac_manager/ui/main_window.py:1892
-#: src/pac_manager/ui/main_window.py:3290
+#: src/pac_manager/ui/main_window.py:1898
+#: src/pac_manager/ui/main_window.py:3308
 msgid "Connection cancelled"
 msgstr "Yhteys peruutettu"
 
-#: src/pac_manager/ui/main_window.py:2035
+#: src/pac_manager/ui/main_window.py:2046
 msgid "Session Ended"
 msgstr "Istunto päättyi"
 
-#: src/pac_manager/ui/main_window.py:2040
+#: src/pac_manager/ui/main_window.py:2051
 #, python-brace-format
 msgid "The session has ended (exit code: {})."
 msgstr "Istunto on päättynyt (poistumiskoodi: {})."
 
-#: src/pac_manager/ui/main_window.py:2063
+#: src/pac_manager/ui/main_window.py:2074
 msgid "Session ended. Tab kept open for review."
 msgstr "Istunto päättyi. Välilehti pidetty auki tarkastelua varten."
 
-#: src/pac_manager/ui/main_window.py:2435
+#: src/pac_manager/ui/main_window.py:2446
 msgid "Keyboard shortcuts saved"
 msgstr "Pikanäppäimet tallennettu"
 
-#: src/pac_manager/ui/main_window.py:2503
+#: src/pac_manager/ui/main_window.py:2514
 msgid "Export Configuration"
 msgstr "Vie asetukset"
 
-#: src/pac_manager/ui/main_window.py:2506
+#: src/pac_manager/ui/main_window.py:2517
 msgid "PAC Manager Export (*.yml)"
 msgstr "PAC Manager -vienti (*.yml)"
 
-#: src/pac_manager/ui/main_window.py:2524
+#: src/pac_manager/ui/main_window.py:2535
 msgid "Configuration exported"
 msgstr "Asetukset viety"
 
-#: src/pac_manager/ui/main_window.py:2541
+#: src/pac_manager/ui/main_window.py:2552
 msgid "ID copied to clipboard"
 msgstr "ID kopioitu leikepöydälle"
 
-#: src/pac_manager/ui/main_window.py:2556
-#: src/pac_manager/ui/main_window.py:2566
-#: src/pac_manager/ui/main_window.py:2585
-#: src/pac_manager/ui/main_window.py:2630
-#: src/pac_manager/ui/main_window.py:3007
+#: src/pac_manager/ui/main_window.py:2567
+#: src/pac_manager/ui/main_window.py:2577
+#: src/pac_manager/ui/main_window.py:2596
+#: src/pac_manager/ui/main_window.py:2641
+#: src/pac_manager/ui/main_window.py:3025
 msgid "No active session for focused terminal"
 msgstr "Aktiivisessa terminaalissa ei ole aktiivista istuntoa"
 
-#: src/pac_manager/ui/main_window.py:2570
+#: src/pac_manager/ui/main_window.py:2581
 msgid "Logging disabled"
 msgstr "Lokitus pois käytöstä"
 
-#: src/pac_manager/ui/main_window.py:2572
+#: src/pac_manager/ui/main_window.py:2583
 msgid "Logging could not be changed for this session"
 msgstr "Istunnon lokitusta ei voitu muuttaa"
 
-#: src/pac_manager/ui/main_window.py:2588
+#: src/pac_manager/ui/main_window.py:2599
 msgid "This session has no recording to save"
 msgstr "Tällä istunnolla ei ole tallennetta, joka voitaisiin tallentaa"
 
-#: src/pac_manager/ui/main_window.py:2591
+#: src/pac_manager/ui/main_window.py:2602
 msgid "This session's recording is already saved"
 msgstr "Tämän istunnon tallenne on jo tallennettu"
 
-#: src/pac_manager/ui/main_window.py:2607
+#: src/pac_manager/ui/main_window.py:2618
 #, python-brace-format
 msgid "Could not save the session log: {error}"
 msgstr "Istuntolokin tallentaminen epäonnistui: {error}"
 
-#: src/pac_manager/ui/main_window.py:2612
-#: src/pac_manager/ui/main_window.py:2619
+#: src/pac_manager/ui/main_window.py:2623
+#: src/pac_manager/ui/main_window.py:2630
 msgid "Session log saved"
 msgstr "Istuntoloki tallennettu"
 
-#: src/pac_manager/ui/main_window.py:2620
+#: src/pac_manager/ui/main_window.py:2631
 msgid "Open Folder"
 msgstr "Avaa hakemisto"
 
-#: src/pac_manager/ui/main_window.py:2633
+#: src/pac_manager/ui/main_window.py:2644
 msgid "No log file for this session"
 msgstr "Tällä istunnolla ei ole lokitiedostoa"
 
-#: src/pac_manager/ui/main_window.py:2679
+#: src/pac_manager/ui/main_window.py:2690
 #, python-brace-format
 msgid "Test failed: {error}"
 msgstr "Testi epäonnistui: {error}"
 
-#: src/pac_manager/ui/main_window.py:2684
+#: src/pac_manager/ui/main_window.py:2695
 #, python-brace-format
 msgid "Testing {name}…"
 msgstr "Testataan kohdetta {name}…"
 
-#: src/pac_manager/ui/main_window.py:2689
+#: src/pac_manager/ui/main_window.py:2700
 #, python-brace-format
 msgid "Test succeeded: {name}"
 msgstr "Testi onnistui: {name}"
 
-#: src/pac_manager/ui/main_window.py:2691
+#: src/pac_manager/ui/main_window.py:2702
 #, python-brace-format
 msgid "Test failed: {message}"
 msgstr "Testi epäonnistui: {message}"
 
-#: src/pac_manager/ui/main_window.py:2735
+#: src/pac_manager/ui/main_window.py:2746
 msgid "Recent connections cleared"
 msgstr "Viimeisimmät yhteydet tyhjennetty"
 
-#: src/pac_manager/ui/main_window.py:2762
+#: src/pac_manager/ui/main_window.py:2773
 msgid "Macros saved"
 msgstr "Makrot tallennettu"
 
-#: src/pac_manager/ui/main_window.py:2783
-#: src/pac_manager/ui/main_window.py:3028
+#: src/pac_manager/ui/main_window.py:2794
+#: src/pac_manager/ui/main_window.py:3046
 #, python-brace-format
 msgid "Cluster not found: {}"
 msgstr "Klusteria ei löytynyt: {}"
 
-#: src/pac_manager/ui/main_window.py:2787
+#: src/pac_manager/ui/main_window.py:2798
 msgid "Cluster has no members"
 msgstr "Klusterissa ei ole jäseniä"
 
-#: src/pac_manager/ui/main_window.py:2806
+#: src/pac_manager/ui/main_window.py:2824
 #, python-brace-format
-msgid "Cluster opened with {opened} connections; {missing} member(s) not found"
-msgstr "Klusteri avattiin {opened} yhteydellä; {missing} jäsentä ei löytynyt"
+msgid ""
+"Cluster '{name}' opened with {opened} connection(s); {missing} member(s) not "
+"found, {failed} failed to start"
+msgstr "Klusteri '{name}' avattiin {opened} yhteydellä; {missing} jäsentä ei löytynyt, {failed} käynnistymistä epäonnistui"
 
-#: src/pac_manager/ui/main_window.py:2812
+#: src/pac_manager/ui/main_window.py:2830
 #, python-brace-format
 msgid "Opened cluster '{name}' with {count} connections"
 msgstr "Avattiin klusteri '{name}' {count} yhteydellä"
 
-#: src/pac_manager/ui/main_window.py:2860
+#: src/pac_manager/ui/main_window.py:2878
 msgid "No saved connection for this session to assign"
 msgstr "Ei tallennettua yhteyttä tälle istunnolle"
 
-#: src/pac_manager/ui/main_window.py:2892
+#: src/pac_manager/ui/main_window.py:2910
 msgid "No clusters available. Create one first."
 msgstr "Klustereita ei ole. Luo ensin klusteri."
 
-#: src/pac_manager/ui/main_window.py:2911
+#: src/pac_manager/ui/main_window.py:2929
 msgid "Assign to Cluster"
 msgstr "Määritä klusteriin"
 
-#: src/pac_manager/ui/main_window.py:2919
+#: src/pac_manager/ui/main_window.py:2937
 msgid "Select a cluster:"
 msgstr "Valitse klusteri:"
 
-#: src/pac_manager/ui/main_window.py:2934
+#: src/pac_manager/ui/main_window.py:2952
 #: src/pac_manager/ui/editor/keybindings_editor.py:477
 msgid "Assign"
 msgstr "Määritä"
 
-#: src/pac_manager/ui/main_window.py:2951
+#: src/pac_manager/ui/main_window.py:2969
 #, python-brace-format
 msgid "Assigned {count} connection(s) to cluster '{name}'"
 msgstr "Määritetty {count} yhteys(ttä) klusteriin '{name}'"
 
-#: src/pac_manager/ui/main_window.py:2989
+#: src/pac_manager/ui/main_window.py:3007
 msgid "Clusters saved"
 msgstr "Klusterit tallennettu"
 
-#: src/pac_manager/ui/main_window.py:3001
+#: src/pac_manager/ui/main_window.py:3019
 msgid "No terminal focused"
 msgstr "Ei aktiivista terminaalia"
 
-#: src/pac_manager/ui/main_window.py:3013
+#: src/pac_manager/ui/main_window.py:3031
 msgid "Connection is not part of any cluster"
 msgstr "Yhteys ei kuulu mihinkään klusteriin"
 
-#: src/pac_manager/ui/main_window.py:3045
+#: src/pac_manager/ui/main_window.py:3063
 #, python-brace-format
 msgid "Broadcast enabled for cluster '{name}'"
 msgstr "Klusterin '{name}' lähetys käytössä"
 
-#: src/pac_manager/ui/main_window.py:3047
+#: src/pac_manager/ui/main_window.py:3065
 #, python-brace-format
 msgid "Broadcast disabled for cluster '{name}'"
 msgstr "Klusterin '{name}' lähetys pois käytöstä"
 
-#: src/pac_manager/ui/main_window.py:3098
+#: src/pac_manager/ui/main_window.py:3116
 #, python-brace-format
 msgid "Macro not found: {}"
 msgstr "Makroa ei löytynyt: {}"
 
-#: src/pac_manager/ui/main_window.py:3104
+#: src/pac_manager/ui/main_window.py:3122
 msgid "No terminal focused to run macro"
 msgstr "Makron suorittamiseksi ei ole aktiivista terminaalia"
 
-#: src/pac_manager/ui/main_window.py:3120
+#: src/pac_manager/ui/main_window.py:3138
 msgid "Macro"
 msgstr "Makro"
 
-#: src/pac_manager/ui/main_window.py:3148
+#: src/pac_manager/ui/main_window.py:3166
 #, python-brace-format
 msgid ""
 "Are you sure you want to run macro '{name}'?\n"
@@ -2771,63 +2773,63 @@ msgstr ""
 "Laajennettu komento:\n"
 "{command}"
 
-#: src/pac_manager/ui/main_window.py:3171
+#: src/pac_manager/ui/main_window.py:3189
 #, python-brace-format
 msgid "Macro executed: {}"
 msgstr "Makro suoritettu: {}"
 
-#: src/pac_manager/ui/main_window.py:3430
+#: src/pac_manager/ui/main_window.py:3448
 msgid "No active sessions to explode into windows"
 msgstr "Ei aktiivisia istuntoja, jotka voisi siirtää omiin ikkunoihin"
 
-#: src/pac_manager/ui/main_window.py:3448
+#: src/pac_manager/ui/main_window.py:3466
 msgid "Could not open a window for every session"
 msgstr "Omaa ikkunaa jokaiselle istunnolle ei voitu avata"
 
-#: src/pac_manager/ui/main_window.py:3497
+#: src/pac_manager/ui/main_window.py:3515
 msgid "Session exploded into its own window"
 msgstr "Istunto siirretty omaan ikkunaansa"
 
-#: src/pac_manager/ui/main_window.py:3500
+#: src/pac_manager/ui/main_window.py:3518
 #, python-brace-format
 msgid "{count} sessions exploded into their own windows"
 msgstr "{count} istuntoa siirretty omiin ikkunoihinsa"
 
-#: src/pac_manager/ui/main_window.py:3636
+#: src/pac_manager/ui/main_window.py:3654
 msgid "No exploded windows to gather"
 msgstr "Ei omiin ikkunoihin siirrettyjä ikkunoita, jotka voisi kerätä"
 
-#: src/pac_manager/ui/main_window.py:3641
+#: src/pac_manager/ui/main_window.py:3659
 msgid "No window available to gather the tabs into"
 msgstr "Ei ikkunaa, johon välilehdet voisi kerätä"
 
-#: src/pac_manager/ui/main_window.py:3648
-#: src/pac_manager/ui/main_window.py:3665
+#: src/pac_manager/ui/main_window.py:3666
+#: src/pac_manager/ui/main_window.py:3683
 msgid "Could not gather the windows"
 msgstr "Ikkunoiden kerääminen epäonnistui"
 
-#: src/pac_manager/ui/main_window.py:3684
+#: src/pac_manager/ui/main_window.py:3702
 msgid "Gathered 1 tab"
 msgstr "Kerätty 1 välilehti"
 
-#: src/pac_manager/ui/main_window.py:3686
+#: src/pac_manager/ui/main_window.py:3704
 #, python-brace-format
 msgid "Gathered {count} tabs"
 msgstr "Kerätty {count} välilehteä"
 
-#: src/pac_manager/ui/main_window.py:3754
+#: src/pac_manager/ui/main_window.py:3772
 msgid "Rename Tab"
 msgstr "Nimeä välilehti uudelleen"
 
-#: src/pac_manager/ui/main_window.py:3755
+#: src/pac_manager/ui/main_window.py:3773
 msgid "Enter a new name for the tab:"
 msgstr "Anna uusi nimi välilehdelle:"
 
-#: src/pac_manager/ui/main_window.py:4086
+#: src/pac_manager/ui/main_window.py:4104
 msgid "Configuration changed on disk"
 msgstr "Asetustiedosto muuttunut levyllä"
 
-#: src/pac_manager/ui/main_window.py:4088
+#: src/pac_manager/ui/main_window.py:4106
 msgid ""
 "The configuration file was modified outside PAC Manager.\n"
 "Reload to discard your unsaved changes, overwrite the file with your "
@@ -2837,19 +2839,19 @@ msgstr ""
 "Lataa uudelleen hylätäksesi tallentamattomat muutokset, korvaa tiedosto "
 "muutoksillasi tai tallenna muutokset uuteen tiedostoon."
 
-#: src/pac_manager/ui/main_window.py:4094
+#: src/pac_manager/ui/main_window.py:4112
 msgid "Reload"
 msgstr "Lataa uudelleen"
 
-#: src/pac_manager/ui/main_window.py:4095
+#: src/pac_manager/ui/main_window.py:4113
 msgid "Overwrite"
 msgstr "Korvaa"
 
-#: src/pac_manager/ui/main_window.py:4096
+#: src/pac_manager/ui/main_window.py:4114
 msgid "Save As…"
 msgstr "Tallenna nimellä…"
 
-#: src/pac_manager/ui/main_window.py:4118
+#: src/pac_manager/ui/main_window.py:4136
 msgid ""
 "The configuration is locked by another running instance. Your changes cannot "
 "be saved until it exits."
@@ -2857,37 +2859,38 @@ msgstr ""
 "Asetukset on lukinnut toinen käynnissä oleva instanssi. Muutoksia ei voi "
 "tallentaa, ennen kuin se sulkeutuu."
 
-#: src/pac_manager/ui/main_window.py:4131
+#: src/pac_manager/ui/main_window.py:4149
 msgid "The configuration could not be reloaded."
 msgstr "Asetuksia ei voitu ladata uudelleen."
 
-#: src/pac_manager/ui/main_window.py:4134
+#: src/pac_manager/ui/main_window.py:4152
 msgid "Configuration reloaded from disk"
 msgstr "Asetukset ladattu levyltä uudelleen"
 
-#: src/pac_manager/ui/main_window.py:4141
+#: src/pac_manager/ui/main_window.py:4159
 msgid "Save Configuration As"
 msgstr "Tallenna asetukset nimellä"
 
-#: src/pac_manager/ui/main_window.py:4156
+#: src/pac_manager/ui/main_window.py:4174
 #, python-brace-format
 msgid "Configuration saved to {path}"
 msgstr "Asetukset tallennettu kohteeseen {path}"
 
-#: src/pac_manager/ui/main_window.py:4159
+#: src/pac_manager/ui/main_window.py:4177
 #, python-brace-format
 msgid "Save failed: {error}"
 msgstr "Tallennus epäonnistui: {error}"
 
-#: src/pac_manager/ui/main_window.py:4174
+#: src/pac_manager/ui/main_window.py:4192
+#: src/pac_manager/ui/editor/cluster_editor.py:385
 msgid "Search connections…"
 msgstr "Etsi yhteyksiä…"
 
-#: src/pac_manager/ui/main_window.py:4202
+#: src/pac_manager/ui/main_window.py:4220
 msgid "Connections and groups will appear here."
 msgstr "Yhteydet ja ryhmät näkyvät täällä."
 
-#: src/pac_manager/ui/main_window.py:4246
+#: src/pac_manager/ui/main_window.py:4264
 msgid "Open a connection from the sidebar to get started."
 msgstr "Avaa yhteys sivupaneelista aloittaaksesi."
 
@@ -2911,10 +2914,10 @@ msgstr "Muokkaa yhteyttä: {name}"
 #: src/pac_manager/ui/editor/connection_editor.py:235
 #: src/pac_manager/ui/editor/connection_editor.py:2357
 #: src/pac_manager/ui/editor/keybindings_editor.py:237
-#: src/pac_manager/ui/editor/cluster_editor.py:155
-#: src/pac_manager/ui/editor/cluster_editor.py:413
-#: src/pac_manager/ui/editor/cluster_editor.py:694
-#: src/pac_manager/ui/editor/cluster_editor.py:831
+#: src/pac_manager/ui/editor/cluster_editor.py:170
+#: src/pac_manager/ui/editor/cluster_editor.py:458
+#: src/pac_manager/ui/editor/cluster_editor.py:784
+#: src/pac_manager/ui/editor/cluster_editor.py:921
 #: src/pac_manager/ui/editor/macro_editor.py:212
 #: src/pac_manager/ui/editor/macro_editor.py:428
 #: src/pac_manager/ui/editor/expect_editor.py:287
@@ -2979,13 +2982,13 @@ msgid "Pick color…"
 msgstr "Valitse väri…"
 
 #: src/pac_manager/ui/editor/connection_editor.py:370
-#: src/pac_manager/ui/editor/cluster_editor.py:681
+#: src/pac_manager/ui/editor/cluster_editor.py:771
 #: src/pac_manager/ui/editor/group_editor.py:289
 msgid "Description"
 msgstr "Kuvaus"
 
 #: src/pac_manager/ui/editor/connection_editor.py:371
-#: src/pac_manager/ui/editor/cluster_editor.py:682
+#: src/pac_manager/ui/editor/cluster_editor.py:772
 #: src/pac_manager/ui/editor/group_editor.py:290
 msgid "Optional description"
 msgstr "Valinnainen kuvaus"
@@ -3070,8 +3073,8 @@ msgstr "Yhteyden muuttujat"
 
 #: src/pac_manager/ui/editor/connection_editor.py:659
 #: src/pac_manager/ui/editor/connection_editor.py:1774
-#: src/pac_manager/ui/editor/cluster_editor.py:377
-#: src/pac_manager/ui/editor/cluster_editor.py:464
+#: src/pac_manager/ui/editor/cluster_editor.py:422
+#: src/pac_manager/ui/editor/cluster_editor.py:517
 #: src/pac_manager/ui/editor/group_editor.py:304
 #: src/pac_manager/ui/editor/group_editor.py:753
 msgid "Add Variable"
@@ -3121,9 +3124,9 @@ msgstr "Lisää sääntö"
 #: src/pac_manager/ui/editor/connection_editor.py:1121
 #: src/pac_manager/ui/editor/connection_editor.py:1836
 #: src/pac_manager/ui/editor/connection_editor.py:1988
-#: src/pac_manager/ui/editor/cluster_editor.py:236
-#: src/pac_manager/ui/editor/cluster_editor.py:508
-#: src/pac_manager/ui/editor/cluster_editor.py:562
+#: src/pac_manager/ui/editor/cluster_editor.py:268
+#: src/pac_manager/ui/editor/cluster_editor.py:590
+#: src/pac_manager/ui/editor/cluster_editor.py:652
 #: src/pac_manager/ui/editor/macro_editor.py:273
 #: src/pac_manager/ui/editor/expect_editor.py:405
 msgid "Remove"
@@ -3384,9 +3387,9 @@ msgid "Password copied to clipboard"
 msgstr "Salasana kopioitu leikepöydälle"
 
 #: src/pac_manager/ui/editor/connection_editor.py:1376
-#: src/pac_manager/ui/editor/cluster_editor.py:586
-#: src/pac_manager/ui/editor/cluster_editor.py:713
-#: src/pac_manager/ui/editor/cluster_editor.py:849
+#: src/pac_manager/ui/editor/cluster_editor.py:676
+#: src/pac_manager/ui/editor/cluster_editor.py:803
+#: src/pac_manager/ui/editor/cluster_editor.py:939
 #: src/pac_manager/ui/editor/macro_editor.py:467
 msgid "Name is required"
 msgstr "Nimi on pakollinen"
@@ -3448,7 +3451,7 @@ msgid "Variable '{}' is inherited from parent group"
 msgstr "Muuttuja '{}' on peritty yläryhmästä"
 
 #: src/pac_manager/ui/editor/connection_editor.py:1814
-#: src/pac_manager/ui/editor/cluster_editor.py:500
+#: src/pac_manager/ui/editor/cluster_editor.py:574
 #: src/pac_manager/ui/editor/group_editor.py:798
 msgid "Edit Variable"
 msgstr "Muokkaa muuttujaa"
@@ -3460,7 +3463,7 @@ msgid "Enter new value for '{}':"
 msgstr "Anna '{}':n uusi arvo:"
 
 #: src/pac_manager/ui/editor/connection_editor.py:1834
-#: src/pac_manager/ui/editor/cluster_editor.py:506
+#: src/pac_manager/ui/editor/cluster_editor.py:588
 msgid "Remove Variable"
 msgstr "Poista muuttuja"
 
@@ -3728,7 +3731,7 @@ msgstr "Nykyinen:"
 msgid "Captured:"
 msgstr "Tallennettu:"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:118
+#: src/pac_manager/ui/editor/cluster_editor.py:133
 msgid ""
 "Define groups of connections that can be opened together or receive "
 "broadcast input. Each cluster can have its own variables and scripts."
@@ -3737,170 +3740,170 @@ msgstr ""
 "vastaanottavat lähetettyä syötettä. Kukin klusteri voi olla omat muuttujansa "
 "ja skriptinsä."
 
-#: src/pac_manager/ui/editor/cluster_editor.py:131
+#: src/pac_manager/ui/editor/cluster_editor.py:146
 msgid "Clusters group connections for batch operations"
 msgstr "Klusterit ryhmittävät yhteydet erätoimintoja varten"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:134
-#: src/pac_manager/ui/editor/cluster_editor.py:223
+#: src/pac_manager/ui/editor/cluster_editor.py:149
+#: src/pac_manager/ui/editor/cluster_editor.py:239
 msgid "Add Cluster"
 msgstr "Lisää klusteri"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:187
+#: src/pac_manager/ui/editor/cluster_editor.py:202
 #, python-brace-format
 msgid "{count} members, {vars} variables, {scripts} scripts"
 msgstr "{count} jäsentä, {vars} muuttujaa, {scripts} skriptiä"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:196
+#: src/pac_manager/ui/editor/cluster_editor.py:211
 #: src/pac_manager/ui/editor/macro_editor.py:93
 #: src/pac_manager/ui/editor/expect_editor.py:99
 msgid "Move up"
 msgstr "Siirrä ylös"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:202
+#: src/pac_manager/ui/editor/cluster_editor.py:217
 #: src/pac_manager/ui/editor/macro_editor.py:99
 #: src/pac_manager/ui/editor/expect_editor.py:105
 msgid "Move down"
 msgstr "Siirrä alas"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:208
+#: src/pac_manager/ui/editor/cluster_editor.py:223
 msgid "Edit cluster"
 msgstr "Muokkaa klusteria"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:215
+#: src/pac_manager/ui/editor/cluster_editor.py:230
 msgid "Remove cluster"
 msgstr "Poista klusteri"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:228
+#: src/pac_manager/ui/editor/cluster_editor.py:247
 msgid "Edit Cluster"
 msgstr "Muokkaa klusteria"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:234
+#: src/pac_manager/ui/editor/cluster_editor.py:266
 msgid "Remove Cluster"
 msgstr "Poista klusteri"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:235
+#: src/pac_manager/ui/editor/cluster_editor.py:267
 msgid "Are you sure you want to remove this cluster?"
 msgstr "Haluatko todella poistaa tämän klusterin?"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:319
+#: src/pac_manager/ui/editor/cluster_editor.py:354
 msgid "New Cluster"
 msgstr "Uusi klusteri"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:339
+#: src/pac_manager/ui/editor/cluster_editor.py:374
 msgid "Display name for the cluster"
 msgstr "Klusterin näyttönimi"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:344
+#: src/pac_manager/ui/editor/cluster_editor.py:379
 msgid "Members"
 msgstr "Jäsenet"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:345
+#: src/pac_manager/ui/editor/cluster_editor.py:380
 msgid "Select connections to include in this cluster"
 msgstr "Valitse sisällytettävät yhteydet tähän klusteriin"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:374
+#: src/pac_manager/ui/editor/cluster_editor.py:419
 msgid "Cluster-specific variables (override global/connection variables)"
 msgstr ""
 "Klusterikohtaiset muuttujat (ohittavat globaalit muuttujat ja "
 "yhteysmuuttujat)"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:389
+#: src/pac_manager/ui/editor/cluster_editor.py:434
 msgid "Scripts"
 msgstr "Skriptit"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:391
+#: src/pac_manager/ui/editor/cluster_editor.py:436
 msgid "Named commands that can be broadcast to all cluster members"
 msgstr "Nimetyt komennot, jotka voidaan lähettää kaikille klusterin jäsenille"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:394
-#: src/pac_manager/ui/editor/cluster_editor.py:470
+#: src/pac_manager/ui/editor/cluster_editor.py:439
+#: src/pac_manager/ui/editor/cluster_editor.py:523
 msgid "Add Script"
 msgstr "Lisää skripti"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:479
+#: src/pac_manager/ui/editor/cluster_editor.py:553
 #, python-brace-format
 msgid "{value} | Secret: {secret}"
 msgstr "{value} | Salaisuus: {secret}"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:480
+#: src/pac_manager/ui/editor/cluster_editor.py:554
 msgid "(hidden)"
 msgstr "(piilotettu)"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:486
+#: src/pac_manager/ui/editor/cluster_editor.py:560
 msgid "Edit variable"
 msgstr "Muokkaa muuttujaa"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:492
+#: src/pac_manager/ui/editor/cluster_editor.py:566
 msgid "Remove variable"
 msgstr "Poista muuttuja"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:507
+#: src/pac_manager/ui/editor/cluster_editor.py:589
 msgid "Are you sure you want to remove this variable?"
 msgstr "Haluatko todella poistaa tämän muuttujan?"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:535
+#: src/pac_manager/ui/editor/cluster_editor.py:617
 msgid "Edit script"
 msgstr "Muokkaa skriptiä"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:541
+#: src/pac_manager/ui/editor/cluster_editor.py:623
 msgid "Remove script"
 msgstr "Poista skripti"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:551
+#: src/pac_manager/ui/editor/cluster_editor.py:633
 msgid "Edit Script"
 msgstr "Muokkaa skriptiä"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:560
+#: src/pac_manager/ui/editor/cluster_editor.py:650
 msgid "Remove Script"
 msgstr "Poista skripti"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:561
+#: src/pac_manager/ui/editor/cluster_editor.py:651
 msgid "Are you sure you want to remove this script?"
 msgstr "Haluatko todella poistaa tämän skriptin?"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:644
+#: src/pac_manager/ui/editor/cluster_editor.py:734
 msgid "New Variable"
 msgstr "Uusi muuttuja"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:664
+#: src/pac_manager/ui/editor/cluster_editor.py:754
 msgid "Variable name"
 msgstr "Muuttujan nimi"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:669
+#: src/pac_manager/ui/editor/cluster_editor.py:759
 msgid "Value"
 msgstr "Arvo"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:670
+#: src/pac_manager/ui/editor/cluster_editor.py:760
 msgid "Variable value"
 msgstr "Muuttujan arvo"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:675
+#: src/pac_manager/ui/editor/cluster_editor.py:765
 #: src/pac_manager/ui/variable_insert.py:114
 msgid "Secret"
 msgstr "Salaisuus"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:676
+#: src/pac_manager/ui/editor/cluster_editor.py:766
 msgid "Store value in secret store"
 msgstr "Tallenna arvo salaisuuksien varastoon"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:777
+#: src/pac_manager/ui/editor/cluster_editor.py:867
 msgid "New Script"
 msgstr "Uusi skripti"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:798
+#: src/pac_manager/ui/editor/cluster_editor.py:888
 msgid "Script name"
 msgstr "Skriptin nimi"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:807
+#: src/pac_manager/ui/editor/cluster_editor.py:897
 msgid "Command to send to cluster members"
 msgstr "Klusterin jäsenille lähetettävä komento"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:816
+#: src/pac_manager/ui/editor/cluster_editor.py:906
 msgid "Send on Open"
 msgstr "Lähetä avattaessa"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:818
+#: src/pac_manager/ui/editor/cluster_editor.py:908
 msgid "Automatically send this script when cluster is opened"
 msgstr "Lähetä tämä skripti automaattisesti, kun klusteri avataan"
 
@@ -4460,3 +4463,9 @@ msgstr "Ei väriä"
 #: src/pac_manager/ui/widgets/icon_color_picker.py:409
 msgid "Custom:"
 msgstr "Mukautettu:"
+
+#, python-brace-format
+#~ msgid ""
+#~ "Cluster opened with {opened} connections; {missing} member(s) not found"
+#~ msgstr ""
+#~ "Klusteri avattiin {opened} yhteydellä; {missing} jäsentä ei löytynyt"

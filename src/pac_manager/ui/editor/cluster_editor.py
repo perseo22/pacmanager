@@ -379,10 +379,18 @@ class ClusterDialog(Adw.Window):  # type: ignore[misc]
         self._members_group.set_title(_("Members"))
         self._members_group.set_description(_("Select connections to include in this cluster"))
 
-        # Members list with checkboxes
+        # Members list with checkboxes and a search filter (the list can hold
+        # every saved connection, so finding one by hand did not scale).
+        self._member_search = Gtk.SearchEntry()
+        set_placeholder(self._member_search, _("Search connections…"))
+        self._member_search.connect("changed", self._on_member_search_changed)
+        self._members_group.add(self._member_search)
+
         self._members_list = Gtk.ListBox()
         self._members_list.set_selection_mode(Gtk.SelectionMode.NONE)
         self._member_rows: dict[str, Gtk.CheckButton] = {}
+        self._member_row_widgets: dict[str, Adw.ActionRow] = {}
+        self._member_connections: dict[str, Any] = {}
 
         for conn in self._connections:
             row = Adw.ActionRow()
@@ -397,6 +405,8 @@ class ClusterDialog(Adw.Window):  # type: ignore[misc]
             row.set_activatable_widget(check)
 
             self._member_rows[conn.id] = check
+            self._member_row_widgets[conn.id] = row
+            self._member_connections[conn.id] = conn
             self._members_list.append(row)
 
         self._members_group.add(self._members_list)
@@ -493,6 +503,14 @@ class ClusterDialog(Adw.Window):  # type: ignore[misc]
             if conn.id in self._cluster.members:
                 self._cluster.members.remove(conn.id)
         self._mark_dirty()
+
+    def _on_member_search_changed(self, entry: Gtk.SearchEntry) -> None:
+        """Filter the member list by connection name or host."""
+        text = entry.get_text().strip().casefold()
+        for conn_id, row in self._member_row_widgets.items():
+            conn = self._member_connections[conn_id]
+            haystack = f"{conn.name} {conn.host or ''}".casefold()
+            row.set_visible(not text or text in haystack)
 
     def _on_add_variable(self, _button: Gtk.Button) -> None:
         """Add a new variable."""

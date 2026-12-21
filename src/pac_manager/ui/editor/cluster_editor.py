@@ -45,6 +45,21 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
+def _scrolled_content(content: Gtk.Widget) -> Gtk.ScrolledWindow:
+    """Wrap *content* so tall cluster forms scroll instead of growing.
+
+    The cluster windows list every connection and every variable/script as
+    ``Adw.ActionRow``s.  Without a scroll container their combined natural
+    height makes the window taller than the screen with no scrollbar, so the
+    content is always scrolled inside the available window area.
+    """
+    scrolled = Gtk.ScrolledWindow()
+    scrolled.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+    scrolled.set_vexpand(True)
+    scrolled.set_child(content)
+    return scrolled
+
+
 @dataclass
 class ClusterEditData:
     """Data for a cluster being edited."""
@@ -159,7 +174,7 @@ class ClusterEditor(Adw.Window):  # type: ignore[misc]
 
         content.append(buttons)
 
-        wrap_with_headerbar(self, content)
+        wrap_with_headerbar(self, _scrolled_content(content))
 
     def _connect_signals(self) -> None:
         """Connect signals for dirty tracking."""
@@ -220,13 +235,30 @@ class ClusterEditor(Adw.Window):  # type: ignore[misc]
 
     def _on_add_cluster(self, _button: Gtk.Button) -> None:
         """Add a new cluster (independent, non-modal editor window)."""
-        dialog = ClusterDialog(self, _("Add Cluster"), self._connections)
+        dialog = ClusterDialog(
+            self, _("Add Cluster"), self._connections, config_store=self._config_store
+        )
+        dialog._on_save_callback = self._on_cluster_dialog_saved
         dialog.present()
 
     def _on_edit_cluster(self, cluster: Cluster) -> None:
         """Edit an existing cluster (independent, non-modal editor window)."""
-        dialog = ClusterDialog(self, _("Edit Cluster"), self._connections, cluster)
+        dialog = ClusterDialog(
+            self, _("Edit Cluster"), self._connections, cluster, config_store=self._config_store
+        )
+        dialog._on_save_callback = self._on_cluster_dialog_saved
         dialog.present()
+
+    def _on_cluster_dialog_saved(self, cluster: Cluster) -> None:
+        """Apply one cluster saved from ``ClusterDialog`` to the working copy."""
+        for index, existing in enumerate(self._clusters):
+            if existing.id == cluster.id:
+                self._clusters[index] = cluster
+                break
+        else:
+            self._clusters.append(cluster)
+        self._populate_clusters()
+        self._mark_dirty()
 
     def _on_remove_cluster(self, cluster: Cluster) -> None:
         """Remove a cluster with confirmation."""
@@ -282,12 +314,15 @@ class ClusterDialog(Adw.Window):  # type: ignore[misc]
         title: str,
         connections: list[Any],
         cluster: Cluster | None = None,
+        *,
+        config_store: ConfigStore | None = None,
     ) -> None:
         super().__init__()
         self.set_default_size(CONTENT_WINDOW_WIDTH, CONTENT_WINDOW_HEIGHT)
         self.set_title(title)
 
         self._connections = connections
+        self._config_store = config_store
         self._original_cluster = cluster
         self._is_new = cluster is None
         self._on_save_callback: Callable[[Cluster], None] | None = None
@@ -417,7 +452,7 @@ class ClusterDialog(Adw.Window):  # type: ignore[misc]
 
         content.append(buttons)
 
-        wrap_with_headerbar(self, content)
+        wrap_with_headerbar(self, _scrolled_content(content))
 
     def _populate_form(self) -> None:
         """Populate form with cluster data."""
@@ -462,14 +497,35 @@ class ClusterDialog(Adw.Window):  # type: ignore[misc]
     def _on_add_variable(self, _button: Gtk.Button) -> None:
         """Add a new variable."""
         dialog = VariableDialog(self, _("Add Variable"))
+        dialog._on_save_callback = self._on_variable_dialog_saved
         dialog.present(self)
 
     def _on_add_script(self, _button: Gtk.Button) -> None:
         """Add a new script."""
-        dialog = ScriptDialog(
-            self, _("Add Script"), global_variables=self._config_store.config.global_variables
-        )
+        dialog = ScriptDialog(self, _("Add Script"), global_variables=self._global_variables)
+        dialog._on_save_callback = self._on_script_dialog_saved
         dialog.present(self)
+
+    @property
+    def _global_variables(self) -> list[Variable]:
+        """Global variables for script token completion (empty without a store)."""
+        if self._config_store is None:
+            return []
+        return list(self._config_store.config.global_variables)
+
+    def _on_variable_dialog_saved(self, var: Variable) -> None:
+        """Apply a variable saved from ``VariableDialog`` (add)."""
+        self._cluster.variables = [v for v in self._cluster.variables if v.name != var.name]
+        self._cluster.variables.append(var)
+        self._populate_variables()
+        self._mark_dirty()
+
+    def _on_script_dialog_saved(self, script: ClusterScript) -> None:
+        """Apply a script saved from ``ScriptDialog`` (add)."""
+        self._cluster.scripts = [s for s in self._cluster.scripts if s.name != script.name]
+        self._cluster.scripts.append(script)
+        self._populate_scripts()
+        self._mark_dirty()
 
     def _add_variable_row(self, var: Variable) -> None:
         """Add a variable row to the list."""
@@ -498,6 +554,14 @@ class ClusterDialog(Adw.Window):  # type: ignore[misc]
     def _on_edit_variable(self, var: Variable) -> None:
         """Edit a variable."""
         dialog = VariableDialog(self, _("Edit Variable"), var)
+
+        def on_saved(saved: Variable) -> None:
+            self._cluster.variables = [v for v in self._cluster.variables if v is not var]
+            self._cluster.variables.append(saved)
+            self._populate_variables()
+            self._mark_dirty()
+
+        dialog._on_save_callback = on_saved
         dialog.present(self)
 
     def _on_remove_variable(self, var: Variable) -> None:
@@ -550,8 +614,16 @@ class ClusterDialog(Adw.Window):  # type: ignore[misc]
             self,
             _("Edit Script"),
             script,
-            global_variables=self._config_store.config.global_variables,
+            global_variables=self._global_variables,
         )
+
+        def on_saved(saved: ClusterScript) -> None:
+            self._cluster.scripts = [s for s in self._cluster.scripts if s is not script]
+            self._cluster.scripts.append(saved)
+            self._populate_scripts()
+            self._mark_dirty()
+
+        dialog._on_save_callback = on_saved
         dialog.present(self)
 
     def _on_remove_script(self, script: ClusterScript) -> None:

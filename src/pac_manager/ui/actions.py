@@ -198,6 +198,12 @@ _WIN_ACTIONS: tuple[ActionDef, ...] = (
     # "terminal not responding to keystrokes" bug). These actions stay
     # reachable via double-click, the context menu, and the command palette.
     ActionDef("connect", ActionScope.WIN, _("Connect"), _("Open the selected connection")),
+    ActionDef(
+        "toggle-favourite",
+        ActionScope.WIN,
+        _("Toggle Favourite"),
+        _("Pin or unpin the selected connection in Favourites"),
+    ),
     ActionDef("edit", ActionScope.WIN, _("Edit"), _("Edit the selected connection or group")),
     ActionDef(
         "edit-expect",

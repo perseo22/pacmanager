@@ -269,22 +269,41 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         self._expand_persist_id = GLib.timeout_add(500, self._persist_expanded)
 
     def _persist_expanded(self) -> bool:
-        """Persist expanded groups to config store."""
+        """Persist expanded groups to config store.
+
+        Only writes (and notifies) when a group's persisted state actually
+        changed. Unconditionally opening a transaction here re-notified the
+        store on every debounce, which re-ran the incremental refresh, which
+        re-scheduled this debounce: a permanent 2 Hz write/refresh loop that
+        also left the store dirty after saving inside the transaction.
+        """
+        self._expand_persist_id = None
         if self._config_store is None:
             return False
+        changed: list[tuple[Group, bool]] = []
+        for item in self._store:
+            if isinstance(item, TreeItem) and item.is_group:
+                group = self._tree.get(item.entity.id)
+                if isinstance(group, Group) and group.expanded != item.expanded:
+                    changed.append((group, item.expanded))
+        if not changed:
+            return False
         with self._config_store.transaction():
-            # Update expanded state on groups in the tree
-            for item in self._store:
-                if isinstance(item, TreeItem) and item.is_group:
-                    group = self._tree.get(item.entity.id)
-                    if isinstance(group, Group):
-                        group.expanded = item.expanded
-            self._config_store.save()
-        self._expand_persist_id = None
+            for group, expanded in changed:
+                group.expanded = expanded
+        # Save after the transaction exits: the transaction marks the store
+        # dirty when it commits, so saving inside it left ``dirty`` True.
+        self._config_store.save()
         return False
 
     def do_destroy(self) -> None:
-        """Clean up subscription on destroy."""
+        """Clean up subscription and pending timers on destroy."""
+        if self._expand_persist_id is not None:
+            GLib.source_remove(self._expand_persist_id)
+            self._expand_persist_id = None
+        if self._auto_expand_id is not None:
+            GLib.source_remove(self._auto_expand_id)
+            self._auto_expand_id = None
         if hasattr(self, "_unsubscribe"):
             self._unsubscribe()
         super().do_destroy()
@@ -1266,16 +1285,20 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         multi_select = len(selected_ids) > 1
         is_group = False
         is_connection = False
+        is_favourite = False
         if not multi_select:
             item = self._get_item_at(self._get_selected_position())
             if item:
                 is_group = item.is_group
                 is_connection = item.is_connection
+                if is_connection and isinstance(item.entity, Connection):
+                    is_favourite = bool(item.entity.favourite)
 
         return menus.build_tree_context_menu(
             is_group=is_group,
             is_connection=is_connection,
             multi_select=multi_select,
+            is_favourite=is_favourite,
         )
 
     def _show_context_menu_at(self, x: float, y: float) -> None:
@@ -1452,33 +1475,295 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
 
 
 class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
-    """The sidebar widget containing the connection tree with filter."""
+    """The sidebar with tabs for Connections, Favourites and Clusters.
+
+    Connections is the existing filterable tree. Favourites lists the pinned
+    connections (``Connection.favourite``) and Clusters lists the persistent
+    clusters; activating a row emits a signal the window turns into an open
+    connection / cluster. Each tab owns its own empty state.
+    """
+
+    __gsignals__: ClassVar[dict[str, tuple[Any, ...]]] = {
+        "connection-activated": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
+        "cluster-activated": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
+        "action-requested": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
+    }
 
     def __init__(
         self, tree: Tree, actions: Gio.ActionMap, config_store: ConfigStore | None = None
     ) -> None:
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.add_css_class("pac-sidebar")
+        self._tree = tree
+        self._config_store = config_store
+        self._refresh_id: int | None = None
 
         self._tree_view = ConnectionTreeView(tree, actions, config_store)
+
+        self._stack = Gtk.Stack()
+        self._stack.set_vexpand(True)
+        self._stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+
+        self._switcher = Gtk.StackSwitcher()
+        self._switcher.set_stack(self._stack)
+        self._switcher.set_halign(Gtk.Align.CENTER)
+        self._switcher.set_margin_top(6)
+        self._switcher.set_margin_bottom(6)
+        self.append(self._switcher)
+        self.append(self._stack)
+
+        self._stack.add_titled(self._build_connections_page(), "connections", _("Connections"))
+        self._stack.add_titled(self._build_favourites_page(), "favourites", _("Favourites"))
+        self._stack.add_titled(self._build_clusters_page(), "clusters", _("Clusters"))
+        self._tune_switcher_labels()
+
+        if config_store is not None:
+            self._unsubscribe = config_store.subscribe(self._on_config_changed)
+        else:
+            self._unsubscribe = lambda: None
+        self._refresh_lists()
+
+    def _tune_switcher_labels(self) -> None:
+        """Let the tab labels ellipsize when the sidebar is narrow.
+
+        A stock Gtk.StackSwitcher's buttons demand their full label width
+        (and libadwaita's default button min-width), which overflowed the
+        sidebar and prevented shrinking it. Ellipsizing the labels and
+        relaxing the min-width in the stylesheet keeps the three tabs inside
+        the sidebar in every language while full titles stay in tooltips.
+        """
+        button = self._switcher.get_first_child()
+        while button is not None:
+            label = button.get_first_child()
+            if isinstance(label, Gtk.Label):
+                label.set_ellipsize(3)  # Pango.EllipsizeMode.END
+                button.set_tooltip_text(label.get_label())
+            button = button.get_next_sibling()
+
+    # -- page construction -------------------------------------------------
+
+    def _build_connections_page(self) -> Gtk.Widget:
+        """The connection tree with its filter entry and empty state."""
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
 
         # Filter entry
         self._filter_entry = Gtk.SearchEntry()
         set_placeholder(self._filter_entry, _("Filter connections"))
         self._filter_entry.connect("changed", self._on_filter_changed)
+        page.append(self._filter_entry)
 
         # Tree view in a scrolled window
-        scrolled = Gtk.ScrolledWindow()
-        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scrolled.set_child(self._tree_view)
-        scrolled.set_vexpand(True)
+        self._connections_scrolled = Gtk.ScrolledWindow()
+        self._connections_scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self._connections_scrolled.set_child(self._tree_view)
+        self._connections_scrolled.set_vexpand(True)
+        page.append(self._connections_scrolled)
 
-        self.append(self._filter_entry)
-        self.append(scrolled)
+        self._connections_empty = self._build_empty_state(
+            "folder-symbolic",
+            _("No connections"),
+            _("Create your first connection or import existing ones."),
+            (
+                (_("New Connection…"), "app.new-connection"),
+                (_("Quick Connect…"), "app.quick-connect"),
+                (_("Import…"), "app.import"),
+            ),
+        )
+        page.append(self._connections_empty)
+        return page
+
+    def _build_favourites_page(self) -> Gtk.Widget:
+        """Pinned connections (``Connection.favourite``) and their empty state."""
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self._favourites_list = Gtk.ListBox()
+        self._favourites_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self._favourites_list.add_css_class("navigation-sidebar")
+        self._favourites_scrolled = Gtk.ScrolledWindow()
+        self._favourites_scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self._favourites_scrolled.set_child(self._favourites_list)
+        self._favourites_scrolled.set_vexpand(True)
+        page.append(self._favourites_scrolled)
+
+        self._favourites_empty = self._build_empty_state(
+            "starred-symbolic",
+            _("No favourites"),
+            _("Mark a connection as a favourite to pin it here."),
+        )
+        page.append(self._favourites_empty)
+        return page
+
+    def _build_clusters_page(self) -> Gtk.Widget:
+        """Persistent clusters and their empty state."""
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self._clusters_list = Gtk.ListBox()
+        self._clusters_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self._clusters_list.add_css_class("navigation-sidebar")
+        self._clusters_scrolled = Gtk.ScrolledWindow()
+        self._clusters_scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self._clusters_scrolled.set_child(self._clusters_list)
+        self._clusters_scrolled.set_vexpand(True)
+        page.append(self._clusters_scrolled)
+
+        self._clusters_empty = self._build_empty_state(
+            "view-grid-symbolic",
+            _("No clusters"),
+            _("Group connections into clusters to open them together or broadcast to them."),
+            ((_("Edit Clusters…"), "app.edit-clusters"),),
+        )
+        page.append(self._clusters_empty)
+        return page
+
+    def _build_empty_state(
+        self,
+        icon_name: str,
+        title: str,
+        description: str,
+        buttons: tuple[tuple[str, str], ...] = (),
+    ) -> Gtk.Widget:
+        """Build a centred empty-state panel for a tab.
+
+        *buttons* is a sequence of ``(label, action_name)`` pairs; clicking one
+        emits :signal:`action-requested` with the fully qualified action name.
+        """
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.add_css_class("sidebar-empty-state")
+        box.set_margin_top(12)
+        box.set_margin_start(12)
+        box.set_margin_end(12)
+        box.set_margin_bottom(12)
+        box.set_vexpand(True)
+        box.set_halign(Gtk.Align.CENTER)
+        box.set_valign(Gtk.Align.CENTER)
+
+        icon = Gtk.Image()
+        icon.set_from_icon_name(icon_name)
+        icon.set_pixel_size(48)
+        box.append(icon)
+
+        title_label = Gtk.Label()
+        title_label.set_markup(f"<b>{GLib.markup_escape_text(title)}</b>")
+        title_label.add_css_class("title-2")
+        title_label.set_wrap(True)
+        title_label.set_justify(Gtk.Justification.CENTER)
+        title_label.set_max_width_chars(24)
+        box.append(title_label)
+
+        desc = Gtk.Label()
+        desc.set_label(description)
+        desc.add_css_class("dim-label")
+        desc.set_wrap(True)
+        desc.set_justify(Gtk.Justification.CENTER)
+        desc.set_max_width_chars(28)
+        box.append(desc)
+
+        if buttons:
+            buttons_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            buttons_box.set_halign(Gtk.Align.CENTER)
+            for label, action_name in buttons:
+                btn = Gtk.Button(label=label)
+                if action_name == "app.new-connection":
+                    btn.add_css_class("pac-primary")
+                btn.set_hexpand(True)
+                btn.connect("clicked", self._on_empty_action_clicked, action_name)
+                buttons_box.append(btn)
+            box.append(buttons_box)
+
+        return box
+
+    # -- data refresh ------------------------------------------------------
+
+    def _on_config_changed(self, _store: ConfigStore) -> None:
+        """Schedule a refresh of the sidebar lists after a config change."""
+        if self._refresh_id is None:
+            self._refresh_id = GLib.idle_add(self._refresh_idle)
+
+    def _refresh_idle(self) -> bool:
+        self._refresh_id = None
+        self._refresh_lists()
+        return False
+
+    def refresh(self) -> None:
+        """Refresh the tab contents from the current config immediately."""
+        self._refresh_lists()
+
+    def _refresh_lists(self) -> None:
+        self._refresh_connections_state()
+        self._refresh_favourites()
+        self._refresh_clusters()
+
+    def _refresh_connections_state(self) -> None:
+        has_connections = len(self._tree) > 0
+        self._connections_scrolled.set_visible(has_connections)
+        self._connections_empty.set_visible(not has_connections)
+
+    def _refresh_favourites(self) -> None:
+        self._favourites_list.remove_all()
+        favourites = [
+            entity
+            for entity in self._tree.flatten(include_groups=False)
+            if isinstance(entity, Connection) and entity.favourite
+        ]
+        for connection in favourites:
+            row = Adw.ActionRow()
+            row.set_title(connection.name)
+            row.set_subtitle(connection.host or connection.type.value)
+            icon_name = (
+                connection.icon
+                if connection.icon and icon_available(connection.icon)
+                else "utilities-terminal-symbolic"
+            )
+            icon = Gtk.Image.new_from_icon_name(icon_name)
+            icon.set_pixel_size(16)
+            row.add_prefix(icon)
+            row.set_activatable(True)
+            row.connect("activated", self._on_favourite_activated, connection.id)
+            self._favourites_list.append(row)
+        self._favourites_scrolled.set_visible(bool(favourites))
+        self._favourites_empty.set_visible(not favourites)
+
+    def _refresh_clusters(self) -> None:
+        self._clusters_list.remove_all()
+        clusters = self._config_store.config.clusters if self._config_store is not None else []
+        for cluster in clusters:
+            row = Adw.ActionRow()
+            row.set_title(cluster.name)
+            row.set_subtitle(_("{count} members").format(count=len(cluster.members)))
+            icon = Gtk.Image.new_from_icon_name("view-grid-symbolic")
+            icon.set_pixel_size(16)
+            row.add_prefix(icon)
+            row.set_activatable(True)
+            row.connect("activated", self._on_cluster_activated, cluster.id)
+            self._clusters_list.append(row)
+        self._clusters_scrolled.set_visible(bool(clusters))
+        self._clusters_empty.set_visible(not clusters)
+
+    # -- activation --------------------------------------------------------
 
     def _on_filter_changed(self, entry: Gtk.SearchEntry) -> None:
         self._tree_view.set_filter_text(entry.get_text())
 
+    def _on_favourite_activated(self, _row: Adw.ActionRow, connection_id: str) -> None:
+        self.emit("connection-activated", connection_id)
+
+    def _on_cluster_activated(self, _row: Adw.ActionRow, cluster_id: str) -> None:
+        self.emit("cluster-activated", cluster_id)
+
+    def _on_empty_action_clicked(self, _button: Gtk.Button, action_name: str) -> None:
+        self.emit("action-requested", action_name)
+
+    def do_destroy(self) -> None:
+        """Clean up the config subscription and any pending refresh."""
+        if self._refresh_id is not None:
+            GLib.source_remove(self._refresh_id)
+            self._refresh_id = None
+        if hasattr(self, "_unsubscribe"):
+            self._unsubscribe()
+        super().do_destroy()
+
     @property
     def tree_view(self) -> ConnectionTreeView:
         return self._tree_view
+
+    @property
+    def stack(self) -> Gtk.Stack:
+        return self._stack

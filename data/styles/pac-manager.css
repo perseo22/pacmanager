@@ -21,6 +21,15 @@ window.pac-manager-window .pac-sidebar .search-entry {
   margin-bottom: 8px;
 }
 
+/* Sidebar tab switcher (Connections / Favourites / Clusters): compact enough
+ * to fit the sidebar and to let the labels ellipsize when it is dragged
+ * narrow. */
+window.pac-manager-window .pac-sidebar stackswitcher > button {
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
 /* The group expander is a flat Button (so a single click toggles the group —
  * a GestureClick on a bare Image did not fire inside a ListView row). Keep it
  * image-sized so the row height is unchanged. */

@@ -43,6 +43,7 @@ def test_selection_scoped_actions_are_parameterless() -> None:
     items, and the command palette."""
     selection_scoped = {
         "connect",
+        "toggle-favourite",
         "edit",
         "edit-expect",
         "duplicate",

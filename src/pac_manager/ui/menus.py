@@ -226,6 +226,7 @@ def build_tree_context_menu(
     is_group: bool,
     is_connection: bool,
     multi_select: bool,
+    is_favourite: bool = False,
 ) -> Gio.Menu:
     """Build the right-click context menu for the connection tree.
 
@@ -238,6 +239,7 @@ def build_tree_context_menu(
         is_group: Whether the (single) selection is a group.
         is_connection: Whether the (single) selection is a connection.
         multi_select: Whether multiple items are selected.
+        is_favourite: Whether the selected connection is pinned.
     """
     menu = Gio.Menu()
 
@@ -245,6 +247,12 @@ def build_tree_context_menu(
         # Single selection actions
         if is_connection:
             menu.append_item(_item(_("Connect"), "win.connect"))
+            menu.append_item(
+                _item(
+                    _("Remove from Favourites") if is_favourite else _("Add to Favourites"),
+                    "win.toggle-favourite",
+                )
+            )
         menu.append_item(_item(_("Edit…"), "win.edit"))
         # Expect rules belong to a connection, not to a group: on a group this
         # item did nothing at all (the handler needs a Connection), so it must

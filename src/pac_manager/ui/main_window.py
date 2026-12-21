@@ -383,6 +383,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # Connect sidebar tree view entity-activated signal (after sidebar is built)
         if self.sidebar and hasattr(self.sidebar, "tree_view"):
             self.sidebar.tree_view.connect("entity-activated", self._on_entity_activated)
+        # Favourites/Clusters tabs and empty-state buttons report via signals
+        sidebar = getattr(self, "_sidebar", None)
+        if sidebar is not None and hasattr(sidebar, "connect"):
+            sidebar.connect("connection-activated", self._on_sidebar_connection_activated)
+            sidebar.connect("cluster-activated", self._on_sidebar_cluster_activated)
+            sidebar.connect("action-requested", self._on_sidebar_action_requested)
 
         # Now connect action handlers (after _tab_manager is created)
         self._connect_action_handlers()
@@ -467,6 +473,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         win_handlers: dict[str, Callable[..., None]] = {
             "connect": self._on_connect_action,
+            "toggle-favourite": self._on_toggle_favourite_action,
             "search": self._on_search_toggle,
             "command-palette": self._on_command_palette,
             "edit": self._on_edit_action,
@@ -1012,6 +1019,52 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
 
         self._open_connection(entity)
+
+    def _on_sidebar_connection_activated(self, _sidebar: Any, connection_id: str) -> None:
+        """Open a connection activated from the Favourites tab."""
+        if self._config_store is None:
+            return
+        from pac_manager.core.model import Connection
+
+        if connection_id not in self._config_store.tree:
+            return
+        entity = self._config_store.tree.get(connection_id)
+        if isinstance(entity, Connection):
+            self._open_connection(entity)
+
+    def _on_sidebar_cluster_activated(self, _sidebar: Any, cluster_id: str) -> None:
+        """Open a cluster activated from the Clusters tab."""
+        self._open_cluster(cluster_id)
+
+    def _on_sidebar_action_requested(self, _sidebar: Any, action_name: str) -> None:
+        """Run an app action requested by a sidebar empty-state button."""
+        self._activate_action(action_name)
+
+    def _on_toggle_favourite_action(
+        self, action: Gio.SimpleAction, param: GLib.Variant | None
+    ) -> None:
+        """Pin or unpin the selected connection in the Favourites tab."""
+        config_store = self._config_store
+        if config_store is None:
+            return
+        entity_id = param.get_string() if param else self._get_selected_entity_id()
+        if not entity_id:
+            return
+        if entity_id not in config_store.tree:
+            return
+        entity = config_store.tree.get(entity_id)
+        from pac_manager.core.model import Connection
+
+        if not isinstance(entity, Connection):
+            self._show_toast(_("Favourites apply to connections only"))
+            return
+        with config_store.transaction():
+            entity.favourite = not entity.favourite
+        self._save_config()
+        if entity.favourite:
+            self._show_toast(_("Added {name} to Favourites").format(name=entity.name))
+        else:
+            self._show_toast(_("Removed {name} from Favourites").format(name=entity.name))
 
     def _on_connect_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
         """Handle connect action (Enter on selected connection or menu item)."""
@@ -2889,9 +2942,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             selected_idx = combo.get_selected()
             if selected_idx >= 0:
                 cluster = config_store.config.clusters[selected_idx]
-                for conn_id in conn_ids:
-                    if conn_id not in cluster.members:
-                        cluster.members.append(conn_id)
+                with config_store.transaction():
+                    for conn_id in conn_ids:
+                        if conn_id not in cluster.members:
+                            cluster.members.append(conn_id)
                 self._save_config()
                 self._show_toast(
                     _("Assigned {count} connection(s) to cluster '{name}'").format(
@@ -2928,7 +2982,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         """Handle cluster editor save."""
         if self._config_store is None:
             return
-        self._config_store.config.clusters = clusters
+        with self._config_store.transaction():
+            self._config_store.config.clusters = clusters
         self._save_config()
         self._refresh_menus()
         self._show_toast(_("Clusters saved"))
@@ -4149,92 +4204,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             sidebar.append(placeholder)
             return sidebar
 
-        # Use the real ConnectionSidebar with tree view
+        # Use the real tabbed ConnectionSidebar (Connections/Favourites/Clusters)
         self._sidebar = ConnectionSidebar(
             self._config_store.tree, self._win_actions, self._config_store
         )
-
-        # Add empty state panel to the sidebar (shown when tree is empty)
-        self._sidebar_empty_state = self._build_sidebar_empty_state()
-        self._sidebar.append(self._sidebar_empty_state)
-
-        # Update empty state visibility based on tree contents
-        self._update_sidebar_empty_state()
-
-        # Connect to tree changes to update empty state
-        self._config_store.subscribe(self._on_config_changed_for_empty_state)
-
         return self._sidebar
-
-    def _build_sidebar_empty_state(self) -> Gtk.Widget:
-        """Build the empty state panel with action buttons."""
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        box.add_css_class("sidebar-empty-state")
-        box.set_margin_top(12)
-        box.set_margin_start(12)
-        box.set_margin_end(12)
-        box.set_margin_bottom(12)
-        box.set_vexpand(True)
-        box.set_halign(Gtk.Align.CENTER)
-        box.set_valign(Gtk.Align.CENTER)
-
-        icon = Gtk.Image()
-        icon.set_from_icon_name("folder-symbolic")
-        icon.set_pixel_size(48)
-        box.append(icon)
-
-        title = Gtk.Label()
-        title.set_markup(f"<b>{_('No connections')}</b>")
-        title.add_css_class("title-2")
-        box.append(title)
-
-        desc = Gtk.Label()
-        desc.set_label(_("Create your first connection or import existing ones."))
-        desc.add_css_class("dim-label")
-        box.append(desc)
-
-        # Action buttons
-        buttons_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        buttons_box.set_halign(Gtk.Align.CENTER)
-        box.append(buttons_box)
-
-        # New Connection button
-        btn_new = Gtk.Button(label=_("New Connection…"))
-        btn_new.add_css_class("pac-primary")
-        btn_new.set_hexpand(True)
-        btn_new.connect("clicked", lambda _: self._activate_action("app.new-connection"))
-        buttons_box.append(btn_new)
-
-        # Quick Connect button
-        btn_quick = Gtk.Button(label=_("Quick Connect…"))
-        btn_quick.set_hexpand(True)
-        btn_quick.connect("clicked", lambda _: self._activate_action("app.quick-connect"))
-        buttons_box.append(btn_quick)
-
-        # Import button
-        btn_import = Gtk.Button(label=_("Import…"))
-        btn_import.set_hexpand(True)
-        btn_import.connect("clicked", lambda _: self._activate_action("app.import"))
-        buttons_box.append(btn_import)
-
-        return box
-
-    def _update_sidebar_empty_state(self) -> None:
-        """Show/hide empty state based on whether there are any connections."""
-        if self._sidebar is None or self._sidebar_empty_state is None:
-            return
-        if self._config_store is None:
-            return
-        has_connections = len(self._config_store.tree) > 0
-        self._sidebar_empty_state.set_visible(not has_connections)
-        # Also hide/show the tree view's scrolled window
-        for child in self._sidebar:
-            if isinstance(child, Gtk.ScrolledWindow):
-                child.set_visible(has_connections)
-
-    def _on_config_changed_for_empty_state(self, store: ConfigStore) -> None:
-        """Update empty state when config changes."""
-        GLib.idle_add(self._update_sidebar_empty_state)
 
     def _activate_action(self, action_name: str) -> None:
         """Activate an application or window action by qualified name."""

@@ -15,7 +15,6 @@ Features:
 from __future__ import annotations
 
 import logging
-import os
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -545,17 +544,9 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         """Execute a script on multiple sessions with variable expansion per member."""
         # For send_on_open scripts, we need to wait for ready events
         # For now, execute immediately on all running sessions
+        from pac_manager.ui.cluster_scripts import send_scripts_to_sessions
 
-        for session in sessions:
-            if session.client and session.client.is_running:
-                # Build expansion context for this member
-                expanded_command = self._expand_command_for_session(script.command, session)
-
-                # Send command + newline
-                full_cmd = expanded_command
-                if not full_cmd.endswith("\n"):
-                    full_cmd += "\n"
-                session.client.write(full_cmd.encode("utf-8"))
+        send_scripts_to_sessions([script], sessions, self._config_store)
 
         self._show_toast(
             _("Script '{name}' sent to {count} target(s)").format(
@@ -565,38 +556,9 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
 
     def _expand_command_for_session(self, command: str, session: SessionRecord) -> str:
         """Expand variables in command for a specific session."""
-        from pac_manager.core.variables import ExpansionContext, expand
+        from pac_manager.ui.cluster_scripts import expand_script_command
 
-        variables_dict = (
-            {var.name: var.value for var in session.connection.variables}
-            if session.connection.variables
-            else {}
-        )
-        globals_dict = {}
-        if self._config_store:
-            globals_dict = {
-                var.name: var.value for var in self._config_store.config.global_variables
-            }
-
-        environ = dict(os.environ)
-        literals = {
-            "UUID": session.connection.id,
-            "TITLE": session.connection.name,
-            "HOST": session.connection.host or "",
-            "USER": session.connection.user or "",
-            "TYPE": session.connection.type.value,
-        }
-
-        ctx = ExpansionContext(
-            variables=variables_dict,
-            globals=globals_dict,
-            environ=environ,
-            literals=literals,
-            interactive=True,
-            cmd_runner=None,
-        )
-
-        return expand(command, ctx)
+        return expand_script_command(command, session, self._config_store)
 
     def _on_send_selected(self, _btn: Gtk.Button | None) -> None:
         """Send command to selected targets."""

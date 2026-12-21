@@ -7,6 +7,7 @@ and running badges. Uses a flattened filtered store for performance.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from gettext import gettext as _
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -1487,15 +1488,23 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
         "connection-activated": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
         "cluster-activated": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
         "action-requested": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
+        # (cluster_id, action) from the right-click menu on a cluster row.
+        "cluster-action-requested": (GObject.SignalFlags.RUN_FIRST, None, (str, str)),
     }
 
     def __init__(
-        self, tree: Tree, actions: Gio.ActionMap, config_store: ConfigStore | None = None
+        self,
+        tree: Tree,
+        actions: Gio.ActionMap,
+        config_store: ConfigStore | None = None,
+        *,
+        broadcast_state: Callable[[str], bool] | None = None,
     ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.add_css_class("pac-sidebar")
         self._tree = tree
         self._config_store = config_store
+        self._broadcast_state = broadcast_state
         self._refresh_id: int | None = None
 
         self._tree_view = ConnectionTreeView(tree, actions, config_store)
@@ -1733,9 +1742,71 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
             row.add_prefix(icon)
             row.set_activatable(True)
             row.connect("activated", self._on_cluster_activated, cluster.id)
+            # Right-click opens a small action menu (open / open in windows /
+            # broadcast / edit) instead of requiring the Clusters editor.
+            gesture = Gtk.GestureClick.new()
+            gesture.set_button(3)
+            gesture.connect("released", self._on_cluster_row_released, row, cluster.id)
+            row.add_controller(gesture)
             self._clusters_list.append(row)
         self._clusters_scrolled.set_visible(bool(clusters))
         self._clusters_empty.set_visible(not clusters)
+
+    def _find_cluster(self, cluster_id: str) -> Any | None:
+        """The :class:`~pac_manager.core.model.Cluster` with *cluster_id*."""
+        if self._config_store is None:
+            return None
+        for cluster in self._config_store.config.clusters:
+            if cluster.id == cluster_id:
+                return cluster
+        return None
+
+    def _on_cluster_row_released(
+        self,
+        _gesture: Gtk.GestureClick,
+        _n_press: int,
+        _x: float,
+        _y: float,
+        row: Gtk.Widget,
+        cluster_id: str,
+    ) -> None:
+        """Show the cluster action menu for the row that was right-clicked."""
+        cluster = self._find_cluster(cluster_id)
+        if cluster is None:
+            return
+        broadcasting = (
+            self._broadcast_state(cluster_id) if self._broadcast_state is not None else False
+        )
+        items: tuple[tuple[str, str], ...] = (
+            (_("Open"), "open"),
+            (_("Open Each in Separate Windows"), "open-windows"),
+            (
+                _("Disable Broadcast") if broadcasting else _("Enable Broadcast"),
+                "broadcast",
+            ),
+            (_("Edit…"), "edit"),
+        )
+
+        popover = Gtk.Popover()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        box.set_margin_top(6)
+        box.set_margin_bottom(6)
+        box.set_margin_start(6)
+        box.set_margin_end(6)
+        for label, action in items:
+            button = Gtk.Button(label=label)
+            button.add_css_class("flat")
+            button.set_halign(Gtk.Align.FILL)
+
+            def _clicked(_b: Gtk.Button, action: str = action) -> None:
+                popover.popdown()
+                self.emit("cluster-action-requested", cluster_id, action)
+
+            button.connect("clicked", _clicked)
+            box.append(button)
+        popover.set_child(box)
+        popover.set_parent(row)
+        popover.popup()
 
     # -- activation --------------------------------------------------------
 

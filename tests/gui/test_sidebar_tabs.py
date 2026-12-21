@@ -27,7 +27,14 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from pac_manager.core.config import ConfigStore  # noqa: E402
-from pac_manager.core.model import Cluster, Connection, ConnectionType, Group  # noqa: E402
+from pac_manager.core.model import (  # noqa: E402
+    Cluster,
+    ClusterScript,
+    Connection,
+    ConnectionType,
+    Group,
+)
+from pac_manager.sessions import SessionRecord  # noqa: E402
 from pac_manager.ui import main_window as main_window_module  # noqa: E402
 from pac_manager.ui import menus as menus_module  # noqa: E402
 from pac_manager.ui.tree_view import ConnectionTreeView  # noqa: E402
@@ -306,6 +313,131 @@ def test_open_cluster_reports_members_that_fail_to_start(
         assert "1 connection(s)" in message
         assert "1 member(s) not found" in message
         assert "1 failed to start" in message
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def _widgets(widget: Gtk.Widget, cls: type) -> list:
+    found = []
+    if isinstance(widget, cls):
+        found.append(widget)
+    child = widget.get_first_child()
+    while child is not None:
+        found.extend(_widgets(child, cls))
+        child = child.get_next_sibling()
+    return found
+
+
+def test_cluster_row_right_click_menu_emits_actions(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """Right-clicking a cluster row offers open / windows / broadcast / edit."""
+    first = _connection("first")
+    second = _connection("second")
+    store = _store(tmp_path, [first, second])
+    window = _open(application, store)
+    try:
+        cluster = Cluster(id=uuid.uuid4().hex, name="prod", members=[first.id, second.id])
+        window._on_clusters_saved([cluster])
+        _pump(0.3)
+        sidebar = window._sidebar
+        rows = _rows(sidebar._clusters_list)
+        assert len(rows) == 1
+        row = rows[0]
+
+        signals: list[tuple[str, str]] = []
+        sidebar.connect(
+            "cluster-action-requested", lambda _s, cid, action: signals.append((cid, action))
+        )
+
+        sidebar._on_cluster_row_released(None, 1, 0.0, 0.0, row, cluster.id)
+        _pump(0.2)
+
+        buttons = _widgets(row, Gtk.Button)
+        labels = [button.get_label() for button in buttons]
+        assert "Open" in labels
+        assert "Open Each in Separate Windows" in labels
+        assert "Enable Broadcast" in labels
+        assert "Edit…" in labels
+
+        buttons[labels.index("Open")].emit("clicked")
+        assert signals == [(cluster.id, "open")]
+
+        # The broadcast label follows the coordinator state.
+        sidebar._broadcast_state = lambda _cid: True
+        sidebar._on_cluster_row_released(None, 1, 0.0, 0.0, row, cluster.id)
+        _pump(0.2)
+        labels = [button.get_label() for button in _widgets(row, Gtk.Button)]
+        assert "Disable Broadcast" in labels
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_open_cluster_separate_windows_skips_tabs(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """separate_windows=True sends every member to its own window."""
+    first = _connection("first")
+    second = _connection("second")
+    store = _store(tmp_path, [first, second])
+    window = _open(application, store)
+    try:
+        cluster = Cluster(id=uuid.uuid4().hex, name="prod", members=[first.id, second.id])
+        window._on_clusters_saved([cluster])
+        _pump(0.3)
+
+        tab_opened: list[str] = []
+        window_opened: list[str] = []
+        window._open_connection = lambda conn: tab_opened.append(conn.id) or True  # type: ignore[method-assign]
+        window._open_connection_in_new_window = lambda conn: (  # type: ignore[method-assign]
+            window_opened.append(conn.id) or True
+        )
+
+        window._open_cluster(cluster.id, separate_windows=True)
+        _pump(0.2)
+        assert window_opened == [first.id, second.id]
+        assert tab_opened == []
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+class _FakeClient:
+    def __init__(self) -> None:
+        self.is_running = True
+        self.written: list[bytes] = []
+
+    def write(self, data: bytes) -> None:
+        self.written.append(data)
+
+
+def test_cluster_send_on_open_writes_to_member_session(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """The connected hook sends send-on-open scripts to member sessions."""
+    first = _connection("first")
+    store = _store(tmp_path, [first])
+    window = _open(application, store)
+    try:
+        script = ClusterScript(name="ping", command="echo <HOST>", send_on_open=True)
+        cluster = Cluster(id=uuid.uuid4().hex, name="prod", members=[first.id], scripts=[script])
+        window._on_clusters_saved([cluster])
+        _pump(0.3)
+
+        # Simulate the member session going live (first output).
+        client = _FakeClient()
+        record = SessionRecord(session_id="s1", connection_id=first.id, connection=first)
+        record.client = client  # type: ignore[attr-defined]
+        window._cluster_script_pending[cluster.id] = main_window_module._PendingClusterScripts(
+            scripts=[script], conn_ids={first.id}
+        )
+
+        window._on_cluster_connected(record)
+        assert client.written == [b"echo example.com\n"]
+        # Every member connected: the pending entry is consumed.
+        assert cluster.id not in window._cluster_script_pending
     finally:
         window.destroy()
         _pump(0.2)

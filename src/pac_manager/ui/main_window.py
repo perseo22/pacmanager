@@ -12,6 +12,7 @@ import logging
 import os
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from gettext import gettext as _
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -59,7 +60,15 @@ from pac_manager.ui.tree_view import ConnectionSidebar  # noqa: E402
 from pac_manager.ui.widgets import set_placeholder  # noqa: E402
 
 if TYPE_CHECKING:
-    from pac_manager.core.model import Cluster, Connection, Entity, ExpectSettings, Group, Macro
+    from pac_manager.core.model import (
+        Cluster,
+        ClusterScript,
+        Connection,
+        Entity,
+        ExpectSettings,
+        Group,
+        Macro,
+    )
     from pac_manager.sessions import SessionRecord
     from pac_manager.ui.terminal import TerminalWidget
 
@@ -82,6 +91,21 @@ SIDEBAR_GRIP_WIDTH = 6
 CONFIG_CONFLICT_CHECK_SECONDS = 10
 # Safety timeout for the "connecting" tab spinner if no output/end arrives.
 CONNECTING_TIMEOUT_SECONDS = 10
+
+
+@dataclass
+class _PendingClusterScripts:
+    """A cluster's "send on open" scripts awaiting their member sessions.
+
+    Set when a cluster is opened and cleared per session as each member's
+    first output arrives (``_on_cluster_connected``); the entry is dropped
+    once every member connection has received the scripts.
+    """
+
+    scripts: list[ClusterScript]
+    conn_ids: set[str]
+    sent_sessions: set[str] = field(default_factory=set)
+    covered: set[str] = field(default_factory=set)
 
 
 def _tab_page_root(tab_page: Any) -> Any | None:
@@ -323,6 +347,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # never goes stale when its session moves to another window.
         self._session_manager.add_ui_listener(self)
 
+        # Cluster "send on open" auto-send (P7-04). The shared manager fires
+        # the connected hook on a session's first output, so the scripts land
+        # even when the tab lives in another window (separate-window open,
+        # explode, P2-12).
+        self._cluster_script_pending: dict[str, _PendingClusterScripts] = {}
+        self._session_manager.add_connected_callback(self._on_cluster_connected)
+
         # Explode/gather state (P2-12). ``_is_detached`` marks a transient
         # window created by "explode tabs into windows": it hides its chrome,
         # persists nothing, and is tracked by the window it was exploded from.
@@ -389,6 +420,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             sidebar.connect("connection-activated", self._on_sidebar_connection_activated)
             sidebar.connect("cluster-activated", self._on_sidebar_cluster_activated)
             sidebar.connect("action-requested", self._on_sidebar_action_requested)
+            sidebar.connect("cluster-action-requested", self._on_sidebar_cluster_action)
 
         # Now connect action handlers (after _tab_manager is created)
         self._connect_action_handlers()
@@ -820,6 +852,30 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         self._set_tab_loading(record.tab_page, False)
 
+    def _on_cluster_connected(self, record: SessionRecord) -> None:
+        """Send a cluster's "send on open" scripts once a member goes live.
+
+        Registered as an app-level connected hook on the shared session
+        manager, so it fires even when the member's tab lives in another
+        window. Each session is sent to at most once per open.
+        """
+        pending = self._cluster_script_pending
+        if not pending:
+            return
+        for cluster_id, entry in list(pending.items()):
+            if (
+                record.connection_id not in entry.conn_ids
+                or record.session_id in entry.sent_sessions
+            ):
+                continue
+            entry.sent_sessions.add(record.session_id)
+            entry.covered.add(record.connection_id)
+            from pac_manager.ui.cluster_scripts import send_scripts_to_sessions
+
+            send_scripts_to_sessions(entry.scripts, [record], self._config_store)
+            if entry.conn_ids <= entry.covered:
+                del pending[cluster_id]
+
     def _refresh_connection_running(self, connection_id: str) -> None:
         """Update the tree's running colour and launched-count for a connection.
 
@@ -1035,6 +1091,56 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
     def _on_sidebar_cluster_activated(self, _sidebar: Any, cluster_id: str) -> None:
         """Open a cluster activated from the Clusters tab."""
         self._open_cluster(cluster_id)
+
+    def _on_sidebar_cluster_action(self, _sidebar: Any, cluster_id: str, action: str) -> None:
+        """Handle the right-click menu on a Clusters-tab row."""
+        if action == "open":
+            self._open_cluster(cluster_id)
+        elif action == "open-windows":
+            self._open_cluster(cluster_id, separate_windows=True)
+        elif action == "broadcast":
+            self._toggle_broadcast_for_cluster_id(cluster_id)
+        elif action == "edit":
+            self._on_edit_clusters_action(None, None)
+
+    def _cluster_broadcasting(self, cluster_id: str) -> bool:
+        """Whether *cluster_id* currently has broadcast enabled (menu labels)."""
+        if self._session_manager is None:
+            return False
+        return self._session_manager.cluster_coordinator.is_broadcasting(cluster_id)
+
+    def _toggle_broadcast_for_cluster_id(self, cluster_id: str) -> None:
+        """Toggle broadcast for the cluster with *cluster_id*."""
+        if self._config_store is None or self._session_manager is None:
+            return
+        cluster = None
+        for c in self._config_store.config.clusters:
+            if c.id == cluster_id:
+                cluster = c
+                break
+        if cluster is None:
+            self._show_error(_("Cluster not found: {}").format(cluster_id))
+            return
+        self._toggle_broadcast_for_cluster(cluster)
+
+    def _toggle_broadcast_for_cluster(self, cluster: Cluster) -> None:
+        """Toggle broadcast for *cluster*'s open member sessions."""
+        if self._session_manager is None:
+            return
+        sessions = [
+            record
+            for record in self._session_manager.get_all_sessions()
+            if record.connection_id in cluster.members
+        ]
+        if not sessions:
+            self._show_toast(_("No active sessions for cluster members"))
+            return
+        new_state = self._session_manager.cluster_coordinator.toggle_broadcast(cluster, sessions)
+        if new_state:
+            self._show_toast(_("Broadcast enabled for cluster '{name}'").format(name=cluster.name))
+        else:
+            self._show_toast(_("Broadcast disabled for cluster '{name}'").format(name=cluster.name))
+        self._update_broadcast_badges()
 
     def _on_sidebar_action_requested(self, _sidebar: Any, action_name: str) -> None:
         """Run an app action requested by a sidebar empty-state button."""
@@ -2285,6 +2391,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 )
             with contextlib.suppress(Exception):
                 manager.remove_ui_listener(self)
+            with contextlib.suppress(Exception):
+                manager.remove_connected_callback(self._on_cluster_connected)
+        self._cluster_script_pending.clear()
         self._terminate_owned_sessions()
         # Forget the explode group. The windows we created keep running with
         # their sessions; they are simply no longer tracked from here, and a
@@ -2779,8 +2888,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         cluster_id = param.get_string()
         self._open_cluster(cluster_id)
 
-    def _open_cluster(self, cluster_id: str) -> None:
-        """Open all members of a cluster in tabs."""
+    def _open_cluster(self, cluster_id: str, *, separate_windows: bool = False) -> None:
+        """Open all members of a cluster — in tabs, or one window each."""
         if self._config_store is None:
             return
 
@@ -2804,19 +2913,36 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # honest about how many connections really opened.
         opened = 0
         failed = 0
-        missing = []
+        missing: list[str] = []
+        opened_ids: list[str] = []
         for conn_id in cluster.members:
             if conn_id not in self._config_store.tree:
                 missing.append(conn_id)
                 continue
             entity = self._config_store.tree.get(conn_id)
-            if entity.kind == "connection":
-                if self._open_connection(entity):  # type: ignore[arg-type]
-                    opened += 1
-                else:
-                    failed += 1
-            else:
+            if entity.kind != "connection":
                 missing.append(conn_id)
+                continue
+            started = False
+            if separate_windows and not collect_all_ask_prompts(entity):  # type: ignore[arg-type]
+                # Members with pending ASK prompts stay on the tab path — the
+                # prompt dialog is collected there, not per dedicated window.
+                started = self._open_connection_in_new_window(entity)  # type: ignore[arg-type]
+            if not started:
+                started = self._open_connection(entity)  # type: ignore[arg-type]
+            if started:
+                opened += 1
+                opened_ids.append(conn_id)
+            else:
+                failed += 1
+
+        # "Send on Open" scripts go out when each member session first
+        # produces output (see _on_cluster_connected).
+        scripts = [s for s in cluster.scripts if s.send_on_open]
+        if scripts and opened_ids:
+            self._cluster_script_pending[cluster.id] = _PendingClusterScripts(
+                scripts=scripts, conn_ids=set(opened_ids)
+            )
 
         if missing or failed:
             self._show_error(
@@ -3046,26 +3172,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._show_error(_("Cluster not found: {}").format(cluster_id))
             return
 
-        # Get all active sessions for this cluster's members
-        sessions = []
-        for record in self._session_manager.get_all_sessions():
-            if record.connection_id in cluster.members:
-                sessions.append(record)
-
-        if not sessions:
-            self._show_toast(_("No active sessions for cluster members"))
-            return
-
-        # Toggle broadcast
-        new_state = self._session_manager.cluster_coordinator.toggle_broadcast(cluster, sessions)
-
-        if new_state:
-            self._show_toast(_("Broadcast enabled for cluster '{name}'").format(name=cluster.name))
-        else:
-            self._show_toast(_("Broadcast disabled for cluster '{name}'").format(name=cluster.name))
-
-        # Update visual badge on tabs
-        self._update_broadcast_badges()
+        self._toggle_broadcast_for_cluster(cluster)
 
     def _find_session_for_terminal(self, terminal: Any) -> Any | None:
         """Find the session record associated with a terminal widget."""
@@ -4224,7 +4331,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         # Use the real tabbed ConnectionSidebar (Connections/Favourites/Clusters)
         self._sidebar = ConnectionSidebar(
-            self._config_store.tree, self._win_actions, self._config_store
+            self._config_store.tree,
+            self._win_actions,
+            self._config_store,
+            broadcast_state=self._cluster_broadcasting,
         )
         return self._sidebar
 

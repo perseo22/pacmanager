@@ -344,6 +344,12 @@ class SessionManager:
         # else still needs to know when a connection starts/stops running.
         self._ui_listeners: list[Any] = []
 
+        # App-level "first output" hooks (cluster send-on-open scripts, P7-04).
+        # Owner routing delivers ``connected`` to the owning window only; a
+        # window that *opened* a cluster may not own the tab (separate-window
+        # open, exploded tabs), so it registers here instead.
+        self._connected_callbacks: list[Callable[[SessionRecord], None]] = []
+
         # Cluster broadcast coordinator
         self._cluster_coordinator = ClusterCoordinator(config_store)
 
@@ -356,6 +362,16 @@ class SessionManager:
         """Unregister a UI listener (no-op if absent)."""
         with contextlib.suppress(ValueError):
             self._ui_listeners.remove(listener)
+
+    def add_connected_callback(self, callback: Callable[[SessionRecord], None]) -> None:
+        """Register an app-level first-output hook (idempotent)."""
+        if callback not in self._connected_callbacks:
+            self._connected_callbacks.append(callback)
+
+    def remove_connected_callback(self, callback: Callable[[SessionRecord], None]) -> None:
+        """Unregister a first-output hook (no-op if absent)."""
+        with contextlib.suppress(ValueError):
+            self._connected_callbacks.remove(callback)
 
     def _notify_running_changed(self, record: SessionRecord, running: bool) -> None:
         """Fan a running-state change out to every registered UI listener."""
@@ -779,6 +795,16 @@ class SessionManager:
             # the sidebar badge must clear even when the session lives in
             # another window (exploded/moved tabs, P2-12).
             self._notify_running_changed(record, event == "started")
+
+        if event == "connected":
+            # App-level hooks run regardless of which window owns the tab
+            # (cluster send-on-open scripts must fire from the window that
+            # opened the cluster, not necessarily the tab's owner).
+            for hook in list(self._connected_callbacks):
+                try:
+                    hook(record)
+                except Exception:
+                    logger.exception("connected callback failed")
 
         callback = getattr(self, f"_on_session_{event}", None)
         owner = self.resolve_owner(record)

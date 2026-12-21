@@ -389,3 +389,79 @@ def test_transfer_refreshes_both_windows_empty_states(
         target.destroy()
         source.destroy()
         _pump(0.2)
+
+
+# ---------------------------------------------------------------------------
+# Terminal right-click context menu
+# ---------------------------------------------------------------------------
+
+
+def _terminal_of(manager):  # type: ignore[no-untyped-def]
+    """Append a terminal page and return its focused TerminalWidget."""
+    page = manager.append_page("terminal")
+    manager._tab_view.set_selected_page(page)
+    _pump(0.3)
+    terminal = manager.get_focused_terminal()
+    assert terminal is not None, "no focused terminal after appending a terminal page"
+    return terminal
+
+
+def test_terminal_right_click_shows_menu(application: Adw.Application, tmp_path: Path) -> None:
+    """Right-clicking a terminal pops up its context menu.
+
+    VTE has no built-in right-click menu, so the widget provides one. The
+    handler must not raise and must show a *visible, populated* PopoverMenu —
+    a menu that is built but never shown counts as broken.
+    """
+    window = _open(application, _store(tmp_path, 0))
+    try:
+        manager = window._tab_manager
+        assert manager is not None
+        terminal = _terminal_of(manager)
+
+        # Must not raise (the pre-fix widget had no right-click handler at all).
+        terminal._on_right_click(None, 1, 10, 10)
+        _pump(0.3)
+
+        popovers = _visible_popovers(window)
+        assert len(popovers) == 1, "no terminal context menu appeared"
+        assert _menu_items(popovers[0]) > 0, "the terminal context menu is empty"
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_terminal_context_menu_actions_are_registered(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """Every action the terminal menu offers must exist on the window.
+
+    The menu reuses the menubar's ``win.*`` terminal actions; if any name were
+    misspelled or unregistered the item would render greyed-out and dead. This
+    pins the menu's action set against the window's real action map.
+    """
+    window = _open(application, _store(tmp_path, 0))
+    try:
+        menu = menus_module.build_terminal_context_menu()
+        assert menu is not None and menu.get_n_items() > 0
+
+        # The window must resolve every action the menu references. These are
+        # the same names build_terminal_context_menu() uses (all ActionScope.WIN).
+        expected = {
+            "copy",
+            "paste",
+            "terminal-search",
+            "zoom-in",
+            "zoom-out",
+            "zoom-reset",
+            "clear",
+            "reset",
+            "split-right",
+            "split-down",
+            "close-pane",
+        }
+        for name in expected:
+            assert window.lookup_action(name) is not None, f"win.{name} is not registered"
+    finally:
+        window.destroy()
+        _pump(0.2)

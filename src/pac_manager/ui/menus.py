@@ -294,15 +294,42 @@ def build_tree_background_menu() -> Gio.Menu:
     return menu
 
 
-def build_pane_context_menu() -> Gio.Menu:
-    """Build the right-click context menu for a terminal pane."""
+def build_terminal_context_menu() -> Gio.Menu:
+    """Build the right-click context menu for a terminal.
+
+    Every item maps to an existing **window** action (``ActionScope.WIN`` in
+    :mod:`pac_manager.ui.actions`), so the menu reuses the same handlers — and
+    accelerators — as the Terminal menubar submenu and the keyboard shortcuts.
+    Those actions resolve the *focused* terminal, so the caller must focus the
+    right-clicked terminal before popping this up (see
+    :meth:`TerminalWidget._on_right_click`).
+
+    Was ``build_pane_context_menu`` (pane actions only, and never wired up);
+    replaced by this full menu when the terminal right-click was implemented.
+    """
     menu = Gio.Menu()
-    menu.append_item(_item(_("Split Right"), "win.split-right"))
-    menu.append_item(_item(_("Split Down"), "win.split-down"))
-    menu.append_item(_item(_("Close Pane"), "win.close-pane"))
-    menu.append_item(_item(_("Focus Next Pane"), "win.focus-next-pane"))
-    menu.append_item(_item(_("Focus Previous Pane"), "win.focus-prev-pane"))
-    menu.append_item(_item(_("Equalize Panes"), "win.equalize-panes"))
+    _append_sections(
+        menu,
+        _section(
+            _item(_("Copy"), "win.copy"),
+            _item(_("Paste"), "win.paste"),
+        ),
+        _section(_item(_("Terminal Search…"), "win.terminal-search")),
+        _section(
+            _item(_("Zoom In"), "win.zoom-in"),
+            _item(_("Zoom Out"), "win.zoom-out"),
+            _item(_("Zoom Reset"), "win.zoom-reset"),
+        ),
+        _section(
+            _item(_("Clear"), "win.clear"),
+            _item(_("Reset"), "win.reset"),
+        ),
+        _section(
+            _item(_("Split Right"), "win.split-right"),
+            _item(_("Split Down"), "win.split-down"),
+            _item(_("Close Pane"), "win.close-pane"),
+        ),
+    )
     return menu
 
 

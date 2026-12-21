@@ -394,6 +394,12 @@ spinner {
   color: @accent_bg_color;
 }
 
+/* The centred "Connecting…" indicator shown over a terminal while its
+ * session is being established (osd supplies the pill background). */
+.terminal-connecting {
+  padding: 12px 18px;
+}
+
 /* Expander rows */
 expander-row {
   border-radius: 6px;

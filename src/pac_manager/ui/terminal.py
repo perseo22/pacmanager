@@ -9,6 +9,7 @@ Terminal search, clipboard, zoom, clear, reset (P3-09).
 from __future__ import annotations
 
 import logging
+import re
 from gettext import gettext as _
 from typing import TYPE_CHECKING
 
@@ -27,6 +28,27 @@ if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
 
 log = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# libvte (3.91 / GTK4) search regex flags.
+#
+# The old ``Vte.RegexFlags`` enum is gone in this libvte; ``Vte.Regex`` is
+# compiled with raw PCRE2 option bits (see <pcre2.h>).  ``Vte.REGEX_FLAGS_DEFAULT``
+# already carries UTF / no-UTF-check / never-backslash-C.  Two more bits matter
+# here:
+#
+#   * ``PCRE2_MULTILINE`` (0x400) — ``vte_terminal_search_set_regex`` has a
+#     runtime check requiring it (the search runs over the whole scrollback,
+#     where ``^``/``$`` must match at line boundaries).  Without it VTE logs
+#     "runtime check failed: … _vte_regex_has_multiline_compile_flag".
+#   * ``PCRE2_CASELESS`` (0x8) — case-insensitive search.
+#
+# These values are stable PCRE2 API constants (since 10.37); libvte exports no
+# Python enum for them, hence the literals.
+# ---------------------------------------------------------------------------
+_PCRE2_MULTILINE = 0x400
+_PCRE2_CASELESS = 0x8
+_VTE_SEARCH_FLAGS = Vte.REGEX_FLAGS_DEFAULT | _PCRE2_MULTILINE
 
 
 class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
@@ -61,6 +83,10 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         overlay = Gtk.Overlay()
         overlay.set_child(self.terminal)
         overlay.add_overlay(self._search_revealer)
+        # …and the "Connecting…" indicator, centred over the terminal while a
+        # session is being established (the tab spinner alone is easy to miss).
+        self._connecting_overlay = self._build_connecting_overlay()
+        overlay.add_overlay(self._connecting_overlay)
 
         # Vertical scrollbar for the VTE scrollback. VTE manages its scrollback
         # buffer internally, so this ScrolledWindow never overflows and its own
@@ -82,6 +108,13 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         click_gesture = Gtk.GestureClick.new()
         click_gesture.connect("pressed", self._on_button_press)
         self.terminal.add_controller(click_gesture)
+
+        # Right-click context menu (button 3). VTE has no built-in menu, so the
+        # app provides one; it reuses the window's terminal actions.
+        right_click = Gtk.GestureClick.new()
+        right_click.set_button(3)
+        right_click.connect("pressed", self._on_right_click)
+        self.terminal.add_controller(right_click)
 
         # Focus ring (CSS fades it in/out): the class toggles with keyboard or
         # pointer focus entering/leaving the VTE terminal.
@@ -149,6 +182,39 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         key_controller.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         key_controller.connect("key-pressed", self._on_search_key)
         self._search_entry.add_controller(key_controller)
+
+    def _build_connecting_overlay(self) -> Gtk.Widget:
+        """Build the centred "Connecting…" indicator (hidden by default).
+
+        The tab's loading spinner alone is easy to miss — the user reported
+        seeing *no* feedback while a connection was being established. This
+        sits centred over the terminal: an OSD pill with a spinner and a
+        "Connecting…" label. The spinner is only started while shown, so it
+        never burns CPU in the background.
+        """
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        box.add_css_class("osd")
+        box.add_css_class("terminal-connecting")
+        box.set_halign(Gtk.Align.CENTER)
+        box.set_valign(Gtk.Align.CENTER)
+
+        self._connecting_spinner = Gtk.Spinner()
+        self._connecting_spinner.set_size_request(16, 16)
+        box.append(self._connecting_spinner)
+
+        box.append(Gtk.Label(label=_("Connecting…")))
+        box.set_visible(False)
+        return box
+
+    def show_connecting(self) -> None:
+        """Show the centred "Connecting…" indicator while a session opens."""
+        self._connecting_spinner.start()
+        self._connecting_overlay.set_visible(True)
+
+    def hide_connecting(self) -> None:
+        """Hide the connecting indicator and stop its spinner."""
+        self._connecting_overlay.set_visible(False)
+        self._connecting_spinner.stop()
 
     def _on_search_changed(self, entry: Gtk.Entry) -> None:
         """Incremental search as the user types."""
@@ -253,6 +319,34 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
     ) -> None:
         """Focus terminal on click (GTK 4 GestureClick)."""
         self.terminal.grab_focus()
+
+    def _on_right_click(
+        self, _gesture: Gtk.GestureClick, _n_press: int, x: float, y: float
+    ) -> None:
+        """Show the terminal context menu on right-click (button 3).
+
+        Focuses this terminal first: the menu's ``win.*`` actions resolve the
+        *focused* terminal (``TabViewManager.get_focused_terminal``), so without
+        this the menu could act on a different pane than the one clicked.
+        """
+        from pac_manager.ui.menus import build_terminal_context_menu
+
+        self.terminal.grab_focus()
+        self._popup_menu(build_terminal_context_menu(), x, y)
+
+    def _popup_menu(self, menu: Gio.Menu, x: float, y: float) -> None:
+        """Pop *menu* up at terminal coordinates (x, y)."""
+        popover = Gtk.PopoverMenu.new_from_model(menu)
+        popover.set_parent(self.terminal)
+        # Gdk.Rectangle is a Boxed struct: build it empty and set the fields
+        # (the constructor-with-args form is deprecated and ignored).
+        pointing = Gdk.Rectangle()
+        pointing.x = int(x)
+        pointing.y = int(y)
+        pointing.width = 1
+        pointing.height = 1
+        popover.set_pointing_to(pointing)
+        popover.popup()
 
     def _on_focus_enter(self, _controller: Gtk.EventControllerFocus) -> None:
         """Show the soft focus ring while the terminal owns keyboard focus."""
@@ -483,15 +577,27 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         # Clear any existing search
         self.terminal.search_set_regex(None, 0)
 
-        flags = 0
-        if regex:
-            flags |= Vte.RegexFlags.PCRE2
+        # libvte 3.91 dropped Vte.RegexFlags: the regex is compiled with raw
+        # PCRE2 bits (see _VTE_SEARCH_FLAGS above).  Multiline is always
+        # required by the search runtime check; caseless is added when the
+        # search is case-insensitive (the default).
+        flags = _VTE_SEARCH_FLAGS
         if not case_sensitive:
-            flags |= Vte.RegexFlags.CASELESS
+            flags |= _PCRE2_CASELESS
 
-        # Create regex for search
-        search_regex = Vte.Regex.new_for_search(pattern, len(pattern), flags)
-        self.terminal.search_set_regex(search_regex, flags)
+        # A literal search must escape regex metacharacters, or "hello (world"
+        # would fail to compile (unbalanced group) or match the wrong things.
+        needle = pattern if regex else re.escape(pattern)
+
+        try:
+            search_regex = Vte.Regex.new_for_search(needle, -1, flags)
+        except GLib.Error as exc:
+            # An invalid regex (only reachable when *regex* is True) should not
+            # crash the search-as-you-type handler.
+            log.debug("terminal search: invalid pattern %r: %s", pattern, exc)
+            return False
+
+        self.terminal.search_set_regex(search_regex, 0)
         self.terminal.search_set_wrap_around(True)
 
         # Find first match

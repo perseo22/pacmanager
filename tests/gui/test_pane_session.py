@@ -413,3 +413,52 @@ def test_split_attaches_session_to_new_leaf(
         assert attached_conn is None
     finally:
         window.destroy()
+
+
+# ---------------------------------------------------------------------------
+# "Connecting…" feedback (the tab spinner alone was too easy to miss)
+# ---------------------------------------------------------------------------
+
+
+@needs_display
+def test_connecting_overlay_show_hide(adw_initialized: None) -> None:
+    """TerminalWidget.show_connecting()/hide_connecting() toggle the overlay."""
+    from pac_manager.ui.terminal import TerminalWidget
+
+    tw = TerminalWidget()
+    assert tw._connecting_overlay.get_visible() is False
+    tw.show_connecting()
+    assert tw._connecting_overlay.get_visible() is True
+    tw.hide_connecting()
+    assert tw._connecting_overlay.get_visible() is False
+
+
+@needs_display
+def test_set_tab_loading_drives_terminal_connecting_overlay(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """``_set_tab_loading`` shows/hides the terminal's "Connecting…" overlay.
+
+    The overlay is the visible connect feedback in the content area; the tab
+    spinner alone was reported as invisible by the user. This pins the wiring
+    from the central connect-state hook to the terminal widget.
+    """
+    store = ConfigStore(tmp_path / "pac.yml")
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        tm = window._tab_manager
+        assert tm is not None
+        page = tm.append_page("terminal")  # selected by append_page
+        terminal = tm.get_focused_terminal()
+        assert terminal is not None
+
+        # Hidden before connecting…
+        assert terminal._connecting_overlay.get_visible() is False
+        # …shown while connecting…
+        window._set_tab_loading(page, True)
+        assert terminal._connecting_overlay.get_visible() is True
+        # …and hidden again on first output / end / error.
+        window._set_tab_loading(page, False)
+        assert terminal._connecting_overlay.get_visible() is False
+    finally:
+        window.destroy()

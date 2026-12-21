@@ -756,15 +756,34 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     # Session manager callbacks (P3-11)
 
-    def _set_tab_loading(self, page: Any, loading: bool) -> None:
-        """Show/hide the connecting spinner on *page*'s tab.
+    def _terminal_for_page(self, page: Any) -> TerminalWidget | None:
+        """The focused terminal of *page*, or None for stub/pane-less pages."""
+        tm = self._tab_manager
+        if tm is None:
+            return None
+        with contextlib.suppress(Exception):
+            controller = tm.get_pane_controller(page)
+            if controller is not None and controller.focused_leaf is not None:
+                return controller.focused_leaf.terminal
+        return None
 
-        Tolerates stub pages in tests and pages without Adw.TabPage's
-        loading property. Also cancels the safety timeout by removing the
-        page from the connecting set.
+    def _set_tab_loading(self, page: Any, loading: bool) -> None:
+        """Show/hide the "connecting" state for *page*.
+
+        Drives two indicators: the centred "Connecting…" overlay on the
+        terminal (the visible feedback in the content area) and the tab's
+        loading spinner. Tolerates stub pages in tests and pages without
+        Adw.TabPage's loading property. Also cancels the safety timeout by
+        removing the page from the connecting set.
         """
         if page is None:
             return
+        terminal = self._terminal_for_page(page)
+        if terminal is not None:
+            if loading:
+                terminal.show_connecting()
+            else:
+                terminal.hide_connecting()
         setter = getattr(page, "set_loading", None)
         if not callable(setter):
             return

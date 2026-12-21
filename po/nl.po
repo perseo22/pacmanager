@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/david/pac-manager/issues\n"
-"POT-Creation-Date: 2026-12-21 17:23+0100\n"
+"POT-Creation-Date: 2026-12-21 17:57+0100\n"
 "PO-Revision-Date: 2026-12-21 08:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -24,7 +24,8 @@ msgid ""
 "Close the other instance, or wait for it to exit and try again."
 msgstr ""
 "De configuratie is vergrendeld door een andere draaiende instantie.\n"
-"Sluit de andere instantie, of wacht tot deze is afgesloten en probeer het opnieuw."
+"Sluit de andere instantie, of wacht tot deze is afgesloten en probeer het "
+"opnieuw."
 
 #: src/pac_manager/app.py:94
 #, python-brace-format
@@ -44,38 +45,36 @@ msgstr "PAC Manager — configuratiefout"
 msgid "Close"
 msgstr "Sluiten"
 
-#: src/pac_manager/ui/tree_view.py:624
+#: src/pac_manager/ui/tree_view.py:643
 msgid "Cannot move item into its own descendant"
 msgstr "Kan een item niet naar een eigen subitem verplaatsen"
 
-#: src/pac_manager/ui/tree_view.py:1069 src/pac_manager/ui/menus.py:142
+#: src/pac_manager/ui/tree_view.py:1088 src/pac_manager/ui/menus.py:142
 #: src/pac_manager/ui/menus.py:263 src/pac_manager/ui/actions.py:226
 #: src/pac_manager/ui/main_window.py:1550
 msgid "Rename"
 msgstr "Naam wijzigen"
 
-#: src/pac_manager/ui/tree_view.py:1070
+#: src/pac_manager/ui/tree_view.py:1089
 #, python-format
 msgid "Enter a new name for %s:"
 msgstr "Voer een nieuwe naam in voor %s:"
 
-#: src/pac_manager/ui/tree_view.py:1104
+#: src/pac_manager/ui/tree_view.py:1123
 #, python-format
 msgid "Delete %d item(s)?"
 msgstr "%d item(s) verwijderen?"
 
-#: src/pac_manager/ui/tree_view.py:1105
+#: src/pac_manager/ui/tree_view.py:1124
 msgid "This action cannot be undone."
 msgstr "Deze actie kan niet ongedaan worden gemaakt."
 
-#: src/pac_manager/ui/tree_view.py:1106
-#: src/pac_manager/ui/import_dialog.py:411
+#: src/pac_manager/ui/tree_view.py:1125 src/pac_manager/ui/import_dialog.py:411
 #: src/pac_manager/ui/import_dialog.py:502 src/pac_manager/ui/pipe_view.py:167
 #: src/pac_manager/ui/pcc.py:644 src/pac_manager/ui/recording_browser.py:342
 #: src/pac_manager/ui/quick_connect.py:147 src/pac_manager/ui/feedback.py:146
 #: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:383
-#: src/pac_manager/ui/preferences.py:910
-#: src/pac_manager/ui/main_window.py:1451
+#: src/pac_manager/ui/preferences.py:910 src/pac_manager/ui/main_window.py:1451
 #: src/pac_manager/ui/main_window.py:1618
 #: src/pac_manager/ui/main_window.py:2930
 #: src/pac_manager/ui/main_window.py:3150
@@ -93,7 +92,7 @@ msgstr "Deze actie kan niet ongedaan worden gemaakt."
 #: src/pac_manager/ui/editor/cluster_editor.py:508
 #: src/pac_manager/ui/editor/cluster_editor.py:562
 #: src/pac_manager/ui/editor/cluster_editor.py:690
-#: src/pac_manager/ui/editor/cluster_editor.py:823
+#: src/pac_manager/ui/editor/cluster_editor.py:827
 #: src/pac_manager/ui/editor/macro_editor.py:208
 #: src/pac_manager/ui/editor/macro_editor.py:273
 #: src/pac_manager/ui/editor/macro_editor.py:424
@@ -108,7 +107,7 @@ msgstr "Deze actie kan niet ongedaan worden gemaakt."
 msgid "Cancel"
 msgstr "Annuleren"
 
-#: src/pac_manager/ui/tree_view.py:1106
+#: src/pac_manager/ui/tree_view.py:1125
 #: src/pac_manager/ui/recording_browser.py:342 src/pac_manager/ui/menus.py:143
 #: src/pac_manager/ui/menus.py:264 src/pac_manager/ui/actions.py:223
 #: src/pac_manager/ui/main_window.py:1451
@@ -116,19 +115,17 @@ msgstr "Annuleren"
 msgid "Delete"
 msgstr "Verwijderen"
 
-#: src/pac_manager/ui/tree_view.py:1496
-#: src/pac_manager/ui/import_dialog.py:710
+#: src/pac_manager/ui/tree_view.py:1515 src/pac_manager/ui/import_dialog.py:710
 #: src/pac_manager/ui/command_palette.py:58
 msgid "Connections"
 msgstr "Verbindingen"
 
-#: src/pac_manager/ui/tree_view.py:1497
+#: src/pac_manager/ui/tree_view.py:1516
 msgid "Favourites"
 msgstr "Favorieten"
 
-#: src/pac_manager/ui/tree_view.py:1498
-#: src/pac_manager/ui/import_dialog.py:712 src/pac_manager/ui/menus.py:189
-#: src/pac_manager/ui/preferences.py:569
+#: src/pac_manager/ui/tree_view.py:1517 src/pac_manager/ui/import_dialog.py:712
+#: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:569
 #: src/pac_manager/ui/editor/connection_editor.py:376
 #: src/pac_manager/ui/editor/cluster_editor.py:69
 #: src/pac_manager/ui/editor/cluster_editor.py:110
@@ -137,58 +134,58 @@ msgstr "Favorieten"
 msgid "Clusters"
 msgstr "Clusters"
 
-#: src/pac_manager/ui/tree_view.py:1532 src/pac_manager/ui/main_window.py:4193
+#: src/pac_manager/ui/tree_view.py:1551 src/pac_manager/ui/main_window.py:4193
 msgid "Filter connections"
 msgstr "Verbindingen filteren"
 
-#: src/pac_manager/ui/tree_view.py:1545 src/pac_manager/ui/main_window.py:4201
+#: src/pac_manager/ui/tree_view.py:1564 src/pac_manager/ui/main_window.py:4201
 msgid "No connections"
 msgstr "Geen verbindingen"
 
-#: src/pac_manager/ui/tree_view.py:1546
+#: src/pac_manager/ui/tree_view.py:1565
 msgid "Create your first connection or import existing ones."
 msgstr "Maak uw eerste verbinding of importeer bestaande verbindingen."
 
-#: src/pac_manager/ui/tree_view.py:1548 src/pac_manager/ui/menus.py:86
+#: src/pac_manager/ui/tree_view.py:1567 src/pac_manager/ui/menus.py:86
 #: src/pac_manager/ui/menus.py:303 src/pac_manager/ui/actions.py:47
 msgid "New Connection…"
 msgstr "Nieuwe verbinding…"
 
-#: src/pac_manager/ui/tree_view.py:1549 src/pac_manager/ui/menus.py:89
+#: src/pac_manager/ui/tree_view.py:1568 src/pac_manager/ui/menus.py:89
 #: src/pac_manager/ui/menus.py:305 src/pac_manager/ui/actions.py:68
 msgid "Quick Connect…"
 msgstr "Snel verbinden…"
 
-#: src/pac_manager/ui/tree_view.py:1550 src/pac_manager/ui/menus.py:93
+#: src/pac_manager/ui/tree_view.py:1569 src/pac_manager/ui/menus.py:93
 #: src/pac_manager/ui/menus.py:306 src/pac_manager/ui/actions.py:85
 msgid "Import…"
 msgstr "Importeren…"
 
-#: src/pac_manager/ui/tree_view.py:1570
+#: src/pac_manager/ui/tree_view.py:1589
 msgid "No favourites"
 msgstr "Geen favorieten"
 
-#: src/pac_manager/ui/tree_view.py:1571
+#: src/pac_manager/ui/tree_view.py:1590
 msgid "Mark a connection as a favourite to pin it here."
 msgstr "Markeer een verbinding als favoriet om deze hier vast te zetten."
 
-#: src/pac_manager/ui/tree_view.py:1590
+#: src/pac_manager/ui/tree_view.py:1609
 msgid "No clusters"
 msgstr "Geen clusters"
 
-#: src/pac_manager/ui/tree_view.py:1591
+#: src/pac_manager/ui/tree_view.py:1610
 msgid ""
 "Group connections into clusters to open them together or broadcast to them."
 msgstr ""
 "Groepeer verbindingen in clusters om ze samen te openen of er broadcast "
 "naartoe te sturen."
 
-#: src/pac_manager/ui/tree_view.py:1592 src/pac_manager/ui/menus.py:176
+#: src/pac_manager/ui/tree_view.py:1611 src/pac_manager/ui/menus.py:176
 #: src/pac_manager/ui/actions.py:168
 msgid "Edit Clusters…"
 msgstr "Clusters bewerken…"
 
-#: src/pac_manager/ui/tree_view.py:1711
+#: src/pac_manager/ui/tree_view.py:1730
 #, python-brace-format
 msgid "{count} members"
 msgstr "{count} leden"
@@ -225,8 +222,8 @@ msgstr "Welkom bij PAC Manager"
 
 #: src/pac_manager/ui/import_dialog.py:255
 msgid ""
-"No configuration found. Would you like to import your existing Ásbrú/PAC 4.x"
-" configuration, or start fresh?"
+"No configuration found. Would you like to import your existing Ásbrú/PAC 4.x "
+"configuration, or start fresh?"
 msgstr ""
 "Geen configuratie gevonden. Wilt u uw bestaande Ásbrú/PAC 4.x-configuratie "
 "importeren of opnieuw beginnen?"
@@ -342,8 +339,7 @@ msgstr "Analyseren van de configuratie mislukt: {error}"
 #: src/pac_manager/ui/quick_connect.py:586
 #: src/pac_manager/ui/quick_connect.py:597 src/pac_manager/ui/feedback.py:130
 #: src/pac_manager/ui/feedback.py:145 src/pac_manager/ui/feedback.py:196
-#: src/pac_manager/ui/main_window.py:986
-#: src/pac_manager/ui/main_window.py:1845
+#: src/pac_manager/ui/main_window.py:986 src/pac_manager/ui/main_window.py:1845
 #: src/pac_manager/ui/editor/connection_editor.py:898
 #: src/pac_manager/ui/editor/connection_editor.py:1210
 #: src/pac_manager/ui/editor/connection_editor.py:2474
@@ -351,7 +347,7 @@ msgstr "Analyseren van de configuratie mislukt: {error}"
 #: src/pac_manager/ui/editor/connection_editor.py:2669
 #: src/pac_manager/ui/editor/cluster_editor.py:608
 #: src/pac_manager/ui/editor/cluster_editor.py:736
-#: src/pac_manager/ui/editor/cluster_editor.py:870
+#: src/pac_manager/ui/editor/cluster_editor.py:874
 #: src/pac_manager/ui/editor/macro_editor.py:500
 #: src/pac_manager/ui/editor/expect_editor.py:504
 #: src/pac_manager/ui/editor/expect_editor.py:721
@@ -427,8 +423,8 @@ msgstr "Uitvoer via pipe"
 #: src/pac_manager/ui/pipe_view.py:123 src/pac_manager/ui/pipe_view.py:127
 #: src/pac_manager/ui/pcc.py:235 src/pac_manager/ui/quick_connect.py:282
 #: src/pac_manager/ui/editor/connection_editor.py:565
-#: src/pac_manager/ui/editor/cluster_editor.py:803
 #: src/pac_manager/ui/editor/macro_editor.py:383
+#: src/pac_manager/ui/script_editor.py:77
 msgid "Command"
 msgstr "Commando"
 
@@ -447,8 +443,7 @@ msgstr "Variabelen uitbreiden"
 
 #: src/pac_manager/ui/pipe_view.py:138
 msgid ""
-"Expand &lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt;, etc. before "
-"running"
+"Expand &lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt;, etc. before running"
 msgstr ""
 "&lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt; enz. uitbreiden vóór het "
 "uitvoeren"
@@ -628,7 +623,7 @@ msgstr "Uitvoer opgeslagen in {}"
 #: src/pac_manager/ui/main_window.py:1843
 #: src/pac_manager/ui/editor/cluster_editor.py:606
 #: src/pac_manager/ui/editor/cluster_editor.py:734
-#: src/pac_manager/ui/editor/cluster_editor.py:868
+#: src/pac_manager/ui/editor/cluster_editor.py:872
 #: src/pac_manager/ui/editor/macro_editor.py:498
 #: src/pac_manager/ui/editor/expect_editor.py:502
 #: src/pac_manager/ui/editor/expect_editor.py:719
@@ -778,8 +773,8 @@ msgid ""
 "The command matches a dangerous pattern. Are you sure you want to send this "
 "to {count} target(s)?"
 msgstr ""
-"Het commando komt overeen met een gevaarlijk patroon. Weet u zeker dat u dit"
-" naar {count} doel(en) wilt verzenden?"
+"Het commando komt overeen met een gevaarlijk patroon. Weet u zeker dat u dit "
+"naar {count} doel(en) wilt verzenden?"
 
 #: src/pac_manager/ui/pcc.py:644
 msgid "Send Anyway"
@@ -852,8 +847,8 @@ msgstr "Geen opnames"
 
 #: src/pac_manager/ui/recording_browser.py:235
 msgid ""
-"Session recordings appear here. Kept ones live in your log folder; temporary"
-" ones are removed with their tab."
+"Session recordings appear here. Kept ones live in your log folder; temporary "
+"ones are removed with their tab."
 msgstr ""
 "Sessieopnames verschijnen hier. Bewaarde opnames staan in uw logboekmap; "
 "tijdelijke opnames worden verwijderd samen met hun tabblad."
@@ -904,11 +899,14 @@ msgstr "Snel verbinden"
 msgid ""
 "<b>Quick Connect</b>\n"
 "\n"
-"Enter connection details to open an ad-hoc session. These settings will not be saved unless you check \"Save as connection\"."
+"Enter connection details to open an ad-hoc session. These settings will not "
+"be saved unless you check \"Save as connection\"."
 msgstr ""
 "<b>Snel verbinden</b>\n"
 "\n"
-"Voer verbindingsgegevens in om een eenmalige sessie te openen. Deze instellingen worden niet opgeslagen, tenzij u \"Opslaan als verbinding\" aanvinkt."
+"Voer verbindingsgegevens in om een eenmalige sessie te openen. Deze "
+"instellingen worden niet opgeslagen, tenzij u \"Opslaan als verbinding\" "
+"aanvinkt."
 
 #: src/pac_manager/ui/quick_connect.py:103
 #: src/pac_manager/ui/editor/connection_editor.py:342
@@ -1077,7 +1075,7 @@ msgstr "Poort moet een getal zijn"
 #: src/pac_manager/ui/quick_connect.py:410
 #: src/pac_manager/ui/quick_connect.py:511
 #: src/pac_manager/ui/editor/connection_editor.py:1448
-#: src/pac_manager/ui/editor/cluster_editor.py:850
+#: src/pac_manager/ui/editor/cluster_editor.py:854
 #: src/pac_manager/ui/editor/macro_editor.py:471
 msgid "Command is required"
 msgstr "Commando is vereist"
@@ -1497,8 +1495,7 @@ msgstr "De geselecteerde verbinding of groep bewerken"
 
 #: src/pac_manager/ui/actions.py:212
 msgid "Edit Expect automation rules for the selected connection"
-msgstr ""
-"Expect-automatiseringsregels voor de geselecteerde verbinding bewerken"
+msgstr "Expect-automatiseringsregels voor de geselecteerde verbinding bewerken"
 
 #: src/pac_manager/ui/actions.py:218
 msgid "Duplicate the selected connection or group"
@@ -1747,8 +1744,10 @@ msgid ""
 "You should have received a copy of the GNU General Public License\n"
 "along with this program. If not, see https://www.gnu.org/licenses/."
 msgstr ""
-"Dit programma is vrije software: u kunt het vrij distribueren en/of wijzigen\n"
-"onder de voorwaarden van de GNU General Public License zoals gepubliceerd door\n"
+"Dit programma is vrije software: u kunt het vrij distribueren en/of "
+"wijzigen\n"
+"onder de voorwaarden van de GNU General Public License zoals gepubliceerd "
+"door\n"
 "de Free Software Foundation; hetzij versie 3 van de Licentie, of (naar\n"
 "uw keuze) een latere versie.\n"
 "\n"
@@ -1757,7 +1756,8 @@ msgstr ""
 "VERKOOPBAARHEID of GESCHIKTHEID VOOR EEN BEPAALD DOEL. Zie de\n"
 "GNU General Public License voor meer details.\n"
 "\n"
-"U zou een exemplaar van de GNU General Public License moeten hebben ontvangen\n"
+"U zou een exemplaar van de GNU General Public License moeten hebben "
+"ontvangen\n"
 "samen met dit programma. Als dat niet het geval is, zie\n"
 "https://www.gnu.org/licenses/."
 
@@ -2107,8 +2107,8 @@ msgstr "Sessies in andere vensters behouden"
 
 #: src/pac_manager/ui/preferences.py:222
 msgid ""
-"Let tabs moved or exploded into another window keep running when this window"
-" is closed"
+"Let tabs moved or exploded into another window keep running when this window "
+"is closed"
 msgstr ""
 "Zorg dat tabbladen die naar een ander venster zijn verplaatst of gesplitst, "
 "blijven draaien wanneer dit venster wordt gesloten"
@@ -2698,11 +2698,9 @@ msgstr "Cluster heeft geen leden"
 
 #: src/pac_manager/ui/main_window.py:2806
 #, python-brace-format
-msgid ""
-"Cluster opened with {opened} connections; {missing} member(s) not found"
+msgid "Cluster opened with {opened} connections; {missing} member(s) not found"
 msgstr ""
-"Cluster geopend met {opened} verbindingen; {missing} lid(leden) niet "
-"gevonden"
+"Cluster geopend met {opened} verbindingen; {missing} lid(leden) niet gevonden"
 
 #: src/pac_manager/ui/main_window.py:2812
 #, python-brace-format
@@ -2842,10 +2840,12 @@ msgstr "Configuratie gewijzigd op schijf"
 #: src/pac_manager/ui/main_window.py:4088
 msgid ""
 "The configuration file was modified outside PAC Manager.\n"
-"Reload to discard your unsaved changes, overwrite the file with your changes, or save your changes to a new file."
+"Reload to discard your unsaved changes, overwrite the file with your "
+"changes, or save your changes to a new file."
 msgstr ""
 "Het configuratiebestand is buiten PAC Manager gewijzigd.\n"
-"Herlaad om uw niet-opgeslagen wijzigingen te verwerpen, overschrijf het bestand met uw wijzigingen, of sla uw wijzigingen op in een nieuw bestand."
+"Herlaad om uw niet-opgeslagen wijzigingen te verwerpen, overschrijf het "
+"bestand met uw wijzigingen, of sla uw wijzigingen op in een nieuw bestand."
 
 #: src/pac_manager/ui/main_window.py:4094
 msgid "Reload"
@@ -2861,8 +2861,8 @@ msgstr "Opslaan als…"
 
 #: src/pac_manager/ui/main_window.py:4118
 msgid ""
-"The configuration is locked by another running instance. Your changes cannot"
-" be saved until it exits."
+"The configuration is locked by another running instance. Your changes cannot "
+"be saved until it exits."
 msgstr ""
 "De configuratie is vergrendeld door een andere draaiende instantie. Uw "
 "wijzigingen kunnen niet worden opgeslagen zolang deze niet is afgesloten."
@@ -2924,7 +2924,7 @@ msgstr "Verbinding bewerken: {name}"
 #: src/pac_manager/ui/editor/cluster_editor.py:155
 #: src/pac_manager/ui/editor/cluster_editor.py:413
 #: src/pac_manager/ui/editor/cluster_editor.py:694
-#: src/pac_manager/ui/editor/cluster_editor.py:827
+#: src/pac_manager/ui/editor/cluster_editor.py:831
 #: src/pac_manager/ui/editor/macro_editor.py:212
 #: src/pac_manager/ui/editor/macro_editor.py:428
 #: src/pac_manager/ui/editor/expect_editor.py:287
@@ -3241,8 +3241,8 @@ msgid ""
 "Tunnels opened with this SSH connection: local (-L), remote (-R) or a "
 "dynamic SOCKS proxy (-D)"
 msgstr ""
-"Tunnels die met deze SSH-verbinding worden geopend: lokaal (-L), remote (-R)"
-" of een dynamische SOCKS-proxy (-D)"
+"Tunnels die met deze SSH-verbinding worden geopend: lokaal (-L), remote (-R) "
+"of een dynamische SOCKS-proxy (-D)"
 
 #: src/pac_manager/ui/editor/connection_editor.py:862
 msgid "Add…"
@@ -3398,7 +3398,7 @@ msgstr "Wachtwoord gekopieerd naar klembord"
 #: src/pac_manager/ui/editor/connection_editor.py:1376
 #: src/pac_manager/ui/editor/cluster_editor.py:586
 #: src/pac_manager/ui/editor/cluster_editor.py:713
-#: src/pac_manager/ui/editor/cluster_editor.py:845
+#: src/pac_manager/ui/editor/cluster_editor.py:849
 #: src/pac_manager/ui/editor/macro_editor.py:467
 msgid "Name is required"
 msgstr "Naam is vereist"
@@ -3907,15 +3907,15 @@ msgstr "Nieuw script"
 msgid "Script name"
 msgstr "Scriptnaam"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:804
+#: src/pac_manager/ui/editor/cluster_editor.py:807
 msgid "Command to send to cluster members"
 msgstr "Commando om naar de clusterleden te verzenden"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:812
+#: src/pac_manager/ui/editor/cluster_editor.py:816
 msgid "Send on Open"
 msgstr "Verzenden bij openen"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:814
+#: src/pac_manager/ui/editor/cluster_editor.py:818
 msgid "Automatically send this script when cluster is opened"
 msgstr "Dit script automatisch verzenden wanneer het cluster wordt geopend"
 
@@ -3987,8 +3987,7 @@ msgstr "Weergavenaam in het menu"
 #: src/pac_manager/ui/editor/macro_editor.py:385
 msgid "Command to send to the terminal (supports variable expansion)"
 msgstr ""
-"Commando om naar de terminal te verzenden (ondersteunt variabele-"
-"uitbreiding)"
+"Commando om naar de terminal te verzenden (ondersteunt variabele-uitbreiding)"
 
 #: src/pac_manager/ui/editor/macro_editor.py:393
 msgid "Scope"
@@ -4004,8 +4003,7 @@ msgstr "Sneltoets"
 
 #: src/pac_manager/ui/editor/macro_editor.py:409
 msgid "Optional accelerator (e.g. &lt;Primary&gt;F1, &lt;Shift&gt;F2)"
-msgstr ""
-"Optionele toetsencombinatie (bijv. &lt;Primary&gt;F1, &lt;Shift&gt;F2)"
+msgstr "Optionele toetsencombinatie (bijv. &lt;Primary&gt;F1, &lt;Shift&gt;F2)"
 
 #: src/pac_manager/ui/editor/macro_editor.py:415
 msgid "Confirm before executing"
@@ -4021,8 +4019,8 @@ msgid ""
 "Send: {send} | Delay: {delay}ms | Timeout: {timeout}ms | Once: {once} | "
 "Timeout action: {action} | Enabled: {enabled}"
 msgstr ""
-"Verzenden: {send} | Wachttijd: {delay}ms | Time-out: {timeout}ms | Eenmalig:"
-" {once} | Time-out-actie: {action} | Ingeschakeld: {enabled}"
+"Verzenden: {send} | Wachttijd: {delay}ms | Time-out: {timeout}ms | Eenmalig: "
+"{once} | Time-out-actie: {action} | Ingeschakeld: {enabled}"
 
 #: src/pac_manager/ui/editor/expect_editor.py:82
 #: src/pac_manager/ui/variable_insert.py:115
@@ -4066,8 +4064,8 @@ msgstr "Regels"
 msgid ""
 "Rules are evaluated in order; first match wins. Drag a rule to reorder it."
 msgstr ""
-"Regels worden in volgorde geëvalueerd; de eerste match wint. Sleep een regel"
-" om hem te herordenen."
+"Regels worden in volgorde geëvalueerd; de eerste match wint. Sleep een regel "
+"om hem te herordenen."
 
 #: src/pac_manager/ui/editor/expect_editor.py:233
 msgid "Test Panel"
@@ -4193,8 +4191,7 @@ msgstr "De volgende waarden zijn vereist om te verbinden:"
 
 #: src/pac_manager/ui/editor/ask_dialog.py:81
 msgid ""
-"These values will be used for variable substitution during this session "
-"only."
+"These values will be used for variable substitution during this session only."
 msgstr ""
 "Deze waarden worden alleen tijdens deze sessie gebruikt voor "
 "variabelevervanging."
@@ -4359,8 +4356,8 @@ msgid ""
 "Set a master password to encrypt your saved passwords. You will need it to "
 "unlock them."
 msgstr ""
-"Stel een hoofdwachtwoord in om uw opgeslagen wachtwoorden te versleutelen. U"
-" heeft het nodig om ze te ontgrendelen."
+"Stel een hoofdwachtwoord in om uw opgeslagen wachtwoorden te versleutelen. U "
+"heeft het nodig om ze te ontgrendelen."
 
 #: src/pac_manager/ui/master_password.py:125
 msgid "Set Password"

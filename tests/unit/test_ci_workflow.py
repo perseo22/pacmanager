@@ -41,6 +41,7 @@ def test_gui_job_installs_gtk_and_uses_xvfb() -> None:
     assert "apt-get install" in commands
     assert "gir1.2-gtk-4.0" in commands
     assert "gir1.2-adw-1" in commands
+    assert "gir1.2-gtksource-5" in commands
     assert "xvfb-run -a" in commands
     assert "tests/gui" in commands
 

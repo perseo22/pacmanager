@@ -25,6 +25,8 @@ next to this repository:
 - Linux with X11 or Wayland
 - Python 3.11 or newer
 - GTK 4.10+, libadwaita 1.4+, and VTE 4 (VTE is used from P3 onward)
+- GtkSourceView 5 (optional): rich syntax highlighting in the cluster script
+  editor; without it the editor falls back to a plain monospaced text view
 - PyGObject and PyYAML from distribution packages; PyGObject is intentionally
   not a `pip` dependency
 - For a from-source development run: `git`, `make`, and the Python `venv`
@@ -33,13 +35,13 @@ next to this repository:
 Package names differ by distribution. On Arch/Manjaro:
 
 ```sh
-sudo pacman -S python-gobject gtk4 libadwaita vte4 python-yaml
+sudo pacman -S python-gobject gtk4 libadwaita vte4 gtksourceview5 python-yaml
 ```
 
 On Debian/Ubuntu (24.04):
 
 ```sh
-sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-vte-3.91 python3-yaml python3-venv
+sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-vte-3.91 gir1.2-gtksource-5 libgtksourceview-5-0 python3-yaml python3-venv
 ```
 
 ## Quick start (from a fresh shell)

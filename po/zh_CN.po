@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/david/pac-manager/issues\n"
-"POT-Creation-Date: 2026-12-21 17:23+0100\n"
+"POT-Creation-Date: 2026-12-21 17:57+0100\n"
 "PO-Revision-Date: 2026-12-14 18:40+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -43,38 +43,36 @@ msgstr "PAC Manager — 配置错误"
 msgid "Close"
 msgstr "关闭"
 
-#: src/pac_manager/ui/tree_view.py:624
+#: src/pac_manager/ui/tree_view.py:643
 msgid "Cannot move item into its own descendant"
 msgstr "无法将项目移动到其自身的后代中"
 
-#: src/pac_manager/ui/tree_view.py:1069 src/pac_manager/ui/menus.py:142
+#: src/pac_manager/ui/tree_view.py:1088 src/pac_manager/ui/menus.py:142
 #: src/pac_manager/ui/menus.py:263 src/pac_manager/ui/actions.py:226
 #: src/pac_manager/ui/main_window.py:1550
 msgid "Rename"
 msgstr "重命名"
 
-#: src/pac_manager/ui/tree_view.py:1070
+#: src/pac_manager/ui/tree_view.py:1089
 #, python-format
 msgid "Enter a new name for %s:"
 msgstr "输入 %s 的新名称:"
 
-#: src/pac_manager/ui/tree_view.py:1104
+#: src/pac_manager/ui/tree_view.py:1123
 #, python-format
 msgid "Delete %d item(s)?"
 msgstr "要删除 %d 个项目吗?"
 
-#: src/pac_manager/ui/tree_view.py:1105
+#: src/pac_manager/ui/tree_view.py:1124
 msgid "This action cannot be undone."
 msgstr "此操作无法撤销。"
 
-#: src/pac_manager/ui/tree_view.py:1106
-#: src/pac_manager/ui/import_dialog.py:411
+#: src/pac_manager/ui/tree_view.py:1125 src/pac_manager/ui/import_dialog.py:411
 #: src/pac_manager/ui/import_dialog.py:502 src/pac_manager/ui/pipe_view.py:167
 #: src/pac_manager/ui/pcc.py:644 src/pac_manager/ui/recording_browser.py:342
 #: src/pac_manager/ui/quick_connect.py:147 src/pac_manager/ui/feedback.py:146
 #: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:383
-#: src/pac_manager/ui/preferences.py:910
-#: src/pac_manager/ui/main_window.py:1451
+#: src/pac_manager/ui/preferences.py:910 src/pac_manager/ui/main_window.py:1451
 #: src/pac_manager/ui/main_window.py:1618
 #: src/pac_manager/ui/main_window.py:2930
 #: src/pac_manager/ui/main_window.py:3150
@@ -92,7 +90,7 @@ msgstr "此操作无法撤销。"
 #: src/pac_manager/ui/editor/cluster_editor.py:508
 #: src/pac_manager/ui/editor/cluster_editor.py:562
 #: src/pac_manager/ui/editor/cluster_editor.py:690
-#: src/pac_manager/ui/editor/cluster_editor.py:823
+#: src/pac_manager/ui/editor/cluster_editor.py:827
 #: src/pac_manager/ui/editor/macro_editor.py:208
 #: src/pac_manager/ui/editor/macro_editor.py:273
 #: src/pac_manager/ui/editor/macro_editor.py:424
@@ -107,7 +105,7 @@ msgstr "此操作无法撤销。"
 msgid "Cancel"
 msgstr "取消"
 
-#: src/pac_manager/ui/tree_view.py:1106
+#: src/pac_manager/ui/tree_view.py:1125
 #: src/pac_manager/ui/recording_browser.py:342 src/pac_manager/ui/menus.py:143
 #: src/pac_manager/ui/menus.py:264 src/pac_manager/ui/actions.py:223
 #: src/pac_manager/ui/main_window.py:1451
@@ -115,19 +113,17 @@ msgstr "取消"
 msgid "Delete"
 msgstr "删除"
 
-#: src/pac_manager/ui/tree_view.py:1496
-#: src/pac_manager/ui/import_dialog.py:710
+#: src/pac_manager/ui/tree_view.py:1515 src/pac_manager/ui/import_dialog.py:710
 #: src/pac_manager/ui/command_palette.py:58
 msgid "Connections"
 msgstr "连接"
 
-#: src/pac_manager/ui/tree_view.py:1497
+#: src/pac_manager/ui/tree_view.py:1516
 msgid "Favourites"
 msgstr "收藏夹"
 
-#: src/pac_manager/ui/tree_view.py:1498
-#: src/pac_manager/ui/import_dialog.py:712 src/pac_manager/ui/menus.py:189
-#: src/pac_manager/ui/preferences.py:569
+#: src/pac_manager/ui/tree_view.py:1517 src/pac_manager/ui/import_dialog.py:712
+#: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:569
 #: src/pac_manager/ui/editor/connection_editor.py:376
 #: src/pac_manager/ui/editor/cluster_editor.py:69
 #: src/pac_manager/ui/editor/cluster_editor.py:110
@@ -136,56 +132,56 @@ msgstr "收藏夹"
 msgid "Clusters"
 msgstr "集群"
 
-#: src/pac_manager/ui/tree_view.py:1532 src/pac_manager/ui/main_window.py:4193
+#: src/pac_manager/ui/tree_view.py:1551 src/pac_manager/ui/main_window.py:4193
 msgid "Filter connections"
 msgstr "筛选连接"
 
-#: src/pac_manager/ui/tree_view.py:1545 src/pac_manager/ui/main_window.py:4201
+#: src/pac_manager/ui/tree_view.py:1564 src/pac_manager/ui/main_window.py:4201
 msgid "No connections"
 msgstr "暂无连接"
 
-#: src/pac_manager/ui/tree_view.py:1546
+#: src/pac_manager/ui/tree_view.py:1565
 msgid "Create your first connection or import existing ones."
 msgstr "创建您的第一个连接，或导入现有连接。"
 
-#: src/pac_manager/ui/tree_view.py:1548 src/pac_manager/ui/menus.py:86
+#: src/pac_manager/ui/tree_view.py:1567 src/pac_manager/ui/menus.py:86
 #: src/pac_manager/ui/menus.py:303 src/pac_manager/ui/actions.py:47
 msgid "New Connection…"
 msgstr "新建连接…"
 
-#: src/pac_manager/ui/tree_view.py:1549 src/pac_manager/ui/menus.py:89
+#: src/pac_manager/ui/tree_view.py:1568 src/pac_manager/ui/menus.py:89
 #: src/pac_manager/ui/menus.py:305 src/pac_manager/ui/actions.py:68
 msgid "Quick Connect…"
 msgstr "快速连接…"
 
-#: src/pac_manager/ui/tree_view.py:1550 src/pac_manager/ui/menus.py:93
+#: src/pac_manager/ui/tree_view.py:1569 src/pac_manager/ui/menus.py:93
 #: src/pac_manager/ui/menus.py:306 src/pac_manager/ui/actions.py:85
 msgid "Import…"
 msgstr "导入…"
 
-#: src/pac_manager/ui/tree_view.py:1570
+#: src/pac_manager/ui/tree_view.py:1589
 msgid "No favourites"
 msgstr "没有收藏"
 
-#: src/pac_manager/ui/tree_view.py:1571
+#: src/pac_manager/ui/tree_view.py:1590
 msgid "Mark a connection as a favourite to pin it here."
 msgstr "将连接标记为收藏即可固定在此处。"
 
-#: src/pac_manager/ui/tree_view.py:1590
+#: src/pac_manager/ui/tree_view.py:1609
 msgid "No clusters"
 msgstr "没有集群"
 
-#: src/pac_manager/ui/tree_view.py:1591
+#: src/pac_manager/ui/tree_view.py:1610
 msgid ""
 "Group connections into clusters to open them together or broadcast to them."
 msgstr "将连接分组为集群，以便一起打开或向它们广播。"
 
-#: src/pac_manager/ui/tree_view.py:1592 src/pac_manager/ui/menus.py:176
+#: src/pac_manager/ui/tree_view.py:1611 src/pac_manager/ui/menus.py:176
 #: src/pac_manager/ui/actions.py:168
 msgid "Edit Clusters…"
 msgstr "编辑集群…"
 
-#: src/pac_manager/ui/tree_view.py:1711
+#: src/pac_manager/ui/tree_view.py:1730
 #, python-brace-format
 msgid "{count} members"
 msgstr "{count} 个成员"
@@ -222,8 +218,8 @@ msgstr "欢迎使用 PAC Manager"
 
 #: src/pac_manager/ui/import_dialog.py:255
 msgid ""
-"No configuration found. Would you like to import your existing Ásbrú/PAC 4.x"
-" configuration, or start fresh?"
+"No configuration found. Would you like to import your existing Ásbrú/PAC 4.x "
+"configuration, or start fresh?"
 msgstr "未找到配置。是否要导入现有的 Ásbrú/PAC 4.x 配置，还是重新开始？"
 
 #: src/pac_manager/ui/import_dialog.py:273
@@ -335,8 +331,7 @@ msgstr "分析配置失败: {error}"
 #: src/pac_manager/ui/quick_connect.py:586
 #: src/pac_manager/ui/quick_connect.py:597 src/pac_manager/ui/feedback.py:130
 #: src/pac_manager/ui/feedback.py:145 src/pac_manager/ui/feedback.py:196
-#: src/pac_manager/ui/main_window.py:986
-#: src/pac_manager/ui/main_window.py:1845
+#: src/pac_manager/ui/main_window.py:986 src/pac_manager/ui/main_window.py:1845
 #: src/pac_manager/ui/editor/connection_editor.py:898
 #: src/pac_manager/ui/editor/connection_editor.py:1210
 #: src/pac_manager/ui/editor/connection_editor.py:2474
@@ -344,7 +339,7 @@ msgstr "分析配置失败: {error}"
 #: src/pac_manager/ui/editor/connection_editor.py:2669
 #: src/pac_manager/ui/editor/cluster_editor.py:608
 #: src/pac_manager/ui/editor/cluster_editor.py:736
-#: src/pac_manager/ui/editor/cluster_editor.py:870
+#: src/pac_manager/ui/editor/cluster_editor.py:874
 #: src/pac_manager/ui/editor/macro_editor.py:500
 #: src/pac_manager/ui/editor/expect_editor.py:504
 #: src/pac_manager/ui/editor/expect_editor.py:721
@@ -420,8 +415,8 @@ msgstr "管道输出"
 #: src/pac_manager/ui/pipe_view.py:123 src/pac_manager/ui/pipe_view.py:127
 #: src/pac_manager/ui/pcc.py:235 src/pac_manager/ui/quick_connect.py:282
 #: src/pac_manager/ui/editor/connection_editor.py:565
-#: src/pac_manager/ui/editor/cluster_editor.py:803
 #: src/pac_manager/ui/editor/macro_editor.py:383
+#: src/pac_manager/ui/script_editor.py:77
 msgid "Command"
 msgstr "命令"
 
@@ -440,8 +435,7 @@ msgstr "展开变量"
 
 #: src/pac_manager/ui/pipe_view.py:138
 msgid ""
-"Expand &lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt;, etc. before "
-"running"
+"Expand &lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt;, etc. before running"
 msgstr "运行前展开 &lt;V:name&gt;、&lt;GV:name&gt;、&lt;ENV:name&gt; 等"
 
 #: src/pac_manager/ui/pipe_view.py:145
@@ -619,7 +613,7 @@ msgstr "输出已保存到 {}"
 #: src/pac_manager/ui/main_window.py:1843
 #: src/pac_manager/ui/editor/cluster_editor.py:606
 #: src/pac_manager/ui/editor/cluster_editor.py:734
-#: src/pac_manager/ui/editor/cluster_editor.py:868
+#: src/pac_manager/ui/editor/cluster_editor.py:872
 #: src/pac_manager/ui/editor/macro_editor.py:498
 #: src/pac_manager/ui/editor/expect_editor.py:502
 #: src/pac_manager/ui/editor/expect_editor.py:719
@@ -839,9 +833,11 @@ msgstr "暂无录制"
 
 #: src/pac_manager/ui/recording_browser.py:235
 msgid ""
-"Session recordings appear here. Kept ones live in your log folder; temporary"
-" ones are removed with their tab."
-msgstr "会话录制将显示在此处。保留的录制位于您的日志文件夹中；临时录制会随标签页一并删除。"
+"Session recordings appear here. Kept ones live in your log folder; temporary "
+"ones are removed with their tab."
+msgstr ""
+"会话录制将显示在此处。保留的录制位于您的日志文件夹中；临时录制会随标签页一并"
+"删除。"
 
 #: src/pac_manager/ui/recording_browser.py:302
 msgid "Open"
@@ -887,7 +883,8 @@ msgstr "快速连接"
 msgid ""
 "<b>Quick Connect</b>\n"
 "\n"
-"Enter connection details to open an ad-hoc session. These settings will not be saved unless you check \"Save as connection\"."
+"Enter connection details to open an ad-hoc session. These settings will not "
+"be saved unless you check \"Save as connection\"."
 msgstr ""
 "<b>快速连接</b>\n"
 "\n"
@@ -1060,7 +1057,7 @@ msgstr "端口必须是数字"
 #: src/pac_manager/ui/quick_connect.py:410
 #: src/pac_manager/ui/quick_connect.py:511
 #: src/pac_manager/ui/editor/connection_editor.py:1448
-#: src/pac_manager/ui/editor/cluster_editor.py:850
+#: src/pac_manager/ui/editor/cluster_editor.py:854
 #: src/pac_manager/ui/editor/macro_editor.py:471
 msgid "Command is required"
 msgstr "必须提供命令"
@@ -2082,8 +2079,8 @@ msgstr "保留其他窗口中的会话"
 
 #: src/pac_manager/ui/preferences.py:222
 msgid ""
-"Let tabs moved or exploded into another window keep running when this window"
-" is closed"
+"Let tabs moved or exploded into another window keep running when this window "
+"is closed"
 msgstr "移动或拆分到其他窗口的标签页在此窗口关闭后继续运行"
 
 #: src/pac_manager/ui/preferences.py:234
@@ -2281,7 +2278,9 @@ msgstr "自动保留会话日志"
 msgid ""
 "Every session is recorded. With this off, recordings are temporary and are "
 "kept only with the Save Session Log action."
-msgstr "每个会话都会被录制。关闭此项后，录制将是临时的，仅在使用“保存会话日志”操作时保留。"
+msgstr ""
+"每个会话都会被录制。关闭此项后，录制将是临时的，仅在使用“保存会话日志”操作时"
+"保留。"
 
 #: src/pac_manager/ui/preferences.py:462
 #: src/pac_manager/ui/editor/connection_editor.py:1036
@@ -2664,8 +2663,7 @@ msgstr "集群没有成员"
 
 #: src/pac_manager/ui/main_window.py:2806
 #, python-brace-format
-msgid ""
-"Cluster opened with {opened} connections; {missing} member(s) not found"
+msgid "Cluster opened with {opened} connections; {missing} member(s) not found"
 msgstr "已打开集群，包含 {opened} 个连接；未找到 {missing} 个成员"
 
 #: src/pac_manager/ui/main_window.py:2812
@@ -2806,10 +2804,12 @@ msgstr "磁盘上的配置已更改"
 #: src/pac_manager/ui/main_window.py:4088
 msgid ""
 "The configuration file was modified outside PAC Manager.\n"
-"Reload to discard your unsaved changes, overwrite the file with your changes, or save your changes to a new file."
+"Reload to discard your unsaved changes, overwrite the file with your "
+"changes, or save your changes to a new file."
 msgstr ""
 "配置文件已在 PAC Manager 之外被修改。\n"
-"重新加载将放弃您未保存的更改，覆盖将用您的更改覆盖该文件，另存为则将更改保存到新文件。"
+"重新加载将放弃您未保存的更改，覆盖将用您的更改覆盖该文件，另存为则将更改保存"
+"到新文件。"
 
 #: src/pac_manager/ui/main_window.py:4094
 msgid "Reload"
@@ -2825,8 +2825,8 @@ msgstr "另存为…"
 
 #: src/pac_manager/ui/main_window.py:4118
 msgid ""
-"The configuration is locked by another running instance. Your changes cannot"
-" be saved until it exits."
+"The configuration is locked by another running instance. Your changes cannot "
+"be saved until it exits."
 msgstr "配置被另一个正在运行的实例锁定。在其退出之前无法保存您的更改。"
 
 #: src/pac_manager/ui/main_window.py:4131
@@ -2886,7 +2886,7 @@ msgstr "编辑连接: {name}"
 #: src/pac_manager/ui/editor/cluster_editor.py:155
 #: src/pac_manager/ui/editor/cluster_editor.py:413
 #: src/pac_manager/ui/editor/cluster_editor.py:694
-#: src/pac_manager/ui/editor/cluster_editor.py:827
+#: src/pac_manager/ui/editor/cluster_editor.py:831
 #: src/pac_manager/ui/editor/macro_editor.py:212
 #: src/pac_manager/ui/editor/macro_editor.py:428
 #: src/pac_manager/ui/editor/expect_editor.py:287
@@ -3350,7 +3350,7 @@ msgstr "密码已复制到剪贴板"
 #: src/pac_manager/ui/editor/connection_editor.py:1376
 #: src/pac_manager/ui/editor/cluster_editor.py:586
 #: src/pac_manager/ui/editor/cluster_editor.py:713
-#: src/pac_manager/ui/editor/cluster_editor.py:845
+#: src/pac_manager/ui/editor/cluster_editor.py:849
 #: src/pac_manager/ui/editor/macro_editor.py:467
 msgid "Name is required"
 msgstr "必须提供名称"
@@ -3611,7 +3611,8 @@ msgstr "全局快捷键仅支持 X11"
 msgid ""
 "Customize keyboard shortcuts for all actions. Click \"Edit\" to press a new "
 "key combination. Conflicts are shown in red."
-msgstr "自定义所有操作的键盘快捷键。点击“编辑”后按下新的组合键。冲突项以红色显示。"
+msgstr ""
+"自定义所有操作的键盘快捷键。点击“编辑”后按下新的组合键。冲突项以红色显示。"
 
 #: src/pac_manager/ui/editor/keybindings_editor.py:173
 msgid "Search shortcuts…"
@@ -3621,7 +3622,8 @@ msgstr "搜索快捷键…"
 msgid ""
 "Global hotkeys require X11 and are not available on Wayland. In-app "
 "shortcuts work on all platforms."
-msgstr "全局快捷键需要 X11，在 Wayland 上不可用。应用内快捷键在所有平台上均可使用。"
+msgstr ""
+"全局快捷键需要 X11，在 Wayland 上不可用。应用内快捷键在所有平台上均可使用。"
 
 #: src/pac_manager/ui/editor/keybindings_editor.py:200
 msgid "Application Actions"
@@ -3845,15 +3847,15 @@ msgstr "新建脚本"
 msgid "Script name"
 msgstr "脚本名称"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:804
+#: src/pac_manager/ui/editor/cluster_editor.py:807
 msgid "Command to send to cluster members"
 msgstr "要发送到集群成员的命令"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:812
+#: src/pac_manager/ui/editor/cluster_editor.py:816
 msgid "Send on Open"
 msgstr "打开时发送"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:814
+#: src/pac_manager/ui/editor/cluster_editor.py:818
 msgid "Automatically send this script when cluster is opened"
 msgstr "打开集群时自动发送此脚本"
 
@@ -3862,7 +3864,8 @@ msgstr "打开集群时自动发送此脚本"
 msgid ""
 "Command: {command} | Scope: {scope} | Keybinding: {keybinding} | Confirm: "
 "{confirm}"
-msgstr "命令: {command} | 作用域: {scope} | 快捷键: {keybinding} | 确认: {confirm}"
+msgstr ""
+"命令: {command} | 作用域: {scope} | 快捷键: {keybinding} | 确认: {confirm}"
 
 #: src/pac_manager/ui/editor/macro_editor.py:82
 #: src/pac_manager/ui/editor/macro_editor.py:396
@@ -3950,8 +3953,8 @@ msgid ""
 "Send: {send} | Delay: {delay}ms | Timeout: {timeout}ms | Once: {once} | "
 "Timeout action: {action} | Enabled: {enabled}"
 msgstr ""
-"发送: {send} | 延迟: {delay}毫秒 | 超时: {timeout}毫秒 | 仅一次: {once} | 超时动作: {action} "
-"| 已启用: {enabled}"
+"发送: {send} | 延迟: {delay}毫秒 | 超时: {timeout}毫秒 | 仅一次: {once} | 超"
+"时动作: {action} | 已启用: {enabled}"
 
 #: src/pac_manager/ui/editor/expect_editor.py:82
 #: src/pac_manager/ui/variable_insert.py:115
@@ -3978,7 +3981,8 @@ msgstr "Expect 规则编辑器"
 msgid ""
 "Define rules to automatically respond to prompts during connection. Rules "
 "are evaluated in order; the first match fires."
-msgstr "定义规则以在连接期间自动响应提示。规则按顺序匹配；首个匹配的规则将被触发。"
+msgstr ""
+"定义规则以在连接期间自动响应提示。规则按顺序匹配；首个匹配的规则将被触发。"
 
 #: src/pac_manager/ui/editor/expect_editor.py:205
 msgid "When enabled, rules will be applied during connection"
@@ -4116,8 +4120,7 @@ msgstr "连接需要以下值:"
 
 #: src/pac_manager/ui/editor/ask_dialog.py:81
 msgid ""
-"These values will be used for variable substitution during this session "
-"only."
+"These values will be used for variable substitution during this session only."
 msgstr "这些值仅在本次会话的变量替换中使用。"
 
 #: src/pac_manager/ui/editor/ask_dialog.py:130
@@ -4414,8 +4417,9 @@ msgstr "自定义:"
 #~ msgstr "退出代码"
 
 #~ msgid ""
-#~ "Select an Ásbrú/PAC 4.x configuration file (asbru.yml or pac.yml) to import."
-#~ " The importer will perform a dry-run first to show you what will be "
-#~ "imported."
+#~ "Select an Ásbrú/PAC 4.x configuration file (asbru.yml or pac.yml) to "
+#~ "import. The importer will perform a dry-run first to show you what will "
+#~ "be imported."
 #~ msgstr ""
-#~ "选择一个 Ásbrú/PAC 4.x 配置文件 (asbru.yml 或 pac.yml) 进行导入。导入器将首先执行试运行，向您显示将要导入的内容。"
+#~ "选择一个 Ásbrú/PAC 4.x 配置文件 (asbru.yml 或 pac.yml) 进行导入。导入器将"
+#~ "首先执行试运行，向您显示将要导入的内容。"

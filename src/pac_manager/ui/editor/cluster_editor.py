@@ -32,9 +32,9 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     configure_dialog,
     wrap_with_headerbar,
 )
+from pac_manager.ui.script_editor import ScriptEditor  # noqa: E402
 from pac_manager.ui.variable_insert import (  # noqa: E402
     TokenSection,
-    variable_menu_button,
     variable_sections,
 )
 from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402
@@ -751,7 +751,7 @@ class ScriptDialog(Adw.Dialog):  # type: ignore[misc]
         global_variables: Sequence[Variable] | None = None,
     ) -> None:
         super().__init__()
-        configure_dialog(self, 500, 300)
+        configure_dialog(self, 720, 560)
         self.set_title(title)
 
         self._original_script = script
@@ -789,31 +789,35 @@ class ScriptDialog(Adw.Dialog):  # type: ignore[misc]
 
         # Adw rows live in a preferences group (its list box), never the
         # plain content box.
-        group = Adw.PreferencesGroup()
-        content.append(group)
+        name_group = Adw.PreferencesGroup()
+        content.append(name_group)
 
         # Name
         self._name_entry = Adw.EntryRow()
         self._name_entry.set_title(_("Name"))
         set_placeholder(self._name_entry, _("Script name"))
-        group.add(self._name_entry)
+        name_group.add(self._name_entry)
 
-        # Command
-        self._command_entry = Adw.EntryRow()
-        self._command_entry.set_title(_("Command"))
-        set_placeholder(self._command_entry, _("Command to send to cluster members"))
-        # P5-13: cluster script commands are expanded at run time, so offer
-        # the global-variable tokens.
-        self._command_entry.add_suffix(variable_menu_button(self._command_entry, self._tokens))
-        group.add(self._command_entry)
+        # Command: a rich GtkSourceView-backed editor (with a plain
+        # Gtk.TextView fallback when the GtkSourceView typelib is absent).
+        # P5-13: cluster script commands are expanded at run time, so the
+        # editor offers the global-variable tokens and token completion.
+        self._editor = ScriptEditor(
+            self._tokens,
+            placeholder=_("Command to send to cluster members"),
+        )
+        self._editor.set_vexpand(True)
+        content.append(self._editor)
 
         # Send on open
+        options_group = Adw.PreferencesGroup()
+        content.append(options_group)
         self._send_on_open_switch = Adw.SwitchRow()
         self._send_on_open_switch.set_title(_("Send on Open"))
         self._send_on_open_switch.set_subtitle(
             _("Automatically send this script when cluster is opened")
         )
-        group.add(self._send_on_open_switch)
+        options_group.add(self._send_on_open_switch)
 
         # Buttons
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -836,7 +840,7 @@ class ScriptDialog(Adw.Dialog):  # type: ignore[misc]
     def _populate_form(self) -> None:
         script = self._script
         self._name_entry.set_text(script.name)
-        self._command_entry.set_text(script.command)
+        self._editor.set_text(script.command)
         self._send_on_open_switch.set_active(script.send_on_open)
 
     def _on_save(self, _button: Gtk.Button) -> None:
@@ -845,8 +849,8 @@ class ScriptDialog(Adw.Dialog):  # type: ignore[misc]
             self._show_error(_("Name is required"))
             return
 
-        command = self._command_entry.get_text()
-        if not command:
+        command = self._editor.get_text()
+        if not command.strip():
             self._show_error(_("Command is required"))
             return
 

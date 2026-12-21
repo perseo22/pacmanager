@@ -80,8 +80,10 @@ jobs:
             dbus-x11 \
             gir1.2-adw-1 \
             gir1.2-gtk-4.0 \
+            gir1.2-gtksource-5 \
             libadwaita-1-0 \
             libgtk-4-1 \
+            libgtksourceview-5-0 \
             python3-gi \
             python3-gi-cairo \
             python3-venv \

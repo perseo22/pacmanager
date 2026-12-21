@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/david/pac-manager/issues\n"
-"POT-Creation-Date: 2026-12-21 17:23+0100\n"
+"POT-Creation-Date: 2026-12-21 17:57+0100\n"
 "PO-Revision-Date: 2026-12-14 18:40+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -43,38 +43,36 @@ msgstr "PAC Manager — 設定エラー"
 msgid "Close"
 msgstr "閉じる"
 
-#: src/pac_manager/ui/tree_view.py:624
+#: src/pac_manager/ui/tree_view.py:643
 msgid "Cannot move item into its own descendant"
 msgstr "項目をその子孫の中に移動することはできません"
 
-#: src/pac_manager/ui/tree_view.py:1069 src/pac_manager/ui/menus.py:142
+#: src/pac_manager/ui/tree_view.py:1088 src/pac_manager/ui/menus.py:142
 #: src/pac_manager/ui/menus.py:263 src/pac_manager/ui/actions.py:226
 #: src/pac_manager/ui/main_window.py:1550
 msgid "Rename"
 msgstr "名前を変更"
 
-#: src/pac_manager/ui/tree_view.py:1070
+#: src/pac_manager/ui/tree_view.py:1089
 #, python-format
 msgid "Enter a new name for %s:"
 msgstr "%s の新しい名前を入力:"
 
-#: src/pac_manager/ui/tree_view.py:1104
+#: src/pac_manager/ui/tree_view.py:1123
 #, python-format
 msgid "Delete %d item(s)?"
 msgstr "%d 個の項目を削除しますか?"
 
-#: src/pac_manager/ui/tree_view.py:1105
+#: src/pac_manager/ui/tree_view.py:1124
 msgid "This action cannot be undone."
 msgstr "この操作は元に戻せません。"
 
-#: src/pac_manager/ui/tree_view.py:1106
-#: src/pac_manager/ui/import_dialog.py:411
+#: src/pac_manager/ui/tree_view.py:1125 src/pac_manager/ui/import_dialog.py:411
 #: src/pac_manager/ui/import_dialog.py:502 src/pac_manager/ui/pipe_view.py:167
 #: src/pac_manager/ui/pcc.py:644 src/pac_manager/ui/recording_browser.py:342
 #: src/pac_manager/ui/quick_connect.py:147 src/pac_manager/ui/feedback.py:146
 #: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:383
-#: src/pac_manager/ui/preferences.py:910
-#: src/pac_manager/ui/main_window.py:1451
+#: src/pac_manager/ui/preferences.py:910 src/pac_manager/ui/main_window.py:1451
 #: src/pac_manager/ui/main_window.py:1618
 #: src/pac_manager/ui/main_window.py:2930
 #: src/pac_manager/ui/main_window.py:3150
@@ -92,7 +90,7 @@ msgstr "この操作は元に戻せません。"
 #: src/pac_manager/ui/editor/cluster_editor.py:508
 #: src/pac_manager/ui/editor/cluster_editor.py:562
 #: src/pac_manager/ui/editor/cluster_editor.py:690
-#: src/pac_manager/ui/editor/cluster_editor.py:823
+#: src/pac_manager/ui/editor/cluster_editor.py:827
 #: src/pac_manager/ui/editor/macro_editor.py:208
 #: src/pac_manager/ui/editor/macro_editor.py:273
 #: src/pac_manager/ui/editor/macro_editor.py:424
@@ -107,7 +105,7 @@ msgstr "この操作は元に戻せません。"
 msgid "Cancel"
 msgstr "キャンセル"
 
-#: src/pac_manager/ui/tree_view.py:1106
+#: src/pac_manager/ui/tree_view.py:1125
 #: src/pac_manager/ui/recording_browser.py:342 src/pac_manager/ui/menus.py:143
 #: src/pac_manager/ui/menus.py:264 src/pac_manager/ui/actions.py:223
 #: src/pac_manager/ui/main_window.py:1451
@@ -115,19 +113,17 @@ msgstr "キャンセル"
 msgid "Delete"
 msgstr "削除"
 
-#: src/pac_manager/ui/tree_view.py:1496
-#: src/pac_manager/ui/import_dialog.py:710
+#: src/pac_manager/ui/tree_view.py:1515 src/pac_manager/ui/import_dialog.py:710
 #: src/pac_manager/ui/command_palette.py:58
 msgid "Connections"
 msgstr "接続"
 
-#: src/pac_manager/ui/tree_view.py:1497
+#: src/pac_manager/ui/tree_view.py:1516
 msgid "Favourites"
 msgstr "お気に入り"
 
-#: src/pac_manager/ui/tree_view.py:1498
-#: src/pac_manager/ui/import_dialog.py:712 src/pac_manager/ui/menus.py:189
-#: src/pac_manager/ui/preferences.py:569
+#: src/pac_manager/ui/tree_view.py:1517 src/pac_manager/ui/import_dialog.py:712
+#: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:569
 #: src/pac_manager/ui/editor/connection_editor.py:376
 #: src/pac_manager/ui/editor/cluster_editor.py:69
 #: src/pac_manager/ui/editor/cluster_editor.py:110
@@ -136,56 +132,57 @@ msgstr "お気に入り"
 msgid "Clusters"
 msgstr "クラスタ"
 
-#: src/pac_manager/ui/tree_view.py:1532 src/pac_manager/ui/main_window.py:4193
+#: src/pac_manager/ui/tree_view.py:1551 src/pac_manager/ui/main_window.py:4193
 msgid "Filter connections"
 msgstr "接続を絞り込み"
 
-#: src/pac_manager/ui/tree_view.py:1545 src/pac_manager/ui/main_window.py:4201
+#: src/pac_manager/ui/tree_view.py:1564 src/pac_manager/ui/main_window.py:4201
 msgid "No connections"
 msgstr "接続はありません"
 
-#: src/pac_manager/ui/tree_view.py:1546
+#: src/pac_manager/ui/tree_view.py:1565
 msgid "Create your first connection or import existing ones."
 msgstr "最初の接続を作成するか、既存のものをインポートしてください。"
 
-#: src/pac_manager/ui/tree_view.py:1548 src/pac_manager/ui/menus.py:86
+#: src/pac_manager/ui/tree_view.py:1567 src/pac_manager/ui/menus.py:86
 #: src/pac_manager/ui/menus.py:303 src/pac_manager/ui/actions.py:47
 msgid "New Connection…"
 msgstr "新しい接続…"
 
-#: src/pac_manager/ui/tree_view.py:1549 src/pac_manager/ui/menus.py:89
+#: src/pac_manager/ui/tree_view.py:1568 src/pac_manager/ui/menus.py:89
 #: src/pac_manager/ui/menus.py:305 src/pac_manager/ui/actions.py:68
 msgid "Quick Connect…"
 msgstr "クイック接続…"
 
-#: src/pac_manager/ui/tree_view.py:1550 src/pac_manager/ui/menus.py:93
+#: src/pac_manager/ui/tree_view.py:1569 src/pac_manager/ui/menus.py:93
 #: src/pac_manager/ui/menus.py:306 src/pac_manager/ui/actions.py:85
 msgid "Import…"
 msgstr "インポート…"
 
-#: src/pac_manager/ui/tree_view.py:1570
+#: src/pac_manager/ui/tree_view.py:1589
 msgid "No favourites"
 msgstr "お気に入りはありません"
 
-#: src/pac_manager/ui/tree_view.py:1571
+#: src/pac_manager/ui/tree_view.py:1590
 msgid "Mark a connection as a favourite to pin it here."
 msgstr "接続をお気に入りにすると、ここに固定されます。"
 
-#: src/pac_manager/ui/tree_view.py:1590
+#: src/pac_manager/ui/tree_view.py:1609
 msgid "No clusters"
 msgstr "クラスタはありません"
 
-#: src/pac_manager/ui/tree_view.py:1591
+#: src/pac_manager/ui/tree_view.py:1610
 msgid ""
 "Group connections into clusters to open them together or broadcast to them."
-msgstr "接続をクラスタにまとめると、まとめて開いたりブロードキャストしたりできます。"
+msgstr ""
+"接続をクラスタにまとめると、まとめて開いたりブロードキャストしたりできます。"
 
-#: src/pac_manager/ui/tree_view.py:1592 src/pac_manager/ui/menus.py:176
+#: src/pac_manager/ui/tree_view.py:1611 src/pac_manager/ui/menus.py:176
 #: src/pac_manager/ui/actions.py:168
 msgid "Edit Clusters…"
 msgstr "クラスタを編集…"
 
-#: src/pac_manager/ui/tree_view.py:1711
+#: src/pac_manager/ui/tree_view.py:1730
 #, python-brace-format
 msgid "{count} members"
 msgstr "メンバー {count} 件"
@@ -222,9 +219,11 @@ msgstr "PAC Managerへようこそ"
 
 #: src/pac_manager/ui/import_dialog.py:255
 msgid ""
-"No configuration found. Would you like to import your existing Ásbrú/PAC 4.x"
-" configuration, or start fresh?"
-msgstr "設定が見つかりません。既存のÁsbrú/PAC 4.x設定をインポートしますか、それとも最初から始めますか？"
+"No configuration found. Would you like to import your existing Ásbrú/PAC 4.x "
+"configuration, or start fresh?"
+msgstr ""
+"設定が見つかりません。既存のÁsbrú/PAC 4.x設定をインポートしますか、それとも最"
+"初から始めますか？"
 
 #: src/pac_manager/ui/import_dialog.py:273
 msgid "Import from Ásbrú/PAC"
@@ -250,7 +249,9 @@ msgstr "ソース"
 msgid ""
 "Select the configuration file to import. The importer performs a dry-run "
 "first to show you what will be imported."
-msgstr "インポートする設定ファイルを選択してください。インポータはまずドライランを実行し、インポートされる内容を表示します。"
+msgstr ""
+"インポートする設定ファイルを選択してください。インポータはまずドライランを実"
+"行し、インポートされる内容を表示します。"
 
 #: src/pac_manager/ui/import_dialog.py:338
 #: src/pac_manager/ui/import_dialog.py:543
@@ -335,8 +336,7 @@ msgstr "設定の分析に失敗: {error}"
 #: src/pac_manager/ui/quick_connect.py:586
 #: src/pac_manager/ui/quick_connect.py:597 src/pac_manager/ui/feedback.py:130
 #: src/pac_manager/ui/feedback.py:145 src/pac_manager/ui/feedback.py:196
-#: src/pac_manager/ui/main_window.py:986
-#: src/pac_manager/ui/main_window.py:1845
+#: src/pac_manager/ui/main_window.py:986 src/pac_manager/ui/main_window.py:1845
 #: src/pac_manager/ui/editor/connection_editor.py:898
 #: src/pac_manager/ui/editor/connection_editor.py:1210
 #: src/pac_manager/ui/editor/connection_editor.py:2474
@@ -344,7 +344,7 @@ msgstr "設定の分析に失敗: {error}"
 #: src/pac_manager/ui/editor/connection_editor.py:2669
 #: src/pac_manager/ui/editor/cluster_editor.py:608
 #: src/pac_manager/ui/editor/cluster_editor.py:736
-#: src/pac_manager/ui/editor/cluster_editor.py:870
+#: src/pac_manager/ui/editor/cluster_editor.py:874
 #: src/pac_manager/ui/editor/macro_editor.py:500
 #: src/pac_manager/ui/editor/expect_editor.py:504
 #: src/pac_manager/ui/editor/expect_editor.py:721
@@ -420,8 +420,8 @@ msgstr "パイプ出力"
 #: src/pac_manager/ui/pipe_view.py:123 src/pac_manager/ui/pipe_view.py:127
 #: src/pac_manager/ui/pcc.py:235 src/pac_manager/ui/quick_connect.py:282
 #: src/pac_manager/ui/editor/connection_editor.py:565
-#: src/pac_manager/ui/editor/cluster_editor.py:803
 #: src/pac_manager/ui/editor/macro_editor.py:383
+#: src/pac_manager/ui/script_editor.py:77
 msgid "Command"
 msgstr "コマンド"
 
@@ -440,8 +440,7 @@ msgstr "変数を展開"
 
 #: src/pac_manager/ui/pipe_view.py:138
 msgid ""
-"Expand &lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt;, etc. before "
-"running"
+"Expand &lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt;, etc. before running"
 msgstr "実行前に &lt;V:name&gt;、&lt;GV:name&gt;、&lt;ENV:name&gt; などを展開"
 
 #: src/pac_manager/ui/pipe_view.py:145
@@ -619,7 +618,7 @@ msgstr "出力を {} に保存しました"
 #: src/pac_manager/ui/main_window.py:1843
 #: src/pac_manager/ui/editor/cluster_editor.py:606
 #: src/pac_manager/ui/editor/cluster_editor.py:734
-#: src/pac_manager/ui/editor/cluster_editor.py:868
+#: src/pac_manager/ui/editor/cluster_editor.py:872
 #: src/pac_manager/ui/editor/macro_editor.py:498
 #: src/pac_manager/ui/editor/expect_editor.py:502
 #: src/pac_manager/ui/editor/expect_editor.py:719
@@ -768,7 +767,9 @@ msgstr "危険なコマンドを検出"
 msgid ""
 "The command matches a dangerous pattern. Are you sure you want to send this "
 "to {count} target(s)?"
-msgstr "このコマンドは危険なパターンに一致します。これを {count} 接続先に送信しますか?"
+msgstr ""
+"このコマンドは危険なパターンに一致します。これを {count} 接続先に送信します"
+"か?"
 
 #: src/pac_manager/ui/pcc.py:644
 msgid "Send Anyway"
@@ -823,7 +824,9 @@ msgstr "記録"
 msgid ""
 "Everything a session recorded. Temporary recordings are deleted when their "
 "tab closes and when the application stops."
-msgstr "各セッションの記録です。一時記録はタブを閉じると、またはアプリケーション終了時に削除されます。"
+msgstr ""
+"各セッションの記録です。一時記録はタブを閉じると、またはアプリケーション終了"
+"時に削除されます。"
 
 #: src/pac_manager/ui/recording_browser.py:213
 msgid "Refresh"
@@ -839,9 +842,11 @@ msgstr "記録はありません"
 
 #: src/pac_manager/ui/recording_browser.py:235
 msgid ""
-"Session recordings appear here. Kept ones live in your log folder; temporary"
-" ones are removed with their tab."
-msgstr "セッション記録がここに表示されます。保持された記録はログフォルダに、一時記録はタブを閉じると削除されます。"
+"Session recordings appear here. Kept ones live in your log folder; temporary "
+"ones are removed with their tab."
+msgstr ""
+"セッション記録がここに表示されます。保持された記録はログフォルダに、一時記録"
+"はタブを閉じると削除されます。"
 
 #: src/pac_manager/ui/recording_browser.py:302
 msgid "Open"
@@ -877,7 +882,9 @@ msgstr "記録を削除しますか?"
 msgid ""
 "Delete {name}? The session keeps recording to the same file handle, so it "
 "will not reappear."
-msgstr "{name} を削除しますか? セッションは同じファイルハンドルで記録を続けるため、再表示されることはありません。"
+msgstr ""
+"{name} を削除しますか? セッションは同じファイルハンドルで記録を続けるため、再"
+"表示されることはありません。"
 
 #: src/pac_manager/ui/quick_connect.py:51
 msgid "Quick Connect"
@@ -887,11 +894,13 @@ msgstr "クイック接続"
 msgid ""
 "<b>Quick Connect</b>\n"
 "\n"
-"Enter connection details to open an ad-hoc session. These settings will not be saved unless you check \"Save as connection\"."
+"Enter connection details to open an ad-hoc session. These settings will not "
+"be saved unless you check \"Save as connection\"."
 msgstr ""
 "<b>クイック接続</b>\n"
 "\n"
-"接続先の詳細を入力して一時的なセッションを開きます。これらの設定は「接続として保存」にチェックしないかぎり保存されません。"
+"接続先の詳細を入力して一時的なセッションを開きます。これらの設定は「接続とし"
+"て保存」にチェックしないかぎり保存されません。"
 
 #: src/pac_manager/ui/quick_connect.py:103
 #: src/pac_manager/ui/editor/connection_editor.py:342
@@ -1060,7 +1069,7 @@ msgstr "ポートは数値で入力してください"
 #: src/pac_manager/ui/quick_connect.py:410
 #: src/pac_manager/ui/quick_connect.py:511
 #: src/pac_manager/ui/editor/connection_editor.py:1448
-#: src/pac_manager/ui/editor/cluster_editor.py:850
+#: src/pac_manager/ui/editor/cluster_editor.py:854
 #: src/pac_manager/ui/editor/macro_editor.py:471
 msgid "Command is required"
 msgstr "コマンドは必須です"
@@ -1723,15 +1732,20 @@ msgid ""
 "You should have received a copy of the GNU General Public License\n"
 "along with this program. If not, see https://www.gnu.org/licenses/."
 msgstr ""
-"このプログラムはフリーソフトウェアです。あなたはこれを、フリーソフトウェア財団が発行した\n"
-"GNU一般公衆ライセンス、バージョン3の条項、または（あなたの選択で）それ以降の\n"
+"このプログラムはフリーソフトウェアです。あなたはこれを、フリーソフトウェア財"
+"団が発行した\n"
+"GNU一般公衆ライセンス、バージョン3の条項、または（あなたの選択で）それ以降"
+"の\n"
 "バージョンの条項に従って、再配布および/または変更することができます。\n"
 "\n"
-"このプログラムは有用であることを願って配布されますが、一切の保証はありません。\n"
-"商業的利用または特定の目的への適合性についての暗示された保証さえ亦然りません。\n"
+"このプログラムは有用であることを願って配布されますが、一切の保証はありませ"
+"ん。\n"
+"商業的利用または特定の目的への適合性についての暗示された保証さえ亦然りませ"
+"ん。\n"
 "詳細はGNU一般公衆ライセンスを参照してください。\n"
 "\n"
-"あなたはこのプログラムと一緒にGNU一般公衆ライセンスのコピーを受け取るべきです。\n"
+"あなたはこのプログラムと一緒にGNU一般公衆ライセンスのコピーを受け取るべきで"
+"す。\n"
 "そうでない場合、https://www.gnu.org/licenses/ を参照してください。"
 
 #: src/pac_manager/ui/dialogs.py:70
@@ -2080,9 +2094,11 @@ msgstr "他のウィンドウのセッションを保持"
 
 #: src/pac_manager/ui/preferences.py:222
 msgid ""
-"Let tabs moved or exploded into another window keep running when this window"
-" is closed"
-msgstr "このウィンドウを閉じても、他のウィンドウへ移動または分離したタブを実行し続ける"
+"Let tabs moved or exploded into another window keep running when this window "
+"is closed"
+msgstr ""
+"このウィンドウを閉じても、他のウィンドウへ移動または分離したタブを実行し続け"
+"る"
 
 #: src/pac_manager/ui/preferences.py:234
 msgid "Double-Click Action"
@@ -2279,7 +2295,9 @@ msgstr "セッションログを自動的に保持"
 msgid ""
 "Every session is recorded. With this off, recordings are temporary and are "
 "kept only with the Save Session Log action."
-msgstr "すべてのセッションは記録されます。オフにすると記録は一時となり、「セッションログを保存」操作でのみ保持されます。"
+msgstr ""
+"すべてのセッションは記録されます。オフにすると記録は一時となり、「セッション"
+"ログを保存」操作でのみ保持されます。"
 
 #: src/pac_manager/ui/preferences.py:462
 #: src/pac_manager/ui/editor/connection_editor.py:1036
@@ -2365,7 +2383,9 @@ msgstr "カスタムショートカット"
 
 #: src/pac_manager/ui/preferences.py:608
 msgid "Override default keyboard shortcuts. Leave empty to use defaults."
-msgstr "デフォルトのキーボードショートカットを上書きします。空のままにするとデフォルトを使用します。"
+msgstr ""
+"デフォルトのキーボードショートカットを上書きします。空のままにするとデフォル"
+"トを使用します。"
 
 #: src/pac_manager/ui/preferences.py:649
 #: src/pac_manager/ui/editor/connection_editor.py:1074
@@ -2662,9 +2682,9 @@ msgstr "クラスタにメンバーがいません"
 
 #: src/pac_manager/ui/main_window.py:2806
 #, python-brace-format
-msgid ""
-"Cluster opened with {opened} connections; {missing} member(s) not found"
-msgstr "クラスタを {opened} 接続で開きました。{missing} 件のメンバーが見つかりません"
+msgid "Cluster opened with {opened} connections; {missing} member(s) not found"
+msgstr ""
+"クラスタを {opened} 接続で開きました。{missing} 件のメンバーが見つかりません"
 
 #: src/pac_manager/ui/main_window.py:2812
 #, python-brace-format
@@ -2804,10 +2824,12 @@ msgstr "ディスク上の設定が変更されました"
 #: src/pac_manager/ui/main_window.py:4088
 msgid ""
 "The configuration file was modified outside PAC Manager.\n"
-"Reload to discard your unsaved changes, overwrite the file with your changes, or save your changes to a new file."
+"Reload to discard your unsaved changes, overwrite the file with your "
+"changes, or save your changes to a new file."
 msgstr ""
 "設定ファイルがPAC Manager外で変更されました。\n"
-"リロードして未保存の変更を破棄するか、変更でファイルを上書きするか、変更を新しいファイルに保存してください。"
+"リロードして未保存の変更を破棄するか、変更でファイルを上書きするか、変更を新"
+"しいファイルに保存してください。"
 
 #: src/pac_manager/ui/main_window.py:4094
 msgid "Reload"
@@ -2823,9 +2845,11 @@ msgstr "名前を付けて保存…"
 
 #: src/pac_manager/ui/main_window.py:4118
 msgid ""
-"The configuration is locked by another running instance. Your changes cannot"
-" be saved until it exits."
-msgstr "設定は他の実行中インスタンスによってロックされています。それが終了するまで変更を保存できません。"
+"The configuration is locked by another running instance. Your changes cannot "
+"be saved until it exits."
+msgstr ""
+"設定は他の実行中インスタンスによってロックされています。それが終了するまで変"
+"更を保存できません。"
 
 #: src/pac_manager/ui/main_window.py:4131
 msgid "The configuration could not be reloaded."
@@ -2884,7 +2908,7 @@ msgstr "接続を編集: {name}"
 #: src/pac_manager/ui/editor/cluster_editor.py:155
 #: src/pac_manager/ui/editor/cluster_editor.py:413
 #: src/pac_manager/ui/editor/cluster_editor.py:694
-#: src/pac_manager/ui/editor/cluster_editor.py:827
+#: src/pac_manager/ui/editor/cluster_editor.py:831
 #: src/pac_manager/ui/editor/macro_editor.py:212
 #: src/pac_manager/ui/editor/macro_editor.py:428
 #: src/pac_manager/ui/editor/expect_editor.py:287
@@ -2994,7 +3018,9 @@ msgstr "ターミナルの外観"
 msgid ""
 "Configure terminal appearance. When inherit is enabled, global settings are "
 "used."
-msgstr "ターミナルの外観を設定します。継承が有効な場合、グローバル設定が使用されます。"
+msgstr ""
+"ターミナルの外観を設定します。継承が有効な場合、グローバル設定が使用されま"
+"す。"
 
 #: src/pac_manager/ui/editor/connection_editor.py:584
 msgid "Inherit global terminal settings"
@@ -3192,7 +3218,9 @@ msgstr "ポートフォワード"
 msgid ""
 "Tunnels opened with this SSH connection: local (-L), remote (-R) or a "
 "dynamic SOCKS proxy (-D)"
-msgstr "このSSH接続で開くトンネル: ローカル (-L)、リモート (-R)、または動的SOCKSプロキシ (-D)"
+msgstr ""
+"このSSH接続で開くトンネル: ローカル (-L)、リモート (-R)、または動的SOCKSプロ"
+"キシ (-D)"
 
 #: src/pac_manager/ui/editor/connection_editor.py:862
 msgid "Add…"
@@ -3348,7 +3376,7 @@ msgstr "パスワードをクリップボードにコピーしました"
 #: src/pac_manager/ui/editor/connection_editor.py:1376
 #: src/pac_manager/ui/editor/cluster_editor.py:586
 #: src/pac_manager/ui/editor/cluster_editor.py:713
-#: src/pac_manager/ui/editor/cluster_editor.py:845
+#: src/pac_manager/ui/editor/cluster_editor.py:849
 #: src/pac_manager/ui/editor/macro_editor.py:467
 msgid "Name is required"
 msgstr "名前は必須です"
@@ -3610,7 +3638,8 @@ msgid ""
 "Customize keyboard shortcuts for all actions. Click \"Edit\" to press a new "
 "key combination. Conflicts are shown in red."
 msgstr ""
-"すべてのアクションのキーボードショートカットをカスタマイズします。「編集」をクリックして新しいキーの組み合わせを押してください。競合は赤で表示されます。"
+"すべてのアクションのキーボードショートカットをカスタマイズします。「編集」を"
+"クリックして新しいキーの組み合わせを押してください。競合は赤で表示されます。"
 
 #: src/pac_manager/ui/editor/keybindings_editor.py:173
 msgid "Search shortcuts…"
@@ -3620,7 +3649,9 @@ msgstr "ショートカットを検索…"
 msgid ""
 "Global hotkeys require X11 and are not available on Wayland. In-app "
 "shortcuts work on all platforms."
-msgstr "グローバルホットキーにはX11が必要で、Waylandでは使用できません。アプリ内のショートカットはすべてのプラットフォームで動作します。"
+msgstr ""
+"グローバルホットキーにはX11が必要で、Waylandでは使用できません。アプリ内の"
+"ショートカットはすべてのプラットフォームで動作します。"
 
 #: src/pac_manager/ui/editor/keybindings_editor.py:200
 msgid "Application Actions"
@@ -3642,7 +3673,9 @@ msgstr "ウィンドウがフォーカスされているときに有効なショ
 msgid ""
 "Some shortcuts conflict with each other or system shortcuts. Conflicting "
 "items are highlighted in red."
-msgstr "一部のショートカットが互いまたはシステムショートカットと競合しています。競合する項目は赤でハイライトされます。"
+msgstr ""
+"一部のショートカットが互いまたはシステムショートカットと競合しています。競合"
+"する項目は赤でハイライトされます。"
 
 #: src/pac_manager/ui/editor/keybindings_editor.py:228
 msgid "Reset All to Defaults"
@@ -3689,7 +3722,9 @@ msgstr "取得済み:"
 msgid ""
 "Define groups of connections that can be opened together or receive "
 "broadcast input. Each cluster can have its own variables and scripts."
-msgstr "一括で開いたりブロードキャスト入力を受け取ったりできる接続のグループを定義します。各クラスタは独自の変数とスクリプトを持つことができます。"
+msgstr ""
+"一括で開いたりブロードキャスト入力を受け取ったりできる接続のグループを定義し"
+"ます。各クラスタは独自の変数とスクリプトを持つことができます。"
 
 #: src/pac_manager/ui/editor/cluster_editor.py:131
 msgid "Clusters group connections for batch operations"
@@ -3844,15 +3879,15 @@ msgstr "新しいスクリプト"
 msgid "Script name"
 msgstr "スクリプト名"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:804
+#: src/pac_manager/ui/editor/cluster_editor.py:807
 msgid "Command to send to cluster members"
 msgstr "クラスタメンバーに送信するコマンド"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:812
+#: src/pac_manager/ui/editor/cluster_editor.py:816
 msgid "Send on Open"
 msgstr "開くときに送信"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:814
+#: src/pac_manager/ui/editor/cluster_editor.py:818
 msgid "Automatically send this script when cluster is opened"
 msgstr "クラスタを開いたときにこのスクリプトを自動送信"
 
@@ -3861,7 +3896,9 @@ msgstr "クラスタを開いたときにこのスクリプトを自動送信"
 msgid ""
 "Command: {command} | Scope: {scope} | Keybinding: {keybinding} | Confirm: "
 "{confirm}"
-msgstr "コマンド: {command} | 範囲: {scope} | キーバインド: {keybinding} | 確認: {confirm}"
+msgstr ""
+"コマンド: {command} | 範囲: {scope} | キーバインド: {keybinding} | 確認: "
+"{confirm}"
 
 #: src/pac_manager/ui/editor/macro_editor.py:82
 #: src/pac_manager/ui/editor/macro_editor.py:396
@@ -3880,7 +3917,9 @@ msgstr "マクロを削除"
 msgid ""
 "Define reusable commands that can be sent to the focused terminal. Macros "
 "can be triggered from the Tools menu or via keybindings."
-msgstr "フォーカス中のターミナルに送信できる再利用可能なコマンドを定義します。マクロはツールメニューまたはキーバインドから実行できます。"
+msgstr ""
+"フォーカス中のターミナルに送信できる再利用可能なコマンドを定義します。マクロ"
+"はツールメニューまたはキーバインドから実行できます。"
 
 #: src/pac_manager/ui/editor/macro_editor.py:188
 msgid "Macros are evaluated in order; you can reorder them"
@@ -3949,8 +3988,8 @@ msgid ""
 "Send: {send} | Delay: {delay}ms | Timeout: {timeout}ms | Once: {once} | "
 "Timeout action: {action} | Enabled: {enabled}"
 msgstr ""
-"送信: {send} | 遅延: {delay}ms | タイムアウト: {timeout}ms | 一度だけ: {once} | "
-"タイムアウト時の動作: {action} | 有効: {enabled}"
+"送信: {send} | 遅延: {delay}ms | タイムアウト: {timeout}ms | 一度だけ: "
+"{once} | タイムアウト時の動作: {action} | 有効: {enabled}"
 
 #: src/pac_manager/ui/editor/expect_editor.py:82
 #: src/pac_manager/ui/variable_insert.py:115
@@ -3977,7 +4016,9 @@ msgstr "Expectルールエディタ"
 msgid ""
 "Define rules to automatically respond to prompts during connection. Rules "
 "are evaluated in order; the first match fires."
-msgstr "接続中にプロンプトへ自動応答するルールを定義します。ルールは順番に評価され、最初に一致したルールが実行されます。"
+msgstr ""
+"接続中にプロンプトへ自動応答するルールを定義します。ルールは順番に評価され、"
+"最初に一致したルールが実行されます。"
 
 #: src/pac_manager/ui/editor/expect_editor.py:205
 msgid "When enabled, rules will be applied during connection"
@@ -3990,7 +4031,9 @@ msgstr "ルール"
 #: src/pac_manager/ui/editor/expect_editor.py:215
 msgid ""
 "Rules are evaluated in order; first match wins. Drag a rule to reorder it."
-msgstr "ルールは順番に評価され、最初に一致したルールが適用されます。ドラッグで並べ替えできます。"
+msgstr ""
+"ルールは順番に評価され、最初に一致したルールが適用されます。ドラッグで並べ替"
+"えできます。"
 
 #: src/pac_manager/ui/editor/expect_editor.py:233
 msgid "Test Panel"
@@ -4115,8 +4158,7 @@ msgstr "接続には以下の値が必要です:"
 
 #: src/pac_manager/ui/editor/ask_dialog.py:81
 msgid ""
-"These values will be used for variable substitution during this session "
-"only."
+"These values will be used for variable substitution during this session only."
 msgstr "これらの値はこのセッション中のみ変数置換に使用されます。"
 
 #: src/pac_manager/ui/editor/ask_dialog.py:130
@@ -4276,7 +4318,9 @@ msgstr "マスターパスワード"
 msgid ""
 "Set a master password to encrypt your saved passwords. You will need it to "
 "unlock them."
-msgstr "保存したパスワードを暗号化するためにマスターパスワードを設定します。これがないと解除できません。"
+msgstr ""
+"保存したパスワードを暗号化するためにマスターパスワードを設定します。これがな"
+"いと解除できません。"
 
 #: src/pac_manager/ui/master_password.py:125
 msgid "Set Password"
@@ -4413,9 +4457,10 @@ msgstr "カスタム:"
 #~ msgstr "終了コード"
 
 #~ msgid ""
-#~ "Select an Ásbrú/PAC 4.x configuration file (asbru.yml or pac.yml) to import."
-#~ " The importer will perform a dry-run first to show you what will be "
-#~ "imported."
+#~ "Select an Ásbrú/PAC 4.x configuration file (asbru.yml or pac.yml) to "
+#~ "import. The importer will perform a dry-run first to show you what will "
+#~ "be imported."
 #~ msgstr ""
-#~ "インポートするÁsbrú/PAC "
-#~ "4.x設定ファイル（asbru.ymlまたはpac.yml）を選択してください。インポーターは最初にドライランを実行して、インポートされる内容を表示します。"
+#~ "インポートするÁsbrú/PAC 4.x設定ファイル（asbru.ymlまたはpac.yml）を選択し"
+#~ "てください。インポーターは最初にドライランを実行して、インポートされる内容"
+#~ "を表示します。"

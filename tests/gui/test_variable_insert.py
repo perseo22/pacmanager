@@ -272,4 +272,28 @@ def test_macro_dialog_command_has_button() -> None:
 @needs_display
 def test_cluster_script_dialog_command_has_button() -> None:
     dialog = ScriptDialog(Gtk.Window(), "Add Script", global_variables=[Variable("APP", "pac")])
-    assert len(_find_all(dialog._command_entry, Gtk.MenuButton)) == 1
+    assert len(_find_all(dialog._editor, Gtk.MenuButton)) == 1
+
+
+@needs_display
+def test_insert_token_into_text_buffer() -> None:
+    """The GtkSourceView script editor inserts tokens into a TextBuffer."""
+    buffer = Gtk.TextBuffer()
+    buffer.set_text("echo  world")
+    buffer.place_cursor(buffer.get_iter_at_offset(5))
+    insert_token(buffer, TokenChoice("<V:HOST>"))
+    start, end = buffer.get_bounds()
+    assert buffer.get_text(start, end, True) == "echo <V:HOST> world"
+    assert buffer.get_iter_at_mark(buffer.get_insert()).get_offset() == 13
+
+
+@needs_display
+def test_insert_token_into_text_buffer_replaces_selection_and_selects_placeholder() -> None:
+    buffer = Gtk.TextBuffer()
+    buffer.set_text("echo hello")
+    buffer.select_range(buffer.get_iter_at_offset(0), buffer.get_iter_at_offset(4))
+    insert_token(buffer, TokenChoice("<ASK:Text>", selection=(5, 9)))
+    start, end = buffer.get_bounds()
+    assert buffer.get_text(start, end, True) == "<ASK:Text> hello"
+    sel_start, sel_end = buffer.get_selection_bounds()
+    assert buffer.get_text(sel_start, sel_end, True) == "Text"

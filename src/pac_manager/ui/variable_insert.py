@@ -37,7 +37,7 @@ import string
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from gettext import gettext as _
-from typing import Any
+from typing import Any, TypeAlias, cast
 
 import gi
 
@@ -251,14 +251,44 @@ def sections_for_connection(
     return variable_sections(variables, globals_, backend_only=backend_only)
 
 
-def insert_token(editable: Gtk.Editable, choice: TokenChoice) -> None:
-    """Insert *choice* into *editable*, cursor-accurately.
+TokenTarget: TypeAlias = Gtk.Editable | Gtk.TextBuffer
+
+
+def _insert_token_into_buffer(buffer: Gtk.TextBuffer, choice: TokenChoice) -> None:
+    """Insert *choice* into a text buffer, cursor-accurately.
+
+    Replaces the buffer's selection (or inserts at the insert mark), then
+    leaves the cursor after the token or selects the token's placeholder.
+    """
+    bounds = buffer.get_selection_bounds()
+    if len(bounds) == 2 and bounds[1].get_offset() > bounds[0].get_offset():
+        buffer.delete(bounds[0], bounds[1])
+    insert_mark = buffer.get_insert()
+    position = buffer.get_iter_at_mark(insert_mark).get_offset()
+    token = choice.token
+    buffer.insert_at_cursor(token)
+    if choice.selection is not None:
+        sel_start, sel_end = choice.selection
+        start = buffer.get_iter_at_offset(position + sel_start)
+        end = buffer.get_iter_at_offset(position + sel_end)
+        buffer.select_range(start, end)
+    else:
+        buffer.place_cursor(buffer.get_iter_at_offset(position + len(token)))
+
+
+def insert_token(target: TokenTarget, choice: TokenChoice) -> None:
+    """Insert *choice* into *target*, cursor-accurately.
 
     Replaces the current selection, inserts at the cursor otherwise, and then
     either leaves the cursor after the token or selects the token's
     placeholder (see :attr:`TokenChoice.selection`).  Works for any
-    ``Gtk.Editable`` — both ``Gtk.Entry`` and ``Adw.EntryRow`` are.
+    ``Gtk.Editable`` — both ``Gtk.Entry`` and ``Adw.EntryRow`` are — and for
+    a ``Gtk.TextBuffer`` (used by the GtkSourceView script editor).
     """
+    if isinstance(target, Gtk.TextBuffer):
+        _insert_token_into_buffer(target, choice)
+        return
+    editable = cast(Gtk.Editable, target)
     # ``get_selection_bounds()`` returns an empty tuple when there is no
     # selection (GTK maps the FALSE return to no out-parameters).
     bounds = editable.get_selection_bounds()
@@ -274,12 +304,12 @@ def insert_token(editable: Gtk.Editable, choice: TokenChoice) -> None:
         editable.set_position(position + len(token))
 
 
-def variable_popover(editable: Gtk.Editable, sections: Sequence[TokenSection]) -> Gtk.Popover:
+def variable_popover(editable: TokenTarget, sections: Sequence[TokenSection]) -> Gtk.Popover:
     """Build a scrollable popover listing *sections*; clicking inserts.
 
-    Deliberately **no ``Gio.Action``s** — the popover closes over *editable*,
-    so nothing is registered on a window and nothing can leak when a field
-    goes away.
+    *editable* may be a ``Gtk.Editable`` or a ``Gtk.TextBuffer``.  Deliberately
+    **no ``Gio.Action``s** — the popover closes over *editable*, so nothing is
+    registered on a window and nothing can leak when a field goes away.
     """
     popover = Gtk.Popover(has_arrow=False)
     scroll = Gtk.ScrolledWindow()
@@ -309,7 +339,7 @@ def variable_popover(editable: Gtk.Editable, sections: Sequence[TokenSection]) -
     return popover
 
 
-def _token_button(editable: Gtk.Editable, choice: TokenChoice, popover: Gtk.Popover) -> Gtk.Button:
+def _token_button(editable: TokenTarget, choice: TokenChoice, popover: Gtk.Popover) -> Gtk.Button:
     button = Gtk.Button(has_frame=False)
     button.add_css_class("flat")
     row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -327,7 +357,8 @@ def _token_button(editable: Gtk.Editable, choice: TokenChoice, popover: Gtk.Popo
     def on_clicked(_button: Gtk.Button) -> None:
         insert_token(editable, choice)
         popover.popdown()
-        editable.grab_focus()
+        if isinstance(editable, Gtk.Widget):
+            editable.grab_focus()
 
     button.connect("clicked", on_clicked)
     return button
@@ -373,6 +404,7 @@ __all__ = [
     "TOOLTIP",
     "TokenChoice",
     "TokenSection",
+    "TokenTarget",
     "attach_variable_icon",
     "insert_token",
     "sections_for_connection",

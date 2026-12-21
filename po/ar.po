@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/david/pac-manager/issues\n"
-"POT-Creation-Date: 2026-12-21 17:23+0100\n"
+"POT-Creation-Date: 2026-12-21 17:57+0100\n"
 "PO-Revision-Date: 2026-12-21 08:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -16,7 +16,8 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100==3 || n%100==4 ? 3 : n%100>=5 && n%100<=10 ? 4 : 5);\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100==3 "
+"|| n%100==4 ? 3 : n%100>=5 && n%100<=10 ? 4 : 5);\n"
 "X-Generator: PAC Manager manual i18n\n"
 
 #: src/pac_manager/app.py:89
@@ -45,38 +46,36 @@ msgstr "PAC Manager — خطأ في التهيئة"
 msgid "Close"
 msgstr "إغلاق"
 
-#: src/pac_manager/ui/tree_view.py:624
+#: src/pac_manager/ui/tree_view.py:643
 msgid "Cannot move item into its own descendant"
 msgstr "لا يمكن نقل عنصر إلى أحد العناصر التابعة له"
 
-#: src/pac_manager/ui/tree_view.py:1069 src/pac_manager/ui/menus.py:142
+#: src/pac_manager/ui/tree_view.py:1088 src/pac_manager/ui/menus.py:142
 #: src/pac_manager/ui/menus.py:263 src/pac_manager/ui/actions.py:226
 #: src/pac_manager/ui/main_window.py:1550
 msgid "Rename"
 msgstr "إعادة تسمية"
 
-#: src/pac_manager/ui/tree_view.py:1070
+#: src/pac_manager/ui/tree_view.py:1089
 #, python-format
 msgid "Enter a new name for %s:"
 msgstr "أدخل اسمًا جديدًا لـ %s:"
 
-#: src/pac_manager/ui/tree_view.py:1104
+#: src/pac_manager/ui/tree_view.py:1123
 #, python-format
 msgid "Delete %d item(s)?"
 msgstr "حذف %d من العناصر؟"
 
-#: src/pac_manager/ui/tree_view.py:1105
+#: src/pac_manager/ui/tree_view.py:1124
 msgid "This action cannot be undone."
 msgstr "لا يمكن التراجع عن هذا الإجراء."
 
-#: src/pac_manager/ui/tree_view.py:1106
-#: src/pac_manager/ui/import_dialog.py:411
+#: src/pac_manager/ui/tree_view.py:1125 src/pac_manager/ui/import_dialog.py:411
 #: src/pac_manager/ui/import_dialog.py:502 src/pac_manager/ui/pipe_view.py:167
 #: src/pac_manager/ui/pcc.py:644 src/pac_manager/ui/recording_browser.py:342
 #: src/pac_manager/ui/quick_connect.py:147 src/pac_manager/ui/feedback.py:146
 #: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:383
-#: src/pac_manager/ui/preferences.py:910
-#: src/pac_manager/ui/main_window.py:1451
+#: src/pac_manager/ui/preferences.py:910 src/pac_manager/ui/main_window.py:1451
 #: src/pac_manager/ui/main_window.py:1618
 #: src/pac_manager/ui/main_window.py:2930
 #: src/pac_manager/ui/main_window.py:3150
@@ -94,7 +93,7 @@ msgstr "لا يمكن التراجع عن هذا الإجراء."
 #: src/pac_manager/ui/editor/cluster_editor.py:508
 #: src/pac_manager/ui/editor/cluster_editor.py:562
 #: src/pac_manager/ui/editor/cluster_editor.py:690
-#: src/pac_manager/ui/editor/cluster_editor.py:823
+#: src/pac_manager/ui/editor/cluster_editor.py:827
 #: src/pac_manager/ui/editor/macro_editor.py:208
 #: src/pac_manager/ui/editor/macro_editor.py:273
 #: src/pac_manager/ui/editor/macro_editor.py:424
@@ -109,7 +108,7 @@ msgstr "لا يمكن التراجع عن هذا الإجراء."
 msgid "Cancel"
 msgstr "إلغاء"
 
-#: src/pac_manager/ui/tree_view.py:1106
+#: src/pac_manager/ui/tree_view.py:1125
 #: src/pac_manager/ui/recording_browser.py:342 src/pac_manager/ui/menus.py:143
 #: src/pac_manager/ui/menus.py:264 src/pac_manager/ui/actions.py:223
 #: src/pac_manager/ui/main_window.py:1451
@@ -117,19 +116,17 @@ msgstr "إلغاء"
 msgid "Delete"
 msgstr "حذف"
 
-#: src/pac_manager/ui/tree_view.py:1496
-#: src/pac_manager/ui/import_dialog.py:710
+#: src/pac_manager/ui/tree_view.py:1515 src/pac_manager/ui/import_dialog.py:710
 #: src/pac_manager/ui/command_palette.py:58
 msgid "Connections"
 msgstr "الاتصالات"
 
-#: src/pac_manager/ui/tree_view.py:1497
+#: src/pac_manager/ui/tree_view.py:1516
 msgid "Favourites"
 msgstr "المفضلة"
 
-#: src/pac_manager/ui/tree_view.py:1498
-#: src/pac_manager/ui/import_dialog.py:712 src/pac_manager/ui/menus.py:189
-#: src/pac_manager/ui/preferences.py:569
+#: src/pac_manager/ui/tree_view.py:1517 src/pac_manager/ui/import_dialog.py:712
+#: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:569
 #: src/pac_manager/ui/editor/connection_editor.py:376
 #: src/pac_manager/ui/editor/cluster_editor.py:69
 #: src/pac_manager/ui/editor/cluster_editor.py:110
@@ -138,56 +135,56 @@ msgstr "المفضلة"
 msgid "Clusters"
 msgstr "العناقيد"
 
-#: src/pac_manager/ui/tree_view.py:1532 src/pac_manager/ui/main_window.py:4193
+#: src/pac_manager/ui/tree_view.py:1551 src/pac_manager/ui/main_window.py:4193
 msgid "Filter connections"
 msgstr "تصفية الاتصالات"
 
-#: src/pac_manager/ui/tree_view.py:1545 src/pac_manager/ui/main_window.py:4201
+#: src/pac_manager/ui/tree_view.py:1564 src/pac_manager/ui/main_window.py:4201
 msgid "No connections"
 msgstr "لا توجد اتصالات"
 
-#: src/pac_manager/ui/tree_view.py:1546
+#: src/pac_manager/ui/tree_view.py:1565
 msgid "Create your first connection or import existing ones."
 msgstr "أنشئ أول اتصال لك أو استورد اتصالات موجودة."
 
-#: src/pac_manager/ui/tree_view.py:1548 src/pac_manager/ui/menus.py:86
+#: src/pac_manager/ui/tree_view.py:1567 src/pac_manager/ui/menus.py:86
 #: src/pac_manager/ui/menus.py:303 src/pac_manager/ui/actions.py:47
 msgid "New Connection…"
 msgstr "اتصال جديد…"
 
-#: src/pac_manager/ui/tree_view.py:1549 src/pac_manager/ui/menus.py:89
+#: src/pac_manager/ui/tree_view.py:1568 src/pac_manager/ui/menus.py:89
 #: src/pac_manager/ui/menus.py:305 src/pac_manager/ui/actions.py:68
 msgid "Quick Connect…"
 msgstr "اتصال سريع…"
 
-#: src/pac_manager/ui/tree_view.py:1550 src/pac_manager/ui/menus.py:93
+#: src/pac_manager/ui/tree_view.py:1569 src/pac_manager/ui/menus.py:93
 #: src/pac_manager/ui/menus.py:306 src/pac_manager/ui/actions.py:85
 msgid "Import…"
 msgstr "استيراد…"
 
-#: src/pac_manager/ui/tree_view.py:1570
+#: src/pac_manager/ui/tree_view.py:1589
 msgid "No favourites"
 msgstr "لا توجد مفضلات"
 
-#: src/pac_manager/ui/tree_view.py:1571
+#: src/pac_manager/ui/tree_view.py:1590
 msgid "Mark a connection as a favourite to pin it here."
 msgstr "ضع علامة على الاتصال كمفضل لتثبيته هنا."
 
-#: src/pac_manager/ui/tree_view.py:1590
+#: src/pac_manager/ui/tree_view.py:1609
 msgid "No clusters"
 msgstr "لا توجد عناقيد"
 
-#: src/pac_manager/ui/tree_view.py:1591
+#: src/pac_manager/ui/tree_view.py:1610
 msgid ""
 "Group connections into clusters to open them together or broadcast to them."
 msgstr "اجمع الاتصالات في عناقيد لفتحها معًا أو لبث الأوامر إليها."
 
-#: src/pac_manager/ui/tree_view.py:1592 src/pac_manager/ui/menus.py:176
+#: src/pac_manager/ui/tree_view.py:1611 src/pac_manager/ui/menus.py:176
 #: src/pac_manager/ui/actions.py:168
 msgid "Edit Clusters…"
 msgstr "تحرير العناقيد…"
 
-#: src/pac_manager/ui/tree_view.py:1711
+#: src/pac_manager/ui/tree_view.py:1730
 #, python-brace-format
 msgid "{count} members"
 msgstr "{count} أعضاء"
@@ -224,11 +221,11 @@ msgstr "مرحبًا بك في PAC Manager"
 
 #: src/pac_manager/ui/import_dialog.py:255
 msgid ""
-"No configuration found. Would you like to import your existing Ásbrú/PAC 4.x"
-" configuration, or start fresh?"
+"No configuration found. Would you like to import your existing Ásbrú/PAC 4.x "
+"configuration, or start fresh?"
 msgstr ""
-"لا توجد تهيئة. هل تريد استيراد تهيئة Ásbrú/PAC 4.x الحالية لديك، أم البدء من"
-" جديد؟"
+"لا توجد تهيئة. هل تريد استيراد تهيئة Ásbrú/PAC 4.x الحالية لديك، أم البدء من "
+"جديد؟"
 
 #: src/pac_manager/ui/import_dialog.py:273
 msgid "Import from Ásbrú/PAC"
@@ -255,8 +252,8 @@ msgid ""
 "Select the configuration file to import. The importer performs a dry-run "
 "first to show you what will be imported."
 msgstr ""
-"حدد ملف التهيئة الذي تريد استيراده. ينفّذ المستورِد تشغيلًا تجريبيًا أولًا "
-"لعرض ما سيتم استيراده."
+"حدد ملف التهيئة الذي تريد استيراده. ينفّذ المستورِد تشغيلًا تجريبيًا أولًا لعرض "
+"ما سيتم استيراده."
 
 #: src/pac_manager/ui/import_dialog.py:338
 #: src/pac_manager/ui/import_dialog.py:543
@@ -341,8 +338,7 @@ msgstr "فشل تحليل التهيئة: {error}"
 #: src/pac_manager/ui/quick_connect.py:586
 #: src/pac_manager/ui/quick_connect.py:597 src/pac_manager/ui/feedback.py:130
 #: src/pac_manager/ui/feedback.py:145 src/pac_manager/ui/feedback.py:196
-#: src/pac_manager/ui/main_window.py:986
-#: src/pac_manager/ui/main_window.py:1845
+#: src/pac_manager/ui/main_window.py:986 src/pac_manager/ui/main_window.py:1845
 #: src/pac_manager/ui/editor/connection_editor.py:898
 #: src/pac_manager/ui/editor/connection_editor.py:1210
 #: src/pac_manager/ui/editor/connection_editor.py:2474
@@ -350,7 +346,7 @@ msgstr "فشل تحليل التهيئة: {error}"
 #: src/pac_manager/ui/editor/connection_editor.py:2669
 #: src/pac_manager/ui/editor/cluster_editor.py:608
 #: src/pac_manager/ui/editor/cluster_editor.py:736
-#: src/pac_manager/ui/editor/cluster_editor.py:870
+#: src/pac_manager/ui/editor/cluster_editor.py:874
 #: src/pac_manager/ui/editor/macro_editor.py:500
 #: src/pac_manager/ui/editor/expect_editor.py:504
 #: src/pac_manager/ui/editor/expect_editor.py:721
@@ -426,8 +422,8 @@ msgstr "توجيه المخرجات"
 #: src/pac_manager/ui/pipe_view.py:123 src/pac_manager/ui/pipe_view.py:127
 #: src/pac_manager/ui/pcc.py:235 src/pac_manager/ui/quick_connect.py:282
 #: src/pac_manager/ui/editor/connection_editor.py:565
-#: src/pac_manager/ui/editor/cluster_editor.py:803
 #: src/pac_manager/ui/editor/macro_editor.py:383
+#: src/pac_manager/ui/script_editor.py:77
 msgid "Command"
 msgstr "الأمر"
 
@@ -446,8 +442,7 @@ msgstr "توسيع المتغيرات"
 
 #: src/pac_manager/ui/pipe_view.py:138
 msgid ""
-"Expand &lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt;, etc. before "
-"running"
+"Expand &lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt;, etc. before running"
 msgstr ""
 "توسيع &lt;V:name&gt; و&lt;GV:name&gt; و&lt;ENV:name&gt; وما إلى ذلك قبل "
 "التشغيل"
@@ -627,7 +622,7 @@ msgstr "حُفظت المخرجات في {}"
 #: src/pac_manager/ui/main_window.py:1843
 #: src/pac_manager/ui/editor/cluster_editor.py:606
 #: src/pac_manager/ui/editor/cluster_editor.py:734
-#: src/pac_manager/ui/editor/cluster_editor.py:868
+#: src/pac_manager/ui/editor/cluster_editor.py:872
 #: src/pac_manager/ui/editor/macro_editor.py:498
 #: src/pac_manager/ui/editor/expect_editor.py:502
 #: src/pac_manager/ui/editor/expect_editor.py:719
@@ -850,8 +845,8 @@ msgstr "لا توجد تسجيلات"
 
 #: src/pac_manager/ui/recording_browser.py:235
 msgid ""
-"Session recordings appear here. Kept ones live in your log folder; temporary"
-" ones are removed with their tab."
+"Session recordings appear here. Kept ones live in your log folder; temporary "
+"ones are removed with their tab."
 msgstr ""
 "تظهر هنا تسجيلات الجلسات. أما التسجيلات المحفوظة فتوجد في مجلد السجل، بينما "
 "تُحذف المؤقتة مع تبويبها."
@@ -902,11 +897,13 @@ msgstr "اتصال سريع"
 msgid ""
 "<b>Quick Connect</b>\n"
 "\n"
-"Enter connection details to open an ad-hoc session. These settings will not be saved unless you check \"Save as connection\"."
+"Enter connection details to open an ad-hoc session. These settings will not "
+"be saved unless you check \"Save as connection\"."
 msgstr ""
 "<b>اتصال سريع</b>\n"
 "\n"
-"أدخل تفاصيل الاتصال لفتح جلسة مؤقتة. لن تُحفظ هذه الإعدادات ما لم تُحدد خيار \"حفظ كاتصال\"."
+"أدخل تفاصيل الاتصال لفتح جلسة مؤقتة. لن تُحفظ هذه الإعدادات ما لم تُحدد خيار "
+"\"حفظ كاتصال\"."
 
 #: src/pac_manager/ui/quick_connect.py:103
 #: src/pac_manager/ui/editor/connection_editor.py:342
@@ -1075,7 +1072,7 @@ msgstr "يجب أن يكون المنفذ رقمًا"
 #: src/pac_manager/ui/quick_connect.py:410
 #: src/pac_manager/ui/quick_connect.py:511
 #: src/pac_manager/ui/editor/connection_editor.py:1448
-#: src/pac_manager/ui/editor/cluster_editor.py:850
+#: src/pac_manager/ui/editor/cluster_editor.py:854
 #: src/pac_manager/ui/editor/macro_editor.py:471
 msgid "Command is required"
 msgstr "الأمر مطلوب"
@@ -2097,8 +2094,8 @@ msgstr "إبقاء الجلسات في النوافذ الأخرى"
 
 #: src/pac_manager/ui/preferences.py:222
 msgid ""
-"Let tabs moved or exploded into another window keep running when this window"
-" is closed"
+"Let tabs moved or exploded into another window keep running when this window "
+"is closed"
 msgstr ""
 "اجعل التبويبات المنقولة أو المحوّلة إلى نافذة أخرى تستمر في العمل عند إغلاق "
 "هذه النافذة"
@@ -2686,10 +2683,8 @@ msgstr "لا يحتوي العنقود على أعضاء"
 
 #: src/pac_manager/ui/main_window.py:2806
 #, python-brace-format
-msgid ""
-"Cluster opened with {opened} connections; {missing} member(s) not found"
-msgstr ""
-"فُتح العنقود مع {opened} اتصالًا؛ تعذّر العثور على {missing} من الأعضاء"
+msgid "Cluster opened with {opened} connections; {missing} member(s) not found"
+msgstr "فُتح العنقود مع {opened} اتصالًا؛ تعذّر العثور على {missing} من الأعضاء"
 
 #: src/pac_manager/ui/main_window.py:2812
 #, python-brace-format
@@ -2829,10 +2824,12 @@ msgstr "تغيّرت التهيئة على القرص"
 #: src/pac_manager/ui/main_window.py:4088
 msgid ""
 "The configuration file was modified outside PAC Manager.\n"
-"Reload to discard your unsaved changes, overwrite the file with your changes, or save your changes to a new file."
+"Reload to discard your unsaved changes, overwrite the file with your "
+"changes, or save your changes to a new file."
 msgstr ""
 "تم تعديل ملف التهيئة خارج PAC Manager.\n"
-"أعد التحميل للتخلي عن تغييراتك غير المحفوظة، أو اكتب فوق الملف بتغييراتك، أو احفظ تغييراتك في ملف جديد."
+"أعد التحميل للتخلي عن تغييراتك غير المحفوظة، أو اكتب فوق الملف بتغييراتك، أو "
+"احفظ تغييراتك في ملف جديد."
 
 #: src/pac_manager/ui/main_window.py:4094
 msgid "Reload"
@@ -2848,8 +2845,8 @@ msgstr "حفظ باسم…"
 
 #: src/pac_manager/ui/main_window.py:4118
 msgid ""
-"The configuration is locked by another running instance. Your changes cannot"
-" be saved until it exits."
+"The configuration is locked by another running instance. Your changes cannot "
+"be saved until it exits."
 msgstr ""
 "التهيئة مقفلة بواسطة نسخة أخرى قيد التشغيل. لا يمكن حفظ تغييراتك حتى تغلق."
 
@@ -2910,7 +2907,7 @@ msgstr "تحرير الاتصال: {name}"
 #: src/pac_manager/ui/editor/cluster_editor.py:155
 #: src/pac_manager/ui/editor/cluster_editor.py:413
 #: src/pac_manager/ui/editor/cluster_editor.py:694
-#: src/pac_manager/ui/editor/cluster_editor.py:827
+#: src/pac_manager/ui/editor/cluster_editor.py:831
 #: src/pac_manager/ui/editor/macro_editor.py:212
 #: src/pac_manager/ui/editor/macro_editor.py:428
 #: src/pac_manager/ui/editor/expect_editor.py:287
@@ -3031,8 +3028,8 @@ msgid ""
 "When enabled, uses global terminal settings; when disabled, uses overrides "
 "below"
 msgstr ""
-"عند التمكين، تُستخدم إعدادات الطرفية العامة؛ وعند التعطيل، تُستخدم التجاوزات"
-" أدناه"
+"عند التمكين، تُستخدم إعدادات الطرفية العامة؛ وعند التعطيل، تُستخدم التجاوزات "
+"أدناه"
 
 #: src/pac_manager/ui/editor/connection_editor.py:595
 msgid "Overrides"
@@ -3378,7 +3375,7 @@ msgstr "نُسخت كلمة المرور إلى الحافظة"
 #: src/pac_manager/ui/editor/connection_editor.py:1376
 #: src/pac_manager/ui/editor/cluster_editor.py:586
 #: src/pac_manager/ui/editor/cluster_editor.py:713
-#: src/pac_manager/ui/editor/cluster_editor.py:845
+#: src/pac_manager/ui/editor/cluster_editor.py:849
 #: src/pac_manager/ui/editor/macro_editor.py:467
 msgid "Name is required"
 msgstr "الاسم مطلوب"
@@ -3676,8 +3673,8 @@ msgid ""
 "Some shortcuts conflict with each other or system shortcuts. Conflicting "
 "items are highlighted in red."
 msgstr ""
-"بعض الاختصارات تتعارض مع بعضها أو مع اختصارات النظام. تُظلَّل العناصر "
-"المتعارضة باللون الأحمر."
+"بعض الاختصارات تتعارض مع بعضها أو مع اختصارات النظام. تُظلَّل العناصر المتعارضة "
+"باللون الأحمر."
 
 #: src/pac_manager/ui/editor/keybindings_editor.py:228
 msgid "Reset All to Defaults"
@@ -3727,8 +3724,8 @@ msgid ""
 "Define groups of connections that can be opened together or receive "
 "broadcast input. Each cluster can have its own variables and scripts."
 msgstr ""
-"عرِّف مجموعات من الاتصالات يمكن فتحها معًا أو استلام مدخلات البث. ولكل عنقود"
-" متغيّراته ونصوصه البرمجية الخاصة به."
+"عرِّف مجموعات من الاتصالات يمكن فتحها معًا أو استلام مدخلات البث. ولكل عنقود "
+"متغيّراته ونصوصه البرمجية الخاصة به."
 
 #: src/pac_manager/ui/editor/cluster_editor.py:131
 msgid "Clusters group connections for batch operations"
@@ -3884,15 +3881,15 @@ msgstr "نص برمجي جديد"
 msgid "Script name"
 msgstr "اسم النص البرمجي"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:804
+#: src/pac_manager/ui/editor/cluster_editor.py:807
 msgid "Command to send to cluster members"
 msgstr "الأمر المراد إرساله إلى أعضاء العنقود"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:812
+#: src/pac_manager/ui/editor/cluster_editor.py:816
 msgid "Send on Open"
 msgstr "الإرسال عند الفتح"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:814
+#: src/pac_manager/ui/editor/cluster_editor.py:818
 msgid "Automatically send this script when cluster is opened"
 msgstr "إرسال هذا النص البرمجي تلقائيًا عند فتح العنقود"
 
@@ -3923,8 +3920,8 @@ msgid ""
 "Define reusable commands that can be sent to the focused terminal. Macros "
 "can be triggered from the Tools menu or via keybindings."
 msgstr ""
-"عرِّف أوامر قابلة لإعادة الاستخدام يمكن إرسالها إلى الطرفية النشطة. يمكن "
-"تشغيل الماكرو من قائمة الأدوات أو عبر اختصارات لوحة المفاتيح."
+"عرِّف أوامر قابلة لإعادة الاستخدام يمكن إرسالها إلى الطرفية النشطة. يمكن تشغيل "
+"الماكرو من قائمة الأدوات أو عبر اختصارات لوحة المفاتيح."
 
 #: src/pac_manager/ui/editor/macro_editor.py:188
 msgid "Macros are evaluated in order; you can reorder them"
@@ -3993,8 +3990,8 @@ msgid ""
 "Send: {send} | Delay: {delay}ms | Timeout: {timeout}ms | Once: {once} | "
 "Timeout action: {action} | Enabled: {enabled}"
 msgstr ""
-"الإرسال: {send} | التأخير: {delay} ملي ثانية | المهلة: {timeout} ملي ثانية |"
-" مرة واحدة: {once} | إجراء انتهاء المهلة: {action} | مُفعَّل: {enabled}"
+"الإرسال: {send} | التأخير: {delay} ملي ثانية | المهلة: {timeout} ملي ثانية | "
+"مرة واحدة: {once} | إجراء انتهاء المهلة: {action} | مُفعَّل: {enabled}"
 
 #: src/pac_manager/ui/editor/expect_editor.py:82
 #: src/pac_manager/ui/variable_insert.py:115
@@ -4162,8 +4159,7 @@ msgstr "القيم التالية مطلوبة للاتصال:"
 
 #: src/pac_manager/ui/editor/ask_dialog.py:81
 msgid ""
-"These values will be used for variable substitution during this session "
-"only."
+"These values will be used for variable substitution during this session only."
 msgstr "ستُستخدم هذه القيم لاستبدال المتغيرات خلال هذه الجلسة فقط."
 
 #: src/pac_manager/ui/editor/ask_dialog.py:130

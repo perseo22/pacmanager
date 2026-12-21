@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/david/pac-manager/issues\n"
-"POT-Creation-Date: 2026-12-21 17:23+0100\n"
+"POT-Creation-Date: 2026-12-21 17:57+0100\n"
 "PO-Revision-Date: 2026-12-21 08:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -44,38 +44,36 @@ msgstr "PAC Manager — asetusvirhe"
 msgid "Close"
 msgstr "Sulje"
 
-#: src/pac_manager/ui/tree_view.py:624
+#: src/pac_manager/ui/tree_view.py:643
 msgid "Cannot move item into its own descendant"
 msgstr "Kohteen siirtäminen oman alikohdan alle ei onnistu"
 
-#: src/pac_manager/ui/tree_view.py:1069 src/pac_manager/ui/menus.py:142
+#: src/pac_manager/ui/tree_view.py:1088 src/pac_manager/ui/menus.py:142
 #: src/pac_manager/ui/menus.py:263 src/pac_manager/ui/actions.py:226
 #: src/pac_manager/ui/main_window.py:1550
 msgid "Rename"
 msgstr "Nimeä uudelleen"
 
-#: src/pac_manager/ui/tree_view.py:1070
+#: src/pac_manager/ui/tree_view.py:1089
 #, python-format
 msgid "Enter a new name for %s:"
 msgstr "Anna uusi nimi kohteelle %s:"
 
-#: src/pac_manager/ui/tree_view.py:1104
+#: src/pac_manager/ui/tree_view.py:1123
 #, python-format
 msgid "Delete %d item(s)?"
 msgstr "Poistetaanko %d kohdetta?"
 
-#: src/pac_manager/ui/tree_view.py:1105
+#: src/pac_manager/ui/tree_view.py:1124
 msgid "This action cannot be undone."
 msgstr "Toimintoa ei voi perua."
 
-#: src/pac_manager/ui/tree_view.py:1106
-#: src/pac_manager/ui/import_dialog.py:411
+#: src/pac_manager/ui/tree_view.py:1125 src/pac_manager/ui/import_dialog.py:411
 #: src/pac_manager/ui/import_dialog.py:502 src/pac_manager/ui/pipe_view.py:167
 #: src/pac_manager/ui/pcc.py:644 src/pac_manager/ui/recording_browser.py:342
 #: src/pac_manager/ui/quick_connect.py:147 src/pac_manager/ui/feedback.py:146
 #: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:383
-#: src/pac_manager/ui/preferences.py:910
-#: src/pac_manager/ui/main_window.py:1451
+#: src/pac_manager/ui/preferences.py:910 src/pac_manager/ui/main_window.py:1451
 #: src/pac_manager/ui/main_window.py:1618
 #: src/pac_manager/ui/main_window.py:2930
 #: src/pac_manager/ui/main_window.py:3150
@@ -93,7 +91,7 @@ msgstr "Toimintoa ei voi perua."
 #: src/pac_manager/ui/editor/cluster_editor.py:508
 #: src/pac_manager/ui/editor/cluster_editor.py:562
 #: src/pac_manager/ui/editor/cluster_editor.py:690
-#: src/pac_manager/ui/editor/cluster_editor.py:823
+#: src/pac_manager/ui/editor/cluster_editor.py:827
 #: src/pac_manager/ui/editor/macro_editor.py:208
 #: src/pac_manager/ui/editor/macro_editor.py:273
 #: src/pac_manager/ui/editor/macro_editor.py:424
@@ -108,7 +106,7 @@ msgstr "Toimintoa ei voi perua."
 msgid "Cancel"
 msgstr "Peruuta"
 
-#: src/pac_manager/ui/tree_view.py:1106
+#: src/pac_manager/ui/tree_view.py:1125
 #: src/pac_manager/ui/recording_browser.py:342 src/pac_manager/ui/menus.py:143
 #: src/pac_manager/ui/menus.py:264 src/pac_manager/ui/actions.py:223
 #: src/pac_manager/ui/main_window.py:1451
@@ -116,19 +114,17 @@ msgstr "Peruuta"
 msgid "Delete"
 msgstr "Poista"
 
-#: src/pac_manager/ui/tree_view.py:1496
-#: src/pac_manager/ui/import_dialog.py:710
+#: src/pac_manager/ui/tree_view.py:1515 src/pac_manager/ui/import_dialog.py:710
 #: src/pac_manager/ui/command_palette.py:58
 msgid "Connections"
 msgstr "Yhteydet"
 
-#: src/pac_manager/ui/tree_view.py:1497
+#: src/pac_manager/ui/tree_view.py:1516
 msgid "Favourites"
 msgstr "Suosikit"
 
-#: src/pac_manager/ui/tree_view.py:1498
-#: src/pac_manager/ui/import_dialog.py:712 src/pac_manager/ui/menus.py:189
-#: src/pac_manager/ui/preferences.py:569
+#: src/pac_manager/ui/tree_view.py:1517 src/pac_manager/ui/import_dialog.py:712
+#: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:569
 #: src/pac_manager/ui/editor/connection_editor.py:376
 #: src/pac_manager/ui/editor/cluster_editor.py:69
 #: src/pac_manager/ui/editor/cluster_editor.py:110
@@ -137,58 +133,58 @@ msgstr "Suosikit"
 msgid "Clusters"
 msgstr "Klusterit"
 
-#: src/pac_manager/ui/tree_view.py:1532 src/pac_manager/ui/main_window.py:4193
+#: src/pac_manager/ui/tree_view.py:1551 src/pac_manager/ui/main_window.py:4193
 msgid "Filter connections"
 msgstr "Suodata yhteyksiä"
 
-#: src/pac_manager/ui/tree_view.py:1545 src/pac_manager/ui/main_window.py:4201
+#: src/pac_manager/ui/tree_view.py:1564 src/pac_manager/ui/main_window.py:4201
 msgid "No connections"
 msgstr "Ei yhteyksiä"
 
-#: src/pac_manager/ui/tree_view.py:1546
+#: src/pac_manager/ui/tree_view.py:1565
 msgid "Create your first connection or import existing ones."
 msgstr "Luo ensimmäinen yhteytesi tai tuo olemassa olevat."
 
-#: src/pac_manager/ui/tree_view.py:1548 src/pac_manager/ui/menus.py:86
+#: src/pac_manager/ui/tree_view.py:1567 src/pac_manager/ui/menus.py:86
 #: src/pac_manager/ui/menus.py:303 src/pac_manager/ui/actions.py:47
 msgid "New Connection…"
 msgstr "Uusi yhteys…"
 
-#: src/pac_manager/ui/tree_view.py:1549 src/pac_manager/ui/menus.py:89
+#: src/pac_manager/ui/tree_view.py:1568 src/pac_manager/ui/menus.py:89
 #: src/pac_manager/ui/menus.py:305 src/pac_manager/ui/actions.py:68
 msgid "Quick Connect…"
 msgstr "Pikayhteys…"
 
-#: src/pac_manager/ui/tree_view.py:1550 src/pac_manager/ui/menus.py:93
+#: src/pac_manager/ui/tree_view.py:1569 src/pac_manager/ui/menus.py:93
 #: src/pac_manager/ui/menus.py:306 src/pac_manager/ui/actions.py:85
 msgid "Import…"
 msgstr "Tuo…"
 
-#: src/pac_manager/ui/tree_view.py:1570
+#: src/pac_manager/ui/tree_view.py:1589
 msgid "No favourites"
 msgstr "Ei suosikkeja"
 
-#: src/pac_manager/ui/tree_view.py:1571
+#: src/pac_manager/ui/tree_view.py:1590
 msgid "Mark a connection as a favourite to pin it here."
 msgstr "Merkitse yhteys suosikiksi kiinnittääksesi sen tänne."
 
-#: src/pac_manager/ui/tree_view.py:1590
+#: src/pac_manager/ui/tree_view.py:1609
 msgid "No clusters"
 msgstr "Ei klustereita"
 
-#: src/pac_manager/ui/tree_view.py:1591
+#: src/pac_manager/ui/tree_view.py:1610
 msgid ""
 "Group connections into clusters to open them together or broadcast to them."
 msgstr ""
 "Ryhmittele yhteydet klustereiksi, jotta voit avata ne yhdessä tai lähettää "
 "niille lähetyksen."
 
-#: src/pac_manager/ui/tree_view.py:1592 src/pac_manager/ui/menus.py:176
+#: src/pac_manager/ui/tree_view.py:1611 src/pac_manager/ui/menus.py:176
 #: src/pac_manager/ui/actions.py:168
 msgid "Edit Clusters…"
 msgstr "Muokkaa klustereita…"
 
-#: src/pac_manager/ui/tree_view.py:1711
+#: src/pac_manager/ui/tree_view.py:1730
 #, python-brace-format
 msgid "{count} members"
 msgstr "{count} jäsentä"
@@ -225,8 +221,8 @@ msgstr "Tervetuloa PAC Manageriin"
 
 #: src/pac_manager/ui/import_dialog.py:255
 msgid ""
-"No configuration found. Would you like to import your existing Ásbrú/PAC 4.x"
-" configuration, or start fresh?"
+"No configuration found. Would you like to import your existing Ásbrú/PAC 4.x "
+"configuration, or start fresh?"
 msgstr ""
 "Asetuksia ei löytynyt. Haluatko tuoda olemassa olevat Ásbrú/PAC 4.x "
 "-asetukset tai aloittaa alusta?"
@@ -342,8 +338,7 @@ msgstr "Asetusten analysointi epäonnistui: {error}"
 #: src/pac_manager/ui/quick_connect.py:586
 #: src/pac_manager/ui/quick_connect.py:597 src/pac_manager/ui/feedback.py:130
 #: src/pac_manager/ui/feedback.py:145 src/pac_manager/ui/feedback.py:196
-#: src/pac_manager/ui/main_window.py:986
-#: src/pac_manager/ui/main_window.py:1845
+#: src/pac_manager/ui/main_window.py:986 src/pac_manager/ui/main_window.py:1845
 #: src/pac_manager/ui/editor/connection_editor.py:898
 #: src/pac_manager/ui/editor/connection_editor.py:1210
 #: src/pac_manager/ui/editor/connection_editor.py:2474
@@ -351,7 +346,7 @@ msgstr "Asetusten analysointi epäonnistui: {error}"
 #: src/pac_manager/ui/editor/connection_editor.py:2669
 #: src/pac_manager/ui/editor/cluster_editor.py:608
 #: src/pac_manager/ui/editor/cluster_editor.py:736
-#: src/pac_manager/ui/editor/cluster_editor.py:870
+#: src/pac_manager/ui/editor/cluster_editor.py:874
 #: src/pac_manager/ui/editor/macro_editor.py:500
 #: src/pac_manager/ui/editor/expect_editor.py:504
 #: src/pac_manager/ui/editor/expect_editor.py:721
@@ -427,8 +422,8 @@ msgstr "Liitä tuloste"
 #: src/pac_manager/ui/pipe_view.py:123 src/pac_manager/ui/pipe_view.py:127
 #: src/pac_manager/ui/pcc.py:235 src/pac_manager/ui/quick_connect.py:282
 #: src/pac_manager/ui/editor/connection_editor.py:565
-#: src/pac_manager/ui/editor/cluster_editor.py:803
 #: src/pac_manager/ui/editor/macro_editor.py:383
+#: src/pac_manager/ui/script_editor.py:77
 msgid "Command"
 msgstr "Komento"
 
@@ -447,8 +442,7 @@ msgstr "Laajenna muuttujat"
 
 #: src/pac_manager/ui/pipe_view.py:138
 msgid ""
-"Expand &lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt;, etc. before "
-"running"
+"Expand &lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt;, etc. before running"
 msgstr ""
 "Laajenna &lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt; jne. ennen "
 "suorittamista"
@@ -629,7 +623,7 @@ msgstr "Tuloste tallennettu kohteeseen {}"
 #: src/pac_manager/ui/main_window.py:1843
 #: src/pac_manager/ui/editor/cluster_editor.py:606
 #: src/pac_manager/ui/editor/cluster_editor.py:734
-#: src/pac_manager/ui/editor/cluster_editor.py:868
+#: src/pac_manager/ui/editor/cluster_editor.py:872
 #: src/pac_manager/ui/editor/macro_editor.py:498
 #: src/pac_manager/ui/editor/expect_editor.py:502
 #: src/pac_manager/ui/editor/expect_editor.py:719
@@ -853,8 +847,8 @@ msgstr "Ei tallenteita"
 
 #: src/pac_manager/ui/recording_browser.py:235
 msgid ""
-"Session recordings appear here. Kept ones live in your log folder; temporary"
-" ones are removed with their tab."
+"Session recordings appear here. Kept ones live in your log folder; temporary "
+"ones are removed with their tab."
 msgstr ""
 "Istunnon tallenteet näkyvät täällä. Säilytettävät tallenteet ovat "
 "lokihakemistossasi; väliaikaiset poistetaan välilehden mukana."
@@ -905,11 +899,13 @@ msgstr "Pikayhteys"
 msgid ""
 "<b>Quick Connect</b>\n"
 "\n"
-"Enter connection details to open an ad-hoc session. These settings will not be saved unless you check \"Save as connection\"."
+"Enter connection details to open an ad-hoc session. These settings will not "
+"be saved unless you check \"Save as connection\"."
 msgstr ""
 "<b>Pikayhteys</b>\n"
 "\n"
-"Anna yhdistystiedot avataksesi tilapäisen istunnon. Näitä asetuksia ei tallenneta, ellei valitse \"Tallenna yhteytenä\"."
+"Anna yhdistystiedot avataksesi tilapäisen istunnon. Näitä asetuksia ei "
+"tallenneta, ellei valitse \"Tallenna yhteytenä\"."
 
 #: src/pac_manager/ui/quick_connect.py:103
 #: src/pac_manager/ui/editor/connection_editor.py:342
@@ -1078,7 +1074,7 @@ msgstr "Portin on oltava numero"
 #: src/pac_manager/ui/quick_connect.py:410
 #: src/pac_manager/ui/quick_connect.py:511
 #: src/pac_manager/ui/editor/connection_editor.py:1448
-#: src/pac_manager/ui/editor/cluster_editor.py:850
+#: src/pac_manager/ui/editor/cluster_editor.py:854
 #: src/pac_manager/ui/editor/macro_editor.py:471
 msgid "Command is required"
 msgstr "Komento on pakollinen"
@@ -1755,7 +1751,8 @@ msgstr ""
 "Katso lisätietoja GNU General Public -lisenssistä.\n"
 "\n"
 "Sinun olisi pitänyt saada GNU General Public -lisenssin kappale\n"
-"tämän ohjelman mukana. Jos et, katso osoitteesta https://www.gnu.org/licenses/."
+"tämän ohjelman mukana. Jos et, katso osoitteesta https://www.gnu.org/"
+"licenses/."
 
 #: src/pac_manager/ui/dialogs.py:70
 msgid "Translators"
@@ -2104,8 +2101,8 @@ msgstr "Säilytä istunnot muissa ikkunoissa"
 
 #: src/pac_manager/ui/preferences.py:222
 msgid ""
-"Let tabs moved or exploded into another window keep running when this window"
-" is closed"
+"Let tabs moved or exploded into another window keep running when this window "
+"is closed"
 msgstr ""
 "Pidä toiseen ikkunaan siirretyt tai jaetut välilehdet käynnissä, kun tämä "
 "ikkuna sulkeutuu"
@@ -2692,8 +2689,7 @@ msgstr "Klusterissa ei ole jäseniä"
 
 #: src/pac_manager/ui/main_window.py:2806
 #, python-brace-format
-msgid ""
-"Cluster opened with {opened} connections; {missing} member(s) not found"
+msgid "Cluster opened with {opened} connections; {missing} member(s) not found"
 msgstr "Klusteri avattiin {opened} yhteydellä; {missing} jäsentä ei löytynyt"
 
 #: src/pac_manager/ui/main_window.py:2812
@@ -2834,10 +2830,12 @@ msgstr "Asetustiedosto muuttunut levyllä"
 #: src/pac_manager/ui/main_window.py:4088
 msgid ""
 "The configuration file was modified outside PAC Manager.\n"
-"Reload to discard your unsaved changes, overwrite the file with your changes, or save your changes to a new file."
+"Reload to discard your unsaved changes, overwrite the file with your "
+"changes, or save your changes to a new file."
 msgstr ""
 "Asetustiedosto on muokattu PAC Managerin ulkopuolella.\n"
-"Lataa uudelleen hylätäksesi tallentamattomat muutokset, korvaa tiedosto muutoksillasi tai tallenna muutokset uuteen tiedostoon."
+"Lataa uudelleen hylätäksesi tallentamattomat muutokset, korvaa tiedosto "
+"muutoksillasi tai tallenna muutokset uuteen tiedostoon."
 
 #: src/pac_manager/ui/main_window.py:4094
 msgid "Reload"
@@ -2853,8 +2851,8 @@ msgstr "Tallenna nimellä…"
 
 #: src/pac_manager/ui/main_window.py:4118
 msgid ""
-"The configuration is locked by another running instance. Your changes cannot"
-" be saved until it exits."
+"The configuration is locked by another running instance. Your changes cannot "
+"be saved until it exits."
 msgstr ""
 "Asetukset on lukinnut toinen käynnissä oleva instanssi. Muutoksia ei voi "
 "tallentaa, ennen kuin se sulkeutuu."
@@ -2916,7 +2914,7 @@ msgstr "Muokkaa yhteyttä: {name}"
 #: src/pac_manager/ui/editor/cluster_editor.py:155
 #: src/pac_manager/ui/editor/cluster_editor.py:413
 #: src/pac_manager/ui/editor/cluster_editor.py:694
-#: src/pac_manager/ui/editor/cluster_editor.py:827
+#: src/pac_manager/ui/editor/cluster_editor.py:831
 #: src/pac_manager/ui/editor/macro_editor.py:212
 #: src/pac_manager/ui/editor/macro_editor.py:428
 #: src/pac_manager/ui/editor/expect_editor.py:287
@@ -3145,8 +3143,7 @@ msgstr "Jälkikomennot"
 
 #: src/pac_manager/ui/editor/connection_editor.py:749
 msgid "Local commands to run after disconnecting"
-msgstr ""
-"Paikalliset komennot, jotka suoritetaan yhteyden katkaisemisen jälkeen"
+msgstr "Paikalliset komennot, jotka suoritetaan yhteyden katkaisemisen jälkeen"
 
 #: src/pac_manager/ui/editor/connection_editor.py:771
 #: src/pac_manager/ui/editor/connection_editor.py:1089
@@ -3232,8 +3229,8 @@ msgid ""
 "Tunnels opened with this SSH connection: local (-L), remote (-R) or a "
 "dynamic SOCKS proxy (-D)"
 msgstr ""
-"Tämän SSH-yhteyden kanssa avattavat tunnelit: paikallinen (-L), etä (-R) tai"
-" dynaaminen SOCKS-proxy (-D)"
+"Tämän SSH-yhteyden kanssa avattavat tunnelit: paikallinen (-L), etä (-R) tai "
+"dynaaminen SOCKS-proxy (-D)"
 
 #: src/pac_manager/ui/editor/connection_editor.py:862
 msgid "Add…"
@@ -3389,7 +3386,7 @@ msgstr "Salasana kopioitu leikepöydälle"
 #: src/pac_manager/ui/editor/connection_editor.py:1376
 #: src/pac_manager/ui/editor/cluster_editor.py:586
 #: src/pac_manager/ui/editor/cluster_editor.py:713
-#: src/pac_manager/ui/editor/cluster_editor.py:845
+#: src/pac_manager/ui/editor/cluster_editor.py:849
 #: src/pac_manager/ui/editor/macro_editor.py:467
 msgid "Name is required"
 msgstr "Nimi on pakollinen"
@@ -3664,8 +3661,7 @@ msgid ""
 "shortcuts work on all platforms."
 msgstr ""
 "Globaalit pikanäppäimet edellyttävät X11:eä eivätkä ole käytettävissä "
-"Waylandissa. Sovelluksen sisäiset pikanäppäimet toimivat kaikilla "
-"alustoilla."
+"Waylandissa. Sovelluksen sisäiset pikanäppäimet toimivat kaikilla alustoilla."
 
 #: src/pac_manager/ui/editor/keybindings_editor.py:200
 msgid "Application Actions"
@@ -3688,8 +3684,8 @@ msgid ""
 "Some shortcuts conflict with each other or system shortcuts. Conflicting "
 "items are highlighted in red."
 msgstr ""
-"Osa pikanäppäimistä on ristiriidassa toisten tai järjestelmän pikanäppäimien"
-" kanssa. Ristiriidassa olevat kohteet on korostettu punaisella."
+"Osa pikanäppäimistä on ristiriidassa toisten tai järjestelmän pikanäppäimien "
+"kanssa. Ristiriidassa olevat kohteet on korostettu punaisella."
 
 #: src/pac_manager/ui/editor/keybindings_editor.py:228
 msgid "Reset All to Defaults"
@@ -3738,8 +3734,8 @@ msgid ""
 "broadcast input. Each cluster can have its own variables and scripts."
 msgstr ""
 "Määritä yhteyksien ryhmiä, jotka voidaan avaa yhtä aikaa tai jotka "
-"vastaanottavat lähetettyä syötettä. Kukin klusteri voi olla omat muuttujansa"
-" ja skriptinsä."
+"vastaanottavat lähetettyä syötettä. Kukin klusteri voi olla omat muuttujansa "
+"ja skriptinsä."
 
 #: src/pac_manager/ui/editor/cluster_editor.py:131
 msgid "Clusters group connections for batch operations"
@@ -3896,15 +3892,15 @@ msgstr "Uusi skripti"
 msgid "Script name"
 msgstr "Skriptin nimi"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:804
+#: src/pac_manager/ui/editor/cluster_editor.py:807
 msgid "Command to send to cluster members"
 msgstr "Klusterin jäsenille lähetettävä komento"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:812
+#: src/pac_manager/ui/editor/cluster_editor.py:816
 msgid "Send on Open"
 msgstr "Lähetä avattaessa"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:814
+#: src/pac_manager/ui/editor/cluster_editor.py:818
 msgid "Automatically send this script when cluster is opened"
 msgstr "Lähetä tämä skripti automaattisesti, kun klusteri avataan"
 
@@ -4052,8 +4048,8 @@ msgstr "Säännöt"
 msgid ""
 "Rules are evaluated in order; first match wins. Drag a rule to reorder it."
 msgstr ""
-"Säännöt arvioidaan järjestyksessä; ensimmäinen osumaa vastaava voittaa. Vedä"
-" sääntöä järjestelläksesi sitä."
+"Säännöt arvioidaan järjestyksessä; ensimmäinen osumaa vastaava voittaa. Vedä "
+"sääntöä järjestelläksesi sitä."
 
 #: src/pac_manager/ui/editor/expect_editor.py:233
 msgid "Test Panel"
@@ -4178,8 +4174,7 @@ msgstr "Yhdistäminen edellyttää seuraavia arvoja:"
 
 #: src/pac_manager/ui/editor/ask_dialog.py:81
 msgid ""
-"These values will be used for variable substitution during this session "
-"only."
+"These values will be used for variable substitution during this session only."
 msgstr "Näitä arvoja käytetään muuttujien korvaamiseen vain tässä istunnossa."
 
 #: src/pac_manager/ui/editor/ask_dialog.py:130
@@ -4341,8 +4336,8 @@ msgid ""
 "Set a master password to encrypt your saved passwords. You will need it to "
 "unlock them."
 msgstr ""
-"Aseta pääsalasana salaamaan tallentamasi salasanat. Tarvitset sen avataksesi"
-" ne."
+"Aseta pääsalasana salaamaan tallentamasi salasanat. Tarvitset sen avataksesi "
+"ne."
 
 #: src/pac_manager/ui/master_password.py:125
 msgid "Set Password"

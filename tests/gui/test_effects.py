@@ -206,6 +206,51 @@ def test_disconnect_dims_kept_tab_and_reconnect_restores_it(
 
 
 @needs_display
+def test_refresh_connection_running_counts_open_sessions(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """The sidebar launched-count is the number of OPEN sessions for the
+    connection, not a hardcoded 1 — so "localhost (2)" appears when two are
+    open, and the established colour tracks count > 0.
+
+    Regression: the count badge only renders when count > 1, but every call
+    site passed a hardcoded 1, so it never appeared and the number was wrong.
+    """
+    store = _store_with_connection(tmp_path)
+    conn = next(iter(store.tree.entities.values()))
+    window = _open_window(application, store)
+    try:
+        calls: list[tuple] = []
+        tree_view = window._sidebar.tree_view
+        tree_view.set_running = lambda cid, running, count=0: calls.append(  # type: ignore[method-assign]
+            (cid, running, count)
+        )
+
+        class FakeSM:
+            n = 0
+
+            def get_sessions_for_connection(self, cid: str) -> list[object]:  # type: ignore[no-untyped-def]
+                return [object()] * self.n
+
+        sm = FakeSM()
+        window._session_manager = sm  # type: ignore[assignment]
+
+        sm.n = 0
+        window._refresh_connection_running(conn.id)
+        assert calls[-1] == (conn.id, False, 0), "no open sessions -> not running, count 0"
+
+        sm.n = 1
+        window._refresh_connection_running(conn.id)
+        assert calls[-1] == (conn.id, True, 1), "one open session -> running, count 1"
+
+        sm.n = 2
+        window._refresh_connection_running(conn.id)
+        assert calls[-1] == (conn.id, True, 2), "two open sessions -> running, count 2"
+    finally:
+        window.destroy()
+
+
+@needs_display
 def test_terminal_focus_ring_class_toggles() -> None:
     """TerminalWidget carries its focus-ring class and toggles pac-focused as
     focus enters/leaves the VTE terminal."""

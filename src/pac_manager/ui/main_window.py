@@ -813,21 +813,38 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         self._set_tab_loading(record.tab_page, False)
 
-    def _on_session_running_changed(self, record: SessionRecord, running: bool) -> None:
+    def _refresh_connection_running(self, connection_id: str) -> None:
+        """Update the tree's running colour and launched-count for a connection.
+
+        The count is how many sessions are open for that connection right now
+        (the session registry is application-level, so it spans every window) —
+        opening the same connection twice shows e.g. "localhost (2)". The
+        colour and badge used to be driven off a hardcoded ``1``, so the count
+        badge (shown only when count > 1) never appeared and the number was
+        always wrong; passing the live count fixes both.
+        """
+        sidebar = getattr(self, "_sidebar", None)
+        if sidebar is None or not hasattr(sidebar, "tree_view"):
+            return
+        count = 0
+        if self._session_manager is not None:
+            count = len(self._session_manager.get_sessions_for_connection(connection_id))
+        sidebar.tree_view.set_running(connection_id, count > 0, count)
+
+    def _on_session_running_changed(self, record: SessionRecord, _running: bool) -> None:
         """Sidebar running badge for a session owned here *or* elsewhere.
 
         The shared manager fans running-state changes out to every window, so
         a badge never goes stale when its session was exploded or moved into
         another window (P2-12). The owning window also updates its own tab
         state through ``_on_session_started``/``_on_session_ended``; marking
-        the same row twice is harmless.
+        the same row twice is harmless. The per-session ``running`` flag is
+        unused: the tree row is per-connection, so the colour/count come from
+        how many of its sessions are open (``_refresh_connection_running``).
         """
         if self._closing:
             return
-        sidebar = getattr(self, "_sidebar", None)
-        if sidebar is None or not hasattr(sidebar, "tree_view"):
-            return
-        sidebar.tree_view.set_running(record.connection_id, running, 1 if running else 0)
+        self._refresh_connection_running(record.connection_id)
 
     def _set_tab_disconnected(self, page: Any, disconnected: bool) -> None:
         """Dim/restore *page*'s content when its session ends or reconnects.
@@ -856,9 +873,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         # A (re)started session restores the tab from its dimmed ended state.
         self._set_tab_disconnected(record.tab_page, False)
-        # Update tree view running indicator
-        if self._sidebar and hasattr(self._sidebar, "tree_view"):
-            self._sidebar.tree_view.set_running(record.connection_id, True, 1)
+        # Update tree view running indicator (colour + launched count)
+        self._refresh_connection_running(record.connection_id)
 
         # External clients (RDP/VNC) have no PTY output, so the spawn itself
         # is the connection point and the tab spinner stops here.
@@ -883,9 +899,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # Subtle disconnect cue: if the tab stays open its content dims; a
         # reconnect fades it back in (_on_session_started).
         self._set_tab_disconnected(record.tab_page, True)
-        # Update tree view running indicator
-        if self._sidebar and hasattr(self._sidebar, "tree_view"):
-            self._sidebar.tree_view.set_running(record.connection_id, False, 0)
+        # Update tree view running indicator (colour + launched count)
+        self._refresh_connection_running(record.connection_id)
 
         # Honor "Close Tab on Exit" (default True). Before this, the True case
         # did *nothing*: the tab stayed as a dead terminal with zero feedback,

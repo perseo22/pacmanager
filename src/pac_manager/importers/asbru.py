@@ -661,16 +661,10 @@ def _parse_connection(
     icon = env.get("icon")
     color = env.get("color")
 
-    # Favourite (dropped with warning)
-    if env.get("favourite"):
-        ctx.report.add_warning(
-            ImportWarning(
-                entity_id=new_id,
-                entity_name=name,
-                category="dropped",
-                message="favourite flag dropped (Recent replaces it)",
-            )
-        )
+    # Favourite (Ásbrú parity): PRESERVE the legacy flag instead of dropping
+    # it — the sidebar has a Favourites tab again (2026-12-21). Truthy like the
+    # _protected flag below; YAML parses `favourite: true/false` to a bool.
+    favourite = bool(env.get("favourite", False))
 
     # Protected (map to color dot)
     if env.get("_protected"):
@@ -709,6 +703,7 @@ def _parse_connection(
         rdp=rdp,
         vnc=vnc,
         cluster_ids=cluster_ids,
+        favourite=favourite,
         options=options,
     )
     return conn

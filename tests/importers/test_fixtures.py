@@ -278,6 +278,43 @@ class TestFixtureEdgeCases:
         conn = next((c for c in config["connections"] if len(c.get("name", "")) > 100), None)
         assert conn is not None
 
+    def test_favourite_flag_preserved(self) -> None:
+        """The legacy `favourite` flag is PRESERVED, not dropped (2026-12-21).
+
+        The port once dropped it ("Recent replaces it"); the sidebar has a
+        Favourites tab again, so the importer keeps the flag on the connection.
+        """
+        path = FIXTURES_DIR / "asbru-min.yml"
+        with open(path) as f:
+            legacy = yaml.safe_load(f)
+
+        # Mark the (single) connection as a favourite in the legacy document.
+        for env in legacy["environments"].values():
+            if not env.get("_is_group"):
+                env["favourite"] = 1
+
+        config, report = convert(legacy)
+
+        conn = next(c for c in config["connections"] if c["kind"] == "connection")
+        assert conn["favourite"] is True, "legacy favourite flag was not preserved"
+        # And no "favourite dropped" warning any more.
+        assert not any(
+            "favourite" in w.message.lower() and "drop" in w.message.lower()
+            for w in report.warnings
+        )
+
+    def test_favourite_flag_absent_defaults_false(self) -> None:
+        """A legacy connection without `favourite` imports as favourite=False."""
+        path = FIXTURES_DIR / "asbru-min.yml"
+        with open(path) as f:
+            legacy = yaml.safe_load(f)
+        for env in legacy["environments"].values():
+            if not env.get("_is_group"):
+                env.pop("favourite", None)
+        config, _report = convert(legacy)
+        conn = next(c for c in config["connections"] if c["kind"] == "connection")
+        assert conn.get("favourite", False) is False
+
     def test_dropped_features_reported(self) -> None:
         """Test that dropped features are reported."""
         path = FIXTURES_DIR / "asbru-weird.yml"

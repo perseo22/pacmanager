@@ -259,6 +259,20 @@ def test_group_round_trip_and_kind() -> None:
     assert Group.from_dict(group.to_dict()) == group
 
 
+def test_connection_favourite_flag_default_and_roundtrip() -> None:
+    """`favourite` is an additive Connection flag (Ásbrú parity, 2026-12-21).
+
+    Defaults to False (existing configs load unchanged), serialises, and
+    round-trips through to_dict/from_dict.
+    """
+    assert make_connection().favourite is False
+    assert make_connection().to_dict()["favourite"] is False
+
+    fav = make_connection(favourite=True)
+    assert fav.to_dict()["favourite"] is True
+    assert Connection.from_dict(fav.to_dict()).favourite is True
+
+
 def test_defaults_match_plan_section_5_2() -> None:
     settings = Settings()
 

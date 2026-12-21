@@ -1000,6 +1000,11 @@ class Connection(_EntityBase):
     rdp: RdpSettings = field(default_factory=RdpSettings)
     vnc: VncSettings = field(default_factory=VncSettings)
     cluster_ids: list[str] = field(default_factory=list)
+    # Favourite (Ásbrú parity, 2026-12-21): a pinned connection for quick
+    # access in the sidebar's Favourites tab. Additive (default False), so
+    # existing configs load unchanged; the importer now PRESERVES the legacy
+    # flag instead of dropping it.
+    favourite: bool = False
     options: ConnectionOptions = field(default_factory=ConnectionOptions)
 
     @property

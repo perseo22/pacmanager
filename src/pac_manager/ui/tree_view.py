@@ -35,6 +35,11 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+#: Delay before a single click on a cluster row expands/collapses it, so a
+#: double click (which opens the cluster) can cancel it. A double click fires
+#: ``n_press == 1`` first, hence the deferral. ~a typical double-click window.
+CLUSTER_CLICK_DELAY_MS = 250
+
 
 class TreeItem(GObject.Object):  # type: ignore[misc]
     """A single item in the flattened tree list store."""
@@ -1506,6 +1511,12 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
         self._config_store = config_store
         self._broadcast_state = broadcast_state
         self._refresh_id: int | None = None
+        # Clusters tab: which clusters are expanded, pending single-click
+        # timers, and the per-cluster member container / chevron widgets.
+        self._cluster_expanded: set[str] = set()
+        self._cluster_click_timer: dict[str, int] = {}
+        self._cluster_members_box: dict[str, Gtk.Widget] = {}
+        self._cluster_chevron: dict[str, Gtk.Image] = {}
 
         self._tree_view = ConnectionTreeView(tree, actions, config_store)
 
@@ -1732,6 +1743,8 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
 
     def _refresh_clusters(self) -> None:
         self._clusters_list.remove_all()
+        self._cluster_members_box.clear()
+        self._cluster_chevron.clear()
         clusters = self._config_store.config.clusters if self._config_store is not None else []
         for cluster in clusters:
             row = Adw.ActionRow()
@@ -1740,17 +1753,124 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
             icon = Gtk.Image.new_from_icon_name("view-grid-symbolic")
             icon.set_pixel_size(16)
             row.add_prefix(icon)
-            row.set_activatable(True)
-            row.connect("activated", self._on_cluster_activated, cluster.id)
+            # Single click expands/collapses and double click opens (gestures
+            # below), so the header row is deliberately not activatable.
+            row.set_activatable(False)
+            chevron = Gtk.Image.new_from_icon_name("pan-end-symbolic")
+            chevron.add_css_class("dim-label")
+            row.add_suffix(chevron)
+            self._cluster_chevron[cluster.id] = chevron
+
+            left = Gtk.GestureClick.new()
+            left.set_button(1)
+            left.connect("pressed", self._on_cluster_left_pressed, cluster.id)
+            row.add_controller(left)
+
             # Right-click opens a small action menu (open / open in windows /
             # broadcast / edit) instead of requiring the Clusters editor.
-            gesture = Gtk.GestureClick.new()
-            gesture.set_button(3)
-            gesture.connect("released", self._on_cluster_row_released, row, cluster.id)
-            row.add_controller(gesture)
+            right = Gtk.GestureClick.new()
+            right.set_button(3)
+            right.connect("released", self._on_cluster_row_released, row, cluster.id)
+            row.add_controller(right)
             self._clusters_list.append(row)
+
+            # Member connections, revealed when the cluster is expanded. Each
+            # is a flat button (clicking opens just that connection). Plain
+            # widgets, not Adw.ActionRow: an ActionRow may only be a direct
+            # child of a Gtk.ListBox, and these live in a box inside one row.
+            members_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+            members_box.set_margin_start(28)
+            for conn_id in cluster.members:
+                entity = self._tree.get(conn_id) if conn_id in self._tree else None
+                if not isinstance(entity, Connection):
+                    continue
+                member_icon_name = (
+                    entity.icon
+                    if entity.icon and icon_available(entity.icon)
+                    else "utilities-terminal-symbolic"
+                )
+                member_btn = Gtk.Button()
+                member_btn.add_css_class("flat")
+                member_btn.set_halign(Gtk.Align.FILL)
+                row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                member_icon = Gtk.Image.new_from_icon_name(member_icon_name)
+                member_icon.set_pixel_size(16)
+                row_box.append(member_icon)
+                name_label = Gtk.Label(label=entity.name, xalign=0)
+                name_label.set_ellipsize(3)
+                name_label.set_hexpand(True)
+                row_box.append(name_label)
+                if entity.host:
+                    host_label = Gtk.Label(label=entity.host, xalign=1)
+                    host_label.add_css_class("dim-label")
+                    host_label.add_css_class("caption")
+                    host_label.set_ellipsize(3)
+                    row_box.append(host_label)
+                member_btn.set_child(row_box)
+                member_btn.connect("clicked", self._on_cluster_member_clicked, entity.id)
+                members_box.append(member_btn)
+            container = Gtk.ListBoxRow()
+            container.set_selectable(False)
+            container.set_child(members_box)
+            self._cluster_members_box[cluster.id] = container
+            self._clusters_list.append(container)
+
+            self._apply_cluster_expand(cluster.id)
+
         self._clusters_scrolled.set_visible(bool(clusters))
         self._clusters_empty.set_visible(not clusters)
+
+    def _apply_cluster_expand(self, cluster_id: str) -> None:
+        """Show/hide a cluster's member list and flip its chevron."""
+        expanded = cluster_id in self._cluster_expanded
+        container = self._cluster_members_box.get(cluster_id)
+        if container is not None:
+            container.set_visible(expanded)
+        chevron = self._cluster_chevron.get(cluster_id)
+        if chevron is not None:
+            chevron.set_from_icon_name("pan-down-symbolic" if expanded else "pan-end-symbolic")
+
+    def _toggle_cluster_expand(self, cluster_id: str) -> None:
+        if cluster_id in self._cluster_expanded:
+            self._cluster_expanded.discard(cluster_id)
+        else:
+            self._cluster_expanded.add(cluster_id)
+        self._apply_cluster_expand(cluster_id)
+
+    def _cancel_cluster_click_timer(self, cluster_id: str) -> None:
+        timer_id = self._cluster_click_timer.pop(cluster_id, None)
+        if timer_id is not None:
+            GLib.source_remove(timer_id)
+
+    def _fire_cluster_single_click(self, cluster_id: str) -> bool:
+        """One-shot timer callback: a lone click expands/collapses."""
+        self._cluster_click_timer.pop(cluster_id, None)
+        self._toggle_cluster_expand(cluster_id)
+        return False
+
+    def _on_cluster_left_pressed(
+        self,
+        _gesture: Gtk.GestureClick,
+        n_press: int,
+        _x: float,
+        _y: float,
+        cluster_id: str,
+    ) -> None:
+        """Single click expands/collapses; double click opens the cluster.
+
+        A double click fires ``n_press == 1`` first, so the expand toggle is
+        deferred briefly and cancelled when a second press arrives (which opens
+        instead). This mirrors the Connections tree's single-select /
+        double-activate split so the two tabs behave consistently.
+        """
+        if n_press == 1:
+            self._cancel_cluster_click_timer(cluster_id)
+            self._cluster_click_timer[cluster_id] = GLib.timeout_add(
+                CLUSTER_CLICK_DELAY_MS, self._fire_cluster_single_click, cluster_id
+            )
+        elif n_press >= 2:
+            self._cancel_cluster_click_timer(cluster_id)
+            self.emit("cluster-activated", cluster_id)
 
     def _find_cluster(self, cluster_id: str) -> Any | None:
         """The :class:`~pac_manager.core.model.Cluster` with *cluster_id*."""
@@ -1816,17 +1936,21 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
     def _on_favourite_activated(self, _row: Adw.ActionRow, connection_id: str) -> None:
         self.emit("connection-activated", connection_id)
 
-    def _on_cluster_activated(self, _row: Adw.ActionRow, cluster_id: str) -> None:
-        self.emit("cluster-activated", cluster_id)
+    def _on_cluster_member_clicked(self, _button: Gtk.Button, connection_id: str) -> None:
+        """A member row inside an expanded cluster: open just that connection."""
+        self.emit("connection-activated", connection_id)
 
     def _on_empty_action_clicked(self, _button: Gtk.Button, action_name: str) -> None:
         self.emit("action-requested", action_name)
 
     def do_destroy(self) -> None:
-        """Clean up the config subscription and any pending refresh."""
+        """Clean up the config subscription and any pending refresh/timers."""
         if self._refresh_id is not None:
             GLib.source_remove(self._refresh_id)
             self._refresh_id = None
+        for timer_id in self._cluster_click_timer.values():
+            GLib.source_remove(timer_id)
+        self._cluster_click_timer.clear()
         if hasattr(self, "_unsubscribe"):
             self._unsubscribe()
         super().do_destroy()

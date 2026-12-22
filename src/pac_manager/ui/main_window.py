@@ -1018,7 +1018,15 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         ) and not record.user_closed
         if failed:
             log.info("session %s failed (exit=%s); keeping tab open", record.session_id, exit_code)
-            self._show_session_failure_dialog(record)
+            # The tab stays open and the terminal still shows the client's own
+            # stderr (e.g. "Permission denied (publickey)"), so a transient
+            # toast is enough here — an earlier modal dialog had to be
+            # dismissed by hand and blocked the window (desktop report
+            # 2026-12-22). The toast disappears on its own.
+            detail = record.error_message or _("The session exited with code {code}.").format(
+                code=exit_code
+            )
+            self._show_toast(_("Connection failed: {detail}").format(detail=detail), timeout=6)
             return
         if close_on_exit and page is not None:
             # A split tab can host other live sessions — only close when this
@@ -1047,26 +1055,6 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         self._set_tab_loading(record.tab_page, False)
         self.feedback.show_error(f"Session error: {message}", message)
-
-    def _show_session_failure_dialog(self, record: SessionRecord) -> None:
-        """Persistent, unmissable explanation of a failed session.
-
-        A toast is gone in a second and the tab used to close before it could
-        be read; this dialog plus the kept tab (whose terminal still shows the
-        client's own stderr) make the failure visible.
-        """
-        exit_code = record.exit_code if record.exit_code is not None else "unknown"
-        detail = record.error_message or _("The session exited with code {code}.").format(
-            code=exit_code
-        )
-        dialog = alert_dialog(
-            _("Connection Failed"),
-            _("Could not start or keep the session:\n{detail}").format(detail=detail),
-            [("ok", _("OK"))],
-            suggested_response="ok",
-            close_response="ok",
-        )
-        dialog.present(self)
 
     def _on_broadcast_state_changed(self, cluster_id: str, is_active: bool) -> None:
         """Handle broadcast state change for a cluster."""
@@ -1988,10 +1976,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if hasattr(self, "toast_overlay") and self.toast_overlay:
             self.toast_overlay.add_toast(toast)
 
-    def _show_toast(self, message: str) -> None:
-        """Show a simple toast message."""
+    def _show_toast(self, message: str, timeout: int = 3) -> None:
+        """Show a simple toast message that disappears after *timeout* seconds."""
         toast = Adw.Toast.new(message)
-        toast.set_timeout(3)
+        toast.set_timeout(timeout)
         if hasattr(self, "toast_overlay") and self.toast_overlay:
             self.toast_overlay.add_toast(toast)
 

@@ -221,7 +221,8 @@ def test_favourites_tab_lists_pinned_connections_and_opens_them(
 def test_clusters_tab_lists_clusters_and_opens_members(
     application: Adw.Application, tmp_path: Path
 ) -> None:
-    """The cluster tab lists persistent clusters; activating one opens members."""
+    """The cluster tab lists clusters; a single click expands the members and
+    a double click opens them (mirroring the Connections tree)."""
     first = _connection("first")
     second = _connection("second")
     store = _store(tmp_path, [first, second])
@@ -241,15 +242,38 @@ def test_clusters_tab_lists_clusters_and_opens_members(
         window._on_clusters_saved([cluster])
         _pump(0.3)
 
+        # One header row + one (hidden) member container per cluster.
         rows = _rows(sidebar._clusters_list)
-        assert len(rows) == 1
-        row = rows[0]
-        assert row.get_title() == "Prod"
-        assert row.get_subtitle() == "2 members"
-        assert row.get_activatable() is True
+        assert len(rows) == 2
+        header = rows[0]
+        assert header.get_title() == "Prod"
+        assert header.get_subtitle() == "2 members"
+        assert header.get_activatable() is False
         assert sidebar._clusters_scrolled.get_visible() is True
         assert sidebar._clusters_empty.get_visible() is False
 
+        members_container = sidebar._cluster_members_box[cluster.id]
+        assert members_container.get_visible() is False
+
+        # A single click expands after the double-click discrimination delay.
+        sidebar._on_cluster_left_pressed(None, 1, 0.0, 0.0, cluster.id)
+        _pump(0.4)
+        assert members_container.get_visible() is True
+
+        # Expanding reveals the member connections; clicking one opens just it.
+        member_buttons = _widgets(members_container, Gtk.Button)
+        assert len(member_buttons) == 2
+        connection_signals: list[str] = []
+        sidebar.connect("connection-activated", lambda _s, cid: connection_signals.append(cid))
+        member_buttons[0].emit("clicked")
+        assert connection_signals == [first.id]
+
+        # Another lone single click collapses again.
+        sidebar._on_cluster_left_pressed(None, 1, 0.0, 0.0, cluster.id)
+        _pump(0.4)
+        assert members_container.get_visible() is False
+
+        # A double click opens the cluster (emits cluster-activated).
         activated_signals: list[str] = []
         sidebar.connect("cluster-activated", lambda _s, cid: activated_signals.append(cid))
         opened: list[Connection] = []
@@ -260,7 +284,7 @@ def test_clusters_tab_lists_clusters_and_opens_members(
 
         window._open_connection = _fake_open  # type: ignore[method-assign]
 
-        row.emit("activated")
+        sidebar._on_cluster_left_pressed(None, 2, 0.0, 0.0, cluster.id)
         _pump(0.2)
         assert activated_signals == [cluster.id]
         assert [conn.id for conn in opened] == [first.id, second.id]
@@ -343,7 +367,8 @@ def test_cluster_row_right_click_menu_emits_actions(
         _pump(0.3)
         sidebar = window._sidebar
         rows = _rows(sidebar._clusters_list)
-        assert len(rows) == 1
+        # Header row + (hidden) member container per cluster.
+        assert len(rows) == 2
         row = rows[0]
 
         signals: list[tuple[str, str]] = []

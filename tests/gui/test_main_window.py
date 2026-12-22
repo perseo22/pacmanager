@@ -392,11 +392,13 @@ def test_app_import_pac_export_action_opens_chooser_without_error(
 def test_failed_session_keeps_tab_and_explains(
     window: main_window.PacManagerWindow, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A failed session keeps its tab and shows a persistent explanation;
-    clean exits still honour "close tab on exit".
+    """A failed session keeps its tab and shows a transient toast (that
+    disappears on its own); clean exits still honour "close tab on exit".
 
     Regression: auto-closing the tab on failure hid the error entirely
-    (desktop report 2026-12-17: "the tab gets closed immediately").
+    (desktop report 2026-12-17). The explanation is a toast now, not a modal
+    dialog that had to be dismissed by hand (desktop report 2026-12-22); the
+    kept tab's terminal still shows the client's own stderr.
     """
     import time
     import uuid
@@ -405,12 +407,12 @@ def test_failed_session_keeps_tab_and_explains(
     from pac_manager.core.model import Connection, ConnectionType
     from pac_manager.sessions import SessionRecord
 
-    dialogs: list = []
+    toasts: list = []
     closed: list = []
     # The fixture window has no config store, so _build_sidebar() never
     # created the real ConnectionSidebar; treat it as absent.
     monkeypatch.setattr(window, "_sidebar", None, raising=False)
-    monkeypatch.setattr(window, "_show_session_failure_dialog", lambda rec: dialogs.append(rec))
+    monkeypatch.setattr(window, "_show_toast", lambda msg, timeout=3: toasts.append(msg))
 
     class FakeTabManager:
         def close_page_without_confirmation(self, page):
@@ -421,11 +423,12 @@ def test_failed_session_keeps_tab_and_explains(
     conn = Connection(id=uuid.uuid4().hex, name="c", type=ConnectionType.SSH, host="h")
     page = SimpleNamespace()
 
-    # Backend error: tab kept + dialog, no close; stale record cleared.
+    # Backend error: tab kept + toast, no close; stale record cleared.
     rec = SessionRecord(session_id="s1", connection_id=conn.id, connection=conn, tab_page=page)
     window._on_session_error(rec, "start", "boom")
     window._on_session_ended(rec)
-    assert dialogs == [rec]
+    assert len(toasts) == 1
+    assert "boom" in toasts[0]
     assert closed == []
     assert getattr(page, "_pac_session_record", "unset") is None
 
@@ -439,10 +442,10 @@ def test_failed_session_keeps_tab_and_explains(
         tab_page=SimpleNamespace(),
     )
     window._on_session_ended(rec2)
-    assert len(dialogs) == 2
+    assert len(toasts) == 2
     assert closed == []
 
-    # Clean exit: closed per setting (via the idle callback).
+    # Clean exit: closed per setting (via the idle callback), no toast.
     rec3 = SessionRecord(
         session_id="s3",
         connection_id=conn.id,
@@ -458,7 +461,7 @@ def test_failed_session_keeps_tab_and_explains(
         if closed:
             break
     assert len(closed) == 1
-    assert len(dialogs) == 2
+    assert len(toasts) == 2
 
     # A deliberate close (killed with a non-zero code) is not a failure.
     rec4 = SessionRecord(
@@ -476,7 +479,7 @@ def test_failed_session_keeps_tab_and_explains(
         time.sleep(0.005)
         if len(closed) == 2:
             break
-    assert len(dialogs) == 2
+    assert len(toasts) == 2
     assert len(closed) == 2
 
 
@@ -498,10 +501,10 @@ def test_ready_session_exit_is_not_a_failure(
     from pac_manager.core.model import Connection, ConnectionType
     from pac_manager.sessions import SessionRecord
 
-    dialogs: list = []
+    toasts: list = []
     closed: list = []
     monkeypatch.setattr(window, "_sidebar", None, raising=False)
-    monkeypatch.setattr(window, "_show_session_failure_dialog", lambda rec: dialogs.append(rec))
+    monkeypatch.setattr(window, "_show_toast", lambda msg, timeout=3: toasts.append(msg))
 
     class FakeTabManager:
         def close_page_without_confirmation(self, page):
@@ -526,7 +529,7 @@ def test_ready_session_exit_is_not_a_failure(
         time.sleep(0.005)
         if closed:
             break
-    assert dialogs == []
+    assert toasts == []
     assert closed == [page]
 
 
@@ -548,10 +551,10 @@ def test_fast_nonzero_exit_after_ready_is_a_failure(
     from pac_manager.core.model import Connection, ConnectionType
     from pac_manager.sessions import SessionRecord
 
-    dialogs: list = []
+    toasts: list = []
     closed: list = []
     monkeypatch.setattr(window, "_sidebar", None, raising=False)
-    monkeypatch.setattr(window, "_show_session_failure_dialog", lambda rec: dialogs.append(rec))
+    monkeypatch.setattr(window, "_show_toast", lambda msg, timeout=3: toasts.append(msg))
 
     class FakeTabManager:
         def close_page_without_confirmation(self, page):
@@ -576,7 +579,8 @@ def test_fast_nonzero_exit_after_ready_is_a_failure(
         while GLib.MainContext.default().pending():
             GLib.MainContext.default().iteration(False)
         time.sleep(0.005)
-    assert dialogs == [rec]
+    assert len(toasts) == 1
+    assert "255" in toasts[0]
     assert closed == []
     assert getattr(page, "_pac_session_record", "unset") is None
 

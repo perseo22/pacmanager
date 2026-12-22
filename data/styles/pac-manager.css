@@ -179,6 +179,19 @@ window.pac-manager-window .connection-row .color-dot {
   margin-right: 8px;
 }
 
+/* Cluster member rows in the sidebar Clusters tab (shown when a cluster is
+ * expanded). They open on double click, so they get the same hover affordance
+ * as the connection tree rows. */
+window.pac-manager-window .cluster-member-row {
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: background-color 100ms ease;
+}
+
+window.pac-manager-window .cluster-member-row:hover {
+  background-color: alpha(@accent_bg_color, 0.08);
+}
+
 /* Group rows in tree */
 window.pac-manager-window .group-row {
   padding: 4px 8px;

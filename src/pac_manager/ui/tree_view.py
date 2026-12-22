@@ -1413,6 +1413,14 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         ids = self._get_selected_entity_ids()
         return [self._tree.get(id_) for id_ in ids]
 
+    def select_entity(self, entity_id: str) -> None:
+        """Select the row for *entity_id* in the tree.
+
+        Used by the Favourites tab so its right-click menu's window actions
+        (which operate on the tree's selection) target the right connection.
+        """
+        self._restore_selection([entity_id])
+
     @staticmethod
     def _apply_running_state(label: Gtk.Label, badge: Gtk.Label, item: TreeItem) -> None:
         """Apply *item*'s running state to its row label and count badge."""
@@ -1735,11 +1743,68 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
             icon = Gtk.Image.new_from_icon_name(icon_name)
             icon.set_pixel_size(16)
             row.add_prefix(icon)
-            row.set_activatable(True)
-            row.connect("activated", self._on_favourite_activated, connection.id)
+            # Open on double click (like the Connections tree), not single
+            # click; single click just selects. Right click opens the same
+            # context menu as the Connections tab.
+            row.set_activatable(False)
+            left = Gtk.GestureClick.new()
+            left.set_button(1)
+            left.connect("pressed", self._on_favourite_left_pressed, connection.id)
+            row.add_controller(left)
+            right = Gtk.GestureClick.new()
+            right.set_button(3)
+            right.connect("released", self._on_favourite_right_click, row, connection.id)
+            row.add_controller(right)
             self._favourites_list.append(row)
         self._favourites_scrolled.set_visible(bool(favourites))
         self._favourites_empty.set_visible(not favourites)
+
+    def _on_favourite_left_pressed(
+        self,
+        _gesture: Gtk.GestureClick,
+        n_press: int,
+        _x: float,
+        _y: float,
+        connection_id: str,
+    ) -> None:
+        """A favourite opens on double click; a single click only selects it."""
+        if n_press >= 2:
+            self.emit("connection-activated", connection_id)
+
+    def _on_favourite_right_click(
+        self,
+        _gesture: Gtk.GestureClick,
+        _n_press: int,
+        x: float,
+        y: float,
+        row: Gtk.Widget,
+        connection_id: str,
+    ) -> None:
+        """Right-click a favourite: the Connections-tab menu for this connection.
+
+        The menu's actions are window actions that operate on the tree's
+        current selection, so the connection is selected in the tree first.
+        """
+        self._tree_view.select_entity(connection_id)
+        menu = menus.build_tree_context_menu(
+            is_group=False,
+            is_connection=True,
+            multi_select=False,
+            is_favourite=True,
+        )
+        self._popup_row_menu(row, menu, x, y)
+
+    def _popup_row_menu(self, row: Gtk.Widget, menu: Gio.Menu, x: float, y: float) -> None:
+        """Pop *menu* up at (x, y) relative to *row*."""
+        popover = Gtk.PopoverMenu.new_from_model(menu)
+        popover.set_parent(row)
+        pointing = Gdk.Rectangle()
+        pointing.x = int(x)
+        pointing.y = int(y)
+        pointing.width = 1
+        pointing.height = 1
+        popover.set_pointing_to(pointing)
+        popover.popup()
 
     def _refresh_clusters(self) -> None:
         self._clusters_list.remove_all()
@@ -1775,9 +1840,11 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
             self._clusters_list.append(row)
 
             # Member connections, revealed when the cluster is expanded. Each
-            # is a flat button (clicking opens just that connection). Plain
-            # widgets, not Adw.ActionRow: an ActionRow may only be a direct
-            # child of a Gtk.ListBox, and these live in a box inside one row.
+            # opens on DOUBLE click (once), like every other connection row —
+            # a single click does nothing, so it can no longer fire by accident
+            # and a double click can no longer open it twice. Plain widgets,
+            # not Adw.ActionRow: an ActionRow may only be a direct child of a
+            # Gtk.ListBox, and these live in a box inside one row.
             members_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
             members_box.set_margin_start(28)
             for conn_id in cluster.members:
@@ -1789,26 +1856,28 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
                     if entity.icon and icon_available(entity.icon)
                     else "utilities-terminal-symbolic"
                 )
-                member_btn = Gtk.Button()
-                member_btn.add_css_class("flat")
-                member_btn.set_halign(Gtk.Align.FILL)
-                row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                member_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                member_row.add_css_class("cluster-member-row")
+                member_row.set_halign(Gtk.Align.FILL)
+                member_row.set_hexpand(True)
                 member_icon = Gtk.Image.new_from_icon_name(member_icon_name)
                 member_icon.set_pixel_size(16)
-                row_box.append(member_icon)
+                member_row.append(member_icon)
                 name_label = Gtk.Label(label=entity.name, xalign=0)
                 name_label.set_ellipsize(3)
                 name_label.set_hexpand(True)
-                row_box.append(name_label)
+                member_row.append(name_label)
                 if entity.host:
                     host_label = Gtk.Label(label=entity.host, xalign=1)
                     host_label.add_css_class("dim-label")
                     host_label.add_css_class("caption")
                     host_label.set_ellipsize(3)
-                    row_box.append(host_label)
-                member_btn.set_child(row_box)
-                member_btn.connect("clicked", self._on_cluster_member_clicked, entity.id)
-                members_box.append(member_btn)
+                    member_row.append(host_label)
+                member_gesture = Gtk.GestureClick.new()
+                member_gesture.set_button(1)
+                member_gesture.connect("pressed", self._on_cluster_member_pressed, entity.id)
+                member_row.add_controller(member_gesture)
+                members_box.append(member_row)
             container = Gtk.ListBoxRow()
             container.set_selectable(False)
             container.set_child(members_box)
@@ -1829,6 +1898,9 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
         chevron = self._cluster_chevron.get(cluster_id)
         if chevron is not None:
             chevron.set_from_icon_name("pan-down-symbolic" if expanded else "pan-end-symbolic")
+        # Toggling a row's visibility does not always repaint the area it freed
+        # (a sliver of the collapsed list was left on screen); force a redraw.
+        self._clusters_list.queue_draw()
 
     def _toggle_cluster_expand(self, cluster_id: str) -> None:
         if cluster_id in self._cluster_expanded:
@@ -1933,12 +2005,17 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
     def _on_filter_changed(self, entry: Gtk.SearchEntry) -> None:
         self._tree_view.set_filter_text(entry.get_text())
 
-    def _on_favourite_activated(self, _row: Adw.ActionRow, connection_id: str) -> None:
-        self.emit("connection-activated", connection_id)
-
-    def _on_cluster_member_clicked(self, _button: Gtk.Button, connection_id: str) -> None:
-        """A member row inside an expanded cluster: open just that connection."""
-        self.emit("connection-activated", connection_id)
+    def _on_cluster_member_pressed(
+        self,
+        _gesture: Gtk.GestureClick,
+        n_press: int,
+        _x: float,
+        _y: float,
+        connection_id: str,
+    ) -> None:
+        """A member row inside an expanded cluster opens on double click only."""
+        if n_press >= 2:
+            self.emit("connection-activated", connection_id)
 
     def _on_empty_action_clicked(self, _button: Gtk.Button, action_name: str) -> None:
         self.emit("action-requested", action_name)

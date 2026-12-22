@@ -186,7 +186,8 @@ def test_favourites_tab_lists_pinned_connections_and_opens_them(
         row = rows[0]
         assert row.get_title() == "pinned"
         assert row.get_subtitle() == "pinned.example"
-        assert row.get_activatable() is True
+        # Opens on double click, so the row is not single-click activatable.
+        assert row.get_activatable() is False
         assert sidebar._favourites_scrolled.get_visible() is True
         assert sidebar._favourites_empty.get_visible() is False
 
@@ -195,7 +196,14 @@ def test_favourites_tab_lists_pinned_connections_and_opens_them(
         opened: list[Connection] = []
         window._open_connection = lambda conn: opened.append(conn)  # type: ignore[method-assign]
 
-        row.emit("activated")
+        # A single click only selects; it must NOT open.
+        sidebar._on_favourite_left_pressed(None, 1, 0.0, 0.0, pinned.id)
+        _pump(0.2)
+        assert activated_signals == []
+        assert opened == []
+
+        # A double click opens it.
+        sidebar._on_favourite_left_pressed(None, 2, 0.0, 0.0, pinned.id)
         _pump(0.2)
         assert activated_signals == [pinned.id]
         assert [conn.id for conn in opened] == [pinned.id]
@@ -213,6 +221,33 @@ def test_favourites_tab_lists_pinned_connections_and_opens_them(
         assert _rows(sidebar._favourites_list) == []
         assert sidebar._favourites_scrolled.get_visible() is False
         assert sidebar._favourites_empty.get_visible() is True
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_favourites_right_click_shows_tree_menu(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """Right-clicking a favourite opens the Connections-tab menu and selects the
+    connection in the tree, so the menu's window actions target it."""
+    pinned = _connection("pinned", host="pinned.example", favourite=True)
+    store = _store(tmp_path, [pinned])
+    window = _open(application, store)
+    try:
+        sidebar = window._sidebar
+        row = _rows(sidebar._favourites_list)[0]
+
+        sidebar._on_favourite_right_click(None, 1, 5.0, 5.0, row, pinned.id)
+        _pump(0.2)
+
+        # The connection is selected in the tree (win.* actions use the
+        # tree's selection).
+        assert sidebar.tree_view.get_selected_entity_ids() == [pinned.id]
+        # A popover menu parented to the row popped up.
+        popovers = _widgets(row, Gtk.Popover)
+        assert len(popovers) == 1
+        assert popovers[0].get_visible() is True
     finally:
         window.destroy()
         _pump(0.2)
@@ -260,12 +295,19 @@ def test_clusters_tab_lists_clusters_and_opens_members(
         _pump(0.4)
         assert members_container.get_visible() is True
 
-        # Expanding reveals the member connections; clicking one opens just it.
-        member_buttons = _widgets(members_container, Gtk.Button)
-        assert len(member_buttons) == 2
+        # Expanding reveals the member connections; a double click on one opens
+        # just it, and a single click does nothing.
+        member_rows = [
+            widget
+            for widget in _widgets(members_container, Gtk.Box)
+            if "cluster-member-row" in widget.get_css_classes()
+        ]
+        assert len(member_rows) == 2
         connection_signals: list[str] = []
         sidebar.connect("connection-activated", lambda _s, cid: connection_signals.append(cid))
-        member_buttons[0].emit("clicked")
+        sidebar._on_cluster_member_pressed(None, 1, 0.0, 0.0, first.id)
+        assert connection_signals == []
+        sidebar._on_cluster_member_pressed(None, 2, 0.0, 0.0, first.id)
         assert connection_signals == [first.id]
 
         # Another lone single click collapses again.

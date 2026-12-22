@@ -530,6 +530,57 @@ def test_ready_session_exit_is_not_a_failure(
     assert closed == [page]
 
 
+def test_fast_nonzero_exit_after_ready_is_a_failure(
+    window: main_window.PacManagerWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A non-zero exit ~0.5 s after opening is a startup failure even though
+    the pty became ready first (ssh sets up the pty before authenticating).
+
+    Regression (desktop report 2026-12-22): opening a cluster whose second
+    member's ssh failed auth (exit 255, ~0.6 s) closed that tab silently,
+    because ``was_ready`` was already True and the old heuristic only treated
+    ``not was_ready`` non-zero exits as failures.
+    """
+    import time
+    import uuid
+    from types import SimpleNamespace
+
+    from pac_manager.core.model import Connection, ConnectionType
+    from pac_manager.sessions import SessionRecord
+
+    dialogs: list = []
+    closed: list = []
+    monkeypatch.setattr(window, "_sidebar", None, raising=False)
+    monkeypatch.setattr(window, "_show_session_failure_dialog", lambda rec: dialogs.append(rec))
+
+    class FakeTabManager:
+        def close_page_without_confirmation(self, page):
+            closed.append(page)
+
+    monkeypatch.setattr(window, "_tab_manager", FakeTabManager())
+
+    conn = Connection(id=uuid.uuid4().hex, name="c", type=ConnectionType.SSH, host="h")
+    page = SimpleNamespace()
+    rec = SessionRecord(
+        session_id="s1",
+        connection_id=conn.id,
+        connection=conn,
+        exit_code=255,
+        was_ready=True,
+        start_time=time.monotonic() - 0.5,  # exited half a second after opening
+        tab_page=page,
+    )
+    window._on_session_ended(rec)
+    # Give any idle close callback a chance to run; it must NOT fire.
+    for _ in range(20):
+        while GLib.MainContext.default().pending():
+            GLib.MainContext.default().iteration(False)
+        time.sleep(0.005)
+    assert dialogs == [rec]
+    assert closed == []
+    assert getattr(page, "_pac_session_record", "unset") is None
+
+
 def test_application_is_strictly_single_instance(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

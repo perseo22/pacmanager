@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -91,6 +92,13 @@ SIDEBAR_GRIP_WIDTH = 6
 CONFIG_CONFLICT_CHECK_SECONDS = 10
 # Safety timeout for the "connecting" tab spinner if no output/end arrives.
 CONNECTING_TIMEOUT_SECONDS = 10
+# A non-zero exit this soon after the session opened is a startup/connection
+# failure (ssh auth, refused host, bad key) even though the pty became
+# "ready" first — keep the tab and explain, instead of closing it silently.
+# A user disconnect (ctrl-d / `exit`) happens later and stays a normal exit.
+# (Desktop report 2026-12-22: a cluster member whose ssh failed auth ~0.6 s
+# after opening had its tab closed because ``was_ready`` was already True.)
+SESSION_STARTUP_FAILURE_SECONDS = 3.0
 
 
 @dataclass
@@ -989,9 +997,24 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # shutdown) ended normally however odd the exit code looks; only
         # startup failures (never ready, or an explicit backend error) are
         # reported as connection failures.
+        #
+        # Exception: a non-zero exit that lands almost immediately after the
+        # session opened is a startup/connection failure (ssh auth, refused
+        # host, bad key) even though the pty became "ready" first — ssh sets
+        # up the pty before authenticating, so ``was_ready`` is already True
+        # by the time a 255 arrives. A user disconnect happens later and is
+        # still a normal exit. (Desktop report 2026-12-22.)
+        startup_elapsed = time.monotonic() - record.start_time if record.start_time else None
+        fast_startup_failure = (
+            exit_code is not None
+            and exit_code != 0
+            and startup_elapsed is not None
+            and startup_elapsed < SESSION_STARTUP_FAILURE_SECONDS
+        )
         failed = (
             bool(record.error_message)
             or (exit_code is not None and exit_code != 0 and not record.was_ready)
+            or fast_startup_failure
         ) and not record.user_closed
         if failed:
             log.info("session %s failed (exit=%s); keeping tab open", record.session_id, exit_code)

@@ -224,6 +224,9 @@ class PaneController:
         old_leaf = self._focused_leaf
         parent = old_leaf.parent
         root_before = self._root
+        # Which slot of the parent split the old leaf occupied, so the parent's
+        # visible Paned can be updated after the split is built.
+        old_leaf_was_child1 = parent is not None and parent.child1 is old_leaf
 
         if parent is None:
             # Focused leaf was root
@@ -241,6 +244,14 @@ class PaneController:
 
         # Build GTK widget for the split
         self._build_split_widget(split)
+
+        if parent is not None:
+            # Splitting inside an existing split: swap the old leaf's widget for
+            # the new split's Paned in the parent Paned. _build_split_widget
+            # detached the old widget (clearing the parent's slot, so this set
+            # cannot hit a stale child pointer), leaving the parent showing an
+            # empty gap and the new split invisible if this is skipped.
+            self._set_paned_child(parent.widget, split.widget, old_leaf_was_child1)
 
         if self._root is not root_before:
             # Splitting the root reparents the old root widget into the new
@@ -270,18 +281,18 @@ class PaneController:
         # We'll set the actual pixel position when the widget is realized
         split.widget = paned
 
-        # Add children. The widgets may already be parented (the old root
-        # lives in the page's display container); Gtk.Paned requires
-        # parentless children, so unparent first.
+        # Add children. The widgets may already be parented (the old root lives
+        # in the page's display container, or an ancestor Paned); Gtk.Paned
+        # requires parentless children, so detach first. _detach also clears the
+        # old Paned's child slot — a plain unparent() leaves a stale pointer
+        # that makes a later set_*_child() unparent the wrong widget.
         if split.child1 and split.child1.widget:
             child1 = split.child1.widget
-            if child1.get_parent():
-                child1.unparent()
+            self._detach(child1)
             paned.set_start_child(child1)
         if split.child2 and split.child2.widget:
             child2 = split.child2.widget
-            if child2.get_parent():
-                child2.unparent()
+            self._detach(child2)
             paned.set_end_child(child2)
 
         # NOTE: do NOT set the divider position at `realize`. At realize the
@@ -317,6 +328,39 @@ class PaneController:
                 10, PaneController._position_paned_when_allocated, paned, split, _attempt + 1
             )
 
+    @staticmethod
+    def _detach(widget: Gtk.Widget) -> None:
+        """Remove *widget* from its parent, clearing a Paned slot if needed.
+
+        ``Gtk.Paned`` keeps a child pointer after ``unparent()``, so a plain
+        unparent leaves a *stale* child that a later ``set_*_child()`` on that
+        Paned would unparent again — yanking the widget out of whatever new
+        parent it moved to (the desktop "split loses the terminal" bug). Clearing
+        the slot with ``set_*_child(None)`` first removes that trap.
+        """
+        parent = widget.get_parent()
+        if parent is None:
+            return
+        if isinstance(parent, Gtk.Paned):
+            if parent.get_start_child() is widget:
+                parent.set_start_child(None)
+            elif parent.get_end_child() is widget:
+                parent.set_end_child(None)
+        if widget.get_parent() is not None:
+            widget.unparent()
+
+    @staticmethod
+    def _set_paned_child(
+        paned_widget: Gtk.Widget | None, child: Gtk.Widget | None, is_start: bool
+    ) -> None:
+        """Place *child* in *paned_widget*'s start or end slot."""
+        if not isinstance(paned_widget, Gtk.Paned) or child is None:
+            return
+        if is_start:
+            paned_widget.set_start_child(child)
+        else:
+            paned_widget.set_end_child(child)
+
     def close_focused_pane(self) -> bool:
         """Close the currently focused pane.
 
@@ -347,6 +391,9 @@ class PaneController:
 
         # Replace parent with sibling in grandparent
         grandparent = parent.parent
+        # Which slot of the grandparent the discarded parent occupied, so the
+        # sibling's widget goes into the same slot.
+        parent_was_child1 = grandparent is not None and grandparent.child1 == parent
 
         if grandparent is None:
             # Parent was root
@@ -362,6 +409,12 @@ class PaneController:
             # The sibling's widget is still parented inside the discarded
             # Paned; reparent it before focusing so focus can land.
             self._notify_root_changed()
+        elif grandparent is not None and sibling.widget is not None:
+            # Non-root close: move the sibling out of the discarded Paned into
+            # the grandparent's slot. Detach first so no stale Paned child
+            # pointer is left behind (see _detach), then place it.
+            self._detach(sibling.widget)
+            self._set_paned_child(grandparent.widget, sibling.widget, parent_was_child1)
 
         # Clean up
         self._rebuild_leaf_list()
@@ -371,7 +424,7 @@ class PaneController:
 
         # Destroy the old terminal widget
         if leaf_to_close.terminal:
-            leaf_to_close.terminal.unparent()
+            self._detach(leaf_to_close.terminal)
 
         return True
 

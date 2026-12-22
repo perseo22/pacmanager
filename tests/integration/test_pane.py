@@ -5,16 +5,31 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import gi
 import pytest
+
+gi.require_version("Gtk", "4.0")
 
 PROJECT_ROOT = Path(__file__).parent.parent.parent
 
 # Add src to path for imports
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
+from gi.repository import Gtk  # noqa: E402
+
 from pac_manager.core.model import TerminalSettings  # noqa: E402
 from pac_manager.ui.pane import PaneController, PaneNode, PaneOrientation  # noqa: E402
 from pac_manager.ui.terminal import TerminalWidget  # noqa: E402
+
+
+def _all_widgets(widget):
+    """Every descendant of *widget* (including itself)."""
+    out = [widget]
+    child = widget.get_first_child()
+    while child is not None:
+        out.extend(_all_widgets(child))
+        child = child.get_next_sibling()
+    return out
 
 
 class TestPaneController:
@@ -117,6 +132,59 @@ class TestPaneController:
 
         # Should have 4 leaves
         assert len(self.controller._leaf_nodes) == 4
+
+    def test_nested_split_widget_tree(self) -> None:
+        """Splitting inside an existing split keeps the *widget* tree in sync.
+
+        Regression (desktop report 2026-12-22): split right then split down left
+        the parent Paned pointing at the moved terminal, so the original pane
+        vanished and the new split was never shown. The node tree was always
+        correct; the visible Paneds were not.
+        """
+        self.controller = PaneController(on_focus_change=self._on_focus_change)
+        leaf1 = self.controller.create_initial_leaf(TerminalSettings())
+        leaf2 = self.controller.split_right()  # root: H[leaf1, leaf2]
+        leaf3 = self.controller.split_down()  # focus leaf2 -> H[leaf1, V[leaf2, leaf3]]
+
+        root = self.controller.root
+        assert root is not None and root.is_split()
+        root_paned = root.widget
+        assert isinstance(root_paned, Gtk.Paned)
+        # Root shows leaf1 on the left and the vertical split on the right.
+        assert root_paned.get_start_child() is leaf1.widget
+        inner = root_paned.get_end_child()
+        assert inner is leaf2.parent.widget  # the vertical split's Paned
+        assert isinstance(inner, Gtk.Paned)
+        assert inner.get_start_child() is leaf2.widget
+        assert inner.get_end_child() is leaf3.widget
+
+        # Every terminal is reachable in the visible widget tree.
+        widgets = _all_widgets(root_paned)
+        for leaf in (leaf1, leaf2, leaf3):
+            assert leaf.widget in widgets
+
+    def test_close_pane_widget_tree(self) -> None:
+        """Closing a pane reparents the sibling so no empty gap is left."""
+        self.controller = PaneController(on_focus_change=self._on_focus_change)
+        leaf1 = self.controller.create_initial_leaf(TerminalSettings())
+        leaf2 = self.controller.split_right()  # root: H[leaf1, leaf2]
+        leaf3 = self.controller.split_down()  # focus leaf2 -> H[leaf1, V[leaf2, leaf3]]
+
+        self.controller.focus_prev_pane()
+        assert self.controller.focused_leaf == leaf2
+        assert self.controller.close_focused_pane() is True
+
+        # The vertical split collapses to leaf3 directly under the root.
+        root = self.controller.root
+        assert root is not None and root.is_split()
+        root_paned = root.widget
+        assert isinstance(root_paned, Gtk.Paned)
+        assert root_paned.get_start_child() is leaf1.widget
+        assert root_paned.get_end_child() is leaf3.widget
+
+        widgets = _all_widgets(root_paned)
+        assert leaf1.widget in widgets
+        assert leaf3.widget in widgets
 
     def test_focus_next_prev(self) -> None:
         """Test focusing next/previous panes."""

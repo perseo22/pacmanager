@@ -37,6 +37,7 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     close_on_escape,
     wrap_with_headerbar,
 )
+from pac_manager.ui.editor.cluster_editor import ScriptDialog  # noqa: E402
 from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
 
 if TYPE_CHECKING:
@@ -284,10 +285,19 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         right_box.append(hist_scrolled)
 
         # Cluster Scripts
+        scripts_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         scripts_label = Gtk.Label()
         scripts_label.set_markup("<b>{}</b>".format(_("Cluster Scripts")))
         scripts_label.set_halign(Gtk.Align.START)
-        right_box.append(scripts_label)
+        scripts_label.set_hexpand(True)
+        scripts_header.append(scripts_label)
+        # Create/edit scripts right where they are used, instead of only in the
+        # Clusters editor (the scripts list used to be read-only + Run).
+        self._add_script_btn = Gtk.Button(label=_("Add Script"))
+        self._add_script_btn.add_css_class("pac-primary")
+        self._add_script_btn.connect("clicked", self._on_add_script)
+        scripts_header.append(self._add_script_btn)
+        right_box.append(scripts_header)
 
         self._scripts_list = Gtk.ListBox()
         self._scripts_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
@@ -494,6 +504,22 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
             run_btn.connect("clicked", lambda _, s=script: self._run_script(s))
             row.add_suffix(run_btn)
 
+            # Edit / remove buttons (the script belongs to *cluster*).
+            edit_btn = Gtk.Button(icon_name="document-edit-symbolic")
+            edit_btn.set_tooltip_text(_("Edit script"))
+            edit_btn.add_css_class("flat")
+            edit_btn.connect("clicked", lambda _, s=script, c=cluster: self._on_edit_script(c, s))
+            row.add_suffix(edit_btn)
+
+            remove_btn = Gtk.Button(icon_name="user-trash-symbolic")
+            remove_btn.set_tooltip_text(_("Remove script"))
+            remove_btn.add_css_class("flat")
+            remove_btn.add_css_class("destructive-action")
+            remove_btn.connect(
+                "clicked", lambda _, s=script, c=cluster: self._on_remove_script(c, s)
+            )
+            row.add_suffix(remove_btn)
+
             self._scripts_list.append(row)
 
     def _on_select_all(self, _btn: Gtk.Button) -> None:
@@ -537,6 +563,102 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
 
         # Expand variables for each member and send
         self._execute_script_on_sessions(script, target_sessions)
+
+    # -- script management (add / edit / remove) ---------------------------
+
+    def _selected_cluster_for_edit(self) -> Cluster | None:
+        """The selected cluster, or None (with a toast) when none is selected."""
+        cluster_id = self._get_selected_cluster_id()
+        if cluster_id is None or self._config_store is None:
+            self._show_toast(_("Select a cluster first"))
+            return None
+        for cluster in self._config_store.config.clusters:
+            if cluster.id == cluster_id:
+                return cluster
+        self._show_toast(_("Cluster not found"))
+        return None
+
+    def _on_add_script(self, _btn: Gtk.Button) -> None:
+        """Open the script editor to create a script in the selected cluster."""
+        cluster = self._selected_cluster_for_edit()
+        if cluster is None or self._config_store is None:
+            return
+        dialog = ScriptDialog(
+            self,
+            _("Add Script"),
+            global_variables=self._config_store.config.global_variables,
+        )
+        dialog._on_save_callback = lambda script: self._save_new_script(cluster, script)
+        dialog.present(self)
+
+    def _on_edit_script(self, cluster: Cluster, script: ClusterScript) -> None:
+        """Open the script editor pre-filled with an existing script."""
+        if self._config_store is None:
+            return
+        dialog = ScriptDialog(
+            self,
+            _("Edit Script"),
+            script,
+            global_variables=self._config_store.config.global_variables,
+        )
+        dialog._on_save_callback = lambda new: self._save_updated_script(cluster, script, new)
+        dialog.present(self)
+
+    def _on_remove_script(self, cluster: Cluster, script: ClusterScript) -> None:
+        """Remove a script from the cluster, after confirmation."""
+        dialog = alert_dialog(
+            _("Remove Script"),
+            _("Are you sure you want to remove this script?"),
+            [("cancel", _("Cancel")), ("remove", _("Remove"))],
+            suggested_response="cancel",
+            close_response="cancel",
+            destructive_response="remove",
+        )
+
+        def on_response(_dialog: Adw.AlertDialog, response: str) -> None:
+            if response == "remove":
+                self._remove_script_from_cluster(cluster, script)
+
+        dialog.connect("response", on_response)
+        dialog.present(self)
+
+    def _remove_script_from_cluster(self, cluster: Cluster, script: ClusterScript) -> None:
+        if self._config_store is None:
+            return
+        with self._config_store.transaction():
+            if script in cluster.scripts:
+                cluster.scripts.remove(script)
+        self._config_store.save()
+        self._refresh_scripts()
+        self._show_toast(_("Script '{name}' removed").format(name=script.name))
+
+    def _save_new_script(self, cluster: Cluster, script: ClusterScript) -> None:
+        if self._config_store is None:
+            return
+        with self._config_store.transaction():
+            cluster.scripts.append(script)
+        self._config_store.save()
+        self._refresh_scripts()
+        self._show_toast(_("Script '{name}' added").format(name=script.name))
+
+    def _save_updated_script(
+        self, cluster: Cluster, old: ClusterScript, new: ClusterScript
+    ) -> None:
+        if self._config_store is None:
+            return
+        with self._config_store.transaction():
+            cluster.scripts = [new if s is old else s for s in cluster.scripts]
+        self._config_store.save()
+        self._refresh_scripts()
+        self._show_toast(_("Script '{name}' saved").format(name=new.name))
+
+    def _refresh_scripts(self) -> None:
+        """Rebuild the scripts list for the currently selected cluster."""
+        if self._config_store is None:
+            return
+        cluster_id = self._get_selected_cluster_id()
+        clusters = {c.id: c for c in self._config_store.config.clusters}
+        self._populate_scripts(cluster_id, clusters)
 
     def _execute_script_on_sessions(
         self, script: ClusterScript, sessions: list[SessionRecord]

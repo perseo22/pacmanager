@@ -19,7 +19,12 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from pac_manager.core.config import ConfigStore  # noqa: E402
-from pac_manager.core.model import Cluster, Connection, ConnectionType  # noqa: E402
+from pac_manager.core.model import (  # noqa: E402
+    Cluster,
+    ClusterScript,
+    Connection,
+    ConnectionType,
+)
 from pac_manager.ui import pcc as pcc_module  # noqa: E402
 from pac_manager.ui.pcc import (  # noqa: E402
     PCCHistoryEntry,
@@ -258,6 +263,164 @@ def test_show_pcc_window_reuses_one_window(tmp_path: Path) -> None:
         pcc_module._pcc_window = None
         parent.destroy()
         store.close()
+
+
+def _find(widget, cls):
+    """Every *cls* widget in *widget*'s tree (including *widget* itself)."""
+    found = []
+    if isinstance(widget, cls):
+        found.append(widget)
+    child = widget.get_first_child()
+    while child is not None:
+        found.extend(_find(child, cls))
+        child = child.get_next_sibling()
+    return found
+
+
+def _pump(seconds: float = 0.1) -> None:
+    ctx = GLib.MainContext.default()
+    import time
+
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        while ctx.pending():
+            ctx.iteration(False)
+        time.sleep(0.005)
+
+
+def _make_pcc(tmp_path: Path, cluster: Cluster, with_session: bool = True):
+    """A PCC window over *cluster*; returns (win, parent, store, session_manager)."""
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    store.config.clusters.append(cluster)
+    conn = Connection(
+        id=uuid.uuid4().hex,
+        name="c1",
+        type=ConnectionType.SSH,
+        host="h",
+        user="u",
+        cluster_ids=[cluster.id],
+    )
+    store.add_connection(conn)
+    sessions = [_FakeSession("sess1", conn)] if with_session else []
+    sm = _StubSessionManager(sessions)
+    parent = Adw.Window()
+    win = PCCWindow(parent, sm, store)  # type: ignore[arg-type]
+    return win, parent, store, sm
+
+
+def _cleanup(win, parent, store) -> None:
+    if win._update_timer:
+        GLib.source_remove(win._update_timer)
+    win.destroy()
+    parent.destroy()
+    store.close()
+
+
+@needs_display
+def test_pcc_scripts_section_has_add_and_row_buttons(tmp_path: Path) -> None:
+    """The scripts section can create and edit scripts, not only run them."""
+    Adw.init()
+    cluster = Cluster(
+        id=uuid.uuid4().hex,
+        name="clust1",
+        scripts=[ClusterScript(name="deploy", command="echo hi")],
+    )
+    win, parent, store, _sm = _make_pcc(tmp_path, cluster)
+    try:
+        # An "Add Script" button sits by the "Cluster Scripts" heading.
+        assert len([b for b in _find(win, Gtk.Button) if b.get_label() == "Add Script"]) == 1
+
+        # Select the cluster so its scripts are listed.
+        win._cluster_combo.set_selected(1)
+        _pump()
+        row = win._scripts_list.get_row_at_index(0)
+        assert row is not None
+        buttons = _find(row, Gtk.Button)
+        labels = [b.get_label() for b in buttons]
+        tooltips = [b.get_tooltip_text() for b in buttons]
+        assert "Run" in labels
+        assert "Edit script" in tooltips
+        assert "Remove script" in tooltips
+    finally:
+        _cleanup(win, parent, store)
+
+
+@needs_display
+def test_pcc_add_script_opens_editor_and_saves(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Add Script opens the editor; saving through it mutates + saves the cluster."""
+    Adw.init()
+    cluster = Cluster(id=uuid.uuid4().hex, name="clust1")
+    win, parent, store, _sm = _make_pcc(tmp_path, cluster)
+
+    created = []
+
+    class _FakeDialog:
+        def __init__(self, parent_arg, title, script=None, global_variables=None):
+            self.title = title
+            self._on_save_callback = None
+            created.append(self)
+
+        def present(self, parent_arg=None):
+            pass
+
+    monkeypatch.setattr(pcc_module, "ScriptDialog", _FakeDialog)
+    try:
+        win._cluster_combo.set_selected(1)
+        win._on_add_script(None)
+        assert len(created) == 1
+        assert created[0].title == "Add Script"
+
+        # Saving through the dialog adds the script to the cluster and the list.
+        created[0]._on_save_callback(ClusterScript(name="deploy", command="echo hi"))
+        assert any(s.name == "deploy" for s in cluster.scripts)
+        assert win._scripts_list.get_row_at_index(0) is not None
+    finally:
+        _cleanup(win, parent, store)
+
+
+@needs_display
+def test_pcc_save_update_and_remove_script(tmp_path: Path) -> None:
+    """_save_updated_script replaces in place; _remove_script_from_cluster deletes."""
+    Adw.init()
+    original = ClusterScript(name="old", command="echo old")
+    cluster = Cluster(id=uuid.uuid4().hex, name="clust1", scripts=[original])
+    win, parent, store, _sm = _make_pcc(tmp_path, cluster)
+    try:
+        win._cluster_combo.set_selected(1)
+        _pump()
+
+        # Update replaces the old script object with the new one.
+        updated = ClusterScript(name="new", command="echo new")
+        win._save_updated_script(cluster, original, updated)
+        assert updated in cluster.scripts
+        assert original not in cluster.scripts
+
+        # Remove deletes it.
+        win._remove_script_from_cluster(cluster, updated)
+        assert cluster.scripts == []
+        assert win._scripts_list.get_row_at_index(0) is None
+    finally:
+        _cleanup(win, parent, store)
+
+
+@needs_display
+def test_pcc_add_script_without_cluster_toasts(tmp_path: Path) -> None:
+    """With no cluster selected, Add explains instead of opening the editor."""
+    Adw.init()
+    cluster = Cluster(id=uuid.uuid4().hex, name="clust1")
+    win, parent, store, _sm = _make_pcc(tmp_path, cluster, with_session=False)
+    toasts: list = []
+    win._show_toast = lambda msg, timeout=3: toasts.append(msg)  # type: ignore[method-assign]
+    try:
+        # No session -> the combo has no cluster -> nothing is selected.
+        assert win._get_selected_cluster_id() is None
+        assert win._selected_cluster_for_edit() is None
+        assert toasts  # a guiding toast was shown
+    finally:
+        _cleanup(win, parent, store)
 
 
 if __name__ == "__main__":

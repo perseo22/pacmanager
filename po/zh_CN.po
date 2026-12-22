@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/david/pac-manager/issues\n"
-"POT-Creation-Date: 2026-12-22 10:05+0100\n"
+"POT-Creation-Date: 2026-12-22 14:46+0100\n"
 "PO-Revision-Date: 2026-12-14 18:40+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -69,7 +69,8 @@ msgstr "此操作无法撤销。"
 
 #: src/pac_manager/ui/tree_view.py:1131 src/pac_manager/ui/import_dialog.py:411
 #: src/pac_manager/ui/import_dialog.py:502 src/pac_manager/ui/pipe_view.py:167
-#: src/pac_manager/ui/pcc.py:606 src/pac_manager/ui/recording_browser.py:342
+#: src/pac_manager/ui/pcc.py:612 src/pac_manager/ui/pcc.py:728
+#: src/pac_manager/ui/recording_browser.py:342
 #: src/pac_manager/ui/quick_connect.py:147 src/pac_manager/ui/feedback.py:146
 #: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:383
 #: src/pac_manager/ui/preferences.py:910 src/pac_manager/ui/main_window.py:1568
@@ -113,16 +114,16 @@ msgstr "取消"
 msgid "Delete"
 msgstr "删除"
 
-#: src/pac_manager/ui/tree_view.py:1535 src/pac_manager/ui/import_dialog.py:710
+#: src/pac_manager/ui/tree_view.py:1547 src/pac_manager/ui/import_dialog.py:710
 #: src/pac_manager/ui/command_palette.py:58
 msgid "Connections"
 msgstr "连接"
 
-#: src/pac_manager/ui/tree_view.py:1536
+#: src/pac_manager/ui/tree_view.py:1548
 msgid "Favourites"
 msgstr "收藏夹"
 
-#: src/pac_manager/ui/tree_view.py:1537 src/pac_manager/ui/import_dialog.py:712
+#: src/pac_manager/ui/tree_view.py:1549 src/pac_manager/ui/import_dialog.py:712
 #: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:569
 #: src/pac_manager/ui/editor/connection_editor.py:376
 #: src/pac_manager/ui/editor/cluster_editor.py:84
@@ -132,78 +133,78 @@ msgstr "收藏夹"
 msgid "Clusters"
 msgstr "集群"
 
-#: src/pac_manager/ui/tree_view.py:1571 src/pac_manager/ui/main_window.py:4329
+#: src/pac_manager/ui/tree_view.py:1583 src/pac_manager/ui/main_window.py:4329
 msgid "Filter connections"
 msgstr "筛选连接"
 
-#: src/pac_manager/ui/tree_view.py:1584 src/pac_manager/ui/main_window.py:4337
+#: src/pac_manager/ui/tree_view.py:1596 src/pac_manager/ui/main_window.py:4337
 msgid "No connections"
 msgstr "暂无连接"
 
-#: src/pac_manager/ui/tree_view.py:1585
+#: src/pac_manager/ui/tree_view.py:1597
 msgid "Create your first connection or import existing ones."
 msgstr "创建您的第一个连接，或导入现有连接。"
 
-#: src/pac_manager/ui/tree_view.py:1587 src/pac_manager/ui/menus.py:86
+#: src/pac_manager/ui/tree_view.py:1599 src/pac_manager/ui/menus.py:86
 #: src/pac_manager/ui/menus.py:303 src/pac_manager/ui/actions.py:47
 msgid "New Connection…"
 msgstr "新建连接…"
 
-#: src/pac_manager/ui/tree_view.py:1588 src/pac_manager/ui/menus.py:89
+#: src/pac_manager/ui/tree_view.py:1600 src/pac_manager/ui/menus.py:89
 #: src/pac_manager/ui/menus.py:305 src/pac_manager/ui/actions.py:68
 msgid "Quick Connect…"
 msgstr "快速连接…"
 
-#: src/pac_manager/ui/tree_view.py:1589 src/pac_manager/ui/menus.py:93
+#: src/pac_manager/ui/tree_view.py:1601 src/pac_manager/ui/menus.py:93
 #: src/pac_manager/ui/menus.py:306 src/pac_manager/ui/actions.py:85
 msgid "Import…"
 msgstr "导入…"
 
-#: src/pac_manager/ui/tree_view.py:1609
+#: src/pac_manager/ui/tree_view.py:1626
 msgid "No favourites"
 msgstr "没有收藏"
 
-#: src/pac_manager/ui/tree_view.py:1610
+#: src/pac_manager/ui/tree_view.py:1627
 msgid "Mark a connection as a favourite to pin it here."
 msgstr "将连接标记为收藏即可固定在此处。"
 
-#: src/pac_manager/ui/tree_view.py:1629
+#: src/pac_manager/ui/tree_view.py:1652
 msgid "No clusters"
 msgstr "没有集群"
 
-#: src/pac_manager/ui/tree_view.py:1630
+#: src/pac_manager/ui/tree_view.py:1653
 msgid ""
 "Group connections into clusters to open them together or broadcast to them."
 msgstr "将连接分组为集群，以便一起打开或向它们广播。"
 
-#: src/pac_manager/ui/tree_view.py:1631 src/pac_manager/ui/menus.py:176
+#: src/pac_manager/ui/tree_view.py:1654 src/pac_manager/ui/menus.py:176
 #: src/pac_manager/ui/actions.py:168
 msgid "Edit Clusters…"
 msgstr "编辑集群…"
 
-#: src/pac_manager/ui/tree_view.py:1752
+#: src/pac_manager/ui/tree_view.py:1851
 #, python-brace-format
 msgid "{count} members"
 msgstr "{count} 个成员"
 
-#: src/pac_manager/ui/tree_view.py:1901
+#: src/pac_manager/ui/tree_view.py:2033
 #: src/pac_manager/ui/recording_browser.py:302
 msgid "Open"
 msgstr "打开"
 
-#: src/pac_manager/ui/tree_view.py:1902
+#: src/pac_manager/ui/tree_view.py:2034
 msgid "Open Each in Separate Windows"
 msgstr "分别在单独窗口中打开"
 
-#: src/pac_manager/ui/tree_view.py:1904
+#: src/pac_manager/ui/tree_view.py:2036
 msgid "Disable Broadcast"
 msgstr "停用广播"
 
-#: src/pac_manager/ui/tree_view.py:1904
+#: src/pac_manager/ui/tree_view.py:2036
 msgid "Enable Broadcast"
 msgstr "启用广播"
 
-#: src/pac_manager/ui/tree_view.py:1907 src/pac_manager/ui/menus.py:140
+#: src/pac_manager/ui/tree_view.py:2039 src/pac_manager/ui/menus.py:140
 #: src/pac_manager/ui/menus.py:256
 #: src/pac_manager/ui/editor/keybindings_editor.py:81
 msgid "Edit…"
@@ -436,7 +437,7 @@ msgid "Pipe Output"
 msgstr "管道输出"
 
 #: src/pac_manager/ui/pipe_view.py:123 src/pac_manager/ui/pipe_view.py:127
-#: src/pac_manager/ui/pcc.py:234 src/pac_manager/ui/quick_connect.py:282
+#: src/pac_manager/ui/pcc.py:235 src/pac_manager/ui/quick_connect.py:282
 #: src/pac_manager/ui/editor/connection_editor.py:565
 #: src/pac_manager/ui/editor/macro_editor.py:383
 #: src/pac_manager/ui/script_editor.py:77
@@ -477,7 +478,7 @@ msgstr "捕获标准错误"
 msgid "Show standard error in the output view"
 msgstr "在输出视图中显示标准错误"
 
-#: src/pac_manager/ui/pipe_view.py:162 src/pac_manager/ui/pcc.py:492
+#: src/pac_manager/ui/pipe_view.py:162 src/pac_manager/ui/pcc.py:502
 #: src/pac_manager/ui/main_window.py:3286
 msgid "Run"
 msgstr "运行"
@@ -491,7 +492,7 @@ msgid "Status and timing information"
 msgstr "状态和耗时信息"
 
 #: src/pac_manager/ui/pipe_view.py:201 src/pac_manager/ui/pipe_view.py:621
-#: src/pac_manager/ui/pcc.py:102 src/pac_manager/ui/pcc.py:108
+#: src/pac_manager/ui/pcc.py:103 src/pac_manager/ui/pcc.py:109
 msgid "Ready"
 msgstr "就绪"
 
@@ -532,7 +533,7 @@ msgstr "清除"
 msgid "Automatically insert output into the focused terminal after execution"
 msgstr "执行后自动将输出插入到聚焦的终端"
 
-#: src/pac_manager/ui/pipe_view.py:308 src/pac_manager/ui/pcc.py:577
+#: src/pac_manager/ui/pipe_view.py:308 src/pac_manager/ui/pcc.py:699
 msgid "Command is empty"
 msgstr "命令为空"
 
@@ -644,21 +645,21 @@ msgstr "输出已保存到 {}"
 msgid "Error"
 msgstr "错误"
 
-#: src/pac_manager/ui/pcc.py:98
+#: src/pac_manager/ui/pcc.py:99
 #, python-brace-format
 msgid "{cluster} | {host} | {user} | {status}"
 msgstr "{cluster} | {host} | {user} | {status}"
 
-#: src/pac_manager/ui/pcc.py:99
+#: src/pac_manager/ui/pcc.py:100
 msgid "No cluster"
 msgstr "无集群"
 
-#: src/pac_manager/ui/pcc.py:100
+#: src/pac_manager/ui/pcc.py:101
 #: src/pac_manager/ui/editor/cluster_editor.py:398
 msgid "(local)"
 msgstr "（本地）"
 
-#: src/pac_manager/ui/pcc.py:101
+#: src/pac_manager/ui/pcc.py:102
 #: src/pac_manager/ui/editor/keybindings_editor.py:76
 #: src/pac_manager/ui/editor/keybindings_editor.py:451
 #: src/pac_manager/ui/editor/keybindings_editor.py:458
@@ -668,72 +669,78 @@ msgstr "（本地）"
 msgid "(none)"
 msgstr "（无）"
 
-#: src/pac_manager/ui/pcc.py:142
+#: src/pac_manager/ui/pcc.py:143
 msgid "Power Cluster Controller"
 msgstr "集群批量控制"
 
-#: src/pac_manager/ui/pcc.py:186 src/pac_manager/ui/main_window.py:637
+#: src/pac_manager/ui/pcc.py:187 src/pac_manager/ui/main_window.py:637
 #: src/pac_manager/ui/main_window.py:3056
 #: src/pac_manager/ui/editor/macro_editor.py:84
 #: src/pac_manager/ui/editor/macro_editor.py:398
 msgid "Cluster"
 msgstr "集群"
 
-#: src/pac_manager/ui/pcc.py:187
+#: src/pac_manager/ui/pcc.py:188
 msgid "Filter targets by cluster"
 msgstr "按集群筛选目标"
 
-#: src/pac_manager/ui/pcc.py:195
+#: src/pac_manager/ui/pcc.py:196
 msgid "Targets"
 msgstr "目标"
 
-#: src/pac_manager/ui/pcc.py:203
+#: src/pac_manager/ui/pcc.py:204
 msgid "Select All"
 msgstr "全选"
 
-#: src/pac_manager/ui/pcc.py:207
+#: src/pac_manager/ui/pcc.py:208
 msgid "Select None"
 msgstr "全不选"
 
-#: src/pac_manager/ui/pcc.py:242
+#: src/pac_manager/ui/pcc.py:243
 msgid "Enter command to send to selected targets..."
 msgstr "输入要发送到所选目标的命令..."
 
-#: src/pac_manager/ui/pcc.py:257
+#: src/pac_manager/ui/pcc.py:258
 msgid "Send to Selected"
 msgstr "发送给选中"
 
-#: src/pac_manager/ui/pcc.py:258
+#: src/pac_manager/ui/pcc.py:259
 msgid "Send to selected targets (Ctrl+Enter)"
 msgstr "发送到所选目标 (Ctrl+Enter)"
 
-#: src/pac_manager/ui/pcc.py:263
+#: src/pac_manager/ui/pcc.py:264
 msgid "Send to All"
 msgstr "发送给全部"
 
-#: src/pac_manager/ui/pcc.py:264
+#: src/pac_manager/ui/pcc.py:265
 msgid "Send to all targets (Ctrl+Shift+Enter)"
 msgstr "发送到所有目标 (Ctrl+Shift+Enter)"
 
-#: src/pac_manager/ui/pcc.py:272
+#: src/pac_manager/ui/pcc.py:273
 msgid "History (last 50)"
 msgstr "历史（最近 50 条）"
 
-#: src/pac_manager/ui/pcc.py:288
+#: src/pac_manager/ui/pcc.py:290
 msgid "Cluster Scripts"
 msgstr "集群脚本"
 
-#: src/pac_manager/ui/pcc.py:421
+#: src/pac_manager/ui/pcc.py:296 src/pac_manager/ui/pcc.py:588
+#: src/pac_manager/ui/editor/cluster_editor.py:439
+#: src/pac_manager/ui/editor/cluster_editor.py:523
+msgid "Add Script"
+msgstr "添加脚本"
+
+#: src/pac_manager/ui/pcc.py:431
 msgid "All Clusters"
 msgstr "所有集群"
 
-#: src/pac_manager/ui/pcc.py:485
+#: src/pac_manager/ui/pcc.py:495
 #: src/pac_manager/ui/editor/cluster_editor.py:610
 #, python-brace-format
 msgid "{command} | Send on open: {send}"
 msgstr "{command} | 打开时发送: {send}"
 
-#: src/pac_manager/ui/pcc.py:487 src/pac_manager/ui/dialogs.py:273
+#: src/pac_manager/ui/pcc.py:497 src/pac_manager/ui/dialogs.py:273
 #: src/pac_manager/ui/dialogs.py:313 src/pac_manager/ui/dialogs.py:325
 #: src/pac_manager/ui/dialogs.py:328
 #: src/pac_manager/ui/editor/cluster_editor.py:555
@@ -744,7 +751,7 @@ msgstr "{command} | 打开时发送: {send}"
 msgid "Yes"
 msgstr "是"
 
-#: src/pac_manager/ui/pcc.py:487 src/pac_manager/ui/dialogs.py:273
+#: src/pac_manager/ui/pcc.py:497 src/pac_manager/ui/dialogs.py:273
 #: src/pac_manager/ui/dialogs.py:313 src/pac_manager/ui/dialogs.py:325
 #: src/pac_manager/ui/dialogs.py:328
 #: src/pac_manager/ui/editor/cluster_editor.py:555
@@ -755,56 +762,115 @@ msgstr "是"
 msgid "No"
 msgstr "否"
 
-#: src/pac_manager/ui/pcc.py:514
+#: src/pac_manager/ui/pcc.py:509
+#: src/pac_manager/ui/editor/cluster_editor.py:617
+msgid "Edit script"
+msgstr "编辑脚本"
+
+#: src/pac_manager/ui/pcc.py:515
+#: src/pac_manager/ui/editor/cluster_editor.py:623
+msgid "Remove script"
+msgstr "移除脚本"
+
+#: src/pac_manager/ui/pcc.py:540
 msgid "No cluster selected"
 msgstr "未选择集群"
 
-#: src/pac_manager/ui/pcc.py:524
+#: src/pac_manager/ui/pcc.py:550 src/pac_manager/ui/pcc.py:578
 msgid "Cluster not found"
 msgstr "未找到集群"
 
-#: src/pac_manager/ui/pcc.py:535 src/pac_manager/ui/main_window.py:1147
+#: src/pac_manager/ui/pcc.py:561 src/pac_manager/ui/main_window.py:1147
 msgid "No active sessions for cluster members"
 msgstr "集群成员没有活动会话"
 
-#: src/pac_manager/ui/pcc.py:552
+#: src/pac_manager/ui/pcc.py:573
+msgid "Select a cluster first"
+msgstr "请先选择一个集群"
+
+#: src/pac_manager/ui/pcc.py:600
+#: src/pac_manager/ui/editor/cluster_editor.py:633
+msgid "Edit Script"
+msgstr "编辑脚本"
+
+#: src/pac_manager/ui/pcc.py:610
+#: src/pac_manager/ui/editor/cluster_editor.py:650
+msgid "Remove Script"
+msgstr "移除脚本"
+
+#: src/pac_manager/ui/pcc.py:611
+#: src/pac_manager/ui/editor/cluster_editor.py:651
+msgid "Are you sure you want to remove this script?"
+msgstr "确定要移除此脚本吗?"
+
+#: src/pac_manager/ui/pcc.py:612
+#: src/pac_manager/ui/editor/connection_editor.py:722
+#: src/pac_manager/ui/editor/connection_editor.py:773
+#: src/pac_manager/ui/editor/connection_editor.py:1095
+#: src/pac_manager/ui/editor/connection_editor.py:1121
+#: src/pac_manager/ui/editor/connection_editor.py:1836
+#: src/pac_manager/ui/editor/connection_editor.py:1988
+#: src/pac_manager/ui/editor/cluster_editor.py:268
+#: src/pac_manager/ui/editor/cluster_editor.py:590
+#: src/pac_manager/ui/editor/cluster_editor.py:652
+#: src/pac_manager/ui/editor/macro_editor.py:273
+#: src/pac_manager/ui/editor/expect_editor.py:405
+msgid "Remove"
+msgstr "移除"
+
+#: src/pac_manager/ui/pcc.py:633
+#, python-brace-format
+msgid "Script '{name}' removed"
+msgstr "已移除脚本 '{name}'"
+
+#: src/pac_manager/ui/pcc.py:642
+#, python-brace-format
+msgid "Script '{name}' added"
+msgstr "已添加脚本 '{name}'"
+
+#: src/pac_manager/ui/pcc.py:653
+#, python-brace-format
+msgid "Script '{name}' saved"
+msgstr "已保存脚本 '{name}'"
+
+#: src/pac_manager/ui/pcc.py:674
 #, python-brace-format
 msgid "Script '{name}' sent to {count} target(s)"
 msgstr "已将脚本 '{name}' 发送到 {count} 个目标"
 
-#: src/pac_manager/ui/pcc.py:587
+#: src/pac_manager/ui/pcc.py:709
 msgid "No targets selected"
 msgstr "未选择目标"
 
-#: src/pac_manager/ui/pcc.py:601
+#: src/pac_manager/ui/pcc.py:723
 msgid "Dangerous Command Detected"
 msgstr "检测到危险命令"
 
-#: src/pac_manager/ui/pcc.py:603
+#: src/pac_manager/ui/pcc.py:725
 #, python-brace-format
 msgid ""
 "The command matches a dangerous pattern. Are you sure you want to send this "
 "to {count} target(s)?"
 msgstr "该命令匹配危险模式。确定要将其发送到 {count} 个目标吗?"
 
-#: src/pac_manager/ui/pcc.py:606
+#: src/pac_manager/ui/pcc.py:728
 msgid "Send Anyway"
 msgstr "仍然发送"
 
-#: src/pac_manager/ui/pcc.py:633
+#: src/pac_manager/ui/pcc.py:755
 msgid "Sent"
 msgstr "已发送"
 
-#: src/pac_manager/ui/pcc.py:635
+#: src/pac_manager/ui/pcc.py:757
 msgid "Not connected"
 msgstr "未连接"
 
-#: src/pac_manager/ui/pcc.py:637
+#: src/pac_manager/ui/pcc.py:759
 #, python-brace-format
 msgid "Command sent to {count} target(s)"
 msgstr "命令已发送到 {count} 个目标"
 
-#: src/pac_manager/ui/pcc.py:660
+#: src/pac_manager/ui/pcc.py:782
 #, python-brace-format
 msgid "Sent to {count} target(s) at {time}"
 msgstr "已于 {time} 发送到 {count} 个目标"
@@ -3094,20 +3160,6 @@ msgstr "在连接期间自动响应提示"
 msgid "Add Rule"
 msgstr "添加规则"
 
-#: src/pac_manager/ui/editor/connection_editor.py:722
-#: src/pac_manager/ui/editor/connection_editor.py:773
-#: src/pac_manager/ui/editor/connection_editor.py:1095
-#: src/pac_manager/ui/editor/connection_editor.py:1121
-#: src/pac_manager/ui/editor/connection_editor.py:1836
-#: src/pac_manager/ui/editor/connection_editor.py:1988
-#: src/pac_manager/ui/editor/cluster_editor.py:268
-#: src/pac_manager/ui/editor/cluster_editor.py:590
-#: src/pac_manager/ui/editor/cluster_editor.py:652
-#: src/pac_manager/ui/editor/macro_editor.py:273
-#: src/pac_manager/ui/editor/expect_editor.py:405
-msgid "Remove"
-msgstr "移除"
-
 #: src/pac_manager/ui/editor/connection_editor.py:740
 msgid "Pre-commands"
 msgstr "前置命令"
@@ -3780,11 +3832,6 @@ msgstr "脚本"
 msgid "Named commands that can be broadcast to all cluster members"
 msgstr "可广播到所有集群成员的命名命令"
 
-#: src/pac_manager/ui/editor/cluster_editor.py:439
-#: src/pac_manager/ui/editor/cluster_editor.py:523
-msgid "Add Script"
-msgstr "添加脚本"
-
 #: src/pac_manager/ui/editor/cluster_editor.py:553
 #, python-brace-format
 msgid "{value} | Secret: {secret}"
@@ -3805,26 +3852,6 @@ msgstr "移除变量"
 #: src/pac_manager/ui/editor/cluster_editor.py:589
 msgid "Are you sure you want to remove this variable?"
 msgstr "确定要移除此变量吗?"
-
-#: src/pac_manager/ui/editor/cluster_editor.py:617
-msgid "Edit script"
-msgstr "编辑脚本"
-
-#: src/pac_manager/ui/editor/cluster_editor.py:623
-msgid "Remove script"
-msgstr "移除脚本"
-
-#: src/pac_manager/ui/editor/cluster_editor.py:633
-msgid "Edit Script"
-msgstr "编辑脚本"
-
-#: src/pac_manager/ui/editor/cluster_editor.py:650
-msgid "Remove Script"
-msgstr "移除脚本"
-
-#: src/pac_manager/ui/editor/cluster_editor.py:651
-msgid "Are you sure you want to remove this script?"
-msgstr "确定要移除此脚本吗?"
 
 #: src/pac_manager/ui/editor/cluster_editor.py:734
 msgid "New Variable"

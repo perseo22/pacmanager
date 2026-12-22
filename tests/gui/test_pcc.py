@@ -423,5 +423,48 @@ def test_pcc_add_script_without_cluster_toasts(tmp_path: Path) -> None:
         _cleanup(win, parent, store)
 
 
+@needs_display
+def test_pcc_add_script_disabled_until_cluster_selected(tmp_path: Path) -> None:
+    """Add Script is greyed out (with a hint) until a cluster is selected."""
+    Adw.init()
+    cluster = Cluster(id=uuid.uuid4().hex, name="clust1")
+    win, parent, store, _sm = _make_pcc(tmp_path, cluster)  # has an active session
+    try:
+        # Nothing selected yet (the combo starts on "All Clusters").
+        assert win._get_selected_cluster_id() is None
+        assert win._add_script_btn.get_sensitive() is False
+        assert win._scripts_hint.get_visible() is True
+        assert win._scripts_scrolled.get_visible() is False
+
+        # Selecting the cluster enables Add, hides the hint, shows the list.
+        win._cluster_combo.set_selected(1)
+        _pump()
+        assert win._get_selected_cluster_id() == cluster.id
+        assert win._add_script_btn.get_sensitive() is True
+        assert win._scripts_hint.get_visible() is False
+        assert win._scripts_scrolled.get_visible() is True
+    finally:
+        _cleanup(win, parent, store)
+
+
+@needs_display
+def test_pcc_toasts_use_own_overlay(tmp_path: Path) -> None:
+    """The PCC has no transient parent, so it must own a toast overlay.
+
+    Regression: ``_show_toast`` read ``get_transient_for()`` (always None for
+    the PCC), so every PCC toast — including the script-management guidance —
+    was silently dropped and the UI looked dead.
+    """
+    Adw.init()
+    cluster = Cluster(id=uuid.uuid4().hex, name="clust1")
+    win, parent, store, _sm = _make_pcc(tmp_path, cluster)
+    try:
+        assert win.get_transient_for() is None  # why the old code dropped toasts
+        assert win._toast_overlay is not None
+        win._show_toast("hello")  # must land in the overlay, not raise / vanish
+    finally:
+        _cleanup(win, parent, store)
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

@@ -299,19 +299,34 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         scripts_header.append(self._add_script_btn)
         right_box.append(scripts_header)
 
+        # Scripts belong to a cluster, so managing them needs one selected.
+        # Until then the Add button is greyed out and this hint explains why
+        # (a clickable button that silently did nothing read as "dead").
+        self._scripts_hint = Gtk.Label()
+        self._scripts_hint.set_label(_("Select a cluster to manage its scripts"))
+        self._scripts_hint.set_halign(Gtk.Align.START)
+        self._scripts_hint.set_wrap(True)
+        self._scripts_hint.add_css_class("dim-label")
+        right_box.append(self._scripts_hint)
+
         self._scripts_list = Gtk.ListBox()
         self._scripts_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self._scripts_list.set_vexpand(True)
 
-        scripts_scrolled = Gtk.ScrolledWindow()
-        scripts_scrolled.set_child(self._scripts_list)
-        scripts_scrolled.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
-        scripts_scrolled.set_vexpand(True)
-        right_box.append(scripts_scrolled)
+        self._scripts_scrolled = Gtk.ScrolledWindow()
+        self._scripts_scrolled.set_child(self._scripts_list)
+        self._scripts_scrolled.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        self._scripts_scrolled.set_vexpand(True)
+        right_box.append(self._scripts_scrolled)
 
         content.set_end_child(right_box)
 
-        wrap_with_headerbar(self, main_box)
+        # The PCC is deliberately not transient-for any window (D7), so it
+        # cannot borrow the parent's feedback manager — give it its own toast
+        # overlay instead (its toasts were silently dropped before).
+        self._toast_overlay = Adw.ToastOverlay()
+        self._toast_overlay.set_child(main_box)
+        wrap_with_headerbar(self, self._toast_overlay)
 
     def _connect_signals(self) -> None:
         """Connect signals."""
@@ -480,12 +495,18 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         for child in iter_children(self._scripts_list):
             self._scripts_list.remove(child)
 
-        if cluster_id is None:
+        # Script management needs a selected cluster. Until one is, grey out
+        # "Add Script", show the hint, and hide the (empty) list — a clickable
+        # button that did nothing read as broken.
+        has_cluster = cluster_id is not None and cluster_id in clusters
+        self._add_script_btn.set_sensitive(has_cluster)
+        self._add_script_btn.set_tooltip_text("" if has_cluster else _("Select a cluster first"))
+        self._scripts_hint.set_visible(not has_cluster)
+        self._scripts_scrolled.set_visible(has_cluster)
+        if cluster_id is None or cluster_id not in clusters:
             return
 
-        cluster = clusters.get(cluster_id)
-        if not cluster:
-            return
+        cluster = clusters[cluster_id]
 
         # Add script rows
         for script in cluster.scripts:
@@ -582,7 +603,9 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         """Open the script editor to create a script in the selected cluster."""
         cluster = self._selected_cluster_for_edit()
         if cluster is None or self._config_store is None:
+            log.debug("Add Script: no cluster selected; ignored")
             return
+        log.debug("Add Script: opening editor for cluster %s", cluster.name)
         dialog = ScriptDialog(
             self,
             _("Add Script"),
@@ -800,11 +823,19 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         pass
 
     def _show_toast(self, message: str) -> None:
-        """Show a toast message."""
-        # Get the parent window's feedback manager
-        parent = self.get_transient_for()
-        if parent and hasattr(parent, "feedback"):
-            parent.feedback.toast(message)
+        """Show a toast message in the PCC's own overlay.
+
+        The PCC is not transient-for any window, so it has no parent feedback
+        manager to borrow; it wraps its content in its own ``Adw.ToastOverlay``
+        (see ``_build_ui``). The old code read ``get_transient_for()``, which
+        is always ``None`` here, so every PCC toast was silently dropped.
+        """
+        overlay = getattr(self, "_toast_overlay", None)
+        if overlay is None:
+            return
+        toast = Adw.Toast.new(message)
+        toast.set_timeout(3)
+        overlay.add_toast(toast)
 
     def _close_request(self, *_args: object) -> bool:
         """Handle window close request: stop the update timer, allow close.

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/david/pac-manager/issues\n"
-"POT-Creation-Date: 2026-12-22 14:46+0100\n"
+"POT-Creation-Date: 2026-12-22 16:02+0100\n"
 "PO-Revision-Date: 2026-12-21 08:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -72,7 +72,7 @@ msgstr "لا يمكن التراجع عن هذا الإجراء."
 
 #: src/pac_manager/ui/tree_view.py:1131 src/pac_manager/ui/import_dialog.py:411
 #: src/pac_manager/ui/import_dialog.py:502 src/pac_manager/ui/pipe_view.py:167
-#: src/pac_manager/ui/pcc.py:612 src/pac_manager/ui/pcc.py:728
+#: src/pac_manager/ui/pcc.py:635 src/pac_manager/ui/pcc.py:751
 #: src/pac_manager/ui/recording_browser.py:342
 #: src/pac_manager/ui/quick_connect.py:147 src/pac_manager/ui/feedback.py:146
 #: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:383
@@ -487,7 +487,7 @@ msgstr "التقاط stderr"
 msgid "Show standard error in the output view"
 msgstr "عرض الخطأ القياسي في عرض المخرجات"
 
-#: src/pac_manager/ui/pipe_view.py:162 src/pac_manager/ui/pcc.py:502
+#: src/pac_manager/ui/pipe_view.py:162 src/pac_manager/ui/pcc.py:523
 #: src/pac_manager/ui/main_window.py:3286
 msgid "Run"
 msgstr "تشغيل"
@@ -542,7 +542,7 @@ msgstr "مسح"
 msgid "Automatically insert output into the focused terminal after execution"
 msgstr "إدراج المخرجات تلقائيًا في الطرفية النشطة بعد التنفيذ"
 
-#: src/pac_manager/ui/pipe_view.py:308 src/pac_manager/ui/pcc.py:699
+#: src/pac_manager/ui/pipe_view.py:308 src/pac_manager/ui/pcc.py:722
 msgid "Command is empty"
 msgstr "الأمر فارغ"
 
@@ -733,23 +733,31 @@ msgstr "السجل (آخر 50)"
 msgid "Cluster Scripts"
 msgstr "النصوص البرمجية للعنقود"
 
-#: src/pac_manager/ui/pcc.py:296 src/pac_manager/ui/pcc.py:588
+#: src/pac_manager/ui/pcc.py:296 src/pac_manager/ui/pcc.py:611
 #: src/pac_manager/ui/editor/cluster_editor.py:439
 #: src/pac_manager/ui/editor/cluster_editor.py:523
 msgid "Add Script"
 msgstr "إضافة نص برمجي"
 
-#: src/pac_manager/ui/pcc.py:431
+#: src/pac_manager/ui/pcc.py:306
+msgid "Select a cluster to manage its scripts"
+msgstr "حدد عنقودًا لإدارة سكربته"
+
+#: src/pac_manager/ui/pcc.py:446
 msgid "All Clusters"
 msgstr "جميع العناقيد"
 
-#: src/pac_manager/ui/pcc.py:495
+#: src/pac_manager/ui/pcc.py:503 src/pac_manager/ui/pcc.py:594
+msgid "Select a cluster first"
+msgstr "حدد عنقودًا أولاً"
+
+#: src/pac_manager/ui/pcc.py:516
 #: src/pac_manager/ui/editor/cluster_editor.py:610
 #, python-brace-format
 msgid "{command} | Send on open: {send}"
 msgstr "{command} | الإرسال عند الفتح: {send}"
 
-#: src/pac_manager/ui/pcc.py:497 src/pac_manager/ui/dialogs.py:273
+#: src/pac_manager/ui/pcc.py:518 src/pac_manager/ui/dialogs.py:273
 #: src/pac_manager/ui/dialogs.py:313 src/pac_manager/ui/dialogs.py:325
 #: src/pac_manager/ui/dialogs.py:328
 #: src/pac_manager/ui/editor/cluster_editor.py:555
@@ -760,7 +768,7 @@ msgstr "{command} | الإرسال عند الفتح: {send}"
 msgid "Yes"
 msgstr "نعم"
 
-#: src/pac_manager/ui/pcc.py:497 src/pac_manager/ui/dialogs.py:273
+#: src/pac_manager/ui/pcc.py:518 src/pac_manager/ui/dialogs.py:273
 #: src/pac_manager/ui/dialogs.py:313 src/pac_manager/ui/dialogs.py:325
 #: src/pac_manager/ui/dialogs.py:328
 #: src/pac_manager/ui/editor/cluster_editor.py:555
@@ -771,48 +779,44 @@ msgstr "نعم"
 msgid "No"
 msgstr "لا"
 
-#: src/pac_manager/ui/pcc.py:509
+#: src/pac_manager/ui/pcc.py:530
 #: src/pac_manager/ui/editor/cluster_editor.py:617
 msgid "Edit script"
 msgstr "تحرير النص البرمجي"
 
-#: src/pac_manager/ui/pcc.py:515
+#: src/pac_manager/ui/pcc.py:536
 #: src/pac_manager/ui/editor/cluster_editor.py:623
 msgid "Remove script"
 msgstr "إزالة النص البرمجي"
 
-#: src/pac_manager/ui/pcc.py:540
+#: src/pac_manager/ui/pcc.py:561
 msgid "No cluster selected"
 msgstr "لم يُحدد أي عنقود"
 
-#: src/pac_manager/ui/pcc.py:550 src/pac_manager/ui/pcc.py:578
+#: src/pac_manager/ui/pcc.py:571 src/pac_manager/ui/pcc.py:599
 msgid "Cluster not found"
 msgstr "تعذّر العثور على العنقود"
 
-#: src/pac_manager/ui/pcc.py:561 src/pac_manager/ui/main_window.py:1147
+#: src/pac_manager/ui/pcc.py:582 src/pac_manager/ui/main_window.py:1147
 msgid "No active sessions for cluster members"
 msgstr "لا توجد جلسات نشطة لأعضاء العنقود"
 
-#: src/pac_manager/ui/pcc.py:573
-msgid "Select a cluster first"
-msgstr "حدد عنقودًا أولاً"
-
-#: src/pac_manager/ui/pcc.py:600
+#: src/pac_manager/ui/pcc.py:623
 #: src/pac_manager/ui/editor/cluster_editor.py:633
 msgid "Edit Script"
 msgstr "تحرير النص البرمجي"
 
-#: src/pac_manager/ui/pcc.py:610
+#: src/pac_manager/ui/pcc.py:633
 #: src/pac_manager/ui/editor/cluster_editor.py:650
 msgid "Remove Script"
 msgstr "إزالة النص البرمجي"
 
-#: src/pac_manager/ui/pcc.py:611
+#: src/pac_manager/ui/pcc.py:634
 #: src/pac_manager/ui/editor/cluster_editor.py:651
 msgid "Are you sure you want to remove this script?"
 msgstr "هل أنت متأكد من أنك تريد إزالة هذا النص البرمجي؟"
 
-#: src/pac_manager/ui/pcc.py:612
+#: src/pac_manager/ui/pcc.py:635
 #: src/pac_manager/ui/editor/connection_editor.py:722
 #: src/pac_manager/ui/editor/connection_editor.py:773
 #: src/pac_manager/ui/editor/connection_editor.py:1095
@@ -827,35 +831,35 @@ msgstr "هل أنت متأكد من أنك تريد إزالة هذا النص �
 msgid "Remove"
 msgstr "إزالة"
 
-#: src/pac_manager/ui/pcc.py:633
+#: src/pac_manager/ui/pcc.py:656
 #, python-brace-format
 msgid "Script '{name}' removed"
 msgstr "تمت إزالة السكربت '{name}'"
 
-#: src/pac_manager/ui/pcc.py:642
+#: src/pac_manager/ui/pcc.py:665
 #, python-brace-format
 msgid "Script '{name}' added"
 msgstr "تمت إضافة السكربت '{name}'"
 
-#: src/pac_manager/ui/pcc.py:653
+#: src/pac_manager/ui/pcc.py:676
 #, python-brace-format
 msgid "Script '{name}' saved"
 msgstr "تم حفظ السكربت '{name}'"
 
-#: src/pac_manager/ui/pcc.py:674
+#: src/pac_manager/ui/pcc.py:697
 #, python-brace-format
 msgid "Script '{name}' sent to {count} target(s)"
 msgstr "أُرسل النص البرمجي '{name}' إلى {count} هدفًا"
 
-#: src/pac_manager/ui/pcc.py:709
+#: src/pac_manager/ui/pcc.py:732
 msgid "No targets selected"
 msgstr "لم تُحدد أي أهداف"
 
-#: src/pac_manager/ui/pcc.py:723
+#: src/pac_manager/ui/pcc.py:746
 msgid "Dangerous Command Detected"
 msgstr "تم اكتشاف أمر خطير"
 
-#: src/pac_manager/ui/pcc.py:725
+#: src/pac_manager/ui/pcc.py:748
 #, python-brace-format
 msgid ""
 "The command matches a dangerous pattern. Are you sure you want to send this "
@@ -863,24 +867,24 @@ msgid ""
 msgstr ""
 "يطابق الأمر نمطًا خطيرًا. هل أنت متأكد من أنك تريد إرساله إلى {count} هدفًا؟"
 
-#: src/pac_manager/ui/pcc.py:728
+#: src/pac_manager/ui/pcc.py:751
 msgid "Send Anyway"
 msgstr "الإرسال على أي حال"
 
-#: src/pac_manager/ui/pcc.py:755
+#: src/pac_manager/ui/pcc.py:778
 msgid "Sent"
 msgstr "تم الإرسال"
 
-#: src/pac_manager/ui/pcc.py:757
+#: src/pac_manager/ui/pcc.py:780
 msgid "Not connected"
 msgstr "غير متصل"
 
-#: src/pac_manager/ui/pcc.py:759
+#: src/pac_manager/ui/pcc.py:782
 #, python-brace-format
 msgid "Command sent to {count} target(s)"
 msgstr "أُرسل الأمر إلى {count} هدفًا"
 
-#: src/pac_manager/ui/pcc.py:782
+#: src/pac_manager/ui/pcc.py:805
 #, python-brace-format
 msgid "Sent to {count} target(s) at {time}"
 msgstr "أُرسل إلى {count} هدفًا عند {time}"

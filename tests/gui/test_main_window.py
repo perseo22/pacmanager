@@ -354,6 +354,60 @@ def test_dialog_cancel_is_not_an_error(
     assert shown and "Import failed" in shown[0]
 
 
+def test_open_connection_failure_shows_error_dialog(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A user-initiated open that cannot start pops an explanatory dialog.
+
+    Regression: an external client's launch failure (e.g. ``xfreerdp`` /
+    ``vncviewer`` not installed) was only logged — the empty tab closed with no
+    feedback, so it looked like nothing happened (desktop report 2026-12-22).
+    The manager stashes the reason when ``open_connection`` returns None without
+    a session record; the window surfaces it for a direct open, and stays quiet
+    for cluster opens (``announce_errors=False``), which summarise failures.
+    """
+    import uuid
+
+    from pac_manager.core.config import ConfigStore
+    from pac_manager.core.model import Connection, ConnectionType
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    conn = Connection(id=uuid.uuid4().hex, name="rdp-box", type=ConnectionType.RDP, host="h")
+    store.add_connection(conn)
+
+    win = main_window.PacManagerWindow(application=application, config_store=store)
+    win.present()
+    _pump(0.3)
+
+    shown: list[str] = []
+    monkeypatch.setattr(win, "_show_error", lambda msg: shown.append(msg))
+    manager = win._session_manager
+    # Simulate the external launch failing: open_connection returns None and the
+    # reason is stashed (what _open_external_connection does on a spawn error).
+    monkeypatch.setattr(manager, "open_connection", lambda *a, **k: None)
+
+    try:
+        manager._open_errors[conn.id] = "executable not found in PATH: xfreerdp"
+        assert win._open_connection(conn) is False
+        _pump(0.2)
+        assert len(shown) == 1
+        assert "rdp-box" in shown[0]
+        assert "xfreerdp" in shown[0]
+        # Consumed, so it cannot leak into a later open.
+        assert manager.take_open_error(conn.id) is None
+
+        # A cluster-style open (announce_errors=False) stays silent.
+        shown.clear()
+        manager._open_errors[conn.id] = "executable not found in PATH: xfreerdp"
+        assert win._open_connection(conn, announce_errors=False) is False
+        _pump(0.2)
+        assert shown == []
+    finally:
+        win.destroy()
+        _pump(0.2)
+        store.close()
+
+
 def test_app_import_action_opens_multi_source_wizard(
     window: main_window.PacManagerWindow,
 ) -> None:

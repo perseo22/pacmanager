@@ -306,6 +306,13 @@ class SessionManager:
         self._owner_resolver = owner_resolver
         self._config_store = config_store
 
+        # Reason the last open of a connection failed (keyed by connection id),
+        # so the UI can explain a user-initiated open that could not start
+        # (e.g. an external client's executable is missing). Consumed via
+        # take_open_error(); there is no session record to hang an error event
+        # on when the open never produced one.
+        self._open_errors: dict[str, str] = {}
+
         # Initialize secret store: use the configured backend and, for the
         # encrypted backend, the shared secrets.enc beside the config store.
         if secret_store is not None:
@@ -830,6 +837,15 @@ class SessionManager:
         """Get a session by its ID."""
         return self._sessions.get(session_id)
 
+    def take_open_error(self, connection_id: str) -> str | None:
+        """Pop and return the reason the last open of *connection_id* failed.
+
+        Set when an open could not start (e.g. an external client's executable
+        is missing) and there is no session record to attach an error event to.
+        The caller that surfaces the failure consumes it.
+        """
+        return self._open_errors.pop(connection_id, None)
+
     def get_sessions_for_connection(self, connection_id: str) -> list[SessionRecord]:
         """Get all sessions for a given connection ID."""
         return [
@@ -1266,6 +1282,10 @@ class SessionManager:
         except Exception as e:
             logger.exception("Failed to launch external process for %s: %s", connection.id, e)
             self._notify_error(connection.id, "start_failed", str(e))
+            # No session record exists yet, so _notify_error has nothing to
+            # attach to; stash the reason so the UI can explain the failure
+            # (e.g. "executable not found in PATH: xfreerdp").
+            self._open_errors[connection.id] = str(e)
             return None
 
         # Create session record for external connection

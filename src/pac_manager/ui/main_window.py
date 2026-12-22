@@ -1983,13 +1983,18 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if hasattr(self, "toast_overlay") and self.toast_overlay:
             self.toast_overlay.add_toast(toast)
 
-    def _open_connection(self, connection: Connection) -> bool:
+    def _open_connection(self, connection: Connection, *, announce_errors: bool = True) -> bool:
         """Open a connection in a new tab with a real session.
 
         Returns True when the open was started (a tab was created, or an ASK
         dialog will continue it), False when it could not be started. Used by
         cluster open to report per-member failures instead of silently
         closing dead tabs.
+
+        *announce_errors* controls whether a failed open pops an explanatory
+        dialog. Cluster open sets it False (it summarises member failures
+        itself); a direct user open leaves it True so a missing executable etc.
+        is surfaced instead of the tab just vanishing.
         """
         if not self._tab_manager or not self._session_manager:
             return False
@@ -2001,7 +2006,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._show_ask_dialog_and_connect(connection, ask_prompts)
             return True
 
-        return self._open_connection_impl(connection)
+        return self._open_connection_impl(connection, announce_errors=announce_errors)
 
     def _show_ask_dialog_and_connect(
         self, connection: Connection, prompts: list[AskPrompt]
@@ -2076,6 +2081,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         ask_values: dict[str, str] | None = None,
         *,
         in_dedicated_window: bool = False,
+        announce_errors: bool = True,
     ) -> bool:
         """Open a connection in a new tab with a real session (internal implementation).
 
@@ -2140,6 +2146,21 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             log.warning("Could not open a session for %s; closing the empty tab", connection.name)
             self._set_tab_loading(page, False)
             self._tab_manager.close_page_without_confirmation(page)
+            # Explain a user-initiated open that could not start (e.g. an
+            # external client's executable is missing) instead of the tab just
+            # vanishing. The reason is consumed whether or not we announce it,
+            # so a stale entry never lingers.
+            reason = (
+                self._session_manager.take_open_error(connection.id)
+                if self._session_manager is not None
+                else None
+            )
+            if announce_errors and reason:
+                self._show_error(
+                    _("Could not open '{name}': {reason}").format(
+                        name=connection.name, reason=reason
+                    )
+                )
             return False
 
         # Store the session record in the tab page for later reference
@@ -2940,7 +2961,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 # prompt dialog is collected there, not per dedicated window.
                 started = self._open_connection_in_new_window(entity)  # type: ignore[arg-type]
             if not started:
-                started = self._open_connection(entity)  # type: ignore[arg-type]
+                # Cluster open summarises member failures itself, so suppress
+                # the per-member error dialog (announce_errors=False).
+                started = self._open_connection(entity, announce_errors=False)  # type: ignore[arg-type]
             if started:
                 opened += 1
                 opened_ids.append(conn_id)

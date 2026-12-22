@@ -389,7 +389,7 @@ def test_clusters_tab_lists_clusters_and_opens_members(
         sidebar.connect("cluster-activated", lambda _s, cid: activated_signals.append(cid))
         opened: list[Connection] = []
 
-        def _fake_open(conn: Connection) -> bool:
+        def _fake_open(conn: Connection, *, announce_errors: bool = True) -> bool:
             opened.append(conn)
             return True
 
@@ -431,7 +431,7 @@ def test_open_cluster_reports_members_that_fail_to_start(
         opened: list[Connection] = []
         errors: list[str] = []
 
-        def _fake_open(conn: Connection) -> bool:
+        def _fake_open(conn: Connection, *, announce_errors: bool = True) -> bool:
             opened.append(conn)
             # The first member fails to start, the second succeeds.
             return conn.id == second.id

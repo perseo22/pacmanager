@@ -17,6 +17,7 @@ from pac_manager.core.commands import (
     build_ssh,
     build_telnet,
     build_vnc,
+    external_client_missing_error,
 )
 from pac_manager.core.config import ConfigStore
 from pac_manager.core.errors import CommandError
@@ -799,3 +800,30 @@ def test_non_ssh_connections_ignore_forwards() -> None:
     spec = build_local(conn(ConnectionType.LOCAL, host=None, forwards=[local_forward()]))
     assert "-L" not in spec.argv
     assert "-D" not in spec.argv
+
+
+# -- external client availability ------------------------------------------
+
+
+def test_external_client_missing_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A missing RDP/VNC client is reported (with the fallback binary); else None.
+
+    Mirrors what the launcher's ``_resolve_executable`` would raise, so the UI
+    can warn before spawning (and before creating a tab).
+    """
+    rdp = conn(ConnectionType.RDP, port=3389)
+    vnc = conn(ConnectionType.VNC, port=5901)
+    ssh = conn(ConnectionType.SSH)
+
+    # Nothing installed: the detect helpers fall back to xfreerdp / vncviewer.
+    monkeypatch.setattr("pac_manager.core.commands._binary_exists", lambda b: False)
+    assert external_client_missing_error(rdp) == "executable not found in PATH: xfreerdp"
+    assert external_client_missing_error(vnc) == "executable not found in PATH: vncviewer"
+    # Non-external types are never reported.
+    assert external_client_missing_error(ssh) is None
+
+    # A client is installed: no error for any type.
+    monkeypatch.setattr("pac_manager.core.commands._binary_exists", lambda b: True)
+    assert external_client_missing_error(rdp) is None
+    assert external_client_missing_error(vnc) is None
+    assert external_client_missing_error(ssh) is None

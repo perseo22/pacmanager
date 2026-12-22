@@ -357,14 +357,13 @@ def test_dialog_cancel_is_not_an_error(
 def test_open_connection_failure_shows_error_dialog(
     application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A user-initiated open that cannot start pops an explanatory dialog.
+    """An open that fails *with a stored reason* pops the explanatory dialog for
+    a user open, and stays quiet for cluster opens.
 
-    Regression: an external client's launch failure (e.g. ``xfreerdp`` /
-    ``vncviewer`` not installed) was only logged — the empty tab closed with no
-    feedback, so it looked like nothing happened (desktop report 2026-12-22).
-    The manager stashes the reason when ``open_connection`` returns None without
-    a session record; the window surfaces it for a direct open, and stays quiet
-    for cluster opens (``announce_errors=False``), which summarise failures.
+    This is the launch-failure path where the client binary exists but the
+    spawn still failed (permission, etc.): ``open_connection`` returns None and
+    the manager stashed the reason. The missing-client case (the common one) is
+    short-circuited earlier — see the next test.
     """
     import uuid
 
@@ -381,27 +380,87 @@ def test_open_connection_failure_shows_error_dialog(
 
     shown: list[str] = []
     monkeypatch.setattr(win, "_show_error", lambda msg: shown.append(msg))
+    # The client binary is present, so the up-front check passes; the failure
+    # comes from the launch itself (what _open_errors / take_open_error covers).
+    monkeypatch.setattr(main_window, "external_client_missing_error", lambda c: None)
     manager = win._session_manager
-    # Simulate the external launch failing: open_connection returns None and the
-    # reason is stashed (what _open_external_connection does on a spawn error).
     monkeypatch.setattr(manager, "open_connection", lambda *a, **k: None)
 
     try:
-        manager._open_errors[conn.id] = "executable not found in PATH: xfreerdp"
+        manager._open_errors[conn.id] = "spawn failed: permission denied"
         assert win._open_connection(conn) is False
         _pump(0.2)
         assert len(shown) == 1
         assert "rdp-box" in shown[0]
-        assert "xfreerdp" in shown[0]
+        assert "permission denied" in shown[0]
         # Consumed, so it cannot leak into a later open.
         assert manager.take_open_error(conn.id) is None
 
         # A cluster-style open (announce_errors=False) stays silent.
         shown.clear()
-        manager._open_errors[conn.id] = "executable not found in PATH: xfreerdp"
+        manager._open_errors[conn.id] = "spawn failed: permission denied"
         assert win._open_connection(conn, announce_errors=False) is False
         _pump(0.2)
         assert shown == []
+    finally:
+        win.destroy()
+        _pump(0.2)
+        store.close()
+
+
+def test_missing_external_client_shows_dialog_without_creating_tab(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A missing RDP/VNC client is reported *before* any tab is created.
+
+    Regression (desktop report 2026-12-22): launching a connection whose client
+    is not installed only logged the error and closed the empty tab, so it looks
+    like nothing happened. The up-front check reports it without the dead-tab
+    flash; cluster-style opens (announce_errors=False) stay quiet.
+    """
+    import uuid
+
+    from pac_manager.core.config import ConfigStore
+    from pac_manager.core.model import Connection, ConnectionType
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    conn = Connection(id=uuid.uuid4().hex, name="rdp-box", type=ConnectionType.RDP, host="h")
+    store.add_connection(conn)
+
+    win = main_window.PacManagerWindow(application=application, config_store=store)
+    win.present()
+    _pump(0.3)
+
+    shown: list[str] = []
+    monkeypatch.setattr(win, "_show_error", lambda msg: shown.append(msg))
+    monkeypatch.setattr(
+        main_window,
+        "external_client_missing_error",
+        lambda c: "executable not found in PATH: xfreerdp",
+    )
+    created_tabs: list = []
+    orig_new_tab = win._tab_manager.new_connection_tab
+    monkeypatch.setattr(
+        win._tab_manager,
+        "new_connection_tab",
+        lambda *a, **k: created_tabs.append(a) or orig_new_tab(*a, **k),
+    )
+
+    try:
+        # User open: explanatory dialog, and crucially no tab is ever created.
+        assert win._open_connection(conn) is False
+        _pump(0.2)
+        assert len(shown) == 1
+        assert "rdp-box" in shown[0]
+        assert "xfreerdp" in shown[0]
+        assert created_tabs == []
+
+        # Cluster-style open: silent, still no tab.
+        shown.clear()
+        assert win._open_connection(conn, announce_errors=False) is False
+        _pump(0.2)
+        assert shown == []
+        assert created_tabs == []
     finally:
         win.destroy()
         _pump(0.2)

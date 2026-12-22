@@ -26,6 +26,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
+from pac_manager.core.commands import external_client_missing_error  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.core.errors import ConfigConflictError, ConfigLockError  # noqa: E402
 from pac_manager.sessions import (  # noqa: E402
@@ -2089,6 +2090,21 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         window), False when the open failed and the empty tab was closed.
         """
         if not self._tab_manager or not self._session_manager:
+            return False
+
+        # An external client (RDP/VNC) that is not installed would fail at
+        # launch. Report it here — before creating a tab or window — so there is
+        # no flash of a dead tab (and no empty dedicated window); the launcher
+        # would otherwise only log it. Cluster open (announce_errors=False) stays
+        # quiet and simply counts the member as failed.
+        missing_client = external_client_missing_error(connection)
+        if missing_client:
+            if announce_errors:
+                self._show_error(
+                    _("Could not open '{name}': {reason}").format(
+                        name=connection.name, reason=missing_client
+                    )
+                )
             return False
 
         # "Open In: Window" (and --separate-window): give the session its

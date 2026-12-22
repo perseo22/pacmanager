@@ -518,6 +518,27 @@ def _detect_vnc_binary() -> str:
     return "vncviewer"
 
 
+def external_client_missing_error(connection: Connection) -> str | None:
+    """Return why an RDP/VNC connection has no client installed, else ``None``.
+
+    Mirrors the binary selection in :func:`build_rdp` / :func:`build_vnc` (both
+    fall back to ``xfreerdp`` / ``vncviewer`` when nothing is found on PATH), so
+    the UI can report a missing external client *before* spawning — and before
+    creating a tab — instead of flashing a dead tab and only logging the error
+    (desktop report 2026-12-22). The message matches what the launcher's
+    ``_resolve_executable`` would raise, so the dialog reads the same either way.
+    """
+    if connection.type == ConnectionType.RDP:
+        binary = _detect_rdp_binary()
+    elif connection.type == ConnectionType.VNC:
+        binary = _detect_vnc_binary()
+    else:
+        return None
+    if _binary_exists(binary):
+        return None
+    return f"executable not found in PATH: {binary}"
+
+
 def build_vnc(
     connection: Connection,
     *,

@@ -1525,6 +1525,10 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
         self._cluster_click_timer: dict[str, int] = {}
         self._cluster_members_box: dict[str, Gtk.Widget] = {}
         self._cluster_chevron: dict[str, Gtk.Image] = {}
+        # Row → entity id maps so the keyboard handlers (Enter/Space) can act
+        # on the selected row; rebuilt on every refresh.
+        self._favourite_row_ids: dict[Gtk.Widget, str] = {}
+        self._cluster_header_rows: dict[Gtk.Widget, str] = {}
 
         self._tree_view = ConnectionTreeView(tree, actions, config_store)
 
@@ -1606,6 +1610,11 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
         self._favourites_list = Gtk.ListBox()
         self._favourites_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self._favourites_list.add_css_class("navigation-sidebar")
+        # Enter opens the selected favourite (rows are not single-click
+        # activatable, so the keyboard needs its own handler).
+        fav_keys = Gtk.EventControllerKey.new()
+        fav_keys.connect("key-pressed", self._on_favourites_key_pressed)
+        self._favourites_list.add_controller(fav_keys)
         self._favourites_scrolled = Gtk.ScrolledWindow()
         self._favourites_scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self._favourites_scrolled.set_child(self._favourites_list)
@@ -1626,6 +1635,12 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
         self._clusters_list = Gtk.ListBox()
         self._clusters_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self._clusters_list.add_css_class("navigation-sidebar")
+        # Enter opens the selected cluster; Space expands/collapses it (the
+        # keyboard equivalent of a single click), since header rows are not
+        # single-click activatable.
+        cluster_keys = Gtk.EventControllerKey.new()
+        cluster_keys.connect("key-pressed", self._on_clusters_key_pressed)
+        self._clusters_list.add_controller(cluster_keys)
         self._clusters_scrolled = Gtk.ScrolledWindow()
         self._clusters_scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self._clusters_scrolled.set_child(self._clusters_list)
@@ -1726,6 +1741,7 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
 
     def _refresh_favourites(self) -> None:
         self._favourites_list.remove_all()
+        self._favourite_row_ids.clear()
         favourites = [
             entity
             for entity in self._tree.flatten(include_groups=False)
@@ -1755,9 +1771,26 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
             right.set_button(3)
             right.connect("released", self._on_favourite_right_click, row, connection.id)
             row.add_controller(right)
+            self._favourite_row_ids[row] = connection.id
             self._favourites_list.append(row)
         self._favourites_scrolled.set_visible(bool(favourites))
         self._favourites_empty.set_visible(not favourites)
+
+    def _on_favourites_key_pressed(
+        self,
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        _keycode: int,
+        _state: Gdk.ModifierType,
+    ) -> bool:
+        """Enter opens the selected favourite (keyboard equivalent of a double click)."""
+        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            row = self._favourites_list.get_selected_row()
+            connection_id = self._favourite_row_ids.get(row) if row is not None else None
+            if connection_id is not None:
+                self.emit("connection-activated", connection_id)
+                return True
+        return False
 
     def _on_favourite_left_pressed(
         self,
@@ -1810,6 +1843,7 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
         self._clusters_list.remove_all()
         self._cluster_members_box.clear()
         self._cluster_chevron.clear()
+        self._cluster_header_rows.clear()
         clusters = self._config_store.config.clusters if self._config_store is not None else []
         for cluster in clusters:
             row = Adw.ActionRow()
@@ -1837,6 +1871,7 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
             right.set_button(3)
             right.connect("released", self._on_cluster_row_released, row, cluster.id)
             row.add_controller(right)
+            self._cluster_header_rows[row] = cluster.id
             self._clusters_list.append(row)
 
             # Member connections, revealed when the cluster is expanded. Each
@@ -1943,6 +1978,31 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
         elif n_press >= 2:
             self._cancel_cluster_click_timer(cluster_id)
             self.emit("cluster-activated", cluster_id)
+
+    def _on_clusters_key_pressed(
+        self,
+        _controller: Gtk.EventControllerKey,
+        keyval: int,
+        _keycode: int,
+        _state: Gdk.ModifierType,
+    ) -> bool:
+        """Enter opens the selected cluster; Space expands/collapses it.
+
+        Keyboard equivalents of the mouse interactions (double click opens,
+        single click expands), since header rows are not single-click
+        activatable.
+        """
+        row = self._clusters_list.get_selected_row()
+        cluster_id = self._cluster_header_rows.get(row) if row is not None else None
+        if cluster_id is None:
+            return False
+        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            self.emit("cluster-activated", cluster_id)
+            return True
+        if keyval == Gdk.KEY_space:
+            self._toggle_cluster_expand(cluster_id)
+            return True
+        return False
 
     def _find_cluster(self, cluster_id: str) -> Any | None:
         """The :class:`~pac_manager.core.model.Cluster` with *cluster_id*."""

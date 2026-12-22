@@ -24,7 +24,7 @@ gi = pytest.importorskip("gi")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.core.model import (  # noqa: E402
@@ -248,6 +248,75 @@ def test_favourites_right_click_shows_tree_menu(
         popovers = _widgets(row, Gtk.Popover)
         assert len(popovers) == 1
         assert popovers[0].get_visible() is True
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_favourites_enter_opens_selected(application: Adw.Application, tmp_path: Path) -> None:
+    """Enter on a selected favourite opens it (keyboard equivalent of a double click)."""
+    pinned = _connection("pinned", host="pinned.example", favourite=True)
+    store = _store(tmp_path, [pinned])
+    window = _open(application, store)
+    try:
+        sidebar = window._sidebar
+        row = _rows(sidebar._favourites_list)[0]
+        sidebar._favourites_list.select_row(row)
+
+        signals: list[str] = []
+        sidebar.connect("connection-activated", lambda _s, cid: signals.append(cid))
+
+        # A non-Enter key does nothing.
+        assert (
+            sidebar._on_favourites_key_pressed(None, Gdk.KEY_Escape, 0, Gdk.ModifierType(0))
+            is False
+        )
+        assert signals == []
+        # Enter opens the selected favourite.
+        assert (
+            sidebar._on_favourites_key_pressed(None, Gdk.KEY_Return, 0, Gdk.ModifierType(0)) is True
+        )
+        assert signals == [pinned.id]
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_clusters_enter_opens_and_space_expands(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """Enter on a selected cluster opens it; Space expands/collapses it."""
+    first = _connection("first")
+    second = _connection("second")
+    store = _store(tmp_path, [first, second])
+    window = _open(application, store)
+    try:
+        sidebar = window._sidebar
+        cluster = Cluster(id=uuid.uuid4().hex, name="prod", members=[first.id, second.id])
+        window._on_clusters_saved([cluster])
+        _pump(0.3)
+
+        header = _rows(sidebar._clusters_list)[0]
+        sidebar._clusters_list.select_row(header)
+        members_container = sidebar._cluster_members_box[cluster.id]
+        assert members_container.get_visible() is False
+
+        open_signals: list[str] = []
+        sidebar.connect("cluster-activated", lambda _s, cid: open_signals.append(cid))
+
+        # Space expands, then collapses.
+        assert sidebar._on_clusters_key_pressed(None, Gdk.KEY_space, 0, Gdk.ModifierType(0)) is True
+        _pump(0.1)
+        assert members_container.get_visible() is True
+        sidebar._on_clusters_key_pressed(None, Gdk.KEY_space, 0, Gdk.ModifierType(0))
+        _pump(0.1)
+        assert members_container.get_visible() is False
+
+        # Enter opens the cluster.
+        assert (
+            sidebar._on_clusters_key_pressed(None, Gdk.KEY_Return, 0, Gdk.ModifierType(0)) is True
+        )
+        assert open_signals == [cluster.id]
     finally:
         window.destroy()
         _pump(0.2)

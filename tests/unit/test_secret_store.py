@@ -232,10 +232,20 @@ class TestSecretService:
         assert svc.get("key1") == "value2"
 
     def test_backend_selection_auto(self) -> None:
-        """Test auto backend selection."""
+        """Test auto backend selection.
+
+        ``auto`` prefers the Secret Service when a provider is present (the
+        keyring backend is now usable), and falls back to memory otherwise —
+        so the expected result depends on the machine running the tests.
+        """
+        from pac_manager.secrets.libsecret_store import LibSecretStore
+
         SecretService.reset_instance()
         svc = SecretService.get_instance("auto")
-        assert svc.backend_name == "memory"
+        if LibSecretStore().available():
+            assert svc.backend_name == "libsecret"
+        else:
+            assert svc.backend_name == "memory"
 
     def test_backend_selection_explicit(self) -> None:
         """Test explicit backend selection."""
@@ -320,15 +330,24 @@ class TestGetSecretStore:
         assert isinstance(store, AskEveryTimeStore)
 
     def test_auto_backend(self) -> None:
+        from pac_manager.secrets.libsecret_store import LibSecretStore
+
         store = get_secret_store("auto")
-        # Should return some available store
-        assert isinstance(store, (MemoryStore, AskEveryTimeStore))
+        # auto prefers an available Secret Service, else falls back to memory.
+        if LibSecretStore().available():
+            assert isinstance(store, LibSecretStore)
+        else:
+            assert isinstance(store, (MemoryStore, AskEveryTimeStore))
 
     def test_invalid_backend(self) -> None:
         with pytest.raises(ValueError, match="unknown secret backend"):
             get_secret_store("invalid_backend")
 
     def test_libsecret_unavailable(self) -> None:
+        from pac_manager.secrets.libsecret_store import LibSecretStore
+
+        if LibSecretStore().available():
+            pytest.skip("a Secret Service is present, so libsecret is available")
         with pytest.raises(ValueError, match="libsecret backend requested but unavailable"):
             get_secret_store("libsecret")
 

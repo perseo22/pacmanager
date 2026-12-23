@@ -9,6 +9,7 @@ through ``ConfigStore.transaction()``.
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Callable
 from gettext import gettext as _
 from typing import TYPE_CHECKING
@@ -18,7 +19,7 @@ import gi
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 
-from gi.repository import Adw, GObject, Gtk  # noqa: E402
+from gi.repository import Adw, GLib, GObject, Gtk  # noqa: E402
 
 from pac_manager.core.model import (  # noqa: E402
     BellMode,
@@ -38,6 +39,8 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
+    from pac_manager.secrets.base import SecretStore
+    from pac_manager.secrets.migration import MigrationResult
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +57,17 @@ _LANGUAGES: list[tuple[str, str]] = [
     (_("日本語 (Nihongo)"), "ja"),
 ]
 
+#: Order of the secret-backend choices in the Preferences combo. The combo
+#: index maps onto this list, so the row setup, the change handler and the
+#: migration dialogs all agree on which index means which backend.
+_SECRET_BACKEND_ORDER: list[SecretBackend] = [
+    SecretBackend.AUTO,
+    SecretBackend.ENCRYPTED,
+    SecretBackend.LIBSECRET,
+    SecretBackend.KEEPASS,
+    SecretBackend.NONE,
+]
+
 
 class PreferencesWindow(Adw.Window):  # type: ignore[misc]
     """Application preferences — an independent, non-modal window."""
@@ -61,6 +75,11 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
     def __init__(self, config_store: ConfigStore, parent: Gtk.Window | None = None) -> None:
         super().__init__()
         self._config_store = config_store
+        # Guards for the backend-switch flow: suppress re-entrancy while the
+        # combo is moved programmatically, and ignore notifications while a
+        # migration is running in the background.
+        self._backend_row_suppress = False
+        self._migration_busy = False
         self.set_title(_("Preferences"))
         self.set_default_size(CONTENT_WINDOW_WIDTH, CONTENT_WINDOW_HEIGHT)
         self._build_ui()
@@ -512,23 +531,10 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         self._secret_backend_row = Adw.ComboRow.new()
         self._secret_backend_row.set_title(_("Backend"))
         self._secret_backend_row.set_subtitle(_("Where to store passwords and passphrases"))
-        backends = [
-            _("Auto"),
-            _("Encrypted file (master password)"),
-            _("libsecret"),
-            _("KeePassXC"),
-            _("None (ask each time)"),
-        ]
-        self._secret_backend_row.set_model(Gtk.StringList.new(backends))
-        self._secret_backend_row.set_selected(
-            [
-                SecretBackend.AUTO,
-                SecretBackend.ENCRYPTED,
-                SecretBackend.LIBSECRET,
-                SecretBackend.KEEPASS,
-                SecretBackend.NONE,
-            ].index(secrets.backend)
+        self._secret_backend_row.set_model(
+            Gtk.StringList.new([self._backend_label(backend) for backend in _SECRET_BACKEND_ORDER])
         )
+        self._secret_backend_row.set_selected(_SECRET_BACKEND_ORDER.index(secrets.backend))
         self._secret_backend_row.connect("notify::selected", self._on_secret_backend_changed)
         backend_group.add(self._secret_backend_row)
 
@@ -850,18 +856,216 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
             self._config_store.config.settings.logging.rotate_size_mb = int(row.get_value())
             self._config_store.save()
 
+    @staticmethod
+    def _backend_label(backend: SecretBackend) -> str:
+        """Human-readable label for a secret backend (combo + switch dialogs)."""
+        return {
+            SecretBackend.AUTO: _("Auto"),
+            SecretBackend.ENCRYPTED: _("Encrypted file (master password)"),
+            SecretBackend.LIBSECRET: _("System keyring"),
+            SecretBackend.KEEPASS: _("KeePassXC"),
+            SecretBackend.NONE: _("None (ask each time)"),
+        }[backend]
+
     def _on_secret_backend_changed(self, row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
-        backends = [
-            SecretBackend.AUTO,
-            SecretBackend.ENCRYPTED,
-            SecretBackend.LIBSECRET,
-            SecretBackend.KEEPASS,
-            SecretBackend.NONE,
-        ]
+        # Ignore programmatic combo moves (revert) and any notification that
+        # arrives while a migration is already running.
+        if self._backend_row_suppress or self._migration_busy:
+            return
+        new_backend = _SECRET_BACKEND_ORDER[row.get_selected()]
+        old_backend = self._config_store.config.settings.secrets.backend
+        if new_backend == old_backend:
+            self._keepass_group.set_visible(new_backend == SecretBackend.KEEPASS)
+            return
+        # Switching backends can orphan the passwords saved under the old one,
+        # so the user explicitly decides before anything moves (user decision).
+        self._confirm_backend_switch(row, old_backend, new_backend)
+
+    def _confirm_backend_switch(
+        self, row: Adw.ComboRow, old_backend: SecretBackend, new_backend: SecretBackend
+    ) -> None:
+        """Ask whether to migrate secrets before changing the backend."""
+        body = _(
+            "PAC Manager will store your passwords in a different place.\n"
+            "\nFrom: {old}\nTo: {new}\n"
+            "\nPasswords saved in the current backend can be copied to the new "
+            "one. The copies in the old backend are never deleted."
+        ).format(old=self._backend_label(old_backend), new=self._backend_label(new_backend))
+        dialog = alert_dialog(
+            _("Change Secret Backend?"),
+            body,
+            [
+                ("cancel", _("Cancel")),
+                ("skip", _("Switch without migrating")),
+                ("migrate", _("Switch and migrate")),
+            ],
+            suggested_response="migrate",
+            close_response="cancel",
+        )
+
+        dialog.connect(
+            "response",
+            lambda _d, response: self._handle_backend_switch_response(
+                row, old_backend, new_backend, response
+            ),
+        )
+        dialog.present(self)
+
+    def _handle_backend_switch_response(
+        self,
+        row: Adw.ComboRow,
+        old_backend: SecretBackend,
+        new_backend: SecretBackend,
+        response: str,
+    ) -> None:
+        """Act on the user's choice in the backend-switch confirmation dialog."""
+        if response == "cancel":
+            self._revert_backend_row(row, old_backend)
+        elif response == "skip":
+            self._apply_backend(new_backend)
+        else:
+            self._begin_backend_migration(row, old_backend, new_backend)
+
+    def _apply_backend(self, backend: SecretBackend) -> None:
+        """Persist *backend* as the configured secret backend."""
         with self._config_store.transaction():
-            self._config_store.config.settings.secrets.backend = backends[row.get_selected()]
+            self._config_store.config.settings.secrets.backend = backend
             self._config_store.save()
-        self._keepass_group.set_visible(backends[row.get_selected()] == SecretBackend.KEEPASS)
+        self._keepass_group.set_visible(backend == SecretBackend.KEEPASS)
+
+    def _revert_backend_row(self, row: Adw.ComboRow, backend: SecretBackend) -> None:
+        """Point the combo back at *backend* without re-triggering the handler."""
+        self._backend_row_suppress = True
+        try:
+            row.set_selected(_SECRET_BACKEND_ORDER.index(backend))
+        finally:
+            self._backend_row_suppress = False
+
+    def _build_store(self, backend: SecretBackend) -> SecretStore:
+        """Build a store for *backend*, raising :class ValueError if unavailable."""
+        from pac_manager.secrets import get_secret_store
+
+        return get_secret_store(str(getattr(backend, "value", backend)))
+
+    def _begin_backend_migration(
+        self, row: Adw.ComboRow, old_backend: SecretBackend, new_backend: SecretBackend
+    ) -> None:
+        """Migrate secrets from *old_backend* to *new_backend*, then switch.
+
+        The encrypted source must be unlocked first; the copy itself runs off
+        the main loop (it can take a while for many secrets) and reports back
+        through :func:`GLib.idle_add`.
+        """
+        try:
+            source = self._build_store(old_backend)
+        except Exception as e:
+            self._show_migration_error(old_backend, new_backend, str(e))
+            return
+
+        from pac_manager.secrets.encrypted_store import EncryptedConfigStore
+
+        if (
+            isinstance(source, EncryptedConfigStore)
+            and source.is_initialized()
+            and not source.is_unlocked()
+        ):
+            from pac_manager.ui.master_password import ensure_unlocked
+
+            ensure_unlocked(
+                self,
+                source,
+                lambda ok: self._after_source_unlock(row, old_backend, new_backend, ok),
+            )
+            return
+
+        self._run_backend_migration(row, old_backend, new_backend, source)
+
+    def _after_source_unlock(
+        self,
+        row: Adw.ComboRow,
+        old_backend: SecretBackend,
+        new_backend: SecretBackend,
+        ok: bool,
+    ) -> None:
+        if not ok:
+            # Master password cancelled or wrong: leave the backend unchanged.
+            self._revert_backend_row(row, old_backend)
+            return
+        try:
+            source = self._build_store(old_backend)
+        except Exception as e:
+            self._show_migration_error(old_backend, new_backend, str(e))
+            return
+        self._run_backend_migration(row, old_backend, new_backend, source)
+
+    def _run_backend_migration(
+        self,
+        row: Adw.ComboRow,
+        old_backend: SecretBackend,
+        new_backend: SecretBackend,
+        source: SecretStore,
+    ) -> None:
+        self._migration_busy = True
+
+        def work() -> None:
+            try:
+                target = self._build_store(new_backend)
+                from pac_manager.secrets.migration import migrate_secrets
+
+                result = migrate_secrets(source, target)
+                GLib.idle_add(self._on_migration_done, row, old_backend, new_backend, result, None)
+            except Exception as e:
+                log.exception("secret migration failed")
+                GLib.idle_add(self._on_migration_done, row, old_backend, new_backend, None, str(e))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_migration_done(
+        self,
+        row: Adw.ComboRow,
+        old_backend: SecretBackend,
+        new_backend: SecretBackend,
+        result: MigrationResult | None,
+        error: str | None,
+    ) -> bool:
+        self._migration_busy = False
+        if error is not None or result is None:
+            self._show_migration_error(old_backend, new_backend, error or "migration failed")
+            self._revert_backend_row(row, old_backend)
+            return False
+        # Switch the configured backend only now that the secrets are in place.
+        self._apply_backend(new_backend)
+        if result.errors:
+            body = _(
+                "Migrated {moved} of {total} secrets. {count} could not be copied; "
+                "they are left in the old backend."
+            ).format(moved=result.moved, total=result.total, count=len(result.errors))
+        elif result.total == 0:
+            body = _("There were no saved secrets to migrate.")
+        else:
+            body = _("Migrated {moved} secrets.").format(moved=result.moved)
+        dialog = alert_dialog(
+            _("Secret Backend Changed"),
+            body,
+            [("close", _("Close"))],
+            suggested_response="close",
+            close_response="close",
+        )
+        dialog.present(self)
+        return False
+
+    def _show_migration_error(
+        self, old_backend: SecretBackend, new_backend: SecretBackend, error: str
+    ) -> None:
+        body = _("Could not migrate your secrets: {error}").format(error=error)
+        dialog = alert_dialog(
+            _("Migration Failed"),
+            body,
+            [("close", _("Close"))],
+            suggested_response="close",
+            close_response="close",
+        )
+        dialog.present(self)
 
     def _on_keepass_db_changed(self, row: Adw.EntryRow, _pspec: GObject.ParamSpec) -> None:
         with self._config_store.transaction():

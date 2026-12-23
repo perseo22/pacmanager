@@ -6,8 +6,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
-"Report-Msgid-Bugs-To: https://github.com/david/pac-manager/issues\n"
-"POT-Creation-Date: 2026-12-22 20:25+0100\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-23 13:15+0100\n"
 "PO-Revision-Date: 2026-12-14 18:40+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -39,7 +39,9 @@ msgid "PAC Manager — Configuration Error"
 msgstr "PAC Manager — Error de configuración"
 
 #: src/pac_manager/app.py:286 src/pac_manager/ui/dialogs.py:361
-#: src/pac_manager/ui/tab_view.py:383 src/pac_manager/ui/main_window.py:2200
+#: src/pac_manager/ui/tab_view.py:383 src/pac_manager/ui/preferences.py:1050
+#: src/pac_manager/ui/preferences.py:1064
+#: src/pac_manager/ui/main_window.py:2216
 msgid "Close"
 msgstr "Cerrar"
 
@@ -49,7 +51,7 @@ msgstr "No se puede mover un elemento a su propio descendiente"
 
 #: src/pac_manager/ui/tree_view.py:1094 src/pac_manager/ui/menus.py:142
 #: src/pac_manager/ui/menus.py:263 src/pac_manager/ui/actions.py:226
-#: src/pac_manager/ui/main_window.py:1667
+#: src/pac_manager/ui/main_window.py:1668
 msgid "Rename"
 msgstr "Renombrar"
 
@@ -67,17 +69,20 @@ msgstr "¿Eliminar %d elemento(s)?"
 msgid "This action cannot be undone."
 msgstr "Esta acción no se puede deshacer."
 
-#: src/pac_manager/ui/tree_view.py:1131 src/pac_manager/ui/import_dialog.py:411
+#: src/pac_manager/ui/tree_view.py:1131
+#: src/pac_manager/ui/import_dialog.py:411
 #: src/pac_manager/ui/import_dialog.py:502 src/pac_manager/ui/pipe_view.py:167
 #: src/pac_manager/ui/pcc.py:635 src/pac_manager/ui/pcc.py:751
 #: src/pac_manager/ui/recording_browser.py:342
 #: src/pac_manager/ui/quick_connect.py:147 src/pac_manager/ui/feedback.py:146
 #: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:383
-#: src/pac_manager/ui/preferences.py:910 src/pac_manager/ui/main_window.py:1568
-#: src/pac_manager/ui/main_window.py:1735
-#: src/pac_manager/ui/main_window.py:3108
-#: src/pac_manager/ui/main_window.py:3309
-#: src/pac_manager/ui/main_window.py:4252
+#: src/pac_manager/ui/preferences.py:898
+#: src/pac_manager/ui/preferences.py:1114
+#: src/pac_manager/ui/main_window.py:1569
+#: src/pac_manager/ui/main_window.py:1736
+#: src/pac_manager/ui/main_window.py:3124
+#: src/pac_manager/ui/main_window.py:3325
+#: src/pac_manager/ui/main_window.py:4268
 #: src/pac_manager/ui/editor/connection_editor.py:231
 #: src/pac_manager/ui/editor/connection_editor.py:1836
 #: src/pac_manager/ui/editor/connection_editor.py:1988
@@ -109,12 +114,13 @@ msgstr "Cancelar"
 #: src/pac_manager/ui/tree_view.py:1131
 #: src/pac_manager/ui/recording_browser.py:342 src/pac_manager/ui/menus.py:143
 #: src/pac_manager/ui/menus.py:264 src/pac_manager/ui/actions.py:223
-#: src/pac_manager/ui/main_window.py:1568
-#: src/pac_manager/ui/main_window.py:1735
+#: src/pac_manager/ui/main_window.py:1569
+#: src/pac_manager/ui/main_window.py:1736
 msgid "Delete"
 msgstr "Eliminar"
 
-#: src/pac_manager/ui/tree_view.py:1547 src/pac_manager/ui/import_dialog.py:710
+#: src/pac_manager/ui/tree_view.py:1547
+#: src/pac_manager/ui/import_dialog.py:710
 #: src/pac_manager/ui/command_palette.py:58
 msgid "Connections"
 msgstr "Conexiones"
@@ -123,8 +129,9 @@ msgstr "Conexiones"
 msgid "Favourites"
 msgstr "Favoritos"
 
-#: src/pac_manager/ui/tree_view.py:1549 src/pac_manager/ui/import_dialog.py:712
-#: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:569
+#: src/pac_manager/ui/tree_view.py:1549
+#: src/pac_manager/ui/import_dialog.py:712 src/pac_manager/ui/menus.py:189
+#: src/pac_manager/ui/preferences.py:575
 #: src/pac_manager/ui/editor/connection_editor.py:376
 #: src/pac_manager/ui/editor/cluster_editor.py:84
 #: src/pac_manager/ui/editor/cluster_editor.py:125
@@ -133,11 +140,11 @@ msgstr "Favoritos"
 msgid "Clusters"
 msgstr "Clústeres"
 
-#: src/pac_manager/ui/tree_view.py:1583 src/pac_manager/ui/main_window.py:4352
+#: src/pac_manager/ui/tree_view.py:1583 src/pac_manager/ui/main_window.py:4368
 msgid "Filter connections"
 msgstr "Filtrar conexiones"
 
-#: src/pac_manager/ui/tree_view.py:1596 src/pac_manager/ui/main_window.py:4360
+#: src/pac_manager/ui/tree_view.py:1596 src/pac_manager/ui/main_window.py:4376
 msgid "No connections"
 msgstr "No hay conexiones"
 
@@ -243,8 +250,8 @@ msgstr "Bienvenido a PAC Manager"
 
 #: src/pac_manager/ui/import_dialog.py:255
 msgid ""
-"No configuration found. Would you like to import your existing Ásbrú/PAC 4.x "
-"configuration, or start fresh?"
+"No configuration found. Would you like to import your existing Ásbrú/PAC 4.x"
+" configuration, or start fresh?"
 msgstr ""
 "No se encontró configuración. ¿Desea importar su configuración existente de "
 "Ásbrú/PAC 4.x o empezar de cero?"
@@ -360,7 +367,7 @@ msgstr "Error al analizar la configuración: {error}"
 #: src/pac_manager/ui/quick_connect.py:586
 #: src/pac_manager/ui/quick_connect.py:597 src/pac_manager/ui/feedback.py:130
 #: src/pac_manager/ui/feedback.py:145 src/pac_manager/ui/feedback.py:196
-#: src/pac_manager/ui/main_window.py:1962
+#: src/pac_manager/ui/main_window.py:1963
 #: src/pac_manager/ui/editor/connection_editor.py:898
 #: src/pac_manager/ui/editor/connection_editor.py:1210
 #: src/pac_manager/ui/editor/connection_editor.py:2474
@@ -464,7 +471,8 @@ msgstr "Expandir variables"
 
 #: src/pac_manager/ui/pipe_view.py:138
 msgid ""
-"Expand &lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt;, etc. before running"
+"Expand &lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt;, etc. before "
+"running"
 msgstr ""
 "Expandir &lt;V:name&gt;, &lt;GV:name&gt;, &lt;ENV:name&gt;, etc. antes de "
 "ejecutar"
@@ -486,7 +494,7 @@ msgid "Show standard error in the output view"
 msgstr "Mostrar el error estándar en la vista de salida"
 
 #: src/pac_manager/ui/pipe_view.py:162 src/pac_manager/ui/pcc.py:523
-#: src/pac_manager/ui/main_window.py:3309
+#: src/pac_manager/ui/main_window.py:3325
 msgid "Run"
 msgstr "Ejecutar"
 
@@ -643,7 +651,7 @@ msgid "Output saved to {}"
 msgstr "Salida guardada en {}"
 
 #: src/pac_manager/ui/pipe_view.py:699 src/pac_manager/ui/quick_connect.py:595
-#: src/pac_manager/ui/main_window.py:1960
+#: src/pac_manager/ui/main_window.py:1961
 #: src/pac_manager/ui/editor/cluster_editor.py:696
 #: src/pac_manager/ui/editor/cluster_editor.py:824
 #: src/pac_manager/ui/editor/cluster_editor.py:962
@@ -682,8 +690,8 @@ msgstr "(ninguno)"
 msgid "Power Cluster Controller"
 msgstr "Controlador de clúster"
 
-#: src/pac_manager/ui/pcc.py:187 src/pac_manager/ui/main_window.py:637
-#: src/pac_manager/ui/main_window.py:3079
+#: src/pac_manager/ui/pcc.py:187 src/pac_manager/ui/main_window.py:638
+#: src/pac_manager/ui/main_window.py:3095
 #: src/pac_manager/ui/editor/macro_editor.py:84
 #: src/pac_manager/ui/editor/macro_editor.py:398
 msgid "Cluster"
@@ -797,7 +805,7 @@ msgstr "No hay ningún clúster seleccionado"
 msgid "Cluster not found"
 msgstr "Clúster no encontrado"
 
-#: src/pac_manager/ui/pcc.py:582 src/pac_manager/ui/main_window.py:1147
+#: src/pac_manager/ui/pcc.py:582 src/pac_manager/ui/main_window.py:1148
 msgid "No active sessions for cluster members"
 msgstr "No hay sesiones activas para los miembros del clúster"
 
@@ -939,8 +947,8 @@ msgstr "No hay grabaciones"
 
 #: src/pac_manager/ui/recording_browser.py:235
 msgid ""
-"Session recordings appear here. Kept ones live in your log folder; temporary "
-"ones are removed with their tab."
+"Session recordings appear here. Kept ones live in your log folder; temporary"
+" ones are removed with their tab."
 msgstr ""
 "Aquí aparecerán las grabaciones de sesión. Las conservadas se guardan en su "
 "carpeta de registros; las temporales se eliminan con su pestaña."
@@ -987,13 +995,11 @@ msgstr "Conexión rápida"
 msgid ""
 "<b>Quick Connect</b>\n"
 "\n"
-"Enter connection details to open an ad-hoc session. These settings will not "
-"be saved unless you check \"Save as connection\"."
+"Enter connection details to open an ad-hoc session. These settings will not be saved unless you check \"Save as connection\"."
 msgstr ""
 "<b>Conexión rápida</b>\n"
 "\n"
-"Introduzca los datos de conexión para abrir una sesión puntual. Estos "
-"ajustes no se guardarán a menos que marque \"Guardar como conexión\"."
+"Introduzca los datos de conexión para abrir una sesión puntual. Estos ajustes no se guardarán a menos que marque \"Guardar como conexión\"."
 
 #: src/pac_manager/ui/quick_connect.py:103
 #: src/pac_manager/ui/editor/connection_editor.py:342
@@ -1022,7 +1028,7 @@ msgstr "Probar"
 
 #: src/pac_manager/ui/quick_connect.py:155 src/pac_manager/ui/menus.py:139
 #: src/pac_manager/ui/menus.py:249 src/pac_manager/ui/actions.py:200
-#: src/pac_manager/ui/preferences.py:236
+#: src/pac_manager/ui/preferences.py:255
 #: src/pac_manager/ui/editor/ask_dialog.py:104
 msgid "Connect"
 msgstr "Conectar"
@@ -1074,7 +1080,7 @@ msgid "Auth Method"
 msgstr "Método de autenticación"
 
 #: src/pac_manager/ui/quick_connect.py:206
-#: src/pac_manager/ui/preferences.py:550
+#: src/pac_manager/ui/preferences.py:556
 #: src/pac_manager/ui/editor/connection_editor.py:455
 msgid "Key File"
 msgstr "Archivo de clave"
@@ -1213,7 +1219,7 @@ msgid "Export…"
 msgstr "Exportar…"
 
 #: src/pac_manager/ui/menus.py:97 src/pac_manager/ui/actions.py:134
-#: src/pac_manager/ui/preferences.py:293
+#: src/pac_manager/ui/preferences.py:312
 msgid "Quit"
 msgstr "Salir"
 
@@ -1231,7 +1237,7 @@ msgid "Search Connections…"
 msgstr "Buscar conexiones…"
 
 #: src/pac_manager/ui/menus.py:110 src/pac_manager/ui/actions.py:114
-#: src/pac_manager/ui/preferences.py:64
+#: src/pac_manager/ui/preferences.py:83
 msgid "Preferences"
 msgstr "Preferencias"
 
@@ -1321,7 +1327,7 @@ msgid "Terminal Search…"
 msgstr "Buscar en la terminal…"
 
 #: src/pac_manager/ui/menus.py:163 src/pac_manager/ui/menus.py:342
-#: src/pac_manager/ui/actions.py:304 src/pac_manager/ui/preferences.py:910
+#: src/pac_manager/ui/actions.py:304 src/pac_manager/ui/preferences.py:1114
 #: src/pac_manager/ui/editor/keybindings_editor.py:89
 msgid "Reset"
 msgstr "Restablecer"
@@ -1352,7 +1358,7 @@ msgid "_Tools"
 msgstr "_Herramientas"
 
 #: src/pac_manager/ui/menus.py:199 src/pac_manager/ui/actions.py:121
-#: src/pac_manager/ui/dialogs.py:147 src/pac_manager/ui/preferences.py:602
+#: src/pac_manager/ui/dialogs.py:147 src/pac_manager/ui/preferences.py:608
 #: src/pac_manager/ui/editor/keybindings_editor.py:124
 #: src/pac_manager/ui/editor/keybindings_editor.py:153
 msgid "Keyboard Shortcuts"
@@ -1524,7 +1530,7 @@ msgstr "Abrir clúster"
 msgid "Open all members of a cluster"
 msgstr "Abrir todos los miembros de un clúster"
 
-#: src/pac_manager/ui/actions.py:155 src/pac_manager/ui/main_window.py:3305
+#: src/pac_manager/ui/actions.py:155 src/pac_manager/ui/main_window.py:3321
 msgid "Run Macro"
 msgstr "Ejecutar macro"
 
@@ -1564,7 +1570,7 @@ msgstr "Alternar favorito"
 msgid "Pin or unpin the selected connection in Favourites"
 msgstr "Fijar o desfijar la conexión seleccionada en Favoritos"
 
-#: src/pac_manager/ui/actions.py:207 src/pac_manager/ui/preferences.py:236
+#: src/pac_manager/ui/actions.py:207 src/pac_manager/ui/preferences.py:255
 #: src/pac_manager/ui/editor/connection_editor.py:718
 #: src/pac_manager/ui/editor/connection_editor.py:772
 #: src/pac_manager/ui/editor/connection_editor.py:1092
@@ -1578,7 +1584,8 @@ msgstr "Editar la conexión o el grupo seleccionados"
 
 #: src/pac_manager/ui/actions.py:212
 msgid "Edit Expect automation rules for the selected connection"
-msgstr "Editar las reglas de automatización Expect de la conexión seleccionada"
+msgstr ""
+"Editar las reglas de automatización Expect de la conexión seleccionada"
 
 #: src/pac_manager/ui/actions.py:218
 msgid "Duplicate the selected connection or group"
@@ -1729,7 +1736,7 @@ msgstr "Alternar difusión"
 msgid "Toggle cluster broadcast for the focused tab"
 msgstr "Alternar la difusión del clúster en la pestaña enfocada"
 
-#: src/pac_manager/ui/actions.py:404 src/pac_manager/ui/main_window.py:2196
+#: src/pac_manager/ui/actions.py:404 src/pac_manager/ui/main_window.py:2212
 msgid "Reconnect"
 msgstr "Reconectar"
 
@@ -1851,7 +1858,7 @@ msgstr "Aplicación"
 msgid "Window"
 msgstr "Ventana"
 
-#: src/pac_manager/ui/dialogs.py:179 src/pac_manager/ui/preferences.py:188
+#: src/pac_manager/ui/dialogs.py:179 src/pac_manager/ui/preferences.py:207
 msgid "Tabs"
 msgstr "Pestañas"
 
@@ -1933,7 +1940,7 @@ msgstr "Python"
 msgid "Platform"
 msgstr "Plataforma"
 
-#: src/pac_manager/ui/dialogs.py:270 src/pac_manager/ui/preferences.py:654
+#: src/pac_manager/ui/dialogs.py:270 src/pac_manager/ui/preferences.py:660
 msgid "Configuration"
 msgstr "Configuración"
 
@@ -1969,11 +1976,11 @@ msgstr "No está en PATH"
 msgid "External Binaries"
 msgstr "Binarios externos"
 
-#: src/pac_manager/ui/dialogs.py:305 src/pac_manager/ui/preferences.py:508
+#: src/pac_manager/ui/dialogs.py:305 src/pac_manager/ui/preferences.py:527
 msgid "Secret Backend"
 msgstr "Proveedor de secretos"
 
-#: src/pac_manager/ui/dialogs.py:307 src/pac_manager/ui/preferences.py:513
+#: src/pac_manager/ui/dialogs.py:307 src/pac_manager/ui/preferences.py:532
 msgid "Backend"
 msgstr "Proveedor"
 
@@ -1997,7 +2004,7 @@ msgstr "Grupo de entradas de KeePass"
 msgid "Legacy Blowfish Migrated"
 msgstr "Migrado desde Blowfish heredado"
 
-#: src/pac_manager/ui/dialogs.py:323 src/pac_manager/ui/preferences.py:436
+#: src/pac_manager/ui/dialogs.py:323 src/pac_manager/ui/preferences.py:455
 #: src/pac_manager/ui/editor/connection_editor.py:1020
 msgid "Logging"
 msgstr "Registro"
@@ -2015,17 +2022,17 @@ msgstr "Directorio"
 msgid "Pattern"
 msgstr "Patrón"
 
-#: src/pac_manager/ui/dialogs.py:328 src/pac_manager/ui/preferences.py:476
+#: src/pac_manager/ui/dialogs.py:328 src/pac_manager/ui/preferences.py:495
 msgid "Timestamp Lines"
 msgstr "Marca de tiempo en las líneas"
 
-#: src/pac_manager/ui/dialogs.py:329 src/pac_manager/ui/preferences.py:484
+#: src/pac_manager/ui/dialogs.py:329 src/pac_manager/ui/preferences.py:503
 #: src/pac_manager/ui/editor/connection_editor.py:1060
 msgid "Rotate Size (MB)"
 msgstr "Tamaño de rotación (MB)"
 
-#: src/pac_manager/ui/dialogs.py:342 src/pac_manager/ui/preferences.py:144
-#: src/pac_manager/ui/preferences.py:350 src/pac_manager/ui/preferences.py:398
+#: src/pac_manager/ui/dialogs.py:342 src/pac_manager/ui/preferences.py:163
+#: src/pac_manager/ui/preferences.py:369 src/pac_manager/ui/preferences.py:417
 #: src/pac_manager/ui/editor/connection_editor.py:620
 #: src/pac_manager/ui/editor/group_editor.py:411
 msgid "System"
@@ -2051,7 +2058,7 @@ msgstr "Copiar al portapapeles"
 msgid "Diagnostics copied to clipboard"
 msgstr "Diagnóstico copiado al portapapeles"
 
-#: src/pac_manager/ui/tab_view.py:196 src/pac_manager/ui/main_window.py:4406
+#: src/pac_manager/ui/tab_view.py:196 src/pac_manager/ui/main_window.py:4422
 msgid "No sessions"
 msgstr "No hay sesiones"
 
@@ -2067,9 +2074,9 @@ msgstr "¿Cerrar la pestaña?"
 msgid "Are you sure you want to close this tab?"
 msgstr "¿Está seguro de que desea cerrar esta pestaña?"
 
-#: src/pac_manager/ui/tab_view.py:615 src/pac_manager/ui/preferences.py:293
-#: src/pac_manager/ui/main_window.py:2301
-#: src/pac_manager/ui/main_window.py:2615
+#: src/pac_manager/ui/tab_view.py:615 src/pac_manager/ui/preferences.py:312
+#: src/pac_manager/ui/main_window.py:2317
+#: src/pac_manager/ui/main_window.py:2631
 msgid "Local Shell"
 msgstr "Shell local"
 
@@ -2081,308 +2088,308 @@ msgstr "Shell local"
 msgid "Untitled"
 msgstr "Sin título"
 
-#: src/pac_manager/ui/preferences.py:47
+#: src/pac_manager/ui/preferences.py:50
 msgid "System (default)"
 msgstr "Sistema (por defecto)"
 
-#: src/pac_manager/ui/preferences.py:48
+#: src/pac_manager/ui/preferences.py:51
 msgid "English"
 msgstr "English"
 
-#: src/pac_manager/ui/preferences.py:49
+#: src/pac_manager/ui/preferences.py:52
 msgid "Español"
 msgstr "Español"
 
-#: src/pac_manager/ui/preferences.py:50
+#: src/pac_manager/ui/preferences.py:53
 msgid "Français"
 msgstr "Français"
 
-#: src/pac_manager/ui/preferences.py:51
+#: src/pac_manager/ui/preferences.py:54
 msgid "Italiano"
 msgstr "Italiano"
 
-#: src/pac_manager/ui/preferences.py:52
+#: src/pac_manager/ui/preferences.py:55
 msgid "Deutsch"
 msgstr "Deutsch"
 
-#: src/pac_manager/ui/preferences.py:53
+#: src/pac_manager/ui/preferences.py:56
 msgid "中文 (Zhōngwén)"
 msgstr "中文 (Zhōngwén)"
 
-#: src/pac_manager/ui/preferences.py:54
+#: src/pac_manager/ui/preferences.py:57
 msgid "日本語 (Nihongo)"
 msgstr "日本語 (Nihongo)"
 
-#: src/pac_manager/ui/preferences.py:130 src/pac_manager/ui/preferences.py:326
+#: src/pac_manager/ui/preferences.py:149 src/pac_manager/ui/preferences.py:345
 msgid "Appearance"
 msgstr "Apariencia"
 
-#: src/pac_manager/ui/preferences.py:135 src/pac_manager/ui/preferences.py:141
+#: src/pac_manager/ui/preferences.py:154 src/pac_manager/ui/preferences.py:160
 #: src/pac_manager/ui/editor/connection_editor.py:609
 #: src/pac_manager/ui/editor/group_editor.py:409
 msgid "Theme"
 msgstr "Tema"
 
-#: src/pac_manager/ui/preferences.py:136
+#: src/pac_manager/ui/preferences.py:155
 msgid "Application theme and language"
 msgstr "Tema e idioma de la aplicación"
 
-#: src/pac_manager/ui/preferences.py:142
+#: src/pac_manager/ui/preferences.py:161
 msgid "Application color theme"
 msgstr "Tema de color de la aplicación"
 
-#: src/pac_manager/ui/preferences.py:144
+#: src/pac_manager/ui/preferences.py:163
 msgid "Light"
 msgstr "Claro"
 
-#: src/pac_manager/ui/preferences.py:144
+#: src/pac_manager/ui/preferences.py:163
 msgid "Dark"
 msgstr "Oscuro"
 
-#: src/pac_manager/ui/preferences.py:156
+#: src/pac_manager/ui/preferences.py:175
 msgid "Language"
 msgstr "Idioma"
 
-#: src/pac_manager/ui/preferences.py:157
+#: src/pac_manager/ui/preferences.py:176
 msgid "Interface language (applied after restart)"
 msgstr "Idioma de la interfaz (se aplica tras reiniciar)"
 
-#: src/pac_manager/ui/preferences.py:169
+#: src/pac_manager/ui/preferences.py:188
 msgid "Show Recent Connections"
 msgstr "Mostrar conexiones recientes"
 
-#: src/pac_manager/ui/preferences.py:181
+#: src/pac_manager/ui/preferences.py:200
 msgid "Behavior"
 msgstr "Comportamiento"
 
-#: src/pac_manager/ui/preferences.py:193
+#: src/pac_manager/ui/preferences.py:212
 msgid "Close Tab on Exit"
 msgstr "Cerrar pestaña al salir"
 
-#: src/pac_manager/ui/preferences.py:194
+#: src/pac_manager/ui/preferences.py:213
 msgid "Close the tab when the session ends"
 msgstr "Cerrar la pestaña cuando finalice la sesión"
 
-#: src/pac_manager/ui/preferences.py:201
+#: src/pac_manager/ui/preferences.py:220
 msgid "Confirm Closing Multiple Tabs"
 msgstr "Confirmar al cerrar varias pestañas"
 
-#: src/pac_manager/ui/preferences.py:202
+#: src/pac_manager/ui/preferences.py:221
 msgid "Ask before closing multiple tabs at once"
 msgstr "Preguntar antes de cerrar varias pestañas a la vez"
 
-#: src/pac_manager/ui/preferences.py:209
+#: src/pac_manager/ui/preferences.py:228
 msgid "Restore Last Session"
 msgstr "Restaurar la última sesión"
 
-#: src/pac_manager/ui/preferences.py:210
+#: src/pac_manager/ui/preferences.py:229
 msgid "Reopen tabs from previous session on startup"
 msgstr "Volver a abrir las pestañas de la sesión anterior al iniciar"
 
-#: src/pac_manager/ui/preferences.py:219
+#: src/pac_manager/ui/preferences.py:238
 msgid "Keep Sessions in Other Windows"
 msgstr "Mantener sesiones en otras ventanas"
 
-#: src/pac_manager/ui/preferences.py:222
+#: src/pac_manager/ui/preferences.py:241
 msgid ""
-"Let tabs moved or exploded into another window keep running when this window "
-"is closed"
+"Let tabs moved or exploded into another window keep running when this window"
+" is closed"
 msgstr ""
 "Permitir que las pestañas movidas o separadas a otra ventana sigan "
 "ejecutándose cuando se cierre esta ventana"
 
-#: src/pac_manager/ui/preferences.py:234
+#: src/pac_manager/ui/preferences.py:253
 msgid "Double-Click Action"
 msgstr "Acción al hacer doble clic"
 
-#: src/pac_manager/ui/preferences.py:235
+#: src/pac_manager/ui/preferences.py:254
 msgid "Action on double-click in connection tree"
 msgstr "Acción al hacer doble clic en el árbol de conexiones"
 
-#: src/pac_manager/ui/preferences.py:246
+#: src/pac_manager/ui/preferences.py:265
 msgid "Single-Click to Open"
 msgstr "Abrir con un clic"
 
-#: src/pac_manager/ui/preferences.py:247
+#: src/pac_manager/ui/preferences.py:266
 msgid "Open connection on single click"
 msgstr "Abrir la conexión con un clic"
 
-#: src/pac_manager/ui/preferences.py:254
+#: src/pac_manager/ui/preferences.py:273
 #: src/pac_manager/ui/editor/connection_editor.py:319
 #: src/pac_manager/ui/editor/group_editor.py:246
 msgid "General"
 msgstr "General"
 
-#: src/pac_manager/ui/preferences.py:259
+#: src/pac_manager/ui/preferences.py:278
 msgid "Auto-Save Interval"
 msgstr "Intervalo de guardado automático"
 
-#: src/pac_manager/ui/preferences.py:260
+#: src/pac_manager/ui/preferences.py:279
 msgid "Seconds between automatic config saves"
 msgstr "Segundos entre guardados automáticos de la configuración"
 
-#: src/pac_manager/ui/preferences.py:269
+#: src/pac_manager/ui/preferences.py:288
 msgid "Connect Timeout"
 msgstr "Tiempo de espera de conexión"
 
-#: src/pac_manager/ui/preferences.py:271
+#: src/pac_manager/ui/preferences.py:290
 msgid "Seconds before giving up on a connection attempt"
 msgstr "Segundos antes de abandonar un intento de conexión"
 
-#: src/pac_manager/ui/preferences.py:281
+#: src/pac_manager/ui/preferences.py:300
 msgid "Maximum Sessions"
 msgstr "Máximo de sesiones"
 
-#: src/pac_manager/ui/preferences.py:282
+#: src/pac_manager/ui/preferences.py:301
 msgid "Maximum number of concurrent sessions"
 msgstr "Número máximo de sesiones simultáneas"
 
-#: src/pac_manager/ui/preferences.py:291
+#: src/pac_manager/ui/preferences.py:310
 msgid "When No Tabs"
 msgstr "Cuando no haya pestañas"
 
-#: src/pac_manager/ui/preferences.py:292
+#: src/pac_manager/ui/preferences.py:311
 msgid "What to show when all tabs are closed"
 msgstr "Qué mostrar cuando se cierran todas las pestañas"
 
-#: src/pac_manager/ui/preferences.py:293
+#: src/pac_manager/ui/preferences.py:312
 msgid "Placeholder"
 msgstr "Marcador de posición"
 
-#: src/pac_manager/ui/preferences.py:305
+#: src/pac_manager/ui/preferences.py:324
 #: src/pac_manager/ui/editor/connection_editor.py:1152
 msgid "Allow Local Commands"
 msgstr "Permitir comandos locales"
 
-#: src/pac_manager/ui/preferences.py:307
+#: src/pac_manager/ui/preferences.py:326
 msgid "Allow &lt;CMD:&gt; variable substitution"
 msgstr "Permitir la sustitución de variables &lt;CMD:&gt;"
 
-#: src/pac_manager/ui/preferences.py:319
+#: src/pac_manager/ui/preferences.py:338
 #: src/pac_manager/ui/editor/connection_editor.py:572
 msgid "Terminal"
 msgstr "Terminal"
 
-#: src/pac_manager/ui/preferences.py:331
+#: src/pac_manager/ui/preferences.py:350
 #: src/pac_manager/ui/editor/connection_editor.py:602
 #: src/pac_manager/ui/editor/group_editor.py:403
 msgid "Font"
 msgstr "Fuente"
 
-#: src/pac_manager/ui/preferences.py:338
+#: src/pac_manager/ui/preferences.py:357
 msgid "Color Theme"
 msgstr "Tema de color"
 
-#: src/pac_manager/ui/preferences.py:339
+#: src/pac_manager/ui/preferences.py:358
 msgid "Terminal color palette"
 msgstr "Paleta de colores de la terminal"
 
-#: src/pac_manager/ui/preferences.py:351
+#: src/pac_manager/ui/preferences.py:370
 #: src/pac_manager/ui/editor/connection_editor.py:621
 #: src/pac_manager/ui/editor/group_editor.py:412
 msgid "Tango"
 msgstr "Tango"
 
-#: src/pac_manager/ui/preferences.py:352
+#: src/pac_manager/ui/preferences.py:371
 #: src/pac_manager/ui/editor/connection_editor.py:622
 #: src/pac_manager/ui/editor/group_editor.py:413
 msgid "Solarized Light"
 msgstr "Solarized Light"
 
-#: src/pac_manager/ui/preferences.py:353
+#: src/pac_manager/ui/preferences.py:372
 #: src/pac_manager/ui/editor/connection_editor.py:623
 #: src/pac_manager/ui/editor/group_editor.py:414
 msgid "Solarized Dark"
 msgstr "Solarized Dark"
 
-#: src/pac_manager/ui/preferences.py:354
+#: src/pac_manager/ui/preferences.py:373
 #: src/pac_manager/ui/editor/connection_editor.py:624
 #: src/pac_manager/ui/editor/group_editor.py:415
 msgid "Dracula"
 msgstr "Dracula"
 
-#: src/pac_manager/ui/preferences.py:355
+#: src/pac_manager/ui/preferences.py:374
 #: src/pac_manager/ui/editor/connection_editor.py:625
 #: src/pac_manager/ui/editor/group_editor.py:416
 msgid "Nord"
 msgstr "Nord"
 
-#: src/pac_manager/ui/preferences.py:356
+#: src/pac_manager/ui/preferences.py:375
 #: src/pac_manager/ui/editor/connection_editor.py:626
 #: src/pac_manager/ui/editor/group_editor.py:417
 msgid "One Dark"
 msgstr "One Dark"
 
-#: src/pac_manager/ui/preferences.py:367
+#: src/pac_manager/ui/preferences.py:386
 msgid "Scrollback Lines"
 msgstr "Líneas de historial"
 
-#: src/pac_manager/ui/preferences.py:368
+#: src/pac_manager/ui/preferences.py:387
 msgid "Number of lines to keep in scrollback buffer"
 msgstr "Número de líneas a conservar en el búfer de historial"
 
-#: src/pac_manager/ui/preferences.py:377
+#: src/pac_manager/ui/preferences.py:396
 msgid "Cursor Shape"
 msgstr "Forma del cursor"
 
-#: src/pac_manager/ui/preferences.py:378
+#: src/pac_manager/ui/preferences.py:397
 msgid "Block"
 msgstr "Bloque"
 
-#: src/pac_manager/ui/preferences.py:378
+#: src/pac_manager/ui/preferences.py:397
 msgid "I-Beam"
 msgstr "I-Beam"
 
-#: src/pac_manager/ui/preferences.py:378
+#: src/pac_manager/ui/preferences.py:397
 msgid "Underline"
 msgstr "Subrayado"
 
-#: src/pac_manager/ui/preferences.py:390
+#: src/pac_manager/ui/preferences.py:409
 msgid "Cursor Blink"
 msgstr "Parpadeo del cursor"
 
-#: src/pac_manager/ui/preferences.py:397
+#: src/pac_manager/ui/preferences.py:416
 msgid "Bell Mode"
 msgstr "Modo de campana"
 
-#: src/pac_manager/ui/preferences.py:398
+#: src/pac_manager/ui/preferences.py:417
 msgid "Visual"
 msgstr "Visual"
 
-#: src/pac_manager/ui/preferences.py:398
+#: src/pac_manager/ui/preferences.py:417
 msgid "None"
 msgstr "Ninguno"
 
-#: src/pac_manager/ui/preferences.py:408
+#: src/pac_manager/ui/preferences.py:427
 msgid "Copy on Select"
 msgstr "Copiar al seleccionar"
 
-#: src/pac_manager/ui/preferences.py:409
+#: src/pac_manager/ui/preferences.py:428
 msgid "Automatically copy selected text to clipboard"
 msgstr "Copiar automáticamente el texto seleccionado al portapapeles"
 
-#: src/pac_manager/ui/preferences.py:416
+#: src/pac_manager/ui/preferences.py:435
 msgid "Middle-Click Paste"
 msgstr "Pegar con el clic central"
 
-#: src/pac_manager/ui/preferences.py:417
+#: src/pac_manager/ui/preferences.py:436
 msgid "Paste clipboard on middle-click"
 msgstr "Pegar el portapapeles con el clic central"
 
-#: src/pac_manager/ui/preferences.py:424
+#: src/pac_manager/ui/preferences.py:443
 msgid "Word Characters"
 msgstr "Caracteres de palabra"
 
-#: src/pac_manager/ui/preferences.py:443
+#: src/pac_manager/ui/preferences.py:462
 #: src/pac_manager/ui/editor/connection_editor.py:1025
 msgid "Session Logging"
 msgstr "Registro de sesión"
 
-#: src/pac_manager/ui/preferences.py:449
+#: src/pac_manager/ui/preferences.py:468
 msgid "Automatically Keep Session Logs"
 msgstr "Conservar automáticamente los registros de sesión"
 
-#: src/pac_manager/ui/preferences.py:452
+#: src/pac_manager/ui/preferences.py:471
 msgid ""
 "Every session is recorded. With this off, recordings are temporary and are "
 "kept only with the Save Session Log action."
@@ -2390,125 +2397,185 @@ msgstr ""
 "Todas las sesiones se graban. Si se desactiva, las grabaciones son "
 "temporales y solo se conservan con la acción Guardar registro de sesión."
 
-#: src/pac_manager/ui/preferences.py:462
+#: src/pac_manager/ui/preferences.py:481
 #: src/pac_manager/ui/editor/connection_editor.py:1036
 msgid "Log Directory"
 msgstr "Directorio de registros"
 
-#: src/pac_manager/ui/preferences.py:469
+#: src/pac_manager/ui/preferences.py:488
 #: src/pac_manager/ui/editor/connection_editor.py:1042
 msgid "Filename Pattern"
 msgstr "Patrón de nombre de archivo"
 
-#: src/pac_manager/ui/preferences.py:477
+#: src/pac_manager/ui/preferences.py:496
 msgid "Prefix each line with [YYYY-MM-DD HH:MM:SS]"
 msgstr "Anteponer [YYYY-MM-DD HH:MM:SS] a cada línea"
 
-#: src/pac_manager/ui/preferences.py:486
+#: src/pac_manager/ui/preferences.py:505
 msgid "Rotate log file when it reaches this size (0 = disabled)"
 msgstr ""
 "Rotar el archivo de registro cuando alcance este tamaño (0 = desactivado)"
 
-#: src/pac_manager/ui/preferences.py:501
+#: src/pac_manager/ui/preferences.py:520
 msgid "Secrets"
 msgstr "Secretos"
 
-#: src/pac_manager/ui/preferences.py:514
+#: src/pac_manager/ui/preferences.py:533
 msgid "Where to store passwords and passphrases"
 msgstr "Dónde almacenar contraseñas y frases de paso"
 
-#: src/pac_manager/ui/preferences.py:516
-msgid "Auto"
-msgstr "Automático"
-
-#: src/pac_manager/ui/preferences.py:517
-msgid "Encrypted file (master password)"
-msgstr "Archivo cifrado (contraseña maestra)"
-
-#: src/pac_manager/ui/preferences.py:518
-msgid "libsecret"
-msgstr "libsecret"
-
-#: src/pac_manager/ui/preferences.py:519
-msgid "KeePassXC"
-msgstr "KeePassXC"
-
-#: src/pac_manager/ui/preferences.py:520
-msgid "None (ask each time)"
-msgstr "Ninguno (preguntar cada vez)"
-
-#: src/pac_manager/ui/preferences.py:537
+#: src/pac_manager/ui/preferences.py:543
 msgid "KeePassXC Settings"
 msgstr "Ajustes de KeePassXC"
 
-#: src/pac_manager/ui/preferences.py:543
+#: src/pac_manager/ui/preferences.py:549
 msgid "Database File"
 msgstr "Archivo de base de datos"
 
-#: src/pac_manager/ui/preferences.py:557
+#: src/pac_manager/ui/preferences.py:563
 msgid "Entry Group"
 msgstr "Grupo de entradas"
 
-#: src/pac_manager/ui/preferences.py:576
+#: src/pac_manager/ui/preferences.py:582
 msgid "Cluster Defaults"
 msgstr "Valores por defecto del clúster"
 
-#: src/pac_manager/ui/preferences.py:581
+#: src/pac_manager/ui/preferences.py:587
 msgid "Default Broadcast"
 msgstr "Difusión por defecto"
 
-#: src/pac_manager/ui/preferences.py:582
+#: src/pac_manager/ui/preferences.py:588
 msgid "Enable broadcast for new clusters by default"
 msgstr "Habilitar la difusión en clústeres nuevos por defecto"
 
-#: src/pac_manager/ui/preferences.py:589
+#: src/pac_manager/ui/preferences.py:595
 msgid "Show Badge on Tabs"
 msgstr "Mostrar insignia en las pestañas"
 
-#: src/pac_manager/ui/preferences.py:590
+#: src/pac_manager/ui/preferences.py:596
 msgid "Show cluster badge on cluster member tabs"
 msgstr "Mostrar la insignia de clúster en las pestañas de sus miembros"
 
-#: src/pac_manager/ui/preferences.py:606
+#: src/pac_manager/ui/preferences.py:612
 msgid "Custom Shortcuts"
 msgstr "Atajos personalizados"
 
-#: src/pac_manager/ui/preferences.py:608
+#: src/pac_manager/ui/preferences.py:614
 msgid "Override default keyboard shortcuts. Leave empty to use defaults."
 msgstr ""
 "Anule los atajos de teclado por defecto. Déjelo vacío para usar los valores "
 "por defecto."
 
-#: src/pac_manager/ui/preferences.py:649
+#: src/pac_manager/ui/preferences.py:655
 #: src/pac_manager/ui/editor/connection_editor.py:1074
 msgid "Advanced"
 msgstr "Avanzado"
 
-#: src/pac_manager/ui/preferences.py:659
+#: src/pac_manager/ui/preferences.py:665
 msgid "Config File"
 msgstr "Archivo de configuración"
 
-#: src/pac_manager/ui/preferences.py:668
+#: src/pac_manager/ui/preferences.py:674
 msgid "Open Config Folder"
 msgstr "Abrir la carpeta de configuración"
 
-#: src/pac_manager/ui/preferences.py:669
+#: src/pac_manager/ui/preferences.py:675
 msgid "Open the configuration directory in file manager"
 msgstr "Abrir el directorio de configuración en el gestor de archivos"
 
-#: src/pac_manager/ui/preferences.py:677
+#: src/pac_manager/ui/preferences.py:683
 msgid "Reset All Preferences"
 msgstr "Restablecer todas las preferencias"
 
-#: src/pac_manager/ui/preferences.py:678
+#: src/pac_manager/ui/preferences.py:684
 msgid "Restore all settings to defaults"
 msgstr "Restaurar todos los ajustes a los valores por defecto"
 
-#: src/pac_manager/ui/preferences.py:905
+#: src/pac_manager/ui/preferences.py:863
+msgid "Auto"
+msgstr "Automático"
+
+#: src/pac_manager/ui/preferences.py:864
+msgid "Encrypted file (master password)"
+msgstr "Archivo cifrado (contraseña maestra)"
+
+#: src/pac_manager/ui/preferences.py:865
+msgid "System keyring"
+msgstr "Depósito del sistema"
+
+#: src/pac_manager/ui/preferences.py:866
+msgid "KeePassXC"
+msgstr "KeePassXC"
+
+#: src/pac_manager/ui/preferences.py:867
+msgid "None (ask each time)"
+msgstr "Ninguno (preguntar cada vez)"
+
+#: src/pac_manager/ui/preferences.py:889
+#, python-brace-format
+msgid ""
+"PAC Manager will store your passwords in a different place.\n"
+"\n"
+"From: {old}\n"
+"To: {new}\n"
+"\n"
+"Passwords saved in the current backend can be copied to the new one. The copies in the old backend are never deleted."
+msgstr ""
+"PAC Manager guardará tus contraseñas en un lugar diferente.\n"
+"\n"
+"De: {old}\n"
+"A: {new}\n"
+"\n"
+"Las contraseñas guardadas en el depósito actual pueden copiarse al nuevo. Las copias en el depósito anterior nunca se eliminan."
+
+#: src/pac_manager/ui/preferences.py:895
+msgid "Change Secret Backend?"
+msgstr "¿Cambiar el depósito de secretos?"
+
+#: src/pac_manager/ui/preferences.py:899
+msgid "Switch without migrating"
+msgstr "Cambiar sin migrar"
+
+#: src/pac_manager/ui/preferences.py:900
+msgid "Switch and migrate"
+msgstr "Cambiar y migrar"
+
+#: src/pac_manager/ui/preferences.py:1040
+#, python-brace-format
+msgid ""
+"Migrated {moved} of {total} secrets. {count} could not be copied; they are "
+"left in the old backend."
+msgstr ""
+"Se migraron {moved} de {total} secretos. {count} no pudieron copiarse; se "
+"dejan en el depósito anterior."
+
+#: src/pac_manager/ui/preferences.py:1044
+msgid "There were no saved secrets to migrate."
+msgstr "No había secretos guardados para migrar."
+
+#: src/pac_manager/ui/preferences.py:1046
+#, python-brace-format
+msgid "Migrated {moved} secrets."
+msgstr "Se migraron {moved} secretos."
+
+#: src/pac_manager/ui/preferences.py:1048
+msgid "Secret Backend Changed"
+msgstr "Depósito de secretos cambiado"
+
+#: src/pac_manager/ui/preferences.py:1060
+#, python-brace-format
+msgid "Could not migrate your secrets: {error}"
+msgstr "No se pudieron migrar tus secretos: {error}"
+
+#: src/pac_manager/ui/preferences.py:1062
+msgid "Migration Failed"
+msgstr "La migración falló"
+
+#: src/pac_manager/ui/preferences.py:1109
 msgid "Reset All Preferences?"
 msgstr "¿Restablecer todas las preferencias?"
 
-#: src/pac_manager/ui/preferences.py:907
+#: src/pac_manager/ui/preferences.py:1111
 msgid ""
 "This will restore all settings to their default values. This action cannot "
 "be undone."
@@ -2516,339 +2583,340 @@ msgstr ""
 "Esto restaurará todos los ajustes a sus valores por defecto. Esta acción no "
 "se puede deshacer."
 
-#: src/pac_manager/ui/main_window.py:1026
+#: src/pac_manager/ui/main_window.py:1027
 #, python-brace-format
 msgid "The session exited with code {code}."
 msgstr "La sesión finalizó con el código {code}."
 
-#: src/pac_manager/ui/main_window.py:1029
+#: src/pac_manager/ui/main_window.py:1030
 #, python-brace-format
 msgid "Connection failed: {detail}"
 msgstr "Error de conexión: {detail}"
 
-#: src/pac_manager/ui/main_window.py:1065
+#: src/pac_manager/ui/main_window.py:1066
 msgid "Broadcast enabled for cluster"
 msgstr "Difusión habilitada para el clúster"
 
-#: src/pac_manager/ui/main_window.py:1067
+#: src/pac_manager/ui/main_window.py:1068
 msgid "Broadcast disabled for cluster"
 msgstr "Difusión deshabilitada para el clúster"
 
-#: src/pac_manager/ui/main_window.py:1133
-#: src/pac_manager/ui/main_window.py:2935
-#: src/pac_manager/ui/main_window.py:3206
+#: src/pac_manager/ui/main_window.py:1134
+#: src/pac_manager/ui/main_window.py:2951
+#: src/pac_manager/ui/main_window.py:3222
 #, python-brace-format
 msgid "Cluster not found: {}"
 msgstr "Clúster no encontrado: {}"
 
-#: src/pac_manager/ui/main_window.py:1151
+#: src/pac_manager/ui/main_window.py:1152
 #, python-brace-format
 msgid "Broadcast enabled for cluster '{name}'"
 msgstr "Difusión habilitada para el clúster '{name}'"
 
-#: src/pac_manager/ui/main_window.py:1153
+#: src/pac_manager/ui/main_window.py:1154
 #, python-brace-format
 msgid "Broadcast disabled for cluster '{name}'"
 msgstr "Difusión deshabilitada para el clúster '{name}'"
 
-#: src/pac_manager/ui/main_window.py:1176
+#: src/pac_manager/ui/main_window.py:1177
 msgid "Favourites apply to connections only"
 msgstr "Los favoritos solo se aplican a las conexiones"
 
-#: src/pac_manager/ui/main_window.py:1182
+#: src/pac_manager/ui/main_window.py:1183
 #, python-brace-format
 msgid "Added {name} to Favourites"
 msgstr "Se añadió {name} a favoritos"
 
-#: src/pac_manager/ui/main_window.py:1184
+#: src/pac_manager/ui/main_window.py:1185
 #, python-brace-format
 msgid "Removed {name} from Favourites"
 msgstr "Se quitó {name} de favoritos"
 
-#: src/pac_manager/ui/main_window.py:1277
+#: src/pac_manager/ui/main_window.py:1278
 msgid "Expect rules belong to a connection, not to a group"
 msgstr "Las reglas Expect pertenecen a una conexión, no a un grupo"
 
-#: src/pac_manager/ui/main_window.py:1500
+#: src/pac_manager/ui/main_window.py:1501
 #, python-brace-format
 msgid "Duplicated {name}"
 msgstr "Se duplicó {name}"
 
-#: src/pac_manager/ui/main_window.py:1501
-#: src/pac_manager/ui/main_window.py:1627
-#: src/pac_manager/ui/main_window.py:1775
+#: src/pac_manager/ui/main_window.py:1502
+#: src/pac_manager/ui/main_window.py:1628
+#: src/pac_manager/ui/main_window.py:1776
 msgid "Undo"
 msgstr "Deshacer"
 
-#: src/pac_manager/ui/main_window.py:1564
+#: src/pac_manager/ui/main_window.py:1565
 #, python-brace-format
 msgid "Delete {name}?"
 msgstr "¿Eliminar {name}?"
 
-#: src/pac_manager/ui/main_window.py:1586
+#: src/pac_manager/ui/main_window.py:1587
 #, python-brace-format
 msgid "{count} item(s) will be deleted (the group and its children)."
 msgstr "Se eliminarán {count} elemento(s) (el grupo y su contenido)."
 
-#: src/pac_manager/ui/main_window.py:1590
+#: src/pac_manager/ui/main_window.py:1591
 msgid "This connection will be deleted."
 msgstr "Esta conexión se eliminará."
 
-#: src/pac_manager/ui/main_window.py:1594
+#: src/pac_manager/ui/main_window.py:1595
 msgid "Some variables are stored as secrets."
 msgstr "Algunas variables se almacenan como secretos."
 
-#: src/pac_manager/ui/main_window.py:1596
+#: src/pac_manager/ui/main_window.py:1597
 msgid "Authentication secrets will be removed from the secret store."
 msgstr "Los secretos de autenticación se eliminarán del almacén de secretos."
 
-#: src/pac_manager/ui/main_window.py:1601
+#: src/pac_manager/ui/main_window.py:1602
 msgid "This action can be undone for 10 seconds."
 msgstr "Esta acción se puede deshacer durante 10 segundos."
 
-#: src/pac_manager/ui/main_window.py:1626
+#: src/pac_manager/ui/main_window.py:1627
 #, python-brace-format
 msgid "Deleted {name}"
 msgstr "Se eliminó {name}"
 
-#: src/pac_manager/ui/main_window.py:1668
+#: src/pac_manager/ui/main_window.py:1669
 #, python-brace-format
 msgid "Enter a new name for {name}:"
 msgstr "Introduzca un nuevo nombre para {name}:"
 
-#: src/pac_manager/ui/main_window.py:1682
+#: src/pac_manager/ui/main_window.py:1683
 #, python-brace-format
 msgid "Renamed to {name}"
 msgstr "Se renombró a {name}"
 
-#: src/pac_manager/ui/main_window.py:1733
+#: src/pac_manager/ui/main_window.py:1734
 #, python-brace-format
 msgid "Delete {count} item(s)?"
 msgstr "¿Eliminar {count} elemento(s)?"
 
-#: src/pac_manager/ui/main_window.py:1774
+#: src/pac_manager/ui/main_window.py:1775
 #, python-brace-format
 msgid "Deleted {count} item(s)"
 msgstr "Se eliminaron {count} elemento(s)"
 
-#: src/pac_manager/ui/main_window.py:1834
+#: src/pac_manager/ui/main_window.py:1835
 msgid "Export Connections"
 msgstr "Exportar conexiones"
 
-#: src/pac_manager/ui/main_window.py:1839
-#: src/pac_manager/ui/main_window.py:1906
+#: src/pac_manager/ui/main_window.py:1840
+#: src/pac_manager/ui/main_window.py:1907
 msgid "PAC Manager Export (*.pac)"
 msgstr "Exportación de PAC Manager (*.pac)"
 
-#: src/pac_manager/ui/main_window.py:1866
+#: src/pac_manager/ui/main_window.py:1867
 #, python-brace-format
 msgid "Exported {count} item(s)"
 msgstr "Se exportaron {count} elemento(s)"
 
-#: src/pac_manager/ui/main_window.py:1873
-#: src/pac_manager/ui/main_window.py:2681
+#: src/pac_manager/ui/main_window.py:1874
+#: src/pac_manager/ui/main_window.py:2697
 #, python-brace-format
 msgid "Export failed: {error}"
 msgstr "Error al exportar: {error}"
 
-#: src/pac_manager/ui/main_window.py:1903
+#: src/pac_manager/ui/main_window.py:1904
 msgid "Import Connections"
 msgstr "Importar conexiones"
 
-#: src/pac_manager/ui/main_window.py:1941
+#: src/pac_manager/ui/main_window.py:1942
 #, python-brace-format
 msgid "Imported {count} item(s)"
 msgstr "Se importaron {count} elemento(s)"
 
-#: src/pac_manager/ui/main_window.py:1955
+#: src/pac_manager/ui/main_window.py:1956
 #, python-brace-format
 msgid "Import failed: {error}"
 msgstr "Error al importar: {error}"
 
-#: src/pac_manager/ui/main_window.py:2020
-#: src/pac_manager/ui/main_window.py:3449
+#: src/pac_manager/ui/main_window.py:2021
+#: src/pac_manager/ui/main_window.py:3465
 msgid "Connection cancelled"
 msgstr "Conexión cancelada"
 
-#: src/pac_manager/ui/main_window.py:2160
+#: src/pac_manager/ui/main_window.py:2104
+#: src/pac_manager/ui/main_window.py:2176
 #, python-brace-format
 msgid "Could not open '{name}': {reason}"
 msgstr "No se pudo abrir '{name}': {reason}"
 
-#: src/pac_manager/ui/main_window.py:2184
+#: src/pac_manager/ui/main_window.py:2200
 msgid "Session Ended"
 msgstr "Sesión finalizada"
 
-#: src/pac_manager/ui/main_window.py:2189
+#: src/pac_manager/ui/main_window.py:2205
 #, python-brace-format
 msgid "The session has ended (exit code: {})."
 msgstr "La sesión ha finalizado (código de salida: {})."
 
-#: src/pac_manager/ui/main_window.py:2212
+#: src/pac_manager/ui/main_window.py:2228
 msgid "Session ended. Tab kept open for review."
 msgstr ""
 "La sesión ha finalizado. La pestaña se mantiene abierta para revisarla."
 
-#: src/pac_manager/ui/main_window.py:2587
+#: src/pac_manager/ui/main_window.py:2603
 msgid "Keyboard shortcuts saved"
 msgstr "Atajos de teclado guardados"
 
-#: src/pac_manager/ui/main_window.py:2655
+#: src/pac_manager/ui/main_window.py:2671
 msgid "Export Configuration"
 msgstr "Exportar configuración"
 
-#: src/pac_manager/ui/main_window.py:2658
+#: src/pac_manager/ui/main_window.py:2674
 msgid "PAC Manager Export (*.yml)"
 msgstr "Exportación de PAC Manager (*.yml)"
 
-#: src/pac_manager/ui/main_window.py:2676
+#: src/pac_manager/ui/main_window.py:2692
 msgid "Configuration exported"
 msgstr "Configuración exportada"
 
-#: src/pac_manager/ui/main_window.py:2693
+#: src/pac_manager/ui/main_window.py:2709
 msgid "ID copied to clipboard"
 msgstr "ID copiado al portapapeles"
 
-#: src/pac_manager/ui/main_window.py:2708
-#: src/pac_manager/ui/main_window.py:2718
-#: src/pac_manager/ui/main_window.py:2737
-#: src/pac_manager/ui/main_window.py:2782
-#: src/pac_manager/ui/main_window.py:3185
+#: src/pac_manager/ui/main_window.py:2724
+#: src/pac_manager/ui/main_window.py:2734
+#: src/pac_manager/ui/main_window.py:2753
+#: src/pac_manager/ui/main_window.py:2798
+#: src/pac_manager/ui/main_window.py:3201
 msgid "No active session for focused terminal"
 msgstr "No hay ninguna sesión activa en la terminal enfocada"
 
-#: src/pac_manager/ui/main_window.py:2722
+#: src/pac_manager/ui/main_window.py:2738
 msgid "Logging disabled"
 msgstr "Registro desactivado"
 
-#: src/pac_manager/ui/main_window.py:2724
+#: src/pac_manager/ui/main_window.py:2740
 msgid "Logging could not be changed for this session"
 msgstr "No se pudo cambiar el registro para esta sesión"
 
-#: src/pac_manager/ui/main_window.py:2740
+#: src/pac_manager/ui/main_window.py:2756
 msgid "This session has no recording to save"
 msgstr "Esta sesión no tiene ninguna grabación que guardar"
 
-#: src/pac_manager/ui/main_window.py:2743
+#: src/pac_manager/ui/main_window.py:2759
 msgid "This session's recording is already saved"
 msgstr "La grabación de esta sesión ya está guardada"
 
-#: src/pac_manager/ui/main_window.py:2759
+#: src/pac_manager/ui/main_window.py:2775
 #, python-brace-format
 msgid "Could not save the session log: {error}"
 msgstr "No se pudo guardar el registro de la sesión: {error}"
 
-#: src/pac_manager/ui/main_window.py:2764
-#: src/pac_manager/ui/main_window.py:2771
+#: src/pac_manager/ui/main_window.py:2780
+#: src/pac_manager/ui/main_window.py:2787
 msgid "Session log saved"
 msgstr "Registro de sesión guardado"
 
-#: src/pac_manager/ui/main_window.py:2772
+#: src/pac_manager/ui/main_window.py:2788
 msgid "Open Folder"
 msgstr "Abrir carpeta"
 
-#: src/pac_manager/ui/main_window.py:2785
+#: src/pac_manager/ui/main_window.py:2801
 msgid "No log file for this session"
 msgstr "No hay ningún archivo de registro para esta sesión"
 
-#: src/pac_manager/ui/main_window.py:2831
+#: src/pac_manager/ui/main_window.py:2847
 #, python-brace-format
 msgid "Test failed: {error}"
 msgstr "Prueba fallida: {error}"
 
-#: src/pac_manager/ui/main_window.py:2836
+#: src/pac_manager/ui/main_window.py:2852
 #, python-brace-format
 msgid "Testing {name}…"
 msgstr "Probando {name}…"
 
-#: src/pac_manager/ui/main_window.py:2841
+#: src/pac_manager/ui/main_window.py:2857
 #, python-brace-format
 msgid "Test succeeded: {name}"
 msgstr "Prueba exitosa: {name}"
 
-#: src/pac_manager/ui/main_window.py:2843
+#: src/pac_manager/ui/main_window.py:2859
 #, python-brace-format
 msgid "Test failed: {message}"
 msgstr "Prueba fallida: {message}"
 
-#: src/pac_manager/ui/main_window.py:2887
+#: src/pac_manager/ui/main_window.py:2903
 msgid "Recent connections cleared"
 msgstr "Conexiones recientes borradas"
 
-#: src/pac_manager/ui/main_window.py:2914
+#: src/pac_manager/ui/main_window.py:2930
 msgid "Macros saved"
 msgstr "Macros guardadas"
 
-#: src/pac_manager/ui/main_window.py:2939
+#: src/pac_manager/ui/main_window.py:2955
 msgid "Cluster has no members"
 msgstr "El clúster no tiene miembros"
 
-#: src/pac_manager/ui/main_window.py:2984
+#: src/pac_manager/ui/main_window.py:3000
 #, python-brace-format
 msgid ""
-"Cluster '{name}' opened with {opened} connection(s); {missing} member(s) not "
-"found, {failed} failed to start"
+"Cluster '{name}' opened with {opened} connection(s); {missing} member(s) not"
+" found, {failed} failed to start"
 msgstr ""
 "Se abrió el clúster '{name}' con {opened} conexión(es); no se encontró "
 "{missing} miembro(s), {failed} no pudo(n) iniciarse"
 
-#: src/pac_manager/ui/main_window.py:2990
+#: src/pac_manager/ui/main_window.py:3006
 #, python-brace-format
 msgid "Opened cluster '{name}' with {count} connections"
 msgstr "Se abrió el clúster '{name}' con {count} conexiones"
 
-#: src/pac_manager/ui/main_window.py:3038
+#: src/pac_manager/ui/main_window.py:3054
 msgid "No saved connection for this session to assign"
 msgstr "No hay ninguna conexión guardada para esta sesión que asignar"
 
-#: src/pac_manager/ui/main_window.py:3070
+#: src/pac_manager/ui/main_window.py:3086
 msgid "No clusters available. Create one first."
 msgstr "No hay clústeres disponibles. Cree uno primero."
 
-#: src/pac_manager/ui/main_window.py:3089
+#: src/pac_manager/ui/main_window.py:3105
 msgid "Assign to Cluster"
 msgstr "Asignar a clúster"
 
-#: src/pac_manager/ui/main_window.py:3097
+#: src/pac_manager/ui/main_window.py:3113
 msgid "Select a cluster:"
 msgstr "Seleccione un clúster:"
 
-#: src/pac_manager/ui/main_window.py:3112
+#: src/pac_manager/ui/main_window.py:3128
 #: src/pac_manager/ui/editor/keybindings_editor.py:477
 msgid "Assign"
 msgstr "Asignar"
 
-#: src/pac_manager/ui/main_window.py:3129
+#: src/pac_manager/ui/main_window.py:3145
 #, python-brace-format
 msgid "Assigned {count} connection(s) to cluster '{name}'"
 msgstr "Se asignaron {count} conexión(es) al clúster '{name}'"
 
-#: src/pac_manager/ui/main_window.py:3167
+#: src/pac_manager/ui/main_window.py:3183
 msgid "Clusters saved"
 msgstr "Clústeres guardados"
 
-#: src/pac_manager/ui/main_window.py:3179
+#: src/pac_manager/ui/main_window.py:3195
 msgid "No terminal focused"
 msgstr "No hay ninguna terminal enfocada"
 
-#: src/pac_manager/ui/main_window.py:3191
+#: src/pac_manager/ui/main_window.py:3207
 msgid "Connection is not part of any cluster"
 msgstr "La conexión no pertenece a ningún clúster"
 
-#: src/pac_manager/ui/main_window.py:3257
+#: src/pac_manager/ui/main_window.py:3273
 #, python-brace-format
 msgid "Macro not found: {}"
 msgstr "Macro no encontrada: {}"
 
-#: src/pac_manager/ui/main_window.py:3263
+#: src/pac_manager/ui/main_window.py:3279
 msgid "No terminal focused to run macro"
 msgstr "No hay ninguna terminal enfocada para ejecutar la macro"
 
-#: src/pac_manager/ui/main_window.py:3279
+#: src/pac_manager/ui/main_window.py:3295
 msgid "Macro"
 msgstr "Macro"
 
-#: src/pac_manager/ui/main_window.py:3307
+#: src/pac_manager/ui/main_window.py:3323
 #, python-brace-format
 msgid ""
 "Are you sure you want to run macro '{name}'?\n"
@@ -2861,124 +2929,122 @@ msgstr ""
 "Comando expandido:\n"
 "{command}"
 
-#: src/pac_manager/ui/main_window.py:3330
+#: src/pac_manager/ui/main_window.py:3346
 #, python-brace-format
 msgid "Macro executed: {}"
 msgstr "Macro ejecutada: {}"
 
-#: src/pac_manager/ui/main_window.py:3589
+#: src/pac_manager/ui/main_window.py:3605
 msgid "No active sessions to explode into windows"
 msgstr "No hay sesiones activas para separar en ventanas"
 
-#: src/pac_manager/ui/main_window.py:3607
+#: src/pac_manager/ui/main_window.py:3623
 msgid "Could not open a window for every session"
 msgstr "No se pudo abrir una ventana para cada sesión"
 
-#: src/pac_manager/ui/main_window.py:3656
+#: src/pac_manager/ui/main_window.py:3672
 msgid "Session exploded into its own window"
 msgstr "La sesión se separó en su propia ventana"
 
-#: src/pac_manager/ui/main_window.py:3659
+#: src/pac_manager/ui/main_window.py:3675
 #, python-brace-format
 msgid "{count} sessions exploded into their own windows"
 msgstr "{count} sesiones se separaron en sus propias ventanas"
 
-#: src/pac_manager/ui/main_window.py:3795
+#: src/pac_manager/ui/main_window.py:3811
 msgid "No exploded windows to gather"
 msgstr "No hay ventanas separadas que reunir"
 
-#: src/pac_manager/ui/main_window.py:3800
+#: src/pac_manager/ui/main_window.py:3816
 msgid "No window available to gather the tabs into"
 msgstr "No hay ninguna ventana disponible para reunir las pestañas"
 
-#: src/pac_manager/ui/main_window.py:3807
-#: src/pac_manager/ui/main_window.py:3824
+#: src/pac_manager/ui/main_window.py:3823
+#: src/pac_manager/ui/main_window.py:3840
 msgid "Could not gather the windows"
 msgstr "No se pudieron reunir las ventanas"
 
-#: src/pac_manager/ui/main_window.py:3843
+#: src/pac_manager/ui/main_window.py:3859
 msgid "Gathered 1 tab"
 msgstr "Se reunió 1 pestaña"
 
-#: src/pac_manager/ui/main_window.py:3845
+#: src/pac_manager/ui/main_window.py:3861
 #, python-brace-format
 msgid "Gathered {count} tabs"
 msgstr "Se reunieron {count} pestañas"
 
-#: src/pac_manager/ui/main_window.py:3913
+#: src/pac_manager/ui/main_window.py:3929
 msgid "Rename Tab"
 msgstr "Renombrar pestaña"
 
-#: src/pac_manager/ui/main_window.py:3914
+#: src/pac_manager/ui/main_window.py:3930
 msgid "Enter a new name for the tab:"
 msgstr "Introduzca un nuevo nombre para la pestaña:"
 
-#: src/pac_manager/ui/main_window.py:4245
+#: src/pac_manager/ui/main_window.py:4261
 msgid "Configuration changed on disk"
 msgstr "La configuración cambió en disco"
 
-#: src/pac_manager/ui/main_window.py:4247
+#: src/pac_manager/ui/main_window.py:4263
 msgid ""
 "The configuration file was modified outside PAC Manager.\n"
-"Reload to discard your unsaved changes, overwrite the file with your "
-"changes, or save your changes to a new file."
+"Reload to discard your unsaved changes, overwrite the file with your changes, or save your changes to a new file."
 msgstr ""
 "El archivo de configuración fue modificado fuera de PAC Manager.\n"
-"Recárguelo para descartar sus cambios sin guardar, sobreescriba el archivo "
-"con sus cambios o guarde sus cambios en un archivo nuevo."
+"Recárguelo para descartar sus cambios sin guardar, sobreescriba el archivo con sus cambios o guarde sus cambios en un archivo nuevo."
 
-#: src/pac_manager/ui/main_window.py:4253
+#: src/pac_manager/ui/main_window.py:4269
 msgid "Reload"
 msgstr "Recargar"
 
-#: src/pac_manager/ui/main_window.py:4254
+#: src/pac_manager/ui/main_window.py:4270
 msgid "Overwrite"
 msgstr "Sobrescribir"
 
-#: src/pac_manager/ui/main_window.py:4255
+#: src/pac_manager/ui/main_window.py:4271
 msgid "Save As…"
 msgstr "Guardar como…"
 
-#: src/pac_manager/ui/main_window.py:4277
+#: src/pac_manager/ui/main_window.py:4293
 msgid ""
-"The configuration is locked by another running instance. Your changes cannot "
-"be saved until it exits."
+"The configuration is locked by another running instance. Your changes cannot"
+" be saved until it exits."
 msgstr ""
-"La configuración está bloqueada por otra instancia en ejecución. Sus cambios "
-"no se pueden guardar hasta que finalice."
+"La configuración está bloqueada por otra instancia en ejecución. Sus cambios"
+" no se pueden guardar hasta que finalice."
 
-#: src/pac_manager/ui/main_window.py:4290
+#: src/pac_manager/ui/main_window.py:4306
 msgid "The configuration could not be reloaded."
 msgstr "No se pudo recargar la configuración."
 
-#: src/pac_manager/ui/main_window.py:4293
+#: src/pac_manager/ui/main_window.py:4309
 msgid "Configuration reloaded from disk"
 msgstr "Configuración recargada desde disco"
 
-#: src/pac_manager/ui/main_window.py:4300
+#: src/pac_manager/ui/main_window.py:4316
 msgid "Save Configuration As"
 msgstr "Guardar configuración como"
 
-#: src/pac_manager/ui/main_window.py:4315
+#: src/pac_manager/ui/main_window.py:4331
 #, python-brace-format
 msgid "Configuration saved to {path}"
 msgstr "Configuración guardada en {path}"
 
-#: src/pac_manager/ui/main_window.py:4318
+#: src/pac_manager/ui/main_window.py:4334
 #, python-brace-format
 msgid "Save failed: {error}"
 msgstr "Error al guardar: {error}"
 
-#: src/pac_manager/ui/main_window.py:4333
+#: src/pac_manager/ui/main_window.py:4349
 #: src/pac_manager/ui/editor/cluster_editor.py:385
 msgid "Search connections…"
 msgstr "Buscar conexiones…"
 
-#: src/pac_manager/ui/main_window.py:4361
+#: src/pac_manager/ui/main_window.py:4377
 msgid "Connections and groups will appear here."
 msgstr "Las conexiones y los grupos aparecerán aquí."
 
-#: src/pac_manager/ui/main_window.py:4408
+#: src/pac_manager/ui/main_window.py:4424
 msgid "Open a connection from the sidebar to get started."
 msgstr "Abra una conexión desde la barra lateral para empezar."
 
@@ -3881,7 +3947,8 @@ msgstr "Seleccione las conexiones que desea incluir en este clúster"
 #: src/pac_manager/ui/editor/cluster_editor.py:419
 msgid "Cluster-specific variables (override global/connection variables)"
 msgstr ""
-"Variables específicas del clúster (anulan las variables globales/de conexión)"
+"Variables específicas del clúster (anulan las variables globales/de "
+"conexión)"
 
 #: src/pac_manager/ui/editor/cluster_editor.py:434
 msgid "Scripts"
@@ -4088,7 +4155,8 @@ msgid ""
 "are evaluated in order; the first match fires."
 msgstr ""
 "Defina reglas para responder automáticamente a las solicitudes durante la "
-"conexión. Las reglas se evalúan en orden; se ejecuta la primera que coincida."
+"conexión. Las reglas se evalúan en orden; se ejecuta la primera que "
+"coincida."
 
 #: src/pac_manager/ui/editor/expect_editor.py:205
 msgid "When enabled, rules will be applied during connection"
@@ -4111,7 +4179,8 @@ msgstr "Panel de prueba"
 
 #: src/pac_manager/ui/editor/expect_editor.py:235
 msgid "Test a rule against sample text to see which rule fires"
-msgstr "Pruebe una regla con un texto de muestra para ver qué regla se ejecuta"
+msgstr ""
+"Pruebe una regla con un texto de muestra para ver qué regla se ejecuta"
 
 #: src/pac_manager/ui/editor/expect_editor.py:245
 msgid "Enter sample text to test rules..."
@@ -4228,7 +4297,8 @@ msgstr "Para conectar se requieren los siguientes valores:"
 
 #: src/pac_manager/ui/editor/ask_dialog.py:81
 msgid ""
-"These values will be used for variable substitution during this session only."
+"These values will be used for variable substitution during this session "
+"only."
 msgstr ""
 "Estos valores se usarán para la sustitución de variables solo durante esta "
 "sesión."
@@ -4518,6 +4588,9 @@ msgstr "Sin color"
 msgid "Custom:"
 msgstr "Personalizado:"
 
+#~ msgid "libsecret"
+#~ msgstr "libsecret"
+
 #~ msgid "Connection Failed"
 #~ msgstr "Error de conexión"
 
@@ -4549,10 +4622,10 @@ msgstr "Personalizado:"
 #~ msgstr "Código de salida"
 
 #~ msgid ""
-#~ "Select an Ásbrú/PAC 4.x configuration file (asbru.yml or pac.yml) to "
-#~ "import. The importer will perform a dry-run first to show you what will "
-#~ "be imported."
+#~ "Select an Ásbrú/PAC 4.x configuration file (asbru.yml or pac.yml) to import."
+#~ " The importer will perform a dry-run first to show you what will be "
+#~ "imported."
 #~ msgstr ""
 #~ "Seleccione un archivo de configuración de Ásbrú/PAC 4.x (asbru.yml o "
-#~ "pac.yml) para importar. El importador realizará primero una prueba en "
-#~ "seco para mostrarle qué se importará."
+#~ "pac.yml) para importar. El importador realizará primero una prueba en seco "
+#~ "para mostrarle qué se importará."

@@ -234,16 +234,20 @@ class TestSecretService:
     def test_backend_selection_auto(self) -> None:
         """Test auto backend selection.
 
-        ``auto`` prefers the Secret Service when a provider is present (the
-        keyring backend is now usable), and falls back to memory otherwise —
-        so the expected result depends on the machine running the tests.
+        ``auto`` prefers the Secret Service when a provider is present, then
+        KeePass, then the encrypted store (when the extra is installed), and
+        only then memory — so the expected result depends on the machine.
         """
+        from pac_manager.secrets.encrypted_store import cryptography_available
         from pac_manager.secrets.libsecret_store import LibSecretStore
 
         SecretService.reset_instance()
         svc = SecretService.get_instance("auto")
         if LibSecretStore().available():
             assert svc.backend_name == "libsecret"
+        elif cryptography_available():
+            # No keyring, but the encrypted store persists secrets.
+            assert svc.backend_name == "encrypted"
         else:
             assert svc.backend_name == "memory"
 
@@ -330,12 +334,19 @@ class TestGetSecretStore:
         assert isinstance(store, AskEveryTimeStore)
 
     def test_auto_backend(self) -> None:
+        from pac_manager.secrets.encrypted_store import (
+            EncryptedConfigStore,
+            cryptography_available,
+        )
         from pac_manager.secrets.libsecret_store import LibSecretStore
 
         store = get_secret_store("auto")
-        # auto prefers an available Secret Service, else falls back to memory.
+        # auto prefers an available Secret Service, then the encrypted store
+        # (when the extra is present), and only then memory.
         if LibSecretStore().available():
             assert isinstance(store, LibSecretStore)
+        elif cryptography_available():
+            assert isinstance(store, EncryptedConfigStore)
         else:
             assert isinstance(store, (MemoryStore, AskEveryTimeStore))
 

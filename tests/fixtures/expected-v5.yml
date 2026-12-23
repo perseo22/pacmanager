@@ -41,7 +41,7 @@ settings:
     timestamp_lines: false
     rotate_size_mb: 0
   secrets:
-    backend: encrypted
+    backend: auto
     keepass:
       database: null
       keyfile: null

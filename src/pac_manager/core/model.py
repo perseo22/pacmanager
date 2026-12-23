@@ -514,12 +514,16 @@ class MigrationSettings(_Model):
 class SecretsSettings(_Model):
     """Secret backend selection and configuration."""
 
-    # Default to the master-password encrypted store (user decision 2026-12-16:
-    # "encrypted-in-config by default"). Uses the declared `cryptography`
-    # runtime dependency (D6); if it is missing in a stripped environment the
-    # app still runs and connections fall back to interactive prompts (see
-    # SecretResolver's guard).
-    backend: SecretBackend = SecretBackend.ENCRYPTED
+    # Default to AUTO (user decision 2026-12-23, superseding 2026-12-16's
+    # "encrypted-in-config by default"): AUTO prefers the desktop keyring via
+    # the Secret Service, then KeePass, then the master-password encrypted
+    # store (when the `cryptography` extra is present), and only then memory.
+    # So a normal desktop install gets keyring-backed secrets with no master
+    # password, while a keyring-less machine still persists to secrets.enc
+    # rather than silently losing secrets to an in-memory store. Existing
+    # configs are unaffected: the serializer always writes `backend:`
+    # explicitly, so this default only reaches brand-new installs.
+    backend: SecretBackend = SecretBackend.AUTO
     keepass: KeepassSettings = field(default_factory=KeepassSettings)
     migration: MigrationSettings = field(default_factory=MigrationSettings)
 

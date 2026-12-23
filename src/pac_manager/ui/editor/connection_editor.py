@@ -2414,14 +2414,17 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self.close()
 
     def _password_store(self) -> Any:
-        """The store passwords are saved to (encrypted backend only, else None).
+        """The store passwords are saved to for the configured backend.
 
-        For the encrypted backend this is the shared per-path instance the
-        connection resolver reads from, so a saved password is found at connect.
+        This is the same store connect-time resolution reads from — the shared
+        per-path encrypted instance for the encrypted backend, the Secret
+        Service / KeePass store otherwise — so a password saved here is found
+        when the connection is opened. Returns None for the non-persistent
+        backends (memory/none/ask), where nothing is stored.
         """
-        from pac_manager.ui.master_password import get_encrypted_store_for
+        from pac_manager.ui.master_password import get_active_password_store
 
-        return get_encrypted_store_for(self._config_store)
+        return get_active_password_store(self._config_store)
 
     def _active_password(self) -> str:
         """The password entered for the current connection type (if any)."""
@@ -2438,12 +2441,24 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
     def _needs_master_password(self) -> bool:
         store = self._password_store()
-        return bool(store is not None and not store.is_unlocked() and self._active_password())
+        from pac_manager.secrets.encrypted_store import EncryptedConfigStore
+
+        # Only the encrypted backend is gated by a master password; the
+        # keyring/KeePass stores need no unlock prompt.
+        if not isinstance(store, EncryptedConfigStore):
+            return False
+        return bool(not store.is_unlocked() and self._active_password())
 
     def _save_password(self, conn_id: str, password: str) -> None:
         """Persist a connection password to the (unlocked) secret store."""
         store = self._password_store()
-        if store is None or not store.is_unlocked():
+        if store is None:
+            return
+        from pac_manager.secrets.encrypted_store import EncryptedConfigStore
+
+        # The encrypted store must be unlocked first (the master-password step
+        # in _on_save does that); the other backends are ready to write.
+        if isinstance(store, EncryptedConfigStore) and not store.is_unlocked():
             return
         try:
             store.set(f"pac-manager/{conn_id}/password", password)

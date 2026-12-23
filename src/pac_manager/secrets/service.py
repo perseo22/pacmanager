@@ -147,11 +147,19 @@ class SecretService:
                     log.info("Auto-selected KeePass secret store (Flatpak)")
                     return keepass
 
+                # Fall back to the encrypted store before memory so secrets
+                # persist even without a keyring/portal.
+                encrypted = self._try_encrypted()
+                if encrypted is not None:
+                    self._backend_name_resolved = "encrypted"
+                    log.info("Auto-selected encrypted secret store (Flatpak)")
+                    return encrypted
+
                 # Final fallback to memory store
                 self._backend_name_resolved = "memory"
                 if not self._warning_emitted:
                     log.warning(
-                        "No secret backend available (libsecret/KeePass), "
+                        "No secret backend available (libsecret/KeePass/encrypted), "
                         "falling back to in-memory store. "
                         "Secrets will not persist across sessions."
                     )
@@ -173,11 +181,19 @@ class SecretService:
                 log.info("Auto-selected KeePass secret store")
                 return keepass
 
+            # Fall back to the encrypted store before memory so a keyring-less
+            # machine keeps persistent secrets instead of silently losing them.
+            encrypted = self._try_encrypted()
+            if encrypted is not None:
+                self._backend_name_resolved = "encrypted"
+                log.info("Auto-selected encrypted secret store")
+                return encrypted
+
             # Fallback to memory
             self._backend_name_resolved = "memory"
             if not self._warning_emitted:
                 log.warning(
-                    "No secret backend available (libsecret/KeePass), "
+                    "No secret backend available (libsecret/KeePass/encrypted), "
                     "falling back to in-memory store. "
                     "Secrets will not persist across sessions."
                 )
@@ -212,6 +228,32 @@ class SecretService:
             return cast(SecretStore, KeepassStore())
         except Exception as e:
             log.debug("KeePass store creation failed: %s", e)
+            return None
+
+    def _try_encrypted(self) -> SecretStore | None:
+        """The master-password encrypted store, when the extra is present.
+
+        Used only as an AUTO fallback (after the keyring and KeePass) so a
+        keyring-less machine keeps persistent secrets instead of silently
+        losing them to an in-memory store.
+        """
+        try:
+            from pac_manager.secrets.encrypted_store import (
+                cryptography_available,
+                get_encrypted_store,
+            )
+
+            if not cryptography_available():
+                return None
+            if self._config_store is not None:
+                store_path = self._config_store.path.parent / "secrets.enc"
+            else:
+                from pac_manager import constants
+
+                store_path = constants.config_dir() / "secrets.enc"
+            return get_encrypted_store(store_path)
+        except Exception as e:
+            log.debug("encrypted store not available: %s", e)
             return None
 
     # Cache operations

@@ -300,3 +300,63 @@ def test_editor_prefills_saved_rdp_vnc_password_without_dirtying(
     finally:
         editor.destroy()
         cfg.close()
+
+
+def test_editor_saves_password_to_non_encrypted_active_store(
+    adw_initialized: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With a keyring-style backend the editor saves to the *active* store.
+
+    The save path used to be encrypted-only (``get_encrypted_store_for``), so
+    for any other backend ``_save_password`` silently no-opped and the password
+    was dropped. It now resolves the configured backend's store.
+    """
+    from pac_manager.secrets.memory_store import MemoryStore
+    from pac_manager.ui import master_password
+    from pac_manager.ui.editor.connection_editor import ConnectionEditor
+
+    cfg = ConfigStore(tmp_path / "pac.yml")
+    cfg.load()
+    cfg.config.settings.secrets.backend = SecretBackend.LIBSECRET
+    cid = uuid.uuid4().hex
+    conn = Connection(id=cid, name="ssh-conn", type=ConnectionType.SSH, host="localhost")
+    cfg.add_connection(conn)
+
+    active = MemoryStore()
+    monkeypatch.setattr(master_password, "get_active_password_store", lambda cs: active)
+
+    editor = ConnectionEditor(None, cfg, connection=conn)  # type: ignore[arg-type]
+    try:
+        editor._type_combo.set_selected(list(ConnectionType).index(ConnectionType.SSH))
+        editor._ssh_password_entry.set_text("keyring-pw")
+        editor._collect_form_data()
+        assert active.get(f"pac-manager/{cid}/password") == "keyring-pw"
+        assert editor._connection.auth.password_secret is True
+    finally:
+        editor.destroy()
+        cfg.close()
+
+
+def test_editor_does_not_require_master_password_for_keyring_store(
+    adw_initialized: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A non-encrypted active store never triggers the master-password gate."""
+    from pac_manager.secrets.memory_store import MemoryStore
+    from pac_manager.ui import master_password
+    from pac_manager.ui.editor.connection_editor import ConnectionEditor
+
+    cfg = ConfigStore(tmp_path / "pac.yml")
+    cfg.load()
+    cfg.config.settings.secrets.backend = SecretBackend.LIBSECRET
+    conn = Connection(id=uuid.uuid4().hex, name="ssh-conn", type=ConnectionType.SSH, host="h")
+    cfg.add_connection(conn)
+
+    monkeypatch.setattr(master_password, "get_active_password_store", lambda cs: MemoryStore())
+
+    editor = ConnectionEditor(None, cfg, connection=conn)  # type: ignore[arg-type]
+    try:
+        editor._ssh_password_entry.set_text("pw")
+        assert editor._needs_master_password() is False
+    finally:
+        editor.destroy()
+        cfg.close()

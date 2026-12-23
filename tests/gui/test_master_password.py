@@ -75,6 +75,19 @@ def test_get_encrypted_store_for_only_when_backend_encrypted(tmp_path: Path) -> 
     assert mp.get_encrypted_store_for(None) is None
 
 
+def test_get_active_password_store_resolves_the_configured_backend(tmp_path: Path) -> None:
+    """The editor/startup store resolver follows the configured backend."""
+    cfg = ConfigStore(tmp_path / "pac.yml")
+    cfg.load()
+    # encrypted -> the shared encrypted store beside the config
+    cfg.config.settings.secrets.backend = SecretBackend.ENCRYPTED
+    assert isinstance(mp.get_active_password_store(cfg), EncryptedConfigStore)
+    # non-persistent backends have nothing to save to
+    cfg.config.settings.secrets.backend = SecretBackend.NONE
+    assert mp.get_active_password_store(cfg) is None
+    assert mp.get_active_password_store(None) is None
+
+
 # -- synchronous helper paths (no prompt) ----------------------------------
 
 

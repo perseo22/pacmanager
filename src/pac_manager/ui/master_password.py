@@ -41,6 +41,7 @@ from pac_manager.ui.dialog_utils import configure_dialog, present_dialog  # noqa
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
+    from pac_manager.secrets.base import SecretStore
 
 log = logging.getLogger(__name__)
 
@@ -179,13 +180,66 @@ def get_encrypted_store_for(config_store: ConfigStore | None) -> EncryptedConfig
     return get_encrypted_store(config_store.path.parent / "secrets.enc")
 
 
-def startup_unlock(parent: Gtk.Widget | None, store: EncryptedConfigStore | None) -> None:
+def get_active_password_store(config_store: ConfigStore | None) -> SecretStore | None:
+    """The store the app actually uses for the configured secret backend.
+
+    Resolves the backend the same way :func:`~pac_manager.secrets.get_secret_store`
+    does — Auto prefers the Secret Service, then KeePass, then the encrypted
+    store — but returns ``None`` for the non-persistent backends (memory/none/
+    ask) and uses the config store's *own* directory for the encrypted file.
+    The connection editor and the startup unlock use this so they agree with
+    what connect-time resolution will read, whichever backend is configured.
+    """
+    if config_store is None:
+        return None
+    backend = config_store.config.settings.secrets.backend
+    name = str(getattr(backend, "value", backend) or "auto")
+
+    def _encrypted() -> SecretStore | None:
+        if not cryptography_available():
+            return None
+        return get_encrypted_store(config_store.path.parent / "secrets.enc")
+
+    def _libsecret() -> SecretStore | None:
+        try:
+            from pac_manager.secrets.libsecret_store import LibSecretStore
+
+            store = LibSecretStore()
+            return store if store.available() else None
+        except Exception:
+            return None
+
+    def _keepass() -> SecretStore | None:
+        try:
+            from pac_manager.secrets.keepass_store import KeepassStore
+
+            store = KeepassStore()
+            return store if store.available() else None
+        except Exception:
+            return None
+
+    if name == "encrypted":
+        return _encrypted()
+    if name in ("memory", "none", "ask"):
+        return None
+    if name == "libsecret":
+        return _libsecret()
+    if name == "keepass":
+        return _keepass()
+    # auto: Secret Service, then KeePass, then the encrypted store.
+    return _libsecret() or _keepass() or _encrypted()
+
+
+def startup_unlock(parent: Gtk.Widget | None, store: SecretStore | None) -> None:
     """Prompt to unlock at startup when the store exists and is locked.
 
-    Does nothing when there is no encrypted store, it is not yet initialised
-    (created on first save, per the user's choice), or it is already unlocked.
+    Does nothing when there is no store, the active backend is not the
+    encrypted one, it is not yet initialised (created on first save, per the
+    user's choice), or it is already unlocked.
     """
-    if store is None or not store.is_initialized() or store.is_unlocked():
+    if not isinstance(store, EncryptedConfigStore):
+        return
+    if not store.is_initialized() or store.is_unlocked():
         return
 
     def _result(password: str | None) -> None:
@@ -268,6 +322,7 @@ __all__ = [
     "MasterPasswordDialog",
     "ensure_for_save",
     "ensure_unlocked",
+    "get_active_password_store",
     "get_encrypted_store_for",
     "startup_unlock",
 ]

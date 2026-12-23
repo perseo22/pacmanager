@@ -250,9 +250,12 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
         if self._secrets_unlock_prompted:
             return
         self._secrets_unlock_prompted = True
-        from pac_manager.ui.master_password import get_encrypted_store_for, startup_unlock
+        from pac_manager.ui.master_password import get_active_password_store, startup_unlock
 
-        startup_unlock(window, get_encrypted_store_for(self._config_store))
+        # Resolve the active backend (Auto may land on the encrypted store on a
+        # keyring-less machine); startup_unlock only prompts for the encrypted
+        # one when it exists and is locked.
+        startup_unlock(window, get_active_password_store(self._config_store))
 
     def create_window(self) -> PacManagerWindow:
         """Create an additional window sharing this app's config store.

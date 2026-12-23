@@ -112,7 +112,23 @@ def get_secret_store(backend_name: str = "auto", *, path: str | Path | None = No
                 if store.available():
                     return store
             except Exception:
-                pass  # Fall through to memory
+                pass  # Fall through to encrypted
+
+        # Fall back to the master-password encrypted store before memory, so a
+        # keyring-less machine keeps persistent secrets instead of silently
+        # losing them. Only when the `cryptography` extra is present.
+        try:
+            from pac_manager.secrets.encrypted_store import (
+                cryptography_available,
+                get_encrypted_store,
+            )
+
+            if cryptography_available():
+                from pac_manager import constants
+
+                return get_encrypted_store(constants.config_dir() / "secrets.enc")
+        except Exception:
+            pass  # Fall through to memory
 
         # Fallback to memory
         return MemoryStore()

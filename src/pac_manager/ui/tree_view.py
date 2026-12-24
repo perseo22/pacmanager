@@ -1,7 +1,12 @@
-"""Connection tree view using Gtk.ListView + Gtk.TreeListModel (P2-03).
+"""Connection tree view built on Gtk.ListView (P2-03).
 
 Displays the connection tree with groups, expand/collapse, icons, color dots,
-and running badges. Uses a flattened filtered store for performance.
+and running badges. The hierarchy is flattened by hand into a ``Gio.ListStore``
+(via ``Gtk.FilterListModel`` + ``Gtk.MultiSelection``) rather than using
+``Gtk.TreeListModel``: the flat model is what keeps the search filter and
+drag-and-drop simple. Expand/collapse state is tracked per group in
+``_expanded_groups``. (An earlier revision of this docstring claimed
+``Gtk.TreeListModel`` was used; it never was.)
 """
 
 from __future__ import annotations
@@ -121,7 +126,6 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
 
     __gsignals__: ClassVar[dict[str, tuple[Any, ...]]] = {
         "entity-activated": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
-        "entity-selected": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
     }
 
     def __init__(

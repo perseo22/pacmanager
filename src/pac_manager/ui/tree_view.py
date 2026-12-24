@@ -1159,8 +1159,15 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         # Select the item under the cursor first
         pos = self._get_position_at(x, y)
         if pos >= 0:
-            self._selection_model.unselect_all()
-            self._selection_model.select_item(pos)
+            # Right-clicking a row that is *already* selected (e.g. as part of
+            # a ctrl-click multi-selection) keeps the whole selection, so the
+            # context menu's multi-select actions (Connect All, Open in
+            # Cluster) act on everything the user selected instead of just the
+            # right-clicked row. Right-clicking an unselected row selects only
+            # that row, as before.
+            if not self._selection_model.is_selected(pos):
+                self._selection_model.unselect_all()
+                self._selection_model.select_item(pos)
             self._show_context_menu_at(x, y)
         else:
             # Empty space (below the rows, or a collapsed tree): offer the

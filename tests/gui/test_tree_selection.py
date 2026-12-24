@@ -148,6 +148,48 @@ def test_ctrl_click_adds_and_toggles(tmp_path: Path) -> None:
 
 
 @needs_display
+def test_right_click_preserves_existing_multi_selection(tmp_path: Path) -> None:
+    """Right-clicking an already-selected row keeps the whole multi-selection.
+
+    Regression: ``_on_right_click`` used to ``unselect_all()`` + select the
+    clicked row unconditionally, so ctrl-selecting several connections and
+    then right-clicking to reach the context menu's "Connect All" / "Open in
+    Cluster" collapsed the selection to the single right-clicked row (the
+    multi-select actions then acted on one connection instead of all).
+    """
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    _group, inside, outside = _tree_with_group(store)
+    view = ConnectionTreeView(store.config.tree, None, store)  # type: ignore[arg-type]
+    win = Gtk.Window()
+    win.set_default_size(420, 640)
+    win.set_child(view)
+    win.present()
+    _pump(0.5)
+    try:
+        rows = _rows_by_name(view)
+        # Ctrl-select both connections.
+        view._on_click(_StubGesture(), 1, 10, _row_center_y(view, rows["in-group"]))
+        ctrl = Gdk.ModifierType.CONTROL_MASK
+        view._on_click(_StubGesture(ctrl), 1, 10, _row_center_y(view, rows["root-conn"]))
+        assert set(view._get_selected_entity_ids()) == {inside.id, outside.id}
+
+        # Right-click an already-selected row (menu stubbed out so no popover
+        # is needed): the multi-selection must survive.
+        view._show_context_menu_at = lambda x, y: None  # type: ignore[method-assign]
+        view._on_right_click(_StubGesture(), 1, 10, _row_center_y(view, rows["in-group"]))
+        assert set(view._get_selected_entity_ids()) == {inside.id, outside.id}
+
+        # Right-clicking an *unselected* row still selects just that row.
+        view._selection_model.unselect_all()
+        view._on_right_click(_StubGesture(), 1, 10, _row_center_y(view, rows["in-group"]))
+        assert view._get_selected_entity_ids() == [inside.id]
+    finally:
+        win.destroy()
+
+
+@needs_display
 def test_double_click_activates_connection(tmp_path: Path) -> None:
     Adw.init()
     store = ConfigStore(tmp_path / "pac.yml")

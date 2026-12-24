@@ -1189,7 +1189,18 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                 # Gdk.ButtonEvent exposes the modifier state via
                 # get_modifier_state() (get_state() does not exist here).
                 additive = bool(event.get_modifier_state() & Gdk.ModifierType.CONTROL_MASK)
-            self._select_at(pos, additive=additive)
+            if not additive:
+                # Plain click: select deterministically.
+                self._select_at(pos, additive=False)
+            # Ctrl+click: deliberately do NOT touch the selection here.
+            # Gtk.ListView already handles additive (ctrl) click-selection
+            # natively and correctly. Doing it in this gesture as well made the
+            # two cancel out — this handler added the row while Gtk.ListView's
+            # own handling toggled it straight back off — so ctrl-click
+            # multi-select appeared broken (the extra row never stayed selected).
+            # Verified with synthetic X11 clicks (XTEST): with the custom
+            # selection left to Gtk.ListView for the modifier case, ctrl-click
+            # adds rows as expected.
             # Keyboard focus: Enter/arrow keys are handled by this widget's
             # key controller, so a click should give the tree focus. Deferred
             # to an idle: grab_focus() inside a press handler can be overridden

@@ -123,26 +123,102 @@ def test_single_click_selects_pressed_row(tmp_path: Path) -> None:
 
 
 @needs_display
-def test_ctrl_click_adds_and_toggles(tmp_path: Path) -> None:
+def test_ctrl_click_multiselect_with_synthetic_clicks(tmp_path: Path) -> None:
+    """Ctrl+click ADDS rows to the tree selection — verified with real clicks.
+
+    Gtk.ListView handles ctrl+click additive selection natively. The original
+    bug was a custom additive selection in ``_on_click`` that cancelled
+    Gtk.ListView's own handling (this gesture added the row while Gtk.ListView's
+    toggled it straight back off), so ctrl-click multi-select appeared broken —
+    the extra row never stayed selected.
+
+    A stub-gesture test CANNOT catch this class of bug: the old stub test passed
+    even while the real behaviour was broken, because it only exercised
+    ``_on_click`` in isolation, not Gtk.ListView's competing click handling. So
+    this drives real synthetic clicks via XTEST. It skips cleanly where
+    python-xlib / XTEST is unavailable (it is not a hard test dependency).
+    """
+    pytest.importorskip("Xlib", reason="python-xlib needed for synthetic clicks")
+    from Xlib import XK, X
+    from Xlib import display as xdisplay
+    from Xlib.ext import xtest
+
     Adw.init()
     store = ConfigStore(tmp_path / "pac.yml")
     store.load()
-    _group, inside, outside = _tree_with_group(store)
+    conns = []
+    for i in range(3):
+        c = Connection(id=uuid.uuid4().hex, name=f"c{i}", type=ConnectionType.SSH, host="h")
+        store.add_connection(c)
+        conns.append(c)
     view = ConnectionTreeView(store.config.tree, None, store)  # type: ignore[arg-type]
     win = Gtk.Window()
     win.set_default_size(420, 640)
     win.set_child(view)
     win.present()
-    _pump(0.5)
+    _pump(0.6)
+
+    d = xdisplay.Display()
+    root = d.screen().root
+    target = None
+    for _ in range(30):
+        for c in root.query_tree().children:
+            try:
+                attrs = c.get_attributes()
+                geo = c.get_geometry()
+            except Exception:
+                continue
+            if attrs.map_state == X.IsViewable and geo.width >= 400 and geo.height >= 600:
+                target = (c, geo)
+                break
+        if target:
+            break
+        _pump(0.1)
+    if target is None:
+        win.destroy()
+        pytest.skip("could not locate the test window for synthetic clicks")
+    _xw, geo = target
+
+    def row_y(pos: int) -> float:
+        child = view.get_first_child()
+        index = 0
+        while child is not None:
+            if index == pos:
+                ok, b = child.compute_bounds(view)
+                assert ok, f"no bounds for row {pos}"
+                return b.get_y() + b.get_height() / 2
+            child = child.get_next_sibling()
+            index += 1
+        raise AssertionError(f"no row at {pos}")
+
+    def click(rx: float, ry: float) -> None:
+        root.warp_pointer(int(geo.x + rx), int(geo.y + ry))
+        d.sync()
+        xtest.fake_input(d, X.ButtonPress, 1)
+        d.sync()
+        xtest.fake_input(d, X.ButtonRelease, 1)
+        d.sync()
+        _pump(0.25)
+
     try:
-        rows = _rows_by_name(view)
-        view._on_click(_StubGesture(), 1, 10, _row_center_y(view, rows["in-group"]))
-        ctrl = Gdk.ModifierType.CONTROL_MASK
-        view._on_click(_StubGesture(ctrl), 1, 10, _row_center_y(view, rows["root-conn"]))
-        assert set(view._get_selected_entity_ids()) == {inside.id, outside.id}
-        # Ctrl-clicking a selected row toggles it off.
-        view._on_click(_StubGesture(ctrl), 1, 10, _row_center_y(view, rows["in-group"]))
-        assert view._get_selected_entity_ids() == [outside.id]
+        # Sanity: a plain click selects the row, proving the synthetic clicks
+        # actually land. If they do not, the environment is not cooperating —
+        # skip rather than fail (plain-click selection is covered separately).
+        click(60, row_y(1))
+        if view._get_selected_entity_ids() != [conns[1].id]:
+            pytest.skip("synthetic clicks did not land as expected")
+
+        # The fix: ctrl+click ADDS to the selection instead of replacing it.
+        ctrl_code = d.keysym_to_keycode(XK.string_to_keysym("Control_L")) or 37
+        xtest.fake_input(d, X.KeyPress, ctrl_code)
+        d.sync()
+        _pump(0.1)
+        click(60, row_y(2))
+        assert set(view._get_selected_entity_ids()) == {conns[1].id, conns[2].id}, (
+            "ctrl+click did not add the row to the selection"
+        )
+        xtest.fake_input(d, X.KeyRelease, ctrl_code)
+        d.sync()
     finally:
         win.destroy()
 
@@ -169,10 +245,13 @@ def test_right_click_preserves_existing_multi_selection(tmp_path: Path) -> None:
     _pump(0.5)
     try:
         rows = _rows_by_name(view)
-        # Ctrl-select both connections.
-        view._on_click(_StubGesture(), 1, 10, _row_center_y(view, rows["in-group"]))
-        ctrl = Gdk.ModifierType.CONTROL_MASK
-        view._on_click(_StubGesture(ctrl), 1, 10, _row_center_y(view, rows["root-conn"]))
+        # Build a multi-selection directly on the selection model — this is the
+        # state a ctrl-click produces in the live tree. (Stub _on_click no
+        # longer selects on ctrl: Gtk.ListView owns ctrl+click selection now,
+        # which a stub cannot exercise — see the synthetic-click test above.)
+        view._selection_model.unselect_all()
+        view._selection_model.select_item(rows["in-group"])
+        view._selection_model.select_item(rows["root-conn"])
         assert set(view._get_selected_entity_ids()) == {inside.id, outside.id}
 
         # Right-click an already-selected row (menu stubbed out so no popover

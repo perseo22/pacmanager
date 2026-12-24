@@ -219,6 +219,17 @@ def build_parser(prog: str = "pac") -> PacArgumentParser:
         help="validate the config and exit (for packaging tests)",
     )
     parser.add_argument(
+        "--migrate-secrets",
+        dest="migrate_secrets",
+        metavar="TARGET",
+        choices=("auto", "encrypted", "libsecret", "keepass", "none"),
+        help=(
+            "copy every saved secret from the configured backend to TARGET and "
+            "switch the config to it, then exit; the source copies are never "
+            "deleted (an encrypted source asks for the master password)"
+        ),
+    )
+    parser.add_argument(
         "--geometry",
         type=_geometry,
         metavar="WxH+X+Y",
@@ -487,6 +498,98 @@ def _export_document(path: Path, document: dict[str, Any]) -> int:
     return EXIT_OK
 
 
+def _ask_master_password(prompt: str = "Master password: ") -> str:
+    """Prompt for the master password on the terminal.
+
+    Split out so the migration tests can monkeypatch it instead of typing on a
+    real TTY.
+    """
+    import getpass
+
+    return getpass.getpass(prompt)
+
+
+def _migrate_secrets(config_path: Path, target: str) -> int:
+    """Headless backend switch: copy every secret, then repoint the config.
+
+    Mirrors the Preferences "Switch and migrate" action for scripts and remote
+    shells. The source copies are never deleted, and the config is only
+    repointed once the whole copy verified clean, so a failed migration leaves
+    the backend unchanged. An encrypted source prompts for its master password.
+    """
+    from pac_manager.core.config import ConfigStore
+    from pac_manager.core.model import SecretBackend
+    from pac_manager.secrets import get_secret_store
+    from pac_manager.secrets.encrypted_store import EncryptedConfigStore
+    from pac_manager.secrets.migration import migrate_secrets
+
+    if not config_path.exists():
+        # Never invent a config here: migrating implies an existing store of
+        # secrets to move, and ConfigStore.load() would otherwise silently
+        # create a default one and "migrate" nothing.
+        print(f"pac: no config at {config_path}; nothing to migrate.", file=sys.stderr)
+        return EXIT_ERROR
+
+    enc_path = config_path.parent / "secrets.enc"
+
+    try:
+        store = ConfigStore(config_path)
+        store.load()
+    except Exception as exc:  # lock contention, unreadable/invalid file, ...
+        print(f"pac: cannot load the config: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+
+    try:
+        source_name = str(store.config.settings.secrets.backend)
+        if source_name == target:
+            print(f"pac: already using the '{target}' secret backend; nothing to do.")
+            return EXIT_OK
+
+        try:
+            source = get_secret_store(
+                source_name, path=enc_path if source_name in ("encrypted", "auto") else None
+            )
+            target_store = get_secret_store(
+                target, path=enc_path if target in ("encrypted", "auto") else None
+            )
+        except ValueError as exc:
+            print(f"pac: {exc}", file=sys.stderr)
+            return EXIT_ERROR
+
+        # An encrypted source must be unlocked before its secrets can be read.
+        if (
+            isinstance(source, EncryptedConfigStore)
+            and source.is_initialized()
+            and not source.is_unlocked()
+        ):
+            password = _ask_master_password()
+            if not source.unlock(password):
+                print("pac: incorrect master password.", file=sys.stderr)
+                return EXIT_ERROR
+
+        result = migrate_secrets(source, target_store)
+        for key, message in result.errors:
+            print(f"pac: {key or '(secret list)'}: {message}", file=sys.stderr)
+        print(
+            f"pac: migrated {result.moved}/{result.total} secrets "
+            f"from '{source_name}' to '{target}'."
+        )
+        if result.errors:
+            print(
+                "pac: the backend was NOT switched; fix the errors above and retry.",
+                file=sys.stderr,
+            )
+            return EXIT_ERROR
+
+        with store.transaction():
+            store.config.settings.secrets.backend = SecretBackend(target)
+            store.save()
+        print(f"pac: secret backend is now '{target}'.")
+        return EXIT_OK
+    finally:
+        store.close()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the command line and return the process exit code."""
     arguments = list(sys.argv[1:] if argv is None else argv)
@@ -509,6 +612,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     logger = logging.getLogger(logging_setup.LOGGER_NAME)
     logger.debug("command line: %s", arguments)
     logger.debug("config file: %s", config_path)
+
+    if namespace.migrate_secrets is not None:
+        return _migrate_secrets(config_path, namespace.migrate_secrets)
 
     wants_document = bool(
         namespace.no_ui

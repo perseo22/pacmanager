@@ -350,6 +350,29 @@ class TestGetSecretStore:
         else:
             assert isinstance(store, (MemoryStore, AskEveryTimeStore))
 
+    def test_auto_encrypted_fallback_uses_the_given_path(
+        self, tmp_path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """When Auto falls back to the encrypted store it must honour an
+        explicitly supplied path (a non-standard --config), not the default
+        config dir — otherwise the editor and the session resolver could end up
+        on different secrets.enc files."""
+        from pac_manager.secrets import encrypted_store as enc_mod
+
+        if not enc_mod.cryptography_available():
+            pytest.skip("cryptography extra not installed")
+        import pac_manager.secrets as secrets_mod
+
+        # Force the fallback by removing the better backends.
+        monkeypatch.setattr(secrets_mod, "_try_import_libsecret", lambda: None)
+        monkeypatch.setattr(secrets_mod, "_try_import_keepass", lambda: None)
+        enc_mod.reset_encrypted_stores()
+        try:
+            store = get_secret_store("auto", path=tmp_path / "secrets.enc")
+            assert isinstance(store, enc_mod.EncryptedConfigStore)
+        finally:
+            enc_mod.reset_encrypted_stores()
+
     def test_invalid_backend(self) -> None:
         with pytest.raises(ValueError, match="unknown secret backend"):
             get_secret_store("invalid_backend")

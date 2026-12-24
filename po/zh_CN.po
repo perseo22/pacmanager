@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 13:15+0100\n"
+"POT-Creation-Date: 2026-12-24 01:00+0100\n"
 "PO-Revision-Date: 2026-12-14 18:40+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -34,13 +34,13 @@ msgstr ""
 "无法加载配置:\n"
 "{error}"
 
-#: src/pac_manager/app.py:284
+#: src/pac_manager/app.py:287
 msgid "PAC Manager — Configuration Error"
 msgstr "PAC Manager — 配置错误"
 
-#: src/pac_manager/app.py:286 src/pac_manager/ui/dialogs.py:361
-#: src/pac_manager/ui/tab_view.py:383 src/pac_manager/ui/preferences.py:1050
-#: src/pac_manager/ui/preferences.py:1064
+#: src/pac_manager/app.py:289 src/pac_manager/ui/dialogs.py:361
+#: src/pac_manager/ui/tab_view.py:383 src/pac_manager/ui/preferences.py:1059
+#: src/pac_manager/ui/preferences.py:1073
 #: src/pac_manager/ui/main_window.py:2216
 msgid "Close"
 msgstr "关闭"
@@ -76,8 +76,8 @@ msgstr "此操作无法撤销。"
 #: src/pac_manager/ui/recording_browser.py:342
 #: src/pac_manager/ui/quick_connect.py:147 src/pac_manager/ui/feedback.py:146
 #: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:383
-#: src/pac_manager/ui/preferences.py:898
-#: src/pac_manager/ui/preferences.py:1114
+#: src/pac_manager/ui/preferences.py:907
+#: src/pac_manager/ui/preferences.py:1123
 #: src/pac_manager/ui/main_window.py:1569
 #: src/pac_manager/ui/main_window.py:1736
 #: src/pac_manager/ui/main_window.py:3124
@@ -107,7 +107,7 @@ msgstr "此操作无法撤销。"
 #: src/pac_manager/ui/editor/group_editor.py:166
 #: src/pac_manager/ui/editor/group_editor.py:223
 #: src/pac_manager/ui/dialog_utils.py:236
-#: src/pac_manager/ui/master_password.py:123
+#: src/pac_manager/ui/master_password.py:124
 msgid "Cancel"
 msgstr "取消"
 
@@ -365,9 +365,9 @@ msgstr "分析配置失败: {error}"
 #: src/pac_manager/ui/main_window.py:1963
 #: src/pac_manager/ui/editor/connection_editor.py:898
 #: src/pac_manager/ui/editor/connection_editor.py:1210
-#: src/pac_manager/ui/editor/connection_editor.py:2474
-#: src/pac_manager/ui/editor/connection_editor.py:2652
-#: src/pac_manager/ui/editor/connection_editor.py:2669
+#: src/pac_manager/ui/editor/connection_editor.py:2489
+#: src/pac_manager/ui/editor/connection_editor.py:2667
+#: src/pac_manager/ui/editor/connection_editor.py:2684
 #: src/pac_manager/ui/editor/cluster_editor.py:698
 #: src/pac_manager/ui/editor/cluster_editor.py:826
 #: src/pac_manager/ui/editor/cluster_editor.py:964
@@ -1310,7 +1310,7 @@ msgid "Terminal Search…"
 msgstr "终端搜索…"
 
 #: src/pac_manager/ui/menus.py:163 src/pac_manager/ui/menus.py:342
-#: src/pac_manager/ui/actions.py:304 src/pac_manager/ui/preferences.py:1114
+#: src/pac_manager/ui/actions.py:304 src/pac_manager/ui/preferences.py:1123
 #: src/pac_manager/ui/editor/keybindings_editor.py:89
 msgid "Reset"
 msgstr "重置"
@@ -2476,11 +2476,11 @@ msgstr "系统密钥环"
 msgid "KeePassXC"
 msgstr "KeePassXC"
 
-#: src/pac_manager/ui/preferences.py:867
-msgid "None (ask each time)"
-msgstr "无（每次询问）"
+#: src/pac_manager/ui/preferences.py:870
+msgid "None (secrets are not saved)"
+msgstr "无（不保存秘密）"
 
-#: src/pac_manager/ui/preferences.py:889
+#: src/pac_manager/ui/preferences.py:892
 #, python-brace-format
 msgid ""
 "PAC Manager will store your passwords in a different place.\n"
@@ -2497,52 +2497,62 @@ msgstr ""
 "\n"
 "当前后端中保存的密码可以复制到新后端。旧后端中的副本绝不会删除。"
 
-#: src/pac_manager/ui/preferences.py:895
+#: src/pac_manager/ui/preferences.py:900
+msgid ""
+"\n"
+"\n"
+"Warning: the None backend keeps passwords in memory only; they will be lost when PAC Manager exits."
+msgstr ""
+"\n"
+"\n"
+"警告：“无”后端仅将密码保存在内存中；退出 PAC Manager 后将会丢失。"
+
+#: src/pac_manager/ui/preferences.py:904
 msgid "Change Secret Backend?"
 msgstr "更改秘密存储后端？"
 
-#: src/pac_manager/ui/preferences.py:899
+#: src/pac_manager/ui/preferences.py:908
 msgid "Switch without migrating"
 msgstr "切换但不迁移"
 
-#: src/pac_manager/ui/preferences.py:900
+#: src/pac_manager/ui/preferences.py:909
 msgid "Switch and migrate"
 msgstr "切换并迁移"
 
-#: src/pac_manager/ui/preferences.py:1040
+#: src/pac_manager/ui/preferences.py:1049
 #, python-brace-format
 msgid ""
 "Migrated {moved} of {total} secrets. {count} could not be copied; they are "
 "left in the old backend."
 msgstr "已迁移 {total} 个秘密中的 {moved} 个。{count} 个无法复制；它们留在旧后端中。"
 
-#: src/pac_manager/ui/preferences.py:1044
+#: src/pac_manager/ui/preferences.py:1053
 msgid "There were no saved secrets to migrate."
 msgstr "没有可迁移的已保存秘密。"
 
-#: src/pac_manager/ui/preferences.py:1046
+#: src/pac_manager/ui/preferences.py:1055
 #, python-brace-format
 msgid "Migrated {moved} secrets."
 msgstr "已迁移 {moved} 个秘密。"
 
-#: src/pac_manager/ui/preferences.py:1048
+#: src/pac_manager/ui/preferences.py:1057
 msgid "Secret Backend Changed"
 msgstr "秘密存储后端已更改"
 
-#: src/pac_manager/ui/preferences.py:1060
+#: src/pac_manager/ui/preferences.py:1069
 #, python-brace-format
 msgid "Could not migrate your secrets: {error}"
 msgstr "无法迁移您的秘密：{error}"
 
-#: src/pac_manager/ui/preferences.py:1062
+#: src/pac_manager/ui/preferences.py:1071
 msgid "Migration Failed"
 msgstr "迁移失败"
 
-#: src/pac_manager/ui/preferences.py:1109
+#: src/pac_manager/ui/preferences.py:1118
 msgid "Reset All Preferences?"
 msgstr "重置所有偏好设置?"
 
-#: src/pac_manager/ui/preferences.py:1111
+#: src/pac_manager/ui/preferences.py:1120
 msgid ""
 "This will restore all settings to their default values. This action cannot "
 "be undone."
@@ -3718,15 +3728,15 @@ msgstr "您有未保存的更改。要放弃它们吗?"
 msgid "Discard"
 msgstr "放弃"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2472
+#: src/pac_manager/ui/editor/connection_editor.py:2487
 msgid "Invalid Port Forward"
 msgstr "无效的端口转发"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2650
+#: src/pac_manager/ui/editor/connection_editor.py:2665
 msgid "Validation Error"
 msgstr "验证错误"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2667
+#: src/pac_manager/ui/editor/connection_editor.py:2682
 msgid "Notice"
 msgstr "注意"
 
@@ -4371,37 +4381,37 @@ msgstr "操作"
 msgid "Type a command or connection…"
 msgstr "输入命令或连接…"
 
-#: src/pac_manager/ui/master_password.py:75
+#: src/pac_manager/ui/master_password.py:76
 msgid "Set Master Password"
 msgstr "设置主密码"
 
-#: src/pac_manager/ui/master_password.py:75
+#: src/pac_manager/ui/master_password.py:76
 msgid "Master Password"
 msgstr "主密码"
 
-#: src/pac_manager/ui/master_password.py:87
+#: src/pac_manager/ui/master_password.py:88
 msgid ""
 "Set a master password to encrypt your saved passwords. You will need it to "
 "unlock them."
 msgstr "设置主密码以加密已保存的密码。解锁时需要使用它。"
 
-#: src/pac_manager/ui/master_password.py:125
+#: src/pac_manager/ui/master_password.py:126
 msgid "Set Password"
 msgstr "设置密码"
 
-#: src/pac_manager/ui/master_password.py:125
+#: src/pac_manager/ui/master_password.py:126
 msgid "Unlock"
 msgstr "解锁"
 
-#: src/pac_manager/ui/master_password.py:148
+#: src/pac_manager/ui/master_password.py:149
 msgid "The master password must not be empty."
 msgstr "主密码不能为空。"
 
-#: src/pac_manager/ui/master_password.py:151
+#: src/pac_manager/ui/master_password.py:152
 msgid "The passwords do not match."
 msgstr "两次输入的密码不一致。"
 
-#: src/pac_manager/ui/master_password.py:154
+#: src/pac_manager/ui/master_password.py:155
 msgid "Incorrect master password."
 msgstr "主密码不正确。"
 
@@ -4506,6 +4516,9 @@ msgstr "无颜色"
 #: src/pac_manager/ui/widgets/icon_color_picker.py:409
 msgid "Custom:"
 msgstr "自定义:"
+
+#~ msgid "None (ask each time)"
+#~ msgstr "无（每次询问）"
 
 #~ msgid "libsecret"
 #~ msgstr "libsecret"

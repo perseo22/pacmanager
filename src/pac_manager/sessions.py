@@ -320,7 +320,12 @@ class SessionManager:
         elif config_store is not None:
             backend = config_store.config.settings.secrets.backend
             name = getattr(backend, "value", backend)
-            path = config_store.path.parent / "secrets.enc" if name == "encrypted" else None
+            # Pass the encrypted-store path for "auto" too: if Auto falls back
+            # to the encrypted store it must sit beside *this* config file, not
+            # at the default location (matters for a non-standard --config).
+            path = (
+                config_store.path.parent / "secrets.enc" if name in ("encrypted", "auto") else None
+            )
             self._secret_store = get_secret_store(name, path=path)
         else:
             self._secret_store = get_secret_store("auto")

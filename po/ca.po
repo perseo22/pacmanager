@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 13:15+0100\n"
+"POT-Creation-Date: 2026-12-24 01:00+0100\n"
 "PO-Revision-Date: 2026-12-21 08:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -35,13 +35,13 @@ msgstr ""
 "No s'ha pogut carregar la configuració:\n"
 "{error}"
 
-#: src/pac_manager/app.py:284
+#: src/pac_manager/app.py:287
 msgid "PAC Manager — Configuration Error"
 msgstr "PAC Manager — Error de configuració"
 
-#: src/pac_manager/app.py:286 src/pac_manager/ui/dialogs.py:361
-#: src/pac_manager/ui/tab_view.py:383 src/pac_manager/ui/preferences.py:1050
-#: src/pac_manager/ui/preferences.py:1064
+#: src/pac_manager/app.py:289 src/pac_manager/ui/dialogs.py:361
+#: src/pac_manager/ui/tab_view.py:383 src/pac_manager/ui/preferences.py:1059
+#: src/pac_manager/ui/preferences.py:1073
 #: src/pac_manager/ui/main_window.py:2216
 msgid "Close"
 msgstr "Tanca"
@@ -77,8 +77,8 @@ msgstr "Aquesta acció no es pot desfer."
 #: src/pac_manager/ui/recording_browser.py:342
 #: src/pac_manager/ui/quick_connect.py:147 src/pac_manager/ui/feedback.py:146
 #: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:383
-#: src/pac_manager/ui/preferences.py:898
-#: src/pac_manager/ui/preferences.py:1114
+#: src/pac_manager/ui/preferences.py:907
+#: src/pac_manager/ui/preferences.py:1123
 #: src/pac_manager/ui/main_window.py:1569
 #: src/pac_manager/ui/main_window.py:1736
 #: src/pac_manager/ui/main_window.py:3124
@@ -108,7 +108,7 @@ msgstr "Aquesta acció no es pot desfer."
 #: src/pac_manager/ui/editor/group_editor.py:166
 #: src/pac_manager/ui/editor/group_editor.py:223
 #: src/pac_manager/ui/dialog_utils.py:236
-#: src/pac_manager/ui/master_password.py:123
+#: src/pac_manager/ui/master_password.py:124
 msgid "Cancel"
 msgstr "Cancel·la"
 
@@ -371,9 +371,9 @@ msgstr "No s'ha pogut analitzar la configuració: {error}"
 #: src/pac_manager/ui/main_window.py:1963
 #: src/pac_manager/ui/editor/connection_editor.py:898
 #: src/pac_manager/ui/editor/connection_editor.py:1210
-#: src/pac_manager/ui/editor/connection_editor.py:2474
-#: src/pac_manager/ui/editor/connection_editor.py:2652
-#: src/pac_manager/ui/editor/connection_editor.py:2669
+#: src/pac_manager/ui/editor/connection_editor.py:2489
+#: src/pac_manager/ui/editor/connection_editor.py:2667
+#: src/pac_manager/ui/editor/connection_editor.py:2684
 #: src/pac_manager/ui/editor/cluster_editor.py:698
 #: src/pac_manager/ui/editor/cluster_editor.py:826
 #: src/pac_manager/ui/editor/cluster_editor.py:964
@@ -1327,7 +1327,7 @@ msgid "Terminal Search…"
 msgstr "Cerca al terminal…"
 
 #: src/pac_manager/ui/menus.py:163 src/pac_manager/ui/menus.py:342
-#: src/pac_manager/ui/actions.py:304 src/pac_manager/ui/preferences.py:1114
+#: src/pac_manager/ui/actions.py:304 src/pac_manager/ui/preferences.py:1123
 #: src/pac_manager/ui/editor/keybindings_editor.py:89
 msgid "Reset"
 msgstr "Restableix"
@@ -2509,11 +2509,11 @@ msgstr "Magatzem de claus del sistema"
 msgid "KeePassXC"
 msgstr "KeePassXC"
 
-#: src/pac_manager/ui/preferences.py:867
-msgid "None (ask each time)"
-msgstr "Cap (pregunta cada vegada)"
+#: src/pac_manager/ui/preferences.py:870
+msgid "None (secrets are not saved)"
+msgstr "Cap (els secrets no es desen)"
 
-#: src/pac_manager/ui/preferences.py:889
+#: src/pac_manager/ui/preferences.py:892
 #, python-brace-format
 msgid ""
 "PAC Manager will store your passwords in a different place.\n"
@@ -2530,19 +2530,29 @@ msgstr ""
 "\n"
 "Les contrasenyes desades al darrere dipòsit actual es poden copiar al nou. Les còpies al dipòsit antic mai no s'esborren."
 
-#: src/pac_manager/ui/preferences.py:895
+#: src/pac_manager/ui/preferences.py:900
+msgid ""
+"\n"
+"\n"
+"Warning: the None backend keeps passwords in memory only; they will be lost when PAC Manager exits."
+msgstr ""
+"\n"
+"\n"
+"Avís: el darrere dipòsit Cap desen les contrasenyes només en memòria; es perdran quan l'PAC Manager surti."
+
+#: src/pac_manager/ui/preferences.py:904
 msgid "Change Secret Backend?"
 msgstr "Canviar el darrere dipòsit de secrets?"
 
-#: src/pac_manager/ui/preferences.py:899
+#: src/pac_manager/ui/preferences.py:908
 msgid "Switch without migrating"
 msgstr "Canvia sense migrar"
 
-#: src/pac_manager/ui/preferences.py:900
+#: src/pac_manager/ui/preferences.py:909
 msgid "Switch and migrate"
 msgstr "Canvia i migra"
 
-#: src/pac_manager/ui/preferences.py:1040
+#: src/pac_manager/ui/preferences.py:1049
 #, python-brace-format
 msgid ""
 "Migrated {moved} of {total} secrets. {count} could not be copied; they are "
@@ -2551,33 +2561,33 @@ msgstr ""
 "S'han migrat {moved} de {total} secrets. {count} no s'han poder copiar; es "
 "deixen al darrere dipòsit antic."
 
-#: src/pac_manager/ui/preferences.py:1044
+#: src/pac_manager/ui/preferences.py:1053
 msgid "There were no saved secrets to migrate."
 msgstr "No hi havia secrets desats per migrar."
 
-#: src/pac_manager/ui/preferences.py:1046
+#: src/pac_manager/ui/preferences.py:1055
 #, python-brace-format
 msgid "Migrated {moved} secrets."
 msgstr "S'han migrat {moved} secrets."
 
-#: src/pac_manager/ui/preferences.py:1048
+#: src/pac_manager/ui/preferences.py:1057
 msgid "Secret Backend Changed"
 msgstr "Darrere dipòsit de secrets canviat"
 
-#: src/pac_manager/ui/preferences.py:1060
+#: src/pac_manager/ui/preferences.py:1069
 #, python-brace-format
 msgid "Could not migrate your secrets: {error}"
 msgstr "No s'han poder migrar els teus secrets: {error}"
 
-#: src/pac_manager/ui/preferences.py:1062
+#: src/pac_manager/ui/preferences.py:1071
 msgid "Migration Failed"
 msgstr "Ha fallat la migració"
 
-#: src/pac_manager/ui/preferences.py:1109
+#: src/pac_manager/ui/preferences.py:1118
 msgid "Reset All Preferences?"
 msgstr "Vols restablir totes les preferències?"
 
-#: src/pac_manager/ui/preferences.py:1111
+#: src/pac_manager/ui/preferences.py:1120
 msgid ""
 "This will restore all settings to their default values. This action cannot "
 "be undone."
@@ -3767,15 +3777,15 @@ msgstr "Tens canvis no desats. Vols descartar-los?"
 msgid "Discard"
 msgstr "Descarta"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2472
+#: src/pac_manager/ui/editor/connection_editor.py:2487
 msgid "Invalid Port Forward"
 msgstr "Redirecció de port no vàlida"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2650
+#: src/pac_manager/ui/editor/connection_editor.py:2665
 msgid "Validation Error"
 msgstr "Error de validació"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2667
+#: src/pac_manager/ui/editor/connection_editor.py:2682
 msgid "Notice"
 msgstr "Avís"
 
@@ -4449,15 +4459,15 @@ msgstr "Accions"
 msgid "Type a command or connection…"
 msgstr "Escriu una ordre o una connexió…"
 
-#: src/pac_manager/ui/master_password.py:75
+#: src/pac_manager/ui/master_password.py:76
 msgid "Set Master Password"
 msgstr "Estableix la contrasenya mestra"
 
-#: src/pac_manager/ui/master_password.py:75
+#: src/pac_manager/ui/master_password.py:76
 msgid "Master Password"
 msgstr "Contrasenya mestra"
 
-#: src/pac_manager/ui/master_password.py:87
+#: src/pac_manager/ui/master_password.py:88
 msgid ""
 "Set a master password to encrypt your saved passwords. You will need it to "
 "unlock them."
@@ -4465,23 +4475,23 @@ msgstr ""
 "Estableix una contrasenya mestra per xifrar les contrasenyes desades. Et "
 "caldrà per desbloquejar-les."
 
-#: src/pac_manager/ui/master_password.py:125
+#: src/pac_manager/ui/master_password.py:126
 msgid "Set Password"
 msgstr "Estableix la contrasenya"
 
-#: src/pac_manager/ui/master_password.py:125
+#: src/pac_manager/ui/master_password.py:126
 msgid "Unlock"
 msgstr "Desbloqueja"
 
-#: src/pac_manager/ui/master_password.py:148
+#: src/pac_manager/ui/master_password.py:149
 msgid "The master password must not be empty."
 msgstr "La contrasenya mestra no pot ser buida."
 
-#: src/pac_manager/ui/master_password.py:151
+#: src/pac_manager/ui/master_password.py:152
 msgid "The passwords do not match."
 msgstr "Les contrasenyes no coincideixen."
 
-#: src/pac_manager/ui/master_password.py:154
+#: src/pac_manager/ui/master_password.py:155
 msgid "Incorrect master password."
 msgstr "Contrasenya mestra incorrecta."
 
@@ -4586,6 +4596,9 @@ msgstr "Sense color"
 #: src/pac_manager/ui/widgets/icon_color_picker.py:409
 msgid "Custom:"
 msgstr "Personalitzat:"
+
+#~ msgid "None (ask each time)"
+#~ msgstr "Cap (pregunta cada vegada)"
 
 #~ msgid "libsecret"
 #~ msgstr "libsecret"

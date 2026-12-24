@@ -864,7 +864,10 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
             SecretBackend.ENCRYPTED: _("Encrypted file (master password)"),
             SecretBackend.LIBSECRET: _("System keyring"),
             SecretBackend.KEEPASS: _("KeePassXC"),
-            SecretBackend.NONE: _("None (ask each time)"),
+            # NONE resolves to the in-memory store: nothing is persisted and
+            # nothing is asked — say so plainly, the old "ask each time" label
+            # promised a prompt that never happens.
+            SecretBackend.NONE: _("None (secrets are not saved)"),
         }[backend]
 
     def _on_secret_backend_changed(self, row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
@@ -891,6 +894,12 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
             "\nPasswords saved in the current backend can be copied to the new "
             "one. The copies in the old backend are never deleted."
         ).format(old=self._backend_label(old_backend), new=self._backend_label(new_backend))
+        if new_backend == SecretBackend.NONE:
+            # Be loud about the one choice that silently loses data.
+            body += _(
+                "\n\nWarning: the None backend keeps passwords in memory only; "
+                "they will be lost when PAC Manager exits."
+            )
         dialog = alert_dialog(
             _("Change Secret Backend?"),
             body,

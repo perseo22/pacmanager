@@ -395,3 +395,117 @@ def test_forwardable_options_and_forward_parser_stay_in_sync() -> None:
         and flag not in {"--config", "--debug", "--list", "--geometry", "--log-level"}
     )
     assert missing == [], f"forwardable options missing from the forward parser: {missing}"
+
+
+# -- --migrate-secrets (headless backend switch) ---------------------------
+
+from pac_manager.core.config import ConfigStore  # noqa: E402
+from pac_manager.core.model import SecretBackend  # noqa: E402
+from pac_manager.secrets.encrypted_store import (  # noqa: E402
+    cryptography_available,
+    get_encrypted_store,
+    reset_encrypted_stores,
+)
+
+
+def _write_config(path: Path, backend: SecretBackend) -> None:
+    """Create a minimal valid config pinned to *backend* (and close it again
+    so the CLI can take the file lock)."""
+    store = ConfigStore(path)
+    store.load()
+    store.config.settings.secrets.backend = backend
+    store.save()
+    store.close()
+
+
+def _read_backend(path: Path) -> str:
+    store = ConfigStore(path)
+    store.load()
+    try:
+        return str(store.config.settings.secrets.backend)
+    finally:
+        store.close()
+
+
+def _fake_password(prompt: str = "Master password: ") -> str:
+    return "master-pw"
+
+
+def _wrong_password(prompt: str = "Master password: ") -> str:
+    return "WRONG"
+
+
+@pytest.mark.skipif(not cryptography_available(), reason="cryptography extra not installed")
+def test_migrate_secrets_encrypted_to_none_copies_and_switches(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reset_encrypted_stores()
+    try:
+        path = tmp_path / "pac.yml"
+        _write_config(path, SecretBackend.ENCRYPTED)
+
+        enc = get_encrypted_store(tmp_path / "secrets.enc", iterations=1000)
+        enc.setup("master-pw")
+        enc.set("pac-manager/aaa/password", "s3cret")
+        enc.set("pac-manager/bbb/key_passphrase", "kp")
+        enc.lock()  # force the master-password prompt path
+
+        monkeypatch.setattr(cli, "_ask_master_password", _fake_password)
+        code = cli.main(["--config", str(path), "--migrate-secrets", "none"])
+        out, err = capsys.readouterr()
+
+        assert code == cli.EXIT_OK, err
+        assert "migrated 2/2" in out
+        assert _read_backend(path) == "none"
+    finally:
+        reset_encrypted_stores()
+
+
+@pytest.mark.skipif(not cryptography_available(), reason="cryptography extra not installed")
+def test_migrate_secrets_wrong_master_password_leaves_backend(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reset_encrypted_stores()
+    try:
+        path = tmp_path / "pac.yml"
+        _write_config(path, SecretBackend.ENCRYPTED)
+
+        enc = get_encrypted_store(tmp_path / "secrets.enc", iterations=1000)
+        enc.setup("master-pw")
+        enc.set("pac-manager/aaa/password", "s3cret")
+        enc.lock()
+
+        monkeypatch.setattr(cli, "_ask_master_password", _wrong_password)
+        code = cli.main(["--config", str(path), "--migrate-secrets", "none"])
+        _, err = capsys.readouterr()
+
+        assert code == cli.EXIT_ERROR
+        assert "incorrect master password" in err
+        assert _read_backend(path) == "encrypted"  # unchanged
+    finally:
+        reset_encrypted_stores()
+
+
+def test_migrate_secrets_same_backend_is_a_noop(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "pac.yml"
+    _write_config(path, SecretBackend.ENCRYPTED)
+
+    code = cli.main(["--config", str(path), "--migrate-secrets", "encrypted"])
+    out, _ = capsys.readouterr()
+
+    assert code == cli.EXIT_OK
+    assert "nothing to do" in out
+    assert _read_backend(path) == "encrypted"
+
+
+def test_migrate_secrets_missing_config_errors(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = cli.main(["--config", str(tmp_path / "nope.yml"), "--migrate-secrets", "none"])
+    _, err = capsys.readouterr()
+    assert code == cli.EXIT_ERROR
+    assert "nothing to migrate" in err
+    # It must not have invented a config file.
+    assert not (tmp_path / "nope.yml").exists()

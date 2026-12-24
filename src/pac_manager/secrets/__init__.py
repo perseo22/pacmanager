@@ -116,7 +116,9 @@ def get_secret_store(backend_name: str = "auto", *, path: str | Path | None = No
 
         # Fall back to the master-password encrypted store before memory, so a
         # keyring-less machine keeps persistent secrets instead of silently
-        # losing them. Only when the `cryptography` extra is present.
+        # losing them. Only when the `cryptography` extra is present. Honour an
+        # explicitly supplied path so the store sits beside a non-standard
+        # config file, exactly like the encrypted branch above.
         try:
             from pac_manager.secrets.encrypted_store import (
                 cryptography_available,
@@ -124,9 +126,12 @@ def get_secret_store(backend_name: str = "auto", *, path: str | Path | None = No
             )
 
             if cryptography_available():
-                from pac_manager import constants
+                enc_path = path
+                if enc_path is None:
+                    from pac_manager import constants
 
-                return get_encrypted_store(constants.config_dir() / "secrets.enc")
+                    enc_path = constants.config_dir() / "secrets.enc"
+                return get_encrypted_store(enc_path)
         except Exception:
             pass  # Fall through to memory
 

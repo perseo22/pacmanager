@@ -570,3 +570,41 @@ def test_randomized_move_and_delete_never_break_invariants() -> None:
                 assert current not in seen
                 seen.add(current)
                 current = tree.get(current).parent
+
+
+# ---------------------------------------------------------------------------
+# collect_connections (multi-select "Connect All" / "Open in Cluster")
+# ---------------------------------------------------------------------------
+
+
+def test_collect_connections_expands_groups_recursively() -> None:
+    # Production(G1) > [alpha(C1), Web(G2) > beta(C2)]; G1 must yield C1 and C2.
+    tree = sample_tree()
+    assert tree.collect_connections([G1]) == [C1, C2]
+
+
+def test_collect_connections_single_connection_passes_through() -> None:
+    tree = sample_tree()
+    assert tree.collect_connections([C3]) == [C3]
+
+
+def test_collect_connections_preserves_selection_order() -> None:
+    tree = sample_tree()
+    assert tree.collect_connections([C3, G1]) == [C3, C1, C2]
+
+
+def test_collect_connections_deduplicates_overlapping_selection() -> None:
+    # Selecting a member and then its group must not list the member twice.
+    tree = sample_tree()
+    assert tree.collect_connections([C1, G1]) == [C1, C2]
+
+
+def test_collect_connections_skips_unknown_ids() -> None:
+    tree = sample_tree()
+    assert tree.collect_connections(["missing", C3]) == [C3]
+
+
+def test_collect_connections_empty_group_contributes_nothing() -> None:
+    tree = sample_tree()
+    assert tree.collect_connections([G3]) == []
+    assert tree.collect_connections([]) == []

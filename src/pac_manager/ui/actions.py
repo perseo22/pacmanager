@@ -448,6 +448,18 @@ _WIN_ACTIONS: tuple[ActionDef, ...] = (
         _("Assign to Cluster…"),
         _("Assign all selected connections to a cluster"),
     ),
+    ActionDef(
+        "connect-all",
+        ActionScope.WIN,
+        _("Connect All"),
+        _("Open every selected connection; groups expand to their members"),
+    ),
+    ActionDef(
+        "open-in-cluster",
+        ActionScope.WIN,
+        _("Open in Cluster…"),
+        _("Open the selected connections in an existing or a new cluster"),
+    ),
 )
 
 

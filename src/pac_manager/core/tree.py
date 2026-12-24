@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import copy
 import locale
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 
 from pac_manager.core.errors import TreeError
@@ -93,6 +93,31 @@ class Tree:
                 result.append(child)
             if isinstance(child, Group):
                 result.extend(self.flatten(child.id, include_groups=include_groups))
+        return result
+
+    def collect_connections(self, entity_ids: Sequence[str]) -> list[str]:
+        """Expand *entity_ids* into connection ids, in the given order.
+
+        Groups contribute their members recursively (nested groups are
+        flattened), duplicates are collapsed, and ids that are not in the tree
+        are skipped. The multi-select "Connect All" / "Open in Cluster"
+        actions use this: like cluster members, those actions operate on
+        connections only.
+        """
+        result: list[str] = []
+        seen: set[str] = set()
+        for entity_id in entity_ids:
+            if entity_id not in self.entities:
+                continue
+            entity = self.get(entity_id)
+            if isinstance(entity, Connection):
+                candidates: list[Entity] = [entity]
+            else:
+                candidates = self.flatten(entity_id, include_groups=False)
+            for child in candidates:
+                if isinstance(child, Connection) and child.id not in seen:
+                    seen.add(child.id)
+                    result.append(child.id)
         return result
 
     def path(self, entity_id: str) -> list[Entity]:

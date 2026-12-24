@@ -572,3 +572,192 @@ def test_focused_session_connection_id_resolution(
     finally:
         window.destroy()
         _pump(0.2)
+
+
+# ---------------------------------------------------------------------------
+# Multi-select tree actions: Connect All / Open in Cluster
+# ---------------------------------------------------------------------------
+
+
+def _menu_entries(model: Gio.MenuModel) -> list[tuple[str | None, str | None]]:
+    entries: list[tuple[str | None, str | None]] = []
+    for index in range(model.get_n_items()):
+        label_value = model.get_item_attribute_value(index, "label", None)
+        action_value = model.get_item_attribute_value(index, "action", None)
+        entries.append(
+            (
+                label_value.get_string() if label_value is not None else None,
+                action_value.get_string() if action_value is not None else None,
+            )
+        )
+    return entries
+
+
+def _walk(root: Gtk.Widget):  # type: ignore[no-untyped-def]
+    node = root.get_first_child()
+    while node is not None:
+        yield node
+        yield from _walk(node)
+        node = node.get_next_sibling()
+
+
+def _presented_dialog(window) -> Gtk.Window | None:  # type: ignore[no-untyped-def]
+    """The dialog the window is currently keeping alive.
+
+    ``Gtk.Window.get_toplevels()`` does not enumerate dialogs presented from
+    an application-managed window in this GTK version (it is visible and
+    mapped, just not listed), so the window's keep-alive set is the reliable
+    handle.
+    """
+    dialogs = getattr(window, "_transient_dialogs", set())
+    return next(iter(dialogs), None)
+
+
+def test_tree_context_menu_multi_select_open_actions() -> None:
+    """Multi-select leads with the open actions; Delete stays last."""
+    menu = menus_module.build_tree_context_menu(
+        is_group=False, is_connection=True, multi_select=True
+    )
+    actions = [action for _label, action in _menu_entries(menu)]
+    assert actions == [
+        "win.connect-all",
+        "win.open-in-cluster",
+        "win.assign-cluster-multi",
+        "win.delete-selected",
+    ]
+
+
+def test_tree_context_menu_group_offers_connect_all() -> None:
+    """A single group has no 'Connect'; opening it means opening its members."""
+    menu = menus_module.build_tree_context_menu(
+        is_group=True, is_connection=False, multi_select=False
+    )
+    assert ("Connect All", "win.connect-all") in _menu_entries(menu)
+
+
+def _connection_ids(store: ConfigStore) -> list[str]:
+    return [
+        entity.id
+        for entity in store.tree.entities.values()
+        if entity.kind == "connection"  # type: ignore[attr-defined]
+    ]
+
+
+def test_connect_all_action_opens_every_selected_connection(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = _store(tmp_path, connections=3)
+    conn_ids = _connection_ids(store)
+    window = _open(application, store)
+    try:
+        opened: list[str] = []
+        monkeypatch.setattr(
+            window,
+            "_open_connection",
+            lambda entity, **kw: opened.append(entity.id) or True,  # type: ignore[method-assign,unused-coroutine]
+        )
+        monkeypatch.setattr(window, "_selected_entity_ids", lambda: conn_ids)  # type: ignore[method-assign]
+        toasts: list[str] = []
+        monkeypatch.setattr(window, "_show_toast", toasts.append)  # type: ignore[method-assign]
+
+        action = window.lookup_action("connect-all")
+        assert action is not None
+        action.activate(None)
+        _pump(0.2)
+
+        assert opened == conn_ids
+        assert toasts and "Opened 3 connection(s)" in toasts[0]
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_connect_all_action_reports_partial_failure(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = _store(tmp_path, connections=2)
+    conn_ids = _connection_ids(store)
+    window = _open(application, store)
+    try:
+        results = iter([True, False])
+        monkeypatch.setattr(  # type: ignore[method-assign]
+            window, "_open_connection", lambda entity, **kw: next(results)
+        )
+        monkeypatch.setattr(window, "_selected_entity_ids", lambda: conn_ids)  # type: ignore[method-assign]
+        errors: list[str] = []
+        monkeypatch.setattr(window, "_show_error", errors.append)  # type: ignore[method-assign]
+
+        window.lookup_action("connect-all").activate(None)  # type: ignore[union-attr]
+        _pump(0.2)
+
+        assert errors and "1 failed to start" in errors[0]
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_open_in_cluster_without_selection_toasts(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = _store(tmp_path, connections=1)
+    window = _open(application, store)
+    try:
+        monkeypatch.setattr(window, "_selected_entity_ids", lambda: [])  # type: ignore[method-assign]
+        toasts: list[str] = []
+        monkeypatch.setattr(window, "_show_toast", toasts.append)  # type: ignore[method-assign]
+
+        window.lookup_action("open-in-cluster").activate(None)  # type: ignore[union-attr]
+        _pump(0.2)
+
+        assert toasts == ["Select at least one connection"]
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_open_in_cluster_dialog_creates_and_opens_new_cluster(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The dialog can create the cluster on the spot and then open it."""
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    c1 = Connection(id=uuid.uuid4().hex, name="one", type=ConnectionType.SSH, host="h")
+    c2 = Connection(id=uuid.uuid4().hex, name="two", type=ConnectionType.SSH, host="h")
+    store.add_connection(c1)
+    store.add_connection(c2)
+
+    window = _open(application, store)
+    try:
+        monkeypatch.setattr(window, "_selected_entity_ids", lambda: [c1.id, c2.id])  # type: ignore[method-assign]
+        opened_clusters: list[str] = []
+        monkeypatch.setattr(  # type: ignore[method-assign]
+            window, "_open_cluster", lambda cid, **kw: opened_clusters.append(cid)
+        )
+
+        window.lookup_action("open-in-cluster").activate(None)  # type: ignore[union-attr]
+        _pump(0.3)
+
+        dialog = _presented_dialog(window)
+        assert dialog is not None
+        assert dialog.get_title() == "Open in Cluster"
+
+        combo = next(w for w in _walk(dialog) if isinstance(w, Adw.ComboRow))
+        entry = next(w for w in _walk(dialog) if isinstance(w, Adw.EntryRow))
+        open_btn = next(
+            w for w in _walk(dialog) if isinstance(w, Gtk.Button) and w.get_label() == "Open"
+        )
+        # No clusters exist yet: the combo offers only "New Cluster…" and the
+        # name entry is already visible.
+        assert combo.get_model().get_n_items() == 1
+        entry.set_text("Weekend fleet")
+        open_btn.emit("clicked")
+        _pump(0.3)
+
+        assert len(store.config.clusters) == 1
+        cluster = store.config.clusters[0]
+        assert cluster.name == "Weekend fleet"
+        assert sorted(cluster.members) == sorted([c1.id, c2.id])
+        assert opened_clusters == [cluster.id]
+    finally:
+        window.destroy()
+        _pump(0.2)

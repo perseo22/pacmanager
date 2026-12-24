@@ -253,6 +253,10 @@ def build_tree_context_menu(
                     "win.toggle-favourite",
                 )
             )
+        if is_group:
+            # A group has no single "Connect"; opening it means opening all
+            # of its members, which is exactly what Connect All does.
+            menu.append_item(_item(_("Connect All"), "win.connect-all"))
         menu.append_item(_item(_("Edit…"), "win.edit"))
         # Expect rules belong to a connection, not to a group: on a group this
         # item did nothing at all (the handler needs a Connection), so it must
@@ -269,9 +273,12 @@ def build_tree_context_menu(
             menu.append_item(_item(_("Export…"), "win.export"))
             menu.append_item(_item(_("Copy ID"), "win.copy-id"))
     else:
-        # Multi-select actions
-        menu.append_item(_item(_("Delete Selected"), "win.delete-selected"))
+        # Multi-select actions: the open/assign ones first, the destructive
+        # one last.
+        menu.append_item(_item(_("Connect All"), "win.connect-all"))
+        menu.append_item(_item(_("Open in Cluster…"), "win.open-in-cluster"))
         menu.append_item(_item(_("Assign to Cluster…"), "win.assign-cluster-multi"))
+        menu.append_item(_item(_("Delete Selected"), "win.delete-selected"))
 
     return menu
 

@@ -23,7 +23,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
 from pac_manager.core.commands import external_client_missing_error  # noqa: E402
@@ -363,6 +363,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._cluster_script_pending: dict[str, _PendingClusterScripts] = {}
         self._session_manager.add_connected_callback(self._on_cluster_connected)
 
+        # Keep-alive for transient dialogs shown by this window. An Adw.Dialog
+        # that only exists as a local variable can be garbage-collected while
+        # still open (Python's cyclic GC collects the dialog↔callback cycle and
+        # destroys the window underneath the user); the set holds a reference
+        # until the dialog emits ``closed``. See dialog_utils.present_dialog.
+        self._transient_dialogs: set[Gtk.Window] = set()
+
         # Explode/gather state (P2-12). ``_is_detached`` marks a transient
         # window created by "explode tabs into windows": it hides its chrome,
         # persists nothing, and is tracked by the window it was exploded from.
@@ -528,6 +535,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             "copy-id": self._on_copy_id_action,
             "assign-cluster": self._on_assign_cluster_action,
             "assign-cluster-multi": self._on_assign_cluster_multi_action,
+            "connect-all": self._on_connect_all_action,
+            "open-in-cluster": self._on_open_in_cluster_action,
             "assign-session-cluster": self._on_assign_session_cluster_action,
             "toggle-broadcast": self._on_toggle_broadcast_action,
             "reconnect": self._on_reconnect_action,
@@ -1207,6 +1216,52 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         if isinstance(entity, Connection):
             self._open_connection(entity)
+
+    def _selected_entity_ids(self) -> list[str]:
+        """The tree's current selection (empty when there is no sidebar)."""
+        if self._sidebar is None or not hasattr(self._sidebar, "tree_view"):
+            return []
+        return self._sidebar.tree_view.get_selected_entity_ids()
+
+    def _on_connect_all_action(
+        self, _action: Gio.SimpleAction, _param: GLib.Variant | None
+    ) -> None:
+        """Open every selected connection (win.connect-all).
+
+        Groups in the selection expand to their members (recursively), like
+        cluster members do; the result is summarised once instead of popping a
+        dialog per failed connection.
+        """
+        config_store = self._config_store
+        if config_store is None:
+            return
+        from pac_manager.core.model import Connection
+
+        conn_ids = config_store.tree.collect_connections(self._selected_entity_ids())
+        if not conn_ids:
+            return
+
+        opened = 0
+        failed = 0
+        for conn_id in conn_ids:
+            entity = config_store.tree.get(conn_id)
+            if not isinstance(entity, Connection):
+                continue
+            # A bulk open summarises its own result, so suppress the
+            # per-connection error dialog (same contract as cluster open).
+            if self._open_connection(entity, announce_errors=False):
+                opened += 1
+            else:
+                failed += 1
+
+        if failed:
+            self._show_error(
+                _("Opened {opened} of {total} connection(s); {failed} failed to start").format(
+                    opened=opened, total=len(conn_ids), failed=failed
+                )
+            )
+        else:
+            self._show_toast(_("Opened {count} connection(s)").format(count=opened))
 
     def _on_edit_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
         """Handle edit action (F4 on selected connection/group or context menu)."""
@@ -3076,6 +3131,21 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         self._show_assign_cluster_dialog(selected)
 
+    def _keep_dialog_alive(self, dialog: Adw.Dialog) -> None:
+        """Hold *dialog* against GC until it closes (see _transient_dialogs).
+
+        Without an external reference, Python's cyclic GC can collect a
+        dialog↔its-own-callbacks cycle while the dialog is still open and
+        destroy the window underneath the user — the occasional "my dialog
+        vanished" glitch.
+        """
+        self._transient_dialogs.add(dialog)
+
+        def _forget(_closed: Adw.Dialog) -> None:
+            self._transient_dialogs.discard(dialog)
+
+        dialog.connect("closed", _forget)
+
     def _show_assign_cluster_dialog(self, conn_ids: list[str]) -> None:
         """Show dialog to assign connections to a cluster."""
         if self._config_store is None:
@@ -3149,7 +3219,125 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             custom_dialog.close()
 
         assign_btn.connect("clicked", on_assign)
+        self._keep_dialog_alive(custom_dialog)
         custom_dialog.present(self)
+
+    def _on_open_in_cluster_action(
+        self, _action: Gio.SimpleAction, _param: GLib.Variant | None
+    ) -> None:
+        """Open the selection in an existing or a new cluster (win.open-in-cluster)."""
+        config_store = self._config_store
+        if config_store is None:
+            return
+        conn_ids = config_store.tree.collect_connections(self._selected_entity_ids())
+        if not conn_ids:
+            self._show_toast(_("Select at least one connection"))
+            return
+        self._show_open_in_cluster_dialog(conn_ids)
+
+    def _show_open_in_cluster_dialog(self, conn_ids: list[str]) -> None:
+        """Pick an existing cluster or name a new one, then open it.
+
+        Mirrors the assign dialog but *opens* the cluster afterwards, and can
+        create the cluster on the spot — the assign dialog requires one to
+        already exist. The selection is expanded to connections first (groups
+        contribute their members), because cluster members are connections.
+        """
+        config_store = self._config_store
+        if config_store is None:
+            return
+
+        clusters = config_store.config.clusters
+        new_label = _("New Cluster…")
+
+        combo = Adw.ComboRow()
+        combo.set_title(_("Cluster"))
+        model = Gtk.StringList()
+        for cluster in clusters:
+            model.append(cluster.name)
+        model.append(new_label)
+        combo.set_model(model)
+        combo.set_selected(0)
+
+        # Only meaningful for the trailing "New Cluster…" entry.
+        name_row = Adw.EntryRow()
+        name_row.set_title(_("Name"))
+        name_row.set_visible(False)
+
+        def _on_combo_selected(_row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
+            name_row.set_visible(combo.get_selected() == len(clusters))
+
+        combo.connect("notify::selected", _on_combo_selected)
+        if not clusters:
+            # The only possible choice is "New Cluster…".
+            name_row.set_visible(True)
+
+        dialog = Adw.Dialog()
+        configure_dialog(dialog, 420, 0)
+        dialog.set_title(_("Open in Cluster"))
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_margin_top(12)
+        content.set_margin_bottom(12)
+        content.set_margin_start(12)
+        content.set_margin_end(12)
+
+        summary = Gtk.Label(
+            label=_("{count} connection(s) will join the cluster and open in it.").format(
+                count=len(conn_ids)
+            )
+        )
+        summary.set_wrap(True)
+        summary.set_xalign(0.0)
+        content.append(summary)
+
+        # ComboRow/EntryRow are list-box rows: they must live in a ListBox.
+        rows = Gtk.ListBox()
+        rows.set_selection_mode(Gtk.SelectionMode.NONE)
+        rows.append(combo)
+        rows.append(name_row)
+        content.append(rows)
+
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        buttons.set_halign(Gtk.Align.END)
+        buttons.set_margin_top(12)
+        cancel_btn = Gtk.Button(label=_("Cancel"))
+        cancel_btn.connect("clicked", lambda _: dialog.close())
+        buttons.append(cancel_btn)
+        open_btn = Gtk.Button(label=_("Open"))
+        open_btn.add_css_class("pac-primary")
+        buttons.append(open_btn)
+        content.append(buttons)
+        dialog.set_child(content)
+
+        def on_open(_btn: Gtk.Button) -> None:
+            from pac_manager.core.model import Cluster, new_id
+
+            index = combo.get_selected()
+            # Re-read the cluster list: it is the live config object.
+            current = config_store.config.clusters
+            if 0 <= index < len(current):
+                cluster = current[index]
+                with config_store.transaction():
+                    for conn_id in conn_ids:
+                        if conn_id not in cluster.members:
+                            cluster.members.append(conn_id)
+            else:
+                name = name_row.get_text().strip() or _("New Cluster")
+                cluster = Cluster(id=new_id(), name=name, members=list(conn_ids))
+                with config_store.transaction():
+                    config_store.config.clusters.append(cluster)
+            self._save_config()
+            self._refresh_menus()
+            if self._sidebar is not None:
+                self._sidebar.refresh()
+            dialog.close()
+            # _open_cluster reports its own opened/failed summary.
+            self._open_cluster(cluster.id)
+
+        open_btn.connect("clicked", on_open)
+        self._keep_dialog_alive(dialog)
+        dialog.present(self)
 
     def _on_edit_clusters_action(
         self, action: Gio.SimpleAction, param: GLib.Variant | None

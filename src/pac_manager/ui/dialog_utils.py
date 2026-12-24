@@ -98,7 +98,6 @@ def alert_dialog(
     suggested_response: str | None = None,
     close_response: str | None = None,
     destructive_response: str | None = None,
-    cancel_response: str | None = None,
 ) -> Adw.AlertDialog:
     """Create an ``Adw.AlertDialog`` with modern API (libadwaita 1.10+).
 
@@ -114,10 +113,19 @@ def alert_dialog(
         suggested_response: Response ID to mark as suggested (Enter activates it).
         close_response: Response ID to emit when dialog is closed (Escape, X).
         destructive_response: Response ID to style as destructive.
-        cancel_response: Response ID to style as cancel.
 
     Returns:
         Configured ``Adw.AlertDialog`` (not presented; caller must present it).
+
+    Note:
+        There is no ``cancel_response`` here on purpose. libadwaita's
+        ``Adw.ResponseAppearance`` only has DEFAULT / SUGGESTED / DESTRUCTIVE —
+        there is no "cancel" appearance — so a previous ``cancel_response``
+        parameter referenced a non-existent ``Adw.ResponseAppearance.CANCEL``
+        and raised ``AttributeError`` for every caller that passed it (the
+        connection editor's Reveal-password dialog). A response that should
+        simply dismiss the dialog is a normal (DEFAULT) response wired to
+        ``close_response``.
     """
     dialog = Adw.AlertDialog.new(heading, body)
 
@@ -128,8 +136,6 @@ def alert_dialog(
         dialog.set_response_appearance(suggested_response, Adw.ResponseAppearance.SUGGESTED)
     if destructive_response is not None:
         dialog.set_response_appearance(destructive_response, Adw.ResponseAppearance.DESTRUCTIVE)
-    if cancel_response is not None:
-        dialog.set_response_appearance(cancel_response, Adw.ResponseAppearance.CANCEL)
     if close_response is not None:
         dialog.set_close_response(close_response)
 

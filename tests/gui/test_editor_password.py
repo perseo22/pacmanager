@@ -360,3 +360,53 @@ def test_editor_does_not_require_master_password_for_keyring_store(
     finally:
         editor.destroy()
         cfg.close()
+
+
+def test_reveal_password_dialog_builds_without_crashing(
+    adw_initialized: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The "Reveal" button must actually build its dialog.
+
+    Regression: _show_reveal_dialog passed ``cancel_response="ok"`` to
+    alert_dialog, which referenced the non-existent
+    ``Adw.ResponseAppearance.CANCEL`` and raised ``AttributeError`` — so
+    clicking Reveal did nothing and the traceback only surfaced in the console
+    (the password field's own eye/peek icon worked, which is why this slipped
+    through for so long).
+    """
+    from pac_manager.ui.editor import connection_editor as ce_mod
+    from pac_manager.ui.editor.connection_editor import ConnectionEditor
+
+    cfg = ConfigStore(tmp_path / "pac.yml")
+    cfg.load()
+    cfg.config.settings.secrets.backend = SecretBackend.ENCRYPTED
+    conn = Connection(
+        id=uuid.uuid4().hex, name="ssh-conn", type=ConnectionType.SSH, host="localhost"
+    )
+    cfg.add_connection(conn)
+
+    editor = ConnectionEditor(None, cfg, connection=conn)  # type: ignore[arg-type]
+    editor.present()
+    try:
+        editor._type_combo.set_selected(list(ConnectionType).index(ConnectionType.SSH))
+        editor._ssh_password_entry.set_text("s3cr3t")
+
+        presented: list = []
+        real_alert = ce_mod.alert_dialog
+
+        def capture(*args, **kwargs):  # type: ignore[no-untyped-def]
+            dlg = real_alert(*args, **kwargs)
+            presented.append(dlg)
+            return dlg
+
+        monkeypatch.setattr(ce_mod, "alert_dialog", capture)
+
+        # Used to raise AttributeError (the non-existent CANCEL appearance).
+        editor._reveal_password(editor._ssh_password_entry, "Password")
+
+        assert presented, "Reveal did not build a dialog"
+        for dlg in presented:
+            dlg.close()
+    finally:
+        editor.destroy()
+        cfg.close()

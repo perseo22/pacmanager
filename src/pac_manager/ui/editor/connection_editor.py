@@ -1210,7 +1210,6 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             [("ok", _("OK")), ("copy", _("Copy"))],
             suggested_response="copy",
             close_response="ok",
-            cancel_response="ok",
         )
 
         def on_response(dialog: Adw.AlertDialog, response: str) -> None:

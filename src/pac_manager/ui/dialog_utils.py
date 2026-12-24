@@ -61,8 +61,29 @@ def configure_dialog(dialog: Adw.Dialog, width: int = 0, height: int = 0) -> Non
         dialog.set_content_height(height)
 
 
+#: Keep-alive for every dialog presented through :func:`present_dialog`.
+#:
+#: An ``Adw.Dialog`` that only exists as a local variable can be garbage-
+#: collected while still open: Python's cyclic GC collects the
+#: dialog↔its-own-callbacks cycle and destroys the window underneath the
+#: user (the occasional "my dialog vanished" glitch). This set holds a strong
+#: reference until the dialog emits ``closed``. Dialogs presented directly
+#: (``dialog.present(...)``) bypass this and need their own keep-alive.
+_PRESENTED_DIALOGS: set[Adw.Dialog] = set()
+
+
 def present_dialog(dialog: Adw.Dialog, parent: Gtk.Widget | None = None) -> None:
-    """Present *dialog*, attaching it to *parent* when one is available."""
+    """Present *dialog*, attaching it to *parent* when one is available.
+
+    The dialog is kept alive against GC until it closes (see
+    ``_PRESENTED_DIALOGS``).
+    """
+    _PRESENTED_DIALOGS.add(dialog)
+
+    def _forget(_closed: Adw.Dialog) -> None:
+        _PRESENTED_DIALOGS.discard(dialog)
+
+    dialog.connect("closed", _forget)
     if parent is not None:
         dialog.present(parent)
     else:

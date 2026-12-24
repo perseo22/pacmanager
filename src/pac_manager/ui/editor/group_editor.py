@@ -613,28 +613,37 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
             self._terminal_overrides_group.set_sensitive(True)
 
             terminal = defaults.terminal
-            if terminal.font:
-                self._default_terminal_font_entry.set_text(terminal.font)
+            # Set every field unconditionally (empty/first item when absent)
+            # so a repopulated form never keeps a stale override from a
+            # previous value — the user/port pairs above already do this.
+            self._default_terminal_font_entry.set_text(terminal.font or "")
+            themes = [
+                "System",
+                "Tango",
+                "Solarized Light",
+                "Solarized Dark",
+                "Dracula",
+                "Nord",
+                "One Dark",
+            ]
+            theme_idx = 0
             if terminal.theme:
-                themes = [
-                    "System",
-                    "Tango",
-                    "Solarized Light",
-                    "Solarized Dark",
-                    "Dracula",
-                    "Nord",
-                    "One Dark",
-                ]
                 try:
-                    idx = themes.index(terminal.theme)
-                    self._default_terminal_theme_combo.set_selected(idx)
+                    theme_idx = themes.index(terminal.theme)
                 except ValueError:
-                    pass
-            if terminal.scrollback is not None:
-                self._default_terminal_scrollback_entry.set_text(str(terminal.scrollback))
+                    theme_idx = 0
+            self._default_terminal_theme_combo.set_selected(theme_idx)
+            self._default_terminal_scrollback_entry.set_text(
+                str(terminal.scrollback) if terminal.scrollback is not None else ""
+            )
         else:
             self._default_terminal_combo.set_selected(0)  # Inherit
             self._terminal_overrides_group.set_sensitive(False)
+            # Reset the override fields too: they stay readable while the
+            # group is disabled, so stale text would still be visible.
+            self._default_terminal_font_entry.set_text("")
+            self._default_terminal_theme_combo.set_selected(0)
+            self._default_terminal_scrollback_entry.set_text("")
 
     def _populate_parent_groups(self) -> None:
         """Populate parent group combo with available groups."""

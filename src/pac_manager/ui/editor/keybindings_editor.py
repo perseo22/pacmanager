@@ -28,7 +28,7 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     configure_dialog,
     wrap_with_headerbar,
 )
-from pac_manager.ui.widgets import iter_children, set_placeholder  # noqa: E402  # noqa: E402
+from pac_manager.ui.widgets import set_placeholder  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -206,6 +206,14 @@ class KeybindingsEditor(Adw.Window):  # type: ignore[misc]
         self._win_group.set_description(_("Shortcuts active when a window is focused"))
         list_box.append(self._win_group)
 
+        # Rows are tracked explicitly: AdwPreferencesGroup nests added rows
+        # inside its internal list box, so iter_children() over the group
+        # never sees them. Without this list, repopulating could not remove
+        # the old rows (they piled up, duplicating every action) and the
+        # search filter / conflict highlighting matched nothing.
+        self._app_rows: list[KeybindingRow] = []
+        self._win_rows: list[KeybindingRow] = []
+
         list_scroll.set_child(list_box)
         content.append(list_scroll)
 
@@ -251,13 +259,14 @@ class KeybindingsEditor(Adw.Window):  # type: ignore[misc]
 
     def _populate_bindings(self) -> None:
         """Populate the keybindings list."""
-        # Clear existing
-        for child in iter_children(self._app_group):
-            if isinstance(child, KeybindingRow):
-                self._app_group.remove(child)
-        for child in iter_children(self._win_group):
-            if isinstance(child, KeybindingRow):
-                self._win_group.remove(child)
+        # Clear existing rows via the tracked lists (see the note on
+        # _app_rows/_win_rows: the groups' internal structure hides them).
+        for row in self._app_rows:
+            self._app_group.remove(row)
+        for row in self._win_rows:
+            self._win_group.remove(row)
+        self._app_rows.clear()
+        self._win_rows.clear()
 
         # Build action entries
         entries = self._build_entries()
@@ -276,11 +285,20 @@ class KeybindingsEditor(Adw.Window):  # type: ignore[misc]
             )
             if entry.scope == actions.ActionScope.APP:
                 self._app_group.add(row)
+                self._app_rows.append(row)
             else:
                 self._win_group.add(row)
+                self._win_rows.append(row)
             entry._row = row  # Store reference for conflict highlighting
 
         self._update_conflicts_ui(conflicts)
+
+        # Re-apply an active search filter: the rebuild above recreates every
+        # row visible, so without this the filter silently drops whenever the
+        # list is repopulated (binding change, reset, capture, Reset All) and
+        # previously-hidden rows pop back into view.
+        if self._search_entry.get_text():
+            self._on_search_changed(self._search_entry)
 
     def _build_entries(self) -> list[KeybindingEntry]:
         """Build keybinding entries from action definitions."""
@@ -331,27 +349,23 @@ class KeybindingsEditor(Adw.Window):  # type: ignore[misc]
         for action_list in conflicts.values():
             conflict_actions.update(action_list)
 
-        # Check all children in both groups
-        for group in (self._app_group, self._win_group):
-            for child in iter_children(group):
-                if isinstance(child, KeybindingRow):
-                    action_name = child._entry.action_name
-                    if action_name in conflict_actions:
-                        child.add_css_class("error")
-                    else:
-                        child.remove_css_class("error")
+        # Style every tracked row (the groups' internal structure hides the
+        # rows from iter_children, so walk the tracked lists instead).
+        for row in [*self._app_rows, *self._win_rows]:
+            action_name = row._entry.action_name
+            if action_name in conflict_actions:
+                row.add_css_class("error")
+            else:
+                row.remove_css_class("error")
 
     def _on_search_changed(self, entry: Gtk.SearchEntry) -> None:
         """Filter bindings by search text."""
         text = entry.get_text().lower()
 
-        for group in (self._app_group, self._win_group):
-            for child in iter_children(group):
-                if isinstance(child, KeybindingRow):
-                    label = child.get_title().lower()
-                    subtitle = (child.get_subtitle() or "").lower()
-                    visible = text in label or text in subtitle
-                    child.set_visible(visible)
+        for row in [*self._app_rows, *self._win_rows]:
+            label = row.get_title().lower()
+            subtitle = (row.get_subtitle() or "").lower()
+            row.set_visible(text in label or text in subtitle)
 
     def _on_binding_changed(self, action_name: str, new_accelerator: str) -> None:
         """Handle binding change."""

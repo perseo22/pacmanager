@@ -2597,9 +2597,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         """Hide the search entry and clear it."""
         self.search_entry.set_text("")
         self.search_entry.set_visible(False)
-        # Restore focus to the tree view if possible
         if self._sidebar is not None and hasattr(self._sidebar, "tree_view"):
-            self._sidebar.tree_view.grab_focus()
+            tree_view = self._sidebar.tree_view
+            # set_text() does not emit "search-changed", so the tree filter
+            # would keep the old query and rows would stay hidden with no
+            # visible cause once the entry is gone. Clear it explicitly.
+            tree_view.set_filter_text("")
+            # Restore focus to the tree view if possible
+            tree_view.grab_focus()
 
     def _on_search_changed(self, entry: Gtk.SearchEntry) -> None:
         """Handle search text changes (debounced via tree view)."""

@@ -118,6 +118,13 @@ class MasterPasswordDialog(Adw.Dialog):  # type: ignore[misc]
         self._error.set_visible(False)
         box.append(self._error)
 
+        # Typing a correction clears the previous error immediately; otherwise
+        # the stale message ("Incorrect master password.") keeps sitting under
+        # the entry while the user retries.
+        self._password.connect("changed", lambda *_: self._error.set_visible(False))
+        if self._confirm is not None:
+            self._confirm.connect("changed", lambda *_: self._error.set_visible(False))
+
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         buttons.set_halign(Gtk.Align.END)
         buttons.set_spacing(6)

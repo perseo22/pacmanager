@@ -261,7 +261,13 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         output_group.add(output_btns)
         content.append(output_group)
 
-        wrap_with_headerbar(self, main_box)
+        # Wrap in our own toast overlay: the pipe window is transient-for no
+        # window, so ``get_transient_for()`` is always None and the old
+        # feedback-manager lookup silently dropped every toast (the same bug
+        # already fixed in pcc.py).
+        self._toast_overlay = Adw.ToastOverlay()
+        self._toast_overlay.set_child(main_box)
+        wrap_with_headerbar(self, self._toast_overlay)
 
     def _connect_signals(self) -> None:
         """Connect signals."""
@@ -597,6 +603,12 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
                 self._process.wait(timeout=1.0)
             self._process = None
             self._append_output(_("\n--- Cancelled by user ---\n"), is_stderr=False)
+            # Clear the run-specific labels: _reset_ui() must not do this (it
+            # also runs after a normal completion, which has just set them),
+            # so cancelling used to leave "Exit Code: Running" and a frozen
+            # duration on screen until the next run overwrote them.
+            self._set_duration_ms(0)
+            self._set_exit_code(_("N/A"))
             self._reset_ui()
 
     def _on_close_request(self, *_args: object) -> bool:
@@ -615,7 +627,13 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         return False  # Allow close
 
     def _reset_ui(self) -> None:
-        """Reset UI to ready state."""
+        """Reset UI to ready state.
+
+        Deliberately does NOT touch the exit-code/duration labels: this also
+        runs at the end of a normal completion (``_on_process_exit``), which
+        has just set them, and resetting here would wipe the result. The
+        cancel path clears them explicitly instead.
+        """
         self._run_btn.set_sensitive(True)
         self._cancel_btn.set_sensitive(False)
         self._set_status(_("Ready"))
@@ -688,10 +706,20 @@ class PipeViewWindow(Adw.Window):  # type: ignore[misc]
         self._output_view.get_vadjustment().set_value(0.0)
 
     def _show_toast(self, message: str) -> None:
-        """Show a toast message."""
-        parent = self.get_transient_for()
-        if parent and hasattr(parent, "feedback"):
-            parent.feedback.toast(message)
+        """Show a toast message in the pipe window's own overlay.
+
+        The pipe window is transient-for no window, so there is no parent
+        feedback manager to borrow; it wraps its content in its own
+        ``Adw.ToastOverlay`` (see ``_build_ui``). The old code read
+        ``get_transient_for()``, which is always ``None`` here, so every
+        toast was silently dropped.
+        """
+        overlay = getattr(self, "_toast_overlay", None)
+        if overlay is None:
+            return
+        toast = Adw.Toast.new(message)
+        toast.set_timeout(3)
+        overlay.add_toast(toast)
 
     def _show_error(self, message: str) -> None:
         """Show an error dialog."""

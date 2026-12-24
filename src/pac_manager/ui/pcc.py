@@ -95,24 +95,37 @@ class TargetRow(Adw.ActionRow):  # type: ignore[misc]
 
         # Title: connection name
         self.set_title(session.connection.name)
+
+        # Status: rendered into BOTH the suffix label and the subtitle from
+        # ``self._status``, so the two can never disagree (the subtitle used
+        # to bake in "Ready" once and keep claiming it after a send).
+        self._status = _("Ready")
+        self._status_label = Gtk.Label()
+        self._status_label.add_css_class("dim-label")
+        self.add_suffix(self._status_label)
+        self._refresh_status()
+
+    def _refresh_status(self) -> None:
+        """Render the current status into the suffix label and the subtitle."""
+        self._status_label.set_label(self._status)
+        cluster = self._cluster
         self.set_subtitle(
             _("{cluster} | {host} | {user} | {status}").format(
                 cluster=cluster.name if cluster else _("No cluster"),
-                host=session.connection.host or _("(local)"),
-                user=session.connection.user or _("(none)"),
-                status=_("Ready"),
+                host=self._session.connection.host or _("(local)"),
+                user=self._session.connection.user or _("(none)"),
+                status=self._status,
             )
         )
-
-        # Status label
-        self._status_label = Gtk.Label()
-        self._status_label.set_label(_("Ready"))
-        self._status_label.add_css_class("dim-label")
-        self.add_suffix(self._status_label)
 
     @property
     def session(self) -> SessionRecord:
         return self._session
+
+    @property
+    def status(self) -> str:
+        """The current status text (restored across the periodic rebuild)."""
+        return self._status
 
     @property
     def is_selected(self) -> bool:
@@ -123,10 +136,11 @@ class TargetRow(Adw.ActionRow):  # type: ignore[misc]
         periodic target-list rebuild)."""
         self._check.set_active(value)
 
-    def set_status(self, status: str) -> None:
-        """Update the status label."""
-        self._status_label.set_label(status)
-        if self._on_status_change:
+    def set_status(self, status: str, *, notify: bool = True) -> None:
+        """Update the status label and subtitle together."""
+        self._status = status
+        self._refresh_status()
+        if notify and self._on_status_change:
             self._on_status_change(self._session.session_id, status)
 
 
@@ -380,6 +394,7 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         # Snapshot the user's state BEFORE the rebuild wipes it.
         prev_cluster_id = self._get_selected_cluster_id()
         prev_checked = {row.session.session_id: row.is_selected for row in self._target_rows}
+        prev_status = {row.session.session_id: row.status for row in self._target_rows}
 
         # Update cluster combo (restoring the user's selection)
         self._update_cluster_combo(clusters, sessions, prev_cluster_id)
@@ -422,6 +437,10 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
             row = TargetRow(session, cluster, on_status_change=self._on_target_status_change)
             if session.session_id in prev_checked:
                 row.set_selected(prev_checked[session.session_id])
+            if session.session_id in prev_status:
+                # Restore the status too (notify=False: this is a rebuild,
+                # not a real status change).
+                row.set_status(prev_status[session.session_id], notify=False)
             self._targets_list.append(row)
             self._target_rows.append(row)
 

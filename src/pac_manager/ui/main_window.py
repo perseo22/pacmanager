@@ -2996,8 +2996,20 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         cluster_id = param.get_string()
         self._open_cluster(cluster_id)
 
-    def _open_cluster(self, cluster_id: str, *, separate_windows: bool = False) -> None:
-        """Open all members of a cluster — in tabs, or one window each."""
+    def _open_cluster(
+        self,
+        cluster_id: str,
+        *,
+        separate_windows: bool = False,
+        only_ids: list[str] | None = None,
+    ) -> None:
+        """Open a cluster's members — in tabs, or one window each.
+
+        By default opens every member (the "Open Cluster" action). *only_ids*
+        restricts the launch to that subset: "Open in Cluster" adds the user's
+        selection to the cluster but must NOT also launch the cluster's
+        pre-existing members, so it passes the selection here.
+        """
         if self._config_store is None:
             return
 
@@ -3011,7 +3023,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._show_error(_("Cluster not found: {}").format(cluster_id))
             return
 
-        if not cluster.members:
+        ids_to_open = list(only_ids) if only_ids is not None else list(cluster.members)
+        if not ids_to_open:
             self._show_toast(_("Cluster has no members"))
             return
 
@@ -3023,7 +3036,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         failed = 0
         missing: list[str] = []
         opened_ids: list[str] = []
-        for conn_id in cluster.members:
+        for conn_id in ids_to_open:
             if conn_id not in self._config_store.tree:
                 missing.append(conn_id)
                 continue
@@ -3337,8 +3350,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             if self._sidebar is not None:
                 self._sidebar.refresh()
             dialog.close()
-            # _open_cluster reports its own opened/failed summary.
-            self._open_cluster(cluster.id)
+            # Open ONLY the selection — not the cluster's pre-existing members.
+            # The selection has just been added to the cluster (membership for
+            # broadcast/future use), but launching the whole cluster here would
+            # drag in old members the user did not select. _open_cluster reports
+            # its own opened/failed summary.
+            self._open_cluster(cluster.id, only_ids=conn_ids)
 
         open_btn.connect("clicked", on_open)
         self._keep_dialog_alive(dialog)

@@ -761,3 +761,70 @@ def test_open_in_cluster_dialog_creates_and_opens_new_cluster(
     finally:
         window.destroy()
         _pump(0.2)
+
+
+def test_open_in_existing_cluster_launches_only_the_selection(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression: 'Open in Cluster' on an EXISTING cluster used to launch the
+    cluster's pre-existing members too.
+
+    The dialog called ``_open_cluster(cluster.id)`` with no filter, so reusing a
+    cluster dragged in its old members — the human hit exactly this: closing the
+    first connections, then opening new ones "in a cluster with the same name",
+    started the previous connections as well as the new selection.
+
+    It must open ONLY the selection, while still adding the selection to the
+    cluster's membership (for broadcast / a future plain "Open Cluster")."""
+    from pac_manager.core.model import Cluster
+
+    a = Connection(id=uuid.uuid4().hex, name="a", type=ConnectionType.SSH, host="h")
+    b = Connection(id=uuid.uuid4().hex, name="b", type=ConnectionType.SSH, host="h")
+    d = Connection(id=uuid.uuid4().hex, name="d", type=ConnectionType.SSH, host="h")
+    e = Connection(id=uuid.uuid4().hex, name="e", type=ConnectionType.SSH, host="h")
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    for c in (a, b, d, e):
+        store.add_connection(c)
+
+    window = _open(application, store)
+    try:
+        monkeypatch.setattr(window, "_show_toast", lambda msg: None)  # type: ignore[method-assign]
+        monkeypatch.setattr(window, "_show_error", lambda msg: None)  # type: ignore[method-assign]
+
+        # An existing cluster "fleet" already holds a and b.
+        fleet = Cluster(id=uuid.uuid4().hex, name="fleet", members=[a.id, b.id])
+        window._on_clusters_saved([fleet])
+        _pump(0.2)
+
+        # Record what the cluster open actually launches (mock the session start).
+        opened: list[str] = []
+        monkeypatch.setattr(  # type: ignore[method-assign]
+            window,
+            "_open_connection",
+            lambda conn, **kw: opened.append(conn.id) or True,
+        )
+        # Select d and e; open them in the EXISTING fleet cluster.
+        monkeypatch.setattr(window, "_selected_entity_ids", lambda: [d.id, e.id])  # type: ignore[method-assign]
+        window.lookup_action("open-in-cluster").activate(None)  # type: ignore[union-attr]
+        _pump(0.3)
+
+        dialog = _presented_dialog(window)
+        assert dialog is not None
+        combo = next(w for w in _walk(dialog) if isinstance(w, Adw.ComboRow))
+        open_btn = next(
+            w for w in _walk(dialog) if isinstance(w, Gtk.Button) and w.get_label() == "Open"
+        )
+        # The combo lists the existing "fleet" cluster first, then "New Cluster…".
+        assert combo.get_model().get_n_items() == 2
+        combo.set_selected(0)  # the existing fleet
+        open_btn.emit("clicked")
+        _pump(0.3)
+
+        # Only the selection launched — the cluster's old members a and b did not.
+        assert set(opened) == {d.id, e.id}
+        # ...and the selection was still added to the cluster's membership.
+        assert sorted(store.config.clusters[0].members) == sorted([a.id, b.id, d.id, e.id])
+    finally:
+        window.destroy()
+        _pump(0.2)

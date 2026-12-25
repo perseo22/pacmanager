@@ -458,7 +458,7 @@ _WIN_ACTIONS: tuple[ActionDef, ...] = (
         "open-in-cluster",
         ActionScope.WIN,
         _("Open in Cluster…"),
-        _("Open the selected connections in an existing or a new cluster"),
+        _("Open the selected connections in a temporary cluster"),
     ),
 )
 

@@ -808,6 +808,12 @@ class SessionManager:
             # another window (exploded/moved tabs, P2-12).
             self._notify_running_changed(record, event == "started")
 
+        if event == "ended":
+            # "Open in Cluster" groups a one-off selection in an ephemeral
+            # cluster; drop it once this session's connection was its last
+            # open member.
+            self._prune_ephemeral_clusters(record)
+
         if event == "connected":
             # App-level hooks run regardless of which window owns the tab
             # (cluster send-on-open scripts must fire from the window that
@@ -833,6 +839,19 @@ class SessionManager:
         # owning window *is* its callback.
         if callback is not None:
             callback(record, *args)
+
+    def _prune_ephemeral_clusters(self, record: SessionRecord) -> None:
+        """Drop ephemeral clusters (created by "Open in Cluster") that this
+        session's connection was a member of and that now have no open members.
+
+        Called on session end. Only clusters containing the closed connection
+        are candidates, so a cluster whose sessions are still opening is never
+        pruned by an unrelated session ending.
+        """
+        if self._config_store is None:
+            return
+        open_ids = {s.connection_id for s in self._sessions.values()}
+        self._config_store.prune_ephemeral_for(record.connection_id, open_ids)
 
     def can_open_session(self) -> bool:
         """Check if we can open a new session without exceeding the limit."""
@@ -1213,8 +1232,16 @@ class SessionManager:
             record.log_path = resolved_log_path[0]
             harden_log_permissions(record.log_path)
 
-        # Notify broadcast coordinator about new session
-        for cluster_id in connection.cluster_ids:
+        # Notify broadcast coordinator about new session. Ephemeral clusters
+        # ("Open in Cluster") are not in connection.cluster_ids, so merge them
+        # in: a member session reopened while its ephemeral cluster still
+        # broadcasts must rejoin it.
+        cluster_ids = (
+            self._config_store.cluster_ids_for(connection)
+            if self._config_store is not None
+            else connection.cluster_ids
+        )
+        for cluster_id in cluster_ids:
             self._cluster_coordinator.handle_session_added(cluster_id, record)
 
         # Notify

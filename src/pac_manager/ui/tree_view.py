@@ -1573,8 +1573,13 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
 
         if config_store is not None:
             self._unsubscribe = config_store.subscribe(self._on_config_changed)
+            # Ephemeral clusters ("Open in Cluster") come and go without any
+            # config change; the Clusters tab must still follow them. The same
+            # debounced full refresh covers both notification sources.
+            self._unsubscribe_ephemeral = config_store.subscribe_ephemeral(self._on_config_changed)
         else:
             self._unsubscribe = lambda: None
+            self._unsubscribe_ephemeral = lambda: None
         self._refresh_lists()
 
     def _tune_switcher_labels(self) -> None:
@@ -1866,11 +1871,23 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
         self._cluster_members_box.clear()
         self._cluster_chevron.clear()
         self._cluster_header_rows.clear()
-        clusters = self._config_store.config.clusters if self._config_store is not None else []
+        # all_clusters includes ephemeral ("Open in Cluster") groups; they are
+        # marked as temporary in the subtitle so the two kinds stay distinct.
+        if self._config_store is not None:
+            clusters = self._config_store.all_clusters
+            ephemeral_ids = {c.id for c in self._config_store.ephemeral_clusters}
+        else:
+            clusters = []
+            ephemeral_ids = set()
         for cluster in clusters:
             row = Adw.ActionRow()
             row.set_title(cluster.name)
-            row.set_subtitle(_("{count} members").format(count=len(cluster.members)))
+            if cluster.id in ephemeral_ids:
+                row.set_subtitle(
+                    _("{count} members · temporary").format(count=len(cluster.members))
+                )
+            else:
+                row.set_subtitle(_("{count} members").format(count=len(cluster.members)))
             icon = Gtk.Image.new_from_icon_name("view-grid-symbolic")
             icon.set_pixel_size(16)
             row.add_prefix(icon)
@@ -2027,10 +2044,11 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
         return False
 
     def _find_cluster(self, cluster_id: str) -> Any | None:
-        """The :class:`~pac_manager.core.model.Cluster` with *cluster_id*."""
+        """The :class:`~pac_manager.core.model.Cluster` with *cluster_id*
+        (saved or ephemeral)."""
         if self._config_store is None:
             return None
-        for cluster in self._config_store.config.clusters:
+        for cluster in self._config_store.all_clusters:
             if cluster.id == cluster_id:
                 return cluster
         return None
@@ -2051,15 +2069,23 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
         broadcasting = (
             self._broadcast_state(cluster_id) if self._broadcast_state is not None else False
         )
-        items: tuple[tuple[str, str], ...] = (
+        items: list[tuple[str, str]] = [
             (_("Open"), "open"),
             (_("Open Each in Separate Windows"), "open-windows"),
             (
                 _("Disable Broadcast") if broadcasting else _("Enable Broadcast"),
                 "broadcast",
             ),
-            (_("Edit…"), "edit"),
+        ]
+        # The cluster editor only manages saved clusters; an ephemeral group
+        # exists just for its open sessions, so it gets no "Edit…" entry.
+        ephemeral_ids = (
+            {c.id for c in self._config_store.ephemeral_clusters}
+            if self._config_store is not None
+            else set()
         )
+        if cluster_id not in ephemeral_ids:
+            items.append((_("Edit…"), "edit"))
 
         popover = Gtk.Popover()
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -2112,6 +2138,8 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
         self._cluster_click_timer.clear()
         if hasattr(self, "_unsubscribe"):
             self._unsubscribe()
+        if hasattr(self, "_unsubscribe_ephemeral"):
+            self._unsubscribe_ephemeral()
         super().do_destroy()
 
     @property

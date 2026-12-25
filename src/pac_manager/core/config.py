@@ -225,6 +225,91 @@ class ConfigStore:
         self._signature: tuple[int, int] | None = None
         self._subscribers: list[Callable[[ConfigStore], None]] = []
         self._transaction_depth = 0
+        # Ephemeral clusters (see :attr:`ephemeral_clusters`). Runtime-only and
+        # shared across every window because the ConfigStore is application-level.
+        self.ephemeral_clusters: list[Cluster] = []
+        # Separate subscriber list: ephemeral changes are NOT config changes
+        # (they never mark the store dirty or touch the file), so they must
+        # not ride the regular change notification.
+        self._ephemeral_subscribers: list[Callable[[ConfigStore], None]] = []
+
+    # -- ephemeral clusters -------------------------------------------------
+
+    @property
+    def all_clusters(self) -> list[Cluster]:
+        """Saved clusters plus the in-memory ephemeral ones.
+
+        Ephemeral clusters are created by "Open in Cluster" to group a one-off
+        selection for broadcast; they are never written to the config file and
+        disappear once their last connection closes. Consumers that should see
+        both kinds (PCC, broadcast, the sidebar) read this instead of
+        :attr:`PACConfig.clusters`.
+        """
+        return [*self._config.clusters, *self.ephemeral_clusters]
+
+    def cluster_ids_for(self, connection: Connection) -> list[str]:
+        """Every cluster *connection* belongs to: its saved ``cluster_ids``
+        plus any ephemeral cluster that lists it as a member.
+
+        Saved membership lives on the connection (and is synced with
+        ``Cluster.members``); ephemeral membership lives only on the ephemeral
+        cluster, so the two have to be merged for anything that maps a session
+        to its clusters (PCC).
+        """
+        ids = list(connection.cluster_ids)
+        for ephemeral in self.ephemeral_clusters:
+            if connection.id in ephemeral.members and ephemeral.id not in ids:
+                ids.append(ephemeral.id)
+        return ids
+
+    def add_ephemeral_cluster(self, cluster: Cluster) -> None:
+        """Register an ephemeral cluster (never written to the config file).
+
+        Notifies :meth:`subscribe_ephemeral` listeners so every window's
+        sidebar picks the new group up.
+        """
+        self.ephemeral_clusters.append(cluster)
+        self._notify_ephemeral()
+
+    def subscribe_ephemeral(self, callback: Callable[[ConfigStore], None]) -> Callable[[], None]:
+        """Register an ephemeral-cluster change callback; returns an unsubscribe
+        function. Same pattern as :meth:`subscribe`, but fired only for
+        ephemeral-cluster adds/removals — never for config mutations."""
+        self._ephemeral_subscribers.append(callback)
+
+        def unsubscribe() -> None:
+            if callback in self._ephemeral_subscribers:
+                self._ephemeral_subscribers.remove(callback)
+
+        return unsubscribe
+
+    def _notify_ephemeral(self) -> None:
+        for callback in tuple(self._ephemeral_subscribers):
+            try:
+                callback(self)
+            except Exception:  # a bad subscriber must not break the store
+                log.exception("ephemeral cluster subscriber failed")
+
+    def prune_ephemeral_for(self, closed_connection_id: str, open_connection_ids: set[str]) -> int:
+        """Drop ephemeral clusters that contained *closed_connection_id* and now
+        have no member with an open session.
+
+        Only clusters containing the closed connection are considered, so a
+        cluster that was just created (its sessions not open yet) is never
+        pruned by some unrelated session ending. Returns how many clusters were
+        dropped; notifies :meth:`subscribe_ephemeral` listeners when any were.
+        """
+        kept = [
+            ephemeral
+            for ephemeral in self.ephemeral_clusters
+            if closed_connection_id not in ephemeral.members
+            or any(member in open_connection_ids for member in ephemeral.members)
+        ]
+        removed = len(self.ephemeral_clusters) - len(kept)
+        self.ephemeral_clusters = kept
+        if removed:
+            self._notify_ephemeral()
+        return removed
 
     # -- state ------------------------------------------------------------
 

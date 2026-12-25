@@ -715,10 +715,15 @@ def test_open_in_cluster_without_selection_toasts(
         _pump(0.2)
 
 
-def test_open_in_cluster_dialog_creates_and_opens_new_cluster(
+def test_open_in_cluster_dialog_creates_ephemeral_cluster(
     application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The dialog can create the cluster on the spot and then open it."""
+    """The dialog names an ephemeral cluster and opens exactly the selection.
+
+    Ephemeral means: registered in the in-memory registry (so PCC, broadcast
+    and the sidebar see it via ``all_clusters``), never written to the config
+    file, and dropped once its last session closes.
+    """
     store = ConfigStore(tmp_path / "pac.yml")
     store.load()
     c1 = Connection(id=uuid.uuid4().hex, name="one", type=ConnectionType.SSH, host="h")
@@ -741,41 +746,53 @@ def test_open_in_cluster_dialog_creates_and_opens_new_cluster(
         assert dialog is not None
         assert dialog.get_title() == "Open in Cluster"
 
-        combo = next(w for w in _walk(dialog) if isinstance(w, Adw.ComboRow))
         entry = next(w for w in _walk(dialog) if isinstance(w, Adw.EntryRow))
         open_btn = next(
             w for w in _walk(dialog) if isinstance(w, Gtk.Button) and w.get_label() == "Open"
         )
-        # No clusters exist yet: the combo offers only "New Cluster…" and the
-        # name entry is already visible.
-        assert combo.get_model().get_n_items() == 1
+        # The name is pre-filled from the selection (first name + "+N more").
+        assert entry.get_text() == "one +1 more"
         entry.set_text("Weekend fleet")
         open_btn.emit("clicked")
         _pump(0.3)
 
-        assert len(store.config.clusters) == 1
-        cluster = store.config.clusters[0]
+        # Nothing was saved: the config holds no clusters ...
+        assert store.config.clusters == []
+        # ... the group lives only in the ephemeral registry ...
+        assert len(store.ephemeral_clusters) == 1
+        cluster = store.ephemeral_clusters[0]
         assert cluster.name == "Weekend fleet"
         assert sorted(cluster.members) == sorted([c1.id, c2.id])
+        # ... and every consumer resolves it through all_clusters.
+        assert cluster in store.all_clusters
         assert opened_clusters == [cluster.id]
+
+        # Even an explicit save cannot persist it: serialization only knows
+        # config.clusters, so a reload comes back empty.
+        store.save()
+        store.close()  # release the advisory lock so the reload can take it
+        reloaded = ConfigStore(tmp_path / "pac.yml")
+        reloaded.load()
+        assert reloaded.config.clusters == []
+        assert reloaded.ephemeral_clusters == []
     finally:
         window.destroy()
         _pump(0.2)
 
 
-def test_open_in_existing_cluster_launches_only_the_selection(
+def test_open_in_cluster_never_touches_saved_clusters(
     application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Regression: 'Open in Cluster' on an EXISTING cluster used to launch the
-    cluster's pre-existing members too.
-
-    The dialog called ``_open_cluster(cluster.id)`` with no filter, so reusing a
-    cluster dragged in its old members — the human hit exactly this: closing the
-    first connections, then opening new ones "in a cluster with the same name",
+    """Regression (reworked for ephemeral clusters): 'Open in Cluster' used to
+    add the selection to a saved cluster and then launch that cluster's
+    pre-existing members too — the human hit exactly this: closing the first
+    connections, then opening new ones "in a cluster with the same name",
     started the previous connections as well as the new selection.
 
-    It must open ONLY the selection, while still adding the selection to the
-    cluster's membership (for broadcast / a future plain "Open Cluster")."""
+    The ephemeral redesign must never modify saved clusters at all: the
+    selection opens in a brand-new in-memory group and the saved cluster keeps
+    its old membership.
+    """
     from pac_manager.core.model import Cluster
 
     a = Connection(id=uuid.uuid4().hex, name="a", type=ConnectionType.SSH, host="h")
@@ -804,27 +821,26 @@ def test_open_in_existing_cluster_launches_only_the_selection(
             "_open_connection",
             lambda conn, **kw: opened.append(conn.id) or True,
         )
-        # Select d and e; open them in the EXISTING fleet cluster.
+        # Select d and e; "Open in Cluster" must not reuse "fleet".
         monkeypatch.setattr(window, "_selected_entity_ids", lambda: [d.id, e.id])  # type: ignore[method-assign]
         window.lookup_action("open-in-cluster").activate(None)  # type: ignore[union-attr]
         _pump(0.3)
 
         dialog = _presented_dialog(window)
         assert dialog is not None
-        combo = next(w for w in _walk(dialog) if isinstance(w, Adw.ComboRow))
         open_btn = next(
             w for w in _walk(dialog) if isinstance(w, Gtk.Button) and w.get_label() == "Open"
         )
-        # The combo lists the existing "fleet" cluster first, then "New Cluster…".
-        assert combo.get_model().get_n_items() == 2
-        combo.set_selected(0)  # the existing fleet
         open_btn.emit("clicked")
         _pump(0.3)
 
-        # Only the selection launched — the cluster's old members a and b did not.
+        # Only the selection launched — the saved cluster's old members did not.
         assert set(opened) == {d.id, e.id}
-        # ...and the selection was still added to the cluster's membership.
-        assert sorted(store.config.clusters[0].members) == sorted([a.id, b.id, d.id, e.id])
+        # The saved cluster is untouched ...
+        assert store.config.clusters[0].members == [a.id, b.id]
+        # ... and the selection went into a new ephemeral group instead.
+        assert len(store.ephemeral_clusters) == 1
+        assert sorted(store.ephemeral_clusters[0].members) == sorted([d.id, e.id])
     finally:
         window.destroy()
         _pump(0.2)

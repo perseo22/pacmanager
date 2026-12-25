@@ -754,3 +754,128 @@ def test_duplicate_folds_cluster_membership(path: Path) -> None:
     assert store.tree.get(duplicate_id).cluster_ids == [cluster.id]
     assert cluster.members == [C1, duplicate_id]
     store.close()
+
+
+# -- ephemeral clusters ("Open in Cluster") ----------------------------------
+
+
+def test_ephemeral_clusters_are_runtime_only(path: Path) -> None:
+    """all_clusters merges saved + ephemeral; the saved config knows neither
+    the ephemeral clusters nor any membership references to them."""
+    from pac_manager.core.model import Cluster
+
+    store = ConfigStore(path)
+    store.load()
+    saved = Cluster(id=uid(31), name="prod")
+    store.config.clusters.append(saved)
+    ephemeral = Cluster(id=uid(32), name="adhoc", members=[C1])
+    store.add_ephemeral_cluster(ephemeral)
+
+    assert store.all_clusters == [saved, ephemeral]
+    # Membership stays purely on the ephemeral cluster: nothing is written to
+    # the connection (whose cluster_ids the config sync prunes against saved
+    # clusters) and nothing enters the serialized document.
+    assert store.config.clusters == [saved]
+    document = serialize_document(store.to_document())[0]
+    assert "adhoc" not in document
+
+
+def test_add_ephemeral_cluster_notifies_only_ephemeral_subscribers(path: Path) -> None:
+    """Ephemeral changes are not config changes: they must not mark the store
+    dirty (which would prompt a save) and must not reach regular subscribers."""
+    from pac_manager.core.model import Cluster
+
+    store = ConfigStore(path)
+    store.load()
+    config_changes: list[ConfigStore] = []
+    ephemeral_changes: list[ConfigStore] = []
+    store.subscribe(config_changes.append)
+    unsubscribe = store.subscribe_ephemeral(ephemeral_changes.append)
+
+    store.add_ephemeral_cluster(Cluster(id=uid(33), name="adhoc"))
+
+    assert config_changes == []
+    assert ephemeral_changes == [store]
+    assert store.dirty is False
+
+    unsubscribe()
+    store.add_ephemeral_cluster(Cluster(id=uid(34), name="adhoc2"))
+    assert len(ephemeral_changes) == 1
+
+
+def test_cluster_ids_for_merges_saved_and_ephemeral(path: Path) -> None:
+    from pac_manager.core.model import Cluster
+
+    store = ConfigStore(path)
+    store.load()
+    # The saved cluster must exist before the connection references it, or
+    # the add-time membership sync prunes the dangling id.
+    store.config.clusters.append(Cluster(id=uid(41), name="prod", members=[C1]))
+    store.add_connection(conn(id_=C1, name="alpha", cluster_ids=[uid(41)]))
+    store.add_ephemeral_cluster(Cluster(id=uid(42), name="adhoc", members=[C1]))
+
+    assert store.cluster_ids_for(store.tree.get(C1)) == [uid(41), uid(42)]
+    # A connection no ephemeral cluster lists keeps just its saved ids.
+    store.add_connection(conn(id_=C2, name="beta"))
+    assert store.cluster_ids_for(store.tree.get(C2)) == []
+    store.close()
+
+
+def test_prune_ephemeral_for_drops_only_fully_closed_clusters(path: Path) -> None:
+    """A cluster disappears when the connection that closed was its last open
+    member; clusters with an open member — and unrelated clusters — survive."""
+    from pac_manager.core.model import Cluster
+
+    store = ConfigStore(path)
+    store.load()
+    closed, still_open, unrelated_member = uid(81), uid(82), uid(83)
+    e1 = Cluster(id=uid(51), name="one", members=[closed, still_open])
+    e2 = Cluster(id=uid(52), name="two", members=[closed])
+    unrelated = Cluster(id=uid(53), name="three", members=[unrelated_member])
+    store.ephemeral_clusters = [e1, e2, unrelated]
+
+    # The closed connection's session ended; the others still run.
+    removed = store.prune_ephemeral_for(closed, {still_open, unrelated_member})
+
+    assert removed == 1
+    assert store.ephemeral_clusters == [e1, unrelated]
+
+
+def test_prune_ephemeral_for_notifies_only_when_it_removes(path: Path) -> None:
+    from pac_manager.core.model import Cluster
+
+    store = ConfigStore(path)
+    store.load()
+    closed = uid(84)
+    store.add_ephemeral_cluster(Cluster(id=uid(61), name="one", members=[closed]))
+    ephemeral_changes: list[ConfigStore] = []
+    store.subscribe_ephemeral(ephemeral_changes.append)
+
+    assert store.prune_ephemeral_for(closed, set()) == 1
+    assert ephemeral_changes == [store]
+
+    # A close that touches no ephemeral member is silent.
+    assert store.prune_ephemeral_for(uid(85), set()) == 0
+    assert len(ephemeral_changes) == 1
+
+
+def test_ephemeral_membership_survives_cluster_membership_sync(path: Path) -> None:
+    """The dual-membership sync prunes connection.cluster_ids against *saved*
+    clusters; an ephemeral id must never leak into cluster_ids (it would be
+    pruned and, worse, serialized as a dangling reference)."""
+    from pac_manager.core.config import _sync_cluster_memberships
+    from pac_manager.core.model import Cluster
+
+    store = ConfigStore(path)
+    store.load()
+    store.add_connection(conn(id_=C1, name="alpha"))
+    ephemeral = Cluster(id=uid(71), name="adhoc", members=[C1])
+    store.add_ephemeral_cluster(ephemeral)
+
+    # Any membership sync (triggered by saved-cluster edits) leaves the
+    # connection untouched; the ephemeral link lives on the cluster alone.
+    _sync_cluster_memberships(store.config)
+    assert store.tree.get(C1).cluster_ids == []
+    assert ephemeral.members == [C1]
+    assert store.cluster_ids_for(store.tree.get(C1)) == [uid(71)]
+    store.close()

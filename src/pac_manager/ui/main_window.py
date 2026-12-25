@@ -23,7 +23,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from pac_manager import constants  # noqa: E402
 from pac_manager.core.commands import external_client_missing_error  # noqa: E402
@@ -1134,8 +1134,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         """Toggle broadcast for the cluster with *cluster_id*."""
         if self._config_store is None or self._session_manager is None:
             return
+        # all_clusters includes ephemeral ("Open in Cluster") groups.
         cluster = None
-        for c in self._config_store.config.clusters:
+        for c in self._config_store.all_clusters:
             if c.id == cluster_id:
                 cluster = c
                 break
@@ -3005,16 +3006,16 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
     ) -> None:
         """Open a cluster's members — in tabs, or one window each.
 
-        By default opens every member (the "Open Cluster" action). *only_ids*
-        restricts the launch to that subset: "Open in Cluster" adds the user's
-        selection to the cluster but must NOT also launch the cluster's
-        pre-existing members, so it passes the selection here.
+        Resolves saved *and* ephemeral ("Open in Cluster") clusters. By default
+        opens every member (the "Open Cluster" action); *only_ids* restricts
+        the launch to that subset.
         """
         if self._config_store is None:
             return
 
+        # all_clusters includes ephemeral ("Open in Cluster") groups.
         cluster = None
-        for c in self._config_store.config.clusters:
+        for c in self._config_store.all_clusters:
             if c.id == cluster_id:
                 cluster = c
                 break
@@ -3243,7 +3244,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
     def _on_open_in_cluster_action(
         self, _action: Gio.SimpleAction, _param: GLib.Variant | None
     ) -> None:
-        """Open the selection in an existing or a new cluster (win.open-in-cluster)."""
+        """Open the selection in a temporary cluster (win.open-in-cluster)."""
         config_store = self._config_store
         if config_store is None:
             return
@@ -3253,42 +3254,41 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         self._show_open_in_cluster_dialog(conn_ids)
 
-    def _show_open_in_cluster_dialog(self, conn_ids: list[str]) -> None:
-        """Pick an existing cluster or name a new one, then open it.
+    def _suggest_ephemeral_cluster_name(self, conn_ids: list[str]) -> str:
+        """A sensible default name for an ephemeral cluster over *conn_ids*:
+        the first member's name, plus "+N more" when several were selected."""
+        from pac_manager.core.model import Connection
 
-        Mirrors the assign dialog but *opens* the cluster afterwards, and can
-        create the cluster on the spot — the assign dialog requires one to
-        already exist. The selection is expanded to connections first (groups
-        contribute their members), because cluster members are connections.
+        names: list[str] = []
+        if self._config_store is not None:
+            for conn_id in conn_ids:
+                entity = (
+                    self._config_store.tree.get(conn_id)
+                    if conn_id in self._config_store.tree
+                    else None
+                )
+                if isinstance(entity, Connection) and entity.name:
+                    names.append(entity.name)
+        if not names:
+            return _("New Cluster")
+        if len(names) == 1:
+            return names[0]
+        return _("{first} +{count} more").format(first=names[0], count=len(names) - 1)
+
+    def _show_open_in_cluster_dialog(self, conn_ids: list[str]) -> None:
+        """Name a temporary cluster for the selection, then open it.
+
+        The cluster is *ephemeral*: it lives in memory only (never written to
+        the config file), groups exactly the selection, appears in the Clusters
+        tab and in PCC while its sessions are open (broadcast included), and
+        disappears once the last member session closes. Assigning connections
+        to a *saved* cluster is the separate "Assign to Cluster" dialog.
         """
         config_store = self._config_store
         if config_store is None:
             return
 
-        clusters = config_store.config.clusters
-        new_label = _("New Cluster…")
-
-        combo = Adw.ComboRow()
-        combo.set_title(_("Cluster"))
-        model = Gtk.StringList()
-        for cluster in clusters:
-            model.append(cluster.name)
-        model.append(new_label)
-        combo.set_model(model)
-        combo.set_selected(0)
-
-        # Only meaningful for the trailing "New Cluster…" entry.
-        name_row = Adw.EntryRow()
-        name_row.set_title(_("Name"))
-        name_row.set_visible(False)
-
-        def _on_combo_selected(_row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
-            name_row.set_visible(combo.get_selected() == len(clusters))
-
-        combo.connect("notify::selected", _on_combo_selected)
-        if not clusters:
-            # The only possible choice is "New Cluster…".
-            name_row.set_visible(True)
+        default_name = self._suggest_ephemeral_cluster_name(conn_ids)
 
         dialog = Adw.Dialog()
         configure_dialog(dialog, 420, 0)
@@ -3301,18 +3301,22 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         content.set_margin_end(12)
 
         summary = Gtk.Label(
-            label=_("{count} connection(s) will join the cluster and open in it.").format(
-                count=len(conn_ids)
-            )
+            label=_(
+                "{count} connection(s) will open in a temporary cluster. "
+                "Temporary clusters exist only while their sessions are open "
+                "and are never saved to the configuration."
+            ).format(count=len(conn_ids))
         )
         summary.set_wrap(True)
         summary.set_xalign(0.0)
         content.append(summary)
 
-        # ComboRow/EntryRow are list-box rows: they must live in a ListBox.
+        # EntryRow is a list-box row: it must live in a ListBox.
         rows = Gtk.ListBox()
         rows.set_selection_mode(Gtk.SelectionMode.NONE)
-        rows.append(combo)
+        name_row = Adw.EntryRow()
+        name_row.set_title(_("Name"))
+        name_row.set_text(default_name)
         rows.append(name_row)
         content.append(rows)
 
@@ -3331,31 +3335,15 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         def on_open(_btn: Gtk.Button) -> None:
             from pac_manager.core.model import Cluster, new_id
 
-            index = combo.get_selected()
-            # Re-read the cluster list: it is the live config object.
-            current = config_store.config.clusters
-            if 0 <= index < len(current):
-                cluster = current[index]
-                with config_store.transaction():
-                    for conn_id in conn_ids:
-                        if conn_id not in cluster.members:
-                            cluster.members.append(conn_id)
-            else:
-                name = name_row.get_text().strip() or _("New Cluster")
-                cluster = Cluster(id=new_id(), name=name, members=list(conn_ids))
-                with config_store.transaction():
-                    config_store.config.clusters.append(cluster)
-            self._save_config()
-            self._refresh_menus()
-            if self._sidebar is not None:
-                self._sidebar.refresh()
+            name = name_row.get_text().strip() or default_name
+            cluster = Cluster(id=new_id(), name=name, members=list(conn_ids))
+            # Registers the cluster and notifies every window's sidebar;
+            # nothing is written to the config file.
+            config_store.add_ephemeral_cluster(cluster)
             dialog.close()
-            # Open ONLY the selection — not the cluster's pre-existing members.
-            # The selection has just been added to the cluster (membership for
-            # broadcast/future use), but launching the whole cluster here would
-            # drag in old members the user did not select. _open_cluster reports
-            # its own opened/failed summary.
-            self._open_cluster(cluster.id, only_ids=conn_ids)
+            # The ephemeral cluster's members ARE the selection, so opening it
+            # opens exactly what the user picked — no old members to drag in.
+            self._open_cluster(cluster.id)
 
         open_btn.connect("clicked", on_open)
         self._keep_dialog_alive(dialog)
@@ -3411,22 +3399,24 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._show_toast(_("No active session for focused terminal"))
             return
 
-        # Get the connection and its clusters
+        # Get the connection and its clusters (saved + ephemeral)
         connection = session_record.connection
-        if not connection.cluster_ids:
+        if self._config_store is None:
+            return
+        cluster_ids = self._config_store.cluster_ids_for(connection)
+        if not cluster_ids:
             self._show_toast(_("Connection is not part of any cluster"))
             return
 
         # For simplicity, use the first cluster (could be enhanced to show a choice dialog)
-        cluster_id = connection.cluster_ids[0]
+        cluster_id = cluster_ids[0]
 
-        # Find the cluster
+        # Find the cluster (saved or ephemeral)
         cluster = None
-        if self._config_store is not None:
-            for c in self._config_store.config.clusters:
-                if c.id == cluster_id:
-                    cluster = c
-                    break
+        for c in self._config_store.all_clusters:
+            if c.id == cluster_id:
+                cluster = c
+                break
 
         if cluster is None:
             self._show_error(_("Cluster not found: {}").format(cluster_id))

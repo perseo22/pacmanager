@@ -388,8 +388,8 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         # Get current sessions
         sessions = self._session_manager.get_all_sessions()
 
-        # Build cluster map
-        clusters = {c.id: c for c in self._config_store.config.clusters}
+        # Build cluster map (saved + ephemeral "Open in Cluster" groups)
+        clusters = {c.id: c for c in self._config_store.all_clusters}
 
         # Snapshot the user's state BEFORE the rebuild wipes it.
         prev_cluster_id = self._get_selected_cluster_id()
@@ -408,11 +408,9 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         selected_cluster_id = self._get_selected_cluster_id()
         filtered_sessions = []
         for session in sessions:
-            if session.connection.cluster_ids:
-                if (
-                    selected_cluster_id is None
-                    or selected_cluster_id in session.connection.cluster_ids
-                ):
+            ids = self._session_cluster_ids(session)
+            if ids:
+                if selected_cluster_id is None or selected_cluster_id in ids:
                     filtered_sessions.append(session)
             elif selected_cluster_id is None:
                 filtered_sessions.append(session)
@@ -420,8 +418,9 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         # Sort by cluster then connection name
         def sort_key(s: SessionRecord) -> tuple[str, str]:
             cluster_name = ""
-            if s.connection.cluster_ids:
-                cluster = clusters.get(s.connection.cluster_ids[0])
+            ids = self._session_cluster_ids(s)
+            if ids:
+                cluster = clusters.get(ids[0])
                 if cluster:
                     cluster_name = cluster.name
             return (cluster_name, s.connection.name)
@@ -432,8 +431,9 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         # never seen before defaults to checked).
         for session in filtered_sessions:
             cluster = None
-            if session.connection.cluster_ids:
-                cluster = clusters.get(session.connection.cluster_ids[0])
+            ids = self._session_cluster_ids(session)
+            if ids:
+                cluster = clusters.get(ids[0])
             row = TargetRow(session, cluster, on_status_change=self._on_target_status_change)
             if session.session_id in prev_checked:
                 row.set_selected(prev_checked[session.session_id])
@@ -448,6 +448,22 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         self._populate_scripts(selected_cluster_id, clusters)
 
         return True  # Continue the timer
+
+    def _session_cluster_ids(self, session: SessionRecord) -> list[str]:
+        """Cluster ids *session*'s connection belongs to: its saved
+        ``cluster_ids`` plus any ephemeral ("Open in Cluster") group it joined.
+
+        Ephemeral membership lives only on the ephemeral cluster (never in
+        ``connection.cluster_ids``, which the config sync prunes against saved
+        clusters), so the two lists have to be merged here.
+        """
+        ids = list(session.connection.cluster_ids)
+        store = self._config_store
+        if store is not None:
+            for ephemeral in store.ephemeral_clusters:
+                if session.connection.id in ephemeral.members and ephemeral.id not in ids:
+                    ids.append(ephemeral.id)
+        return ids
 
     def _update_cluster_combo(
         self,
@@ -465,8 +481,8 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         model.append(_("All Clusters"))
         cluster_ids: list[str] = []  # ids for model indices 1..N, in order
         for cluster in clusters.values():
-            # Only show clusters that have active sessions
-            has_sessions = any(cluster.id in s.connection.cluster_ids for s in sessions)
+            # Only show clusters that have active sessions (saved or ephemeral)
+            has_sessions = any(cluster.id in self._session_cluster_ids(s) for s in sessions)
             if has_sessions:
                 model.append(cluster.name)
                 cluster_ids.append(cluster.id)
@@ -607,10 +623,20 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
     # -- script management (add / edit / remove) ---------------------------
 
     def _selected_cluster_for_edit(self) -> Cluster | None:
-        """The selected cluster, or None (with a toast) when none is selected."""
+        """The selected cluster, or None (with a toast) when none is selected.
+
+        Only *saved* clusters can hold scripts: an ephemeral ("Open in
+        Cluster") group exists just for its open sessions and vanishes with
+        them, so a script added to it would be lost — say so instead of the
+        misleading "Cluster not found".
+        """
         cluster_id = self._get_selected_cluster_id()
         if cluster_id is None or self._config_store is None:
             self._show_toast(_("Select a cluster first"))
+            return None
+        ephemeral_ids = {c.id for c in self._config_store.ephemeral_clusters}
+        if cluster_id in ephemeral_ids:
+            self._show_toast(_("Temporary clusters do not support scripts"))
             return None
         for cluster in self._config_store.config.clusters:
             if cluster.id == cluster_id:

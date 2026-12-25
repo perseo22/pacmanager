@@ -155,6 +155,61 @@ def test_pcc_preserves_selection_across_rebuild(tmp_path: Path) -> None:
 
 
 @needs_display
+def test_pcc_lists_ephemeral_cluster_and_its_sessions(tmp_path: Path) -> None:
+    """Ephemeral "Open in Cluster" groups appear in the cluster combo and
+    their sessions list under them — even though the connection carries no
+    saved cluster id (ephemeral membership lives only on the cluster)."""
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    conn = Connection(
+        id=uuid.uuid4().hex,
+        name="c1",
+        type=ConnectionType.SSH,
+        host="h",
+        user="u",
+    )  # no cluster_ids: membership is ephemeral only
+    store.add_connection(conn)
+    ephemeral = Cluster(id=uuid.uuid4().hex, name="adhoc", members=[conn.id])
+    store.add_ephemeral_cluster(ephemeral)
+    session = _FakeSession("sess1", conn)
+    sm = _StubSessionManager([session])
+
+    parent = Adw.Window()
+    win = PCCWindow(parent, sm, store)  # type: ignore[arg-type]
+    try:
+        # The combo lists "All Clusters" + the ephemeral group, and the
+        # session is a target whose row shows the ephemeral cluster.
+        assert win._cluster_ids == [ephemeral.id]
+        assert len(win._target_rows) == 1
+        assert win._target_rows[0].session.session_id == "sess1"
+        assert "adhoc" in win._target_rows[0].get_subtitle()
+
+        # The session→cluster mapping merges the ephemeral membership.
+        assert win._session_cluster_ids(session) == [ephemeral.id]
+
+        # Filtering by the ephemeral cluster keeps its session.
+        win._cluster_combo.set_selected(1)
+        win._populate_targets()
+        assert len(win._target_rows) == 1
+        assert win._target_rows[0].session.session_id == "sess1"
+
+        # When the group is pruned (last session closed), it disappears from
+        # the combo and its session falls back to "no cluster".
+        store.prune_ephemeral_for(conn.id, set())
+        win._populate_targets()
+        assert win._cluster_ids == []
+        assert len(win._target_rows) == 1
+        assert "No cluster" in win._target_rows[0].get_subtitle()
+    finally:
+        if win._update_timer:
+            GLib.source_remove(win._update_timer)
+        win.destroy()
+        parent.destroy()
+        store.close()
+
+
+@needs_display
 def test_pcc_ctrl_enter_shortcuts(tmp_path: Path) -> None:
     """Ctrl+Enter sends to selected targets; Ctrl+Shift+Enter sends to all."""
     Adw.init()

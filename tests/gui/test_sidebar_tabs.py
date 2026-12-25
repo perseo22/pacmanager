@@ -511,6 +511,68 @@ def test_cluster_row_right_click_menu_emits_actions(
         _pump(0.2)
 
 
+def test_clusters_tab_shows_ephemeral_clusters_marked_temporary(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """Ephemeral "Open in Cluster" groups appear in the Clusters tab marked
+    as temporary, follow the registry without any config change (added via
+    the subscription, removed by pruning), and their right-click menu omits
+    "Edit…" — the cluster editor only manages saved clusters."""
+    first = _connection("first")
+    second = _connection("second")
+    store = _store(tmp_path, [first, second])
+    window = _open(application, store)
+    try:
+        sidebar = window._sidebar
+
+        # Registering an ephemeral cluster notifies the sidebar — no save,
+        # no config change involved.
+        ephemeral = Cluster(id=uuid.uuid4().hex, name="adhoc", members=[first.id, second.id])
+        store.add_ephemeral_cluster(ephemeral)
+        _pump(0.3)
+
+        rows = _rows(sidebar._clusters_list)
+        assert len(rows) == 2  # header + member container
+        header = rows[0]
+        assert header.get_title() == "adhoc"
+        assert header.get_subtitle() == "2 members · temporary"
+        assert sidebar._clusters_scrolled.get_visible() is True
+
+        # Right-click: open/broadcast available, but no "Edit…".
+        sidebar._on_cluster_row_released(None, 1, 0.0, 0.0, header, ephemeral.id)
+        _pump(0.2)
+        labels = [button.get_label() for button in _widgets(header, Gtk.Button)]
+        assert "Open" in labels
+        assert "Enable Broadcast" in labels
+        assert "Edit…" not in labels
+
+        # A saved cluster is listed alongside (saved first) and keeps the
+        # full menu; its subtitle carries no temporary marker.
+        saved = Cluster(id=uuid.uuid4().hex, name="prod", members=[first.id])
+        window._on_clusters_saved([saved])
+        _pump(0.3)
+        rows = _rows(sidebar._clusters_list)
+        titles = [row.get_title() for row in rows if isinstance(row, Adw.ActionRow)]
+        assert titles == ["prod", "adhoc"]
+        saved_header = rows[0]
+        assert "temporary" not in saved_header.get_subtitle()
+        sidebar._on_cluster_row_released(None, 1, 0.0, 0.0, saved_header, saved.id)
+        _pump(0.2)
+        labels = [button.get_label() for button in _widgets(saved_header, Gtk.Button)]
+        assert "Edit…" in labels
+
+        # Pruning (the member's last session ended) drops the ephemeral
+        # group — and the tab follows through the subscription.
+        store.prune_ephemeral_for(first.id, set())
+        _pump(0.3)
+        rows = _rows(sidebar._clusters_list)
+        titles = [row.get_title() for row in rows if isinstance(row, Adw.ActionRow)]
+        assert titles == ["prod"]
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
 def test_open_cluster_separate_windows_skips_tabs(
     application: Adw.Application, tmp_path: Path
 ) -> None:

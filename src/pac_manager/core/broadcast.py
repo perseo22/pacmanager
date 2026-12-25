@@ -225,11 +225,16 @@ class ClusterCoordinator:
             )
 
     def _get_cluster_members(self, cluster_id: str) -> set[str]:
-        """Get member connection IDs for a cluster."""
+        """Get member connection IDs for a cluster (saved or ephemeral)."""
         if self._config_store is None:
             return set()
+        # all_clusters includes ephemeral clusters (Open in Cluster); fall back
+        # to the saved list if the store predates that.
+        clusters = getattr(self._config_store, "all_clusters", None)
+        if clusters is None:
+            clusters = self._config_store.config.clusters
         cluster = None
-        for c in self._config_store.config.clusters:
+        for c in clusters:
             if c.id == cluster_id:
                 cluster = c
                 break

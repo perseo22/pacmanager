@@ -270,24 +270,20 @@ class TabViewManager:
         """Build context menu for a tab.
 
         The tab under the cursor is selected before the menu opens, so the
-        actions operate on the current tab and need no parameter.
+        actions operate on the current tab and need no parameter. The window
+        tells the builder which window-scoped items make sense (see
+        :func:`pac_manager.ui.menus.build_tab_context_menu`).
         """
-        menu = Gio.Menu()
-        tab_count = self._tab_view.get_n_pages()
+        from pac_manager.ui.menus import build_tab_context_menu
 
-        menu.append_item(_item(_("Rename Tab…"), "win.rename-tab"))
-        menu.append_item(_item(_("Duplicate Tab"), "win.duplicate-tab"))
-        menu.append_item(_item(_("Move to New Window"), "win.move-to-new-window"))
-        menu.append_item(_item(_("Explode Tabs into Windows"), "win.explode-tabs"))
-        menu.append_item(_item(_("Gather Windows into Tabs"), "win.gather-windows"))
-        menu.append_item(_item(_("Save Session Log…"), "win.save-session-log"))
-        menu.append_item(_item(_("Close Tab"), "win.close-tab"))
-
-        if tab_count > 1:
-            menu.append_item(_item(_("Close Other Tabs"), "win.close-other-tabs"))
-            menu.append_item(_item(_("Close Tabs to the Right"), "win.close-tabs-right"))
-
-        return menu
+        window = self._tab_view.get_root()
+        return build_tab_context_menu(
+            tab_index,
+            self._tab_view.get_n_pages(),
+            is_primary=bool(getattr(window, "is_primary_window", True)),
+            is_detached=bool(getattr(window, "_is_detached", False)),
+            can_gather=bool(getattr(window, "can_gather_windows", True)),
+        )
 
     def _on_key_pressed(
         self, controller: Gtk.EventControllerKey, keyval: int, keycode: int, state: int
@@ -1086,12 +1082,3 @@ class TabViewManager:
                 self.on_restore_leaf(page, leaf, connection_id)
             except Exception:
                 log.exception("Failed to re-attach session for leaf %s", leaf.id)
-
-
-def _item(label: str, action: str, *, parameter: str | None = None) -> Gio.MenuItem:
-    """Create a menu item, optionally with a string parameter."""
-    if parameter is not None:
-        item = Gio.MenuItem.new(label, action)
-        item.set_parameter(GLib.Variant("s", parameter))
-        return item
-    return Gio.MenuItem.new(label, action)

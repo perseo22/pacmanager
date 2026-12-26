@@ -283,14 +283,40 @@ def build_tree_context_menu(
     return menu
 
 
-def build_tab_context_menu(tab_index: int, tab_count: int) -> Gio.Menu:
-    """Build the right-click context menu for a tab."""
+def build_tab_context_menu(
+    tab_index: int,
+    tab_count: int,
+    *,
+    is_primary: bool = True,
+    is_detached: bool = False,
+    can_gather: bool = True,
+) -> Gio.Menu:
+    """Build the right-click context menu for a tab.
+
+    Args:
+        tab_index: Position of the clicked tab (the menu targets the
+            selected tab, so this is informational).
+        tab_count: Number of tabs in the window; multi-tab actions are only
+            offered when there is more than one.
+        is_primary: False outside the main window (secondary/detached), where
+            "Move to Main PAC Window" is meaningful.
+        is_detached: True in a detached window — it already *is* the tab's own
+            window, so "Move to New Window" and "Explode Tabs into Windows"
+            would be pointless.
+        can_gather: False when no exploded window exists to gather; hides
+            "Gather Windows into Tabs" rather than offering a dead action.
+    """
     menu = Gio.Menu()
     menu.append_item(_item(_("Rename Tab…"), "win.rename-tab"))
     menu.append_item(_item(_("Duplicate Tab"), "win.duplicate-tab"))
-    menu.append_item(_item(_("Move to New Window"), "win.move-to-new-window"))
-    menu.append_item(_item(_("Explode Tabs into Windows"), "win.explode-tabs"))
-    menu.append_item(_item(_("Gather Windows into Tabs"), "win.gather-windows"))
+    if not is_detached:
+        menu.append_item(_item(_("Move to New Window"), "win.move-to-new-window"))
+    if not is_primary:
+        menu.append_item(_item(_("Move to Main PAC Window"), "win.move-to-main-window"))
+    if not is_detached and tab_count > 1:
+        menu.append_item(_item(_("Explode Tabs into Windows"), "win.explode-tabs"))
+    if can_gather:
+        menu.append_item(_item(_("Gather Windows into Tabs"), "win.gather-windows"))
     menu.append_item(_item(_("Save Session Log…"), "win.save-session-log"))
     menu.append_item(_item(_("Close Tab"), "win.close-tab"))
     if tab_count > 1:
@@ -314,7 +340,12 @@ def build_tree_background_menu() -> Gio.Menu:
     return menu
 
 
-def build_terminal_context_menu(show_move_to_main: bool = False) -> Gio.Menu:
+def build_terminal_context_menu(
+    *,
+    show_move_to_new: bool = True,
+    show_move_to_main: bool = False,
+    show_close_pane: bool = True,
+) -> Gio.Menu:
     """Build the right-click context menu for a terminal.
 
     Every item maps to an existing **window** action (``ActionScope.WIN`` in
@@ -324,21 +355,33 @@ def build_terminal_context_menu(show_move_to_main: bool = False) -> Gio.Menu:
     right-clicked terminal before popping this up (see
     :meth:`TerminalWidget._on_right_click`).
 
+    Only actions that make sense in the current window/pane are offered:
+
     Args:
+        show_move_to_new: offer "Move to New Window". False inside a detached
+            window, which already is the tab's own window.
         show_move_to_main: offer "Move to Main PAC Window" as well. True
             outside the main window (detached/secondary), where moving the tab
-            back is meaningful; the main window itself passes False (the item
-            would be a no-op there). "Move to New Window" is always offered.
+            back is meaningful; the main window passes False.
+        show_close_pane: offer "Close Pane". False when the tab has only one
+            pane (closing it is a no-op).
 
     Was ``build_pane_context_menu`` (pane actions only, and never wired up);
     replaced by this full menu when the terminal right-click was implemented.
     """
     menu = Gio.Menu()
-    window_items = [_item(_("Move to New Window"), "win.move-to-new-window")]
+    pane_items = [
+        _item(_("Split Right"), "win.split-right"),
+        _item(_("Split Down"), "win.split-down"),
+    ]
+    if show_close_pane:
+        pane_items.append(_item(_("Close Pane"), "win.close-pane"))
+    window_items: list[Gio.MenuItem] = []
+    if show_move_to_new:
+        window_items.append(_item(_("Move to New Window"), "win.move-to-new-window"))
     if show_move_to_main:
         window_items.append(_item(_("Move to Main PAC Window"), "win.move-to-main-window"))
-    _append_sections(
-        menu,
+    sections = [
         _section(
             _item(_("Copy"), "win.copy"),
             _item(_("Paste"), "win.paste"),
@@ -357,13 +400,11 @@ def build_terminal_context_menu(show_move_to_main: bool = False) -> Gio.Menu:
             _item(_("Clear"), "win.clear"),
             _item(_("Reset"), "win.reset"),
         ),
-        _section(
-            _item(_("Split Right"), "win.split-right"),
-            _item(_("Split Down"), "win.split-down"),
-            _item(_("Close Pane"), "win.close-pane"),
-        ),
-        _section(*window_items),
-    )
+        _section(*pane_items),
+    ]
+    if window_items:
+        sections.append(_section(*window_items))
+    _append_sections(menu, *sections)
     return menu
 
 

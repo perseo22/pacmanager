@@ -196,3 +196,42 @@ def test_move_to_main_window_is_hidden_in_the_primary_window(
             secondary.destroy()
         main.destroy()
         _pump(0.2)
+
+
+@needs_display
+def test_move_to_new_window_is_a_noop_in_a_detached_window(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The menus hide Move to New Window in a detached window; activating the
+    action via the palette must not stack another window around the same tab."""
+    store = ConfigStore(tmp_path / "pac.yml")
+    detached = main_window_module.PacManagerWindow(
+        application=application, config_store=store, is_secondary=True
+    )
+    detached.set_detached_layout()
+    detached.present()
+    _pump(0.3)
+    called: list[bool] = []
+
+    def create_window() -> None:
+        called.append(True)
+
+    try:
+        manager = detached._tab_manager
+        assert manager is not None
+        page = manager.append_page("placeholder")
+        manager._tab_view.set_selected_page(page)
+        _pump(0.2)
+
+        monkeypatch.setattr(application, "create_window", create_window, raising=False)
+        action = detached.lookup_action("move-to-new-window")
+        assert action is not None
+        action.activate(None)
+        detached._explode_tabs()
+        _pump(0.2)
+
+        assert called == [], "a detached window tried to create another window"
+        assert manager._tab_view.get_n_pages() == 1
+    finally:
+        detached.destroy()
+        _pump(0.2)

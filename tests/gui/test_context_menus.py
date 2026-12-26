@@ -106,6 +106,26 @@ def _menu_items(popover: Gtk.Popover) -> int:
     return model.get_n_items() if model is not None else -1
 
 
+def _menu_actions(model: Gio.MenuModel | None) -> list[str]:
+    """Every action name in *model*, descending into sections/submenus."""
+    actions: list[str] = []
+    if model is None:
+        return actions
+
+    def walk(node: Gio.MenuModel) -> None:
+        for index in range(node.get_n_items()):
+            action = node.get_item_attribute_value(index, "action", None)
+            if action is not None:
+                actions.append(action.get_string())
+            for link_name in ("section", "submenu"):
+                link = node.get_item_link(index, link_name)
+                if link is not None:
+                    walk(link)
+
+    walk(model)
+    return actions
+
+
 def _row_center(tree: Gtk.Widget, position: int) -> tuple[float, float]:  # type: ignore[type-arg]
     row = tree._get_row_widget(position)  # type: ignore[attr-defined]
     assert row is not None
@@ -469,6 +489,167 @@ def test_terminal_context_menu_actions_are_registered(
             assert window.lookup_action(name) is not None, f"win.{name} is not registered"
     finally:
         window.destroy()
+        _pump(0.2)
+
+
+def test_terminal_menu_matches_primary_window_and_single_pane(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """A primary window's single-pane terminal menu offers Move to New Window
+    but not Move to Main PAC Window (no-op there) or Close Pane (dead with one
+    pane); a split makes Close Pane appear."""
+    window = _open(application, _store(tmp_path, 0))
+    try:
+        manager = window._tab_manager
+        assert manager is not None
+        terminal = _terminal_of(manager)
+
+        terminal._on_right_click(None, 1, 10, 10)
+        _pump(0.2)
+        popovers = _visible_popovers(window)
+        assert popovers
+        actions = _menu_actions(popovers[-1].get_menu_model())
+        popovers[-1].popdown()
+        _pump(0.1)
+
+        assert "win.move-to-new-window" in actions
+        assert "win.move-to-main-window" not in actions
+        assert "win.close-pane" not in actions, "a single pane cannot be closed"
+
+        controller = manager.get_pane_controller()
+        assert controller is not None
+        assert controller.split_right() is not None
+        _pump(0.2)
+
+        terminal._on_right_click(None, 1, 10, 10)
+        _pump(0.2)
+        popovers = _visible_popovers(window)
+        assert popovers
+        actions = _menu_actions(popovers[-1].get_menu_model())
+        popovers[-1].popdown()
+        _pump(0.1)
+
+        assert "win.close-pane" in actions, "a split pane can be closed"
+        assert "win.move-to-new-window" in actions
+        assert "win.move-to-main-window" not in actions
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def test_terminal_menu_in_detached_window_has_no_move_to_new_window(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """A detached window already *is* the terminal's own window: its menu
+    offers Move to Main PAC Window, never Move to New Window (split or not),
+    and Close Pane only once there is a second pane."""
+    store = _store(tmp_path, 0)
+    main = _open(application, store)
+    detached = main_window_module.PacManagerWindow(
+        application=application, config_store=store, is_secondary=True
+    )
+    try:
+        detached.set_detached_layout()
+        detached.present()
+        _pump(0.3)
+        manager = detached._tab_manager
+        assert manager is not None
+        terminal = _terminal_of(manager)
+
+        terminal._on_right_click(None, 1, 10, 10)
+        _pump(0.2)
+        popovers = _visible_popovers(detached)
+        assert popovers
+        actions = _menu_actions(popovers[-1].get_menu_model())
+        popovers[-1].popdown()
+        _pump(0.1)
+
+        assert "win.move-to-main-window" in actions
+        assert "win.move-to-new-window" not in actions
+        assert "win.close-pane" not in actions
+
+        controller = manager.get_pane_controller()
+        assert controller is not None
+        assert controller.split_right() is not None
+        _pump(0.2)
+
+        terminal._on_right_click(None, 1, 10, 10)
+        _pump(0.2)
+        popovers = _visible_popovers(detached)
+        assert popovers
+        actions = _menu_actions(popovers[-1].get_menu_model())
+        popovers[-1].popdown()
+        _pump(0.1)
+
+        assert "win.close-pane" in actions
+        assert "win.move-to-new-window" not in actions, "still already in its own window"
+        assert "win.move-to-main-window" in actions
+    finally:
+        detached.destroy()
+        main.destroy()
+        _pump(0.2)
+
+
+def test_tab_menu_adapts_to_window_kind_and_explode_state(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """Tab menu items that would be dead or duplicate are hidden: no Move to
+    New Window / Explode in a detached window, no Move to Main in the primary
+    window, no Explode for a single tab, and no Gather without exploded windows."""
+    store = _store(tmp_path, 2)
+    main = _open(application, store)
+    detached = main_window_module.PacManagerWindow(
+        application=application, config_store=store, is_secondary=True
+    )
+    single = main_window_module.PacManagerWindow(
+        application=application, config_store=store, is_secondary=True
+    )
+    try:
+        detached.set_detached_layout()
+        detached.present()
+        single.present()
+        _pump(0.3)
+
+        main_manager = main._tab_manager
+        assert main_manager is not None
+        main_manager.append_page("placeholder")
+        main_manager.append_page("placeholder")
+        _pump(0.2)
+
+        main_actions = _menu_actions(main_manager._build_tab_context_menu(0))
+        assert "win.move-to-new-window" in main_actions
+        assert "win.move-to-main-window" not in main_actions
+        assert "win.explode-tabs" in main_actions
+        assert "win.gather-windows" not in main_actions, "nothing exploded to gather"
+
+        # Once this window owns an exploded group, Gather is offered.
+        main._explode_group_id = "g-test"
+        try:
+            assert "win.gather-windows" in _menu_actions(main_manager._build_tab_context_menu(0))
+        finally:
+            main._explode_group_id = None
+
+        detached_manager = detached._tab_manager
+        assert detached_manager is not None
+        detached_manager.append_page("placeholder")
+        _pump(0.2)
+        detached_actions = _menu_actions(detached_manager._build_tab_context_menu(0))
+        assert "win.move-to-new-window" not in detached_actions
+        assert "win.explode-tabs" not in detached_actions
+        assert "win.move-to-main-window" in detached_actions
+
+        single_manager = single._tab_manager
+        assert single_manager is not None
+        single_manager.append_page("placeholder")
+        _pump(0.2)
+        single_actions = _menu_actions(single_manager._build_tab_context_menu(0))
+        assert "win.move-to-new-window" in single_actions
+        assert "win.move-to-main-window" in single_actions
+        assert "win.explode-tabs" not in single_actions, "one tab is not tabs"
+    finally:
+        single.destroy()
+        detached.destroy()
+        main.destroy()
         _pump(0.2)
 
 

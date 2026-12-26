@@ -3811,7 +3811,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 self._tab_manager.close_tabs_right(page)
 
     def _move_tab_to_new_window(self) -> None:
-        """Move the current tab to a new window."""
+        """Move the current tab to a new window.
+
+        A detached window already is its own window: the terminal/tab menus
+        hide the item there, and this guard keeps palette/accelerator
+        activation from creating a second detached window around the same tab.
+        """
+        if self._is_detached:
+            return
         if self._tab_manager:
             page = self._tab_manager._tab_view.get_selected_page()
             if page:
@@ -3826,6 +3833,16 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         a no-op).
         """
         return not self._is_secondary and not self._is_detached
+
+    @property
+    def can_gather_windows(self) -> bool:
+        """True when an exploded-window group exists to gather.
+
+        "Gather Windows into Tabs" is hidden when there is nothing to gather
+        (e.g. a detached window created by "Move to New Window" — it is not
+        part of an explode group).
+        """
+        return self._explode_group() is not None
 
     def _find_primary_window(self) -> PacManagerWindow | None:
         """The main (primary) window, if it is open and is not this one.
@@ -3939,6 +3956,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         application-level, so the backend process, scrollback and shell state
         all survive the move (P2-12).
         """
+        # A detached window already is a set of popped-out windows; exploding
+        # it again would just shuffle the same tabs into another detached
+        # window. The tab menu hides the item; guard palette activation too.
+        if self._is_detached:
+            return
         pages = self._live_session_pages()
         if not pages:
             self._show_toast(_("No active sessions to explode into windows"))

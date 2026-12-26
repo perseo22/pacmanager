@@ -797,7 +797,13 @@ class TabViewManager:
         target._fire_pages_changed()
 
     def move_to_new_window(self, page: Adw.TabPage) -> None:
-        """Move a tab to a new window via the native page transfer.
+        """Move a tab out into its own window via the native page transfer.
+
+        The new window is **detached** — the exploded-session look: just the
+        terminal, no sidebar/menubar, and it closes when its last tab goes.
+        That is what "pop this tab out" means to the user (and it matches the
+        window the drag-out path creates); a full secondary window here was
+        the surprising mismatch.
 
         The session stays live: the manager is shared by every window of the
         application and routes its callbacks to the window that owns the tab,
@@ -818,6 +824,11 @@ class TabViewManager:
             return
 
         self.transfer_page_to(page, new_tab_manager)
+        # Detached (single-terminal) chrome — same as an exploded window and
+        # the same as the drag-out create-window path.
+        set_detached = getattr(new_window, "set_detached_layout", None)
+        if set_detached is not None:
+            set_detached()
         new_window.present()
 
     def _on_create_window(self, _tab_view: Adw.TabView) -> Adw.TabView | None:

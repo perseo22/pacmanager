@@ -96,7 +96,9 @@ def test_move_tab_to_new_window(
         # The page moved: gone from the original, present in the new window.
         assert window._tab_manager._tab_view.get_n_pages() == 0
         assert new_window._tab_manager._tab_view.get_n_pages() == 1
-        # A regular application window: resizable/movable by the WM.
+        # A detached (exploded-style) window: just the terminal, no
+        # sidebar/menubar — not a full secondary PAC window.
+        assert "pac-detached" in new_window.get_css_classes()
         assert new_window.get_resizable()
     finally:
         for w in created:

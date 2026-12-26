@@ -403,6 +403,7 @@ _WIN_ACTIONS: tuple[ActionDef, ...] = (
         ActionScope.WIN,
         _("Toggle Broadcast"),
         _("Toggle cluster broadcast for the focused tab"),
+        "<Primary><Shift>m",
     ),
     ActionDef(
         "reconnect",

@@ -109,7 +109,9 @@ class ClusterCoordinator:
             log.warning("Broadcast already enabled for cluster %s", cluster.id)
             return
 
-        # Build the set of sessions for this cluster
+        # Build the set of sessions for this cluster. A session can broadcast
+        # in only one cluster at a time; leave one already owned by another
+        # active broadcast alone instead of corrupting that cluster's mapping.
         broadcast_sessions = set()
         for record in sessions:
             if (
@@ -117,6 +119,9 @@ class ClusterCoordinator:
                 and record.client
                 and record.client.is_running
             ):
+                owner = self._session_to_cluster.get(record.session_id)
+                if owner is not None and owner != cluster.id:
+                    continue
                 bs = BroadcastSession(
                     session_id=record.session_id,
                     client=record.client,
@@ -214,6 +219,9 @@ class ClusterCoordinator:
         if cluster_id not in self._active_clusters:
             return
 
+        owner = self._session_to_cluster.get(record.session_id)
+        if owner is not None and owner != cluster_id:
+            return
         if (
             record.connection_id in self._get_cluster_members(cluster_id)
             and record.client
@@ -232,6 +240,92 @@ class ClusterCoordinator:
                 record.session_id,
                 cluster_id,
             )
+
+    def reconcile_active(self, sessions: list[SessionRecord]) -> None:
+        """Align every active broadcast with current membership and live sessions.
+
+        Membership edits (assigning or removing cluster members, editing a
+        connection's cluster switches, deleting a connection, removing a
+        cluster) and session churn must not leave a broadcast mirroring a
+        session that left — or miss one that joined. For each active cluster:
+
+        * disables the broadcast if the cluster definition is gone or has no
+          running member sessions left;
+        * removes sessions whose connection is no longer a member (or that are
+          no longer running) from the broadcast;
+        * adds running member sessions not yet in it, so a connection assigned
+          to an already-broadcasting cluster starts mirroring immediately.
+
+        A session belongs to at most one active broadcast (existing mapping
+        wins, then active-cluster order). Disabling goes through
+        :meth:`disable_broadcast`, so every window gets the usual state-change
+        callback and clears its badge; a cluster that stays active has its
+        member set updated in place (badges refresh via the config-change
+        subscribers).
+        """
+        if not self._active_clusters:
+            return
+        clusters: dict[str, Any] = {}
+        if self._config_store is not None:
+            all_clusters = getattr(self._config_store, "all_clusters", None)
+            if all_clusters is None:
+                all_clusters = self._config_store.config.clusters
+            clusters = {cluster.id: cluster for cluster in all_clusters}
+
+        active_ids = list(self._active_clusters)
+        eligible_by_cluster: dict[str, dict[str, BroadcastSession]] = {}
+        for cluster_id in active_ids:
+            cluster = clusters.get(cluster_id)
+            if cluster is None:
+                continue
+            members = set(cluster.members)
+            eligible: dict[str, BroadcastSession] = {}
+            for record in sessions:
+                if record.connection_id not in members:
+                    continue
+                client = getattr(record, "client", None)
+                if client is None or not client.is_running:
+                    continue
+                eligible[record.session_id] = BroadcastSession(
+                    session_id=record.session_id,
+                    client=client,
+                    cluster_id=cluster_id,
+                    connection_id=record.connection_id,
+                )
+            eligible_by_cluster[cluster_id] = eligible
+
+        # Keep a session in its current cluster when still eligible there;
+        # otherwise assign it to the first active cluster listing it.
+        owners: dict[str, str] = {}
+        for session_id, cluster_id in self._session_to_cluster.items():
+            eligible_sessions = eligible_by_cluster.get(cluster_id)
+            if eligible_sessions is not None and session_id in eligible_sessions:
+                owners[session_id] = cluster_id
+        new_sets: dict[str, set[BroadcastSession]] = {}
+        new_mapping: dict[str, str] = {}
+        for cluster_id in active_ids:
+            eligible_sessions = eligible_by_cluster.get(cluster_id)
+            if eligible_sessions is None:
+                continue
+            chosen: set[BroadcastSession] = set()
+            for session_id, broadcast_session in eligible_sessions.items():
+                owner = owners.get(session_id)
+                if owner is None:
+                    owner = cluster_id
+                    owners[session_id] = cluster_id
+                if owner == cluster_id:
+                    chosen.add(broadcast_session)
+                    new_mapping[session_id] = cluster_id
+            if chosen:
+                new_sets[cluster_id] = chosen
+
+        for cluster_id in active_ids:
+            if cluster_id not in new_sets and cluster_id in self._active_clusters:
+                self.disable_broadcast(cluster_id)
+        for cluster_id, chosen in new_sets.items():
+            if cluster_id in self._active_clusters:
+                self._active_clusters[cluster_id] = chosen
+        self._session_to_cluster = new_mapping
 
     def _get_cluster_members(self, cluster_id: str) -> set[str]:
         """Get member connection IDs for a cluster (saved or ephemeral)."""

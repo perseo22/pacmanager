@@ -754,6 +754,40 @@ class ConfigStore:
                 cluster.members.append(connection_id)
         self._changed()
 
+    def replace_clusters(self, clusters: list[Cluster]) -> None:
+        """Replace the saved clusters and keep memberships consistent both ways.
+
+        The cluster editor works on a copy of the cluster list and treats its
+        member checkboxes as authoritative. Replacing the list therefore has
+        to rebuild every connection's ``cluster_ids`` from the new clusters:
+        removed clusters and unchecked members disappear from the connection,
+        newly checked members are added. A member id that is not in the tree
+        is kept on ``Cluster.members`` so opening the cluster still reports it
+        as missing; deleted connections are pruned by the delete path. Emits
+        one change notification.
+        """
+        new_clusters = list(clusters)
+        for cluster in new_clusters:
+            cluster.members = list(dict.fromkeys(cluster.members))
+
+        member_sets = {cluster.id: set(cluster.members) for cluster in new_clusters}
+        valid_cluster_ids = set(member_sets)
+        for entity in self._config.tree:
+            if not isinstance(entity, Connection):
+                continue
+            membership = [
+                cluster_id
+                for cluster_id in entity.cluster_ids
+                if cluster_id in valid_cluster_ids and entity.id in member_sets[cluster_id]
+            ]
+            for cluster in new_clusters:
+                if entity.id in member_sets[cluster.id] and cluster.id not in membership:
+                    membership.append(cluster.id)
+            entity.cluster_ids = membership
+
+        self._config.clusters = new_clusters
+        self._changed()
+
     def sync_cluster_members(self) -> None:
         """Reconcile ``Cluster.members`` and ``Connection.cluster_ids``."""
         _sync_cluster_memberships(self._config)

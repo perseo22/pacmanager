@@ -32,7 +32,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from pac_manager.backends.client import SessionClient  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
-from pac_manager.core.model import Connection, ConnectionType  # noqa: E402
+from pac_manager.core.model import Cluster, Connection, ConnectionType, Variable  # noqa: E402
 from pac_manager.ui import main_window as main_window_module  # noqa: E402
 
 needs_display = pytest.mark.skipif(
@@ -210,6 +210,246 @@ def test_broadcast_badge_marks_member_tabs(
         _pump(0.3)
         icon = page.get_indicator_icon()
         assert icon is not None and icon.to_string() == main_window_module._BROADCAST_BADGE_ICON
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+def _stub_running_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stub the backend so sessions open without spawning a real shell."""
+    _WRITE_CALLS.clear()
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+    monkeypatch.setattr(SessionClient, "is_running", property(lambda self: True))
+    monkeypatch.setattr(
+        SessionClient, "write", lambda self, data: _WRITE_CALLS.append((self, data))
+    )
+
+
+def _badge(page) -> str | None:  # type: ignore[no-untyped-def]
+    icon = page.get_indicator_icon()
+    return icon.to_string() if icon is not None else None
+
+
+@needs_display
+def test_assigning_running_connections_to_saved_cluster_broadcasts_and_badges(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After two connections are opened independently, assigning both to the
+    same saved cluster starts mirroring keypresses and marks both tabs; the
+    cluster editor removing members / clusters reconciles the broadcast."""
+    _stub_running_backend(monkeypatch)
+    c1, c2 = _connection("one"), _connection("two")
+    cluster = Cluster(id=uuid.uuid4().hex, name="prod", members=[])
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    store.replace_clusters([cluster])
+    store.add_connection(c1)
+    store.add_connection(c2)
+    window = _open(application, store)
+    try:
+        # Two independent sessions, not broadcasting yet.
+        window._open_connection(c1)
+        window._open_connection(c2)
+        _pump(0.4)
+        coordinator = window._session_manager.cluster_coordinator
+        records = {r.connection_id: r for r in window._session_manager.get_all_sessions()}
+        assert set(records) == {c1.id, c2.id}
+        assert not coordinator.is_broadcasting(cluster.id)
+        assert _badge(records[c1.id].tab_page) is None
+        assert _badge(records[c2.id].tab_page) is None
+
+        # Assign both through the real dialog.
+        window._show_assign_cluster_dialog([c1.id, c2.id])
+        _pump(0.2)
+        dialog = _presented_dialog(window)
+        assert dialog is not None
+        assign_btn = next(
+            w for w in _walk(dialog) if isinstance(w, Gtk.Button) and w.get_label() == "Assign"
+        )
+        assign_btn.emit("clicked")
+        _pump(0.4)
+
+        # Both sides of membership were written.
+        assert set(store.config.clusters[0].members) == {c1.id, c2.id}
+        assert set(store.tree.get(c1.id).cluster_ids) == {cluster.id}
+        assert set(store.tree.get(c2.id).cluster_ids) == {cluster.id}
+
+        # Broadcast started automatically and both tabs show the badge.
+        assert coordinator.is_broadcasting(cluster.id)
+        assert coordinator.is_session_broadcasting(records[c1.id].session_id)
+        assert coordinator.is_session_broadcasting(records[c2.id].session_id)
+        assert _badge(records[c1.id].tab_page) == main_window_module._BROADCAST_BADGE_ICON
+        assert _badge(records[c2.id].tab_page) == main_window_module._BROADCAST_BADGE_ICON
+
+        _WRITE_CALLS.clear()
+        records[c1.id].terminal_widget.get_terminal().emit("commit", "hi", 2)
+        _pump(0.2)
+        assert [data for client, data in _WRITE_CALLS if client is records[c2.id].client] == [b"hi"]
+
+        # Cluster editor save drops c2: its badge clears, c1 keeps broadcasting.
+        saved = Cluster(id=cluster.id, name="prod", members=[c1.id])
+        window._on_clusters_saved([saved])
+        _pump(0.3)
+        assert coordinator.is_broadcasting(cluster.id)
+        assert coordinator.is_session_broadcasting(records[c1.id].session_id)
+        assert not coordinator.is_session_broadcasting(records[c2.id].session_id)
+        assert _badge(records[c2.id].tab_page) is None
+        assert _badge(records[c1.id].tab_page) == main_window_module._BROADCAST_BADGE_ICON
+
+        # Removing the cluster altogether disables its broadcast and badges.
+        window._on_clusters_saved([])
+        _pump(0.3)
+        assert not coordinator.is_broadcasting(cluster.id)
+        assert _badge(records[c1.id].tab_page) is None
+        assert store.tree.get(c1.id).cluster_ids == []
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+@needs_display
+def test_connection_editor_save_gains_membership_and_broadcasts(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Saving a connection with a cluster ticked in the connection editor
+    updates Cluster.members too and starts broadcasting its running session."""
+    _stub_running_backend(monkeypatch)
+    captured: dict[str, object] = {}
+
+    def fake_show(
+        parent,
+        config_store,
+        connection=None,
+        group_id=None,
+        on_save=None,  # type: ignore[no-untyped-def]
+    ) -> None:
+        captured["on_save"] = on_save
+
+    monkeypatch.setattr(main_window_module, "show_connection_editor", fake_show)
+    c1 = _connection("one")
+    cluster = Cluster(id=uuid.uuid4().hex, name="prod", members=[])
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    store.replace_clusters([cluster])
+    store.add_connection(c1)
+    window = _open(application, store)
+    try:
+        window._open_connection(c1)
+        _pump(0.4)
+        coordinator = window._session_manager.cluster_coordinator
+        record = window._session_manager.get_all_sessions()[0]
+        assert not coordinator.is_broadcasting(cluster.id)
+
+        window._show_connection_editor(c1)
+        on_save = captured["on_save"]
+        assert callable(on_save)
+        edited = Connection(
+            id=c1.id,
+            name=c1.name,
+            type=c1.type,
+            host="example.com",
+            cluster_ids=[cluster.id],
+        )
+        on_save(edited)  # type: ignore[operator]
+        _pump(0.3)
+
+        assert store.config.clusters[0].members == [c1.id]
+        assert store.tree.get(c1.id).cluster_ids == [cluster.id]
+        assert coordinator.is_broadcasting(cluster.id)
+        assert coordinator.is_session_broadcasting(record.session_id)
+        assert _badge(record.tab_page) == main_window_module._BROADCAST_BADGE_ICON
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+@needs_display
+def test_saved_cluster_open_applies_cluster_variables_and_default_broadcast(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Opening a saved cluster with Default Broadcast on applies the
+    cluster's variables to each member profile and starts broadcasting."""
+    _stub_running_backend(monkeypatch)
+    c1, c2 = _connection("one"), _connection("two")
+    cluster = Cluster(
+        id=uuid.uuid4().hex,
+        name="prod",
+        members=[c1.id, c2.id],
+        variables=[Variable(name="REGION", value="eu-west")],
+    )
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    store.replace_clusters([cluster])
+    store.add_connection(c1)
+    store.add_connection(c2)
+    store.config.settings.cluster.default_broadcast = True
+    window = _open(application, store)
+    try:
+        window._open_cluster(cluster.id)
+        _pump(0.5)
+
+        records = {r.connection_id: r for r in window._session_manager.get_all_sessions()}
+        assert set(records) == {c1.id, c2.id}
+        for record in records.values():
+            assert record.profile is not None
+            assert record.profile.cluster_id == cluster.id
+            assert record.profile.variables["REGION"] == "eu-west"
+            assert record.profile.broadcast is True
+
+        coordinator = window._session_manager.cluster_coordinator
+        assert coordinator.is_broadcasting(cluster.id)
+        for record in records.values():
+            assert coordinator.is_session_broadcasting(record.session_id)
+            assert _badge(record.tab_page) == main_window_module._BROADCAST_BADGE_ICON
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+@needs_display
+def test_toggle_broadcast_action_prefers_active_cluster_then_opened_cluster(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ctrl+Shift+M's action turns off the cluster the focused session is
+    actually broadcasting in; with none active it falls back to the saved
+    cluster the tab was opened through (its profile), not just cluster_ids[0]."""
+    _stub_running_backend(monkeypatch)
+    c1 = _connection("one")
+    a = Cluster(id=uuid.uuid4().hex, name="A", members=[c1.id])
+    b = Cluster(id=uuid.uuid4().hex, name="B", members=[c1.id])
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    store.replace_clusters([a, b])
+    store.add_connection(c1)
+    window = _open(application, store)
+    try:
+        # Open through B so the profile says B, while B is not broadcasting.
+        window._open_connection(c1, cluster_id=b.id)
+        _pump(0.4)
+        coordinator = window._session_manager.cluster_coordinator
+        record = window._session_manager.get_all_sessions()[0]
+        assert record.profile is not None and record.profile.cluster_id == b.id
+        # A starts broadcasting first (e.g. from another path): it owns s1.
+        coordinator.enable_broadcast(a, [record])
+        assert coordinator.is_broadcasting(a.id)
+
+        monkeypatch.setattr(
+            window._tab_manager,
+            "get_focused_terminal",
+            lambda: record.terminal_widget,  # type: ignore[method-assign]
+        )
+        action = window.lookup_action("toggle-broadcast")
+        assert action is not None
+
+        action.activate(None)
+        _pump(0.2)
+        assert not coordinator.is_broadcasting(a.id), "must stop the active broadcast"
+        assert not coordinator.is_broadcasting(b.id)
+
+        action.activate(None)
+        _pump(0.2)
+        assert not coordinator.is_broadcasting(a.id)
+        assert coordinator.is_broadcasting(b.id), "fallback must use the opened cluster"
     finally:
         window.destroy()
         _pump(0.2)

@@ -501,9 +501,7 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         tick; only the scripts list needs an immediate refresh here.
         """
         cluster_id = self._get_selected_cluster_id()
-        clusters = (
-            {c.id: c for c in self._config_store.config.clusters} if self._config_store else {}
-        )
+        clusters = {c.id: c for c in self._config_store.all_clusters} if self._config_store else {}
         self._populate_scripts(cluster_id, clusters)
 
     def _get_selected_cluster_id(self) -> str | None:
@@ -530,15 +528,29 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         for child in iter_children(self._scripts_list):
             self._scripts_list.remove(child)
 
-        # Script management needs a selected cluster. Until one is, grey out
-        # "Add Script", show the hint, and hide the (empty) list — a clickable
-        # button that did nothing read as broken.
-        has_cluster = cluster_id is not None and cluster_id in clusters
+        # Script management needs a selected *saved* cluster. Until one is,
+        # grey out "Add Script" and show the hint; for an ephemeral ("Open in
+        # Cluster") group say why scripts are unavailable instead of offering
+        # an editor whose save would be lost when the group vanishes.
+        ephemeral_ids = (
+            {c.id for c in self._config_store.ephemeral_clusters}
+            if self._config_store is not None
+            else set()
+        )
+        is_ephemeral = cluster_id is not None and cluster_id in ephemeral_ids
+        has_cluster = cluster_id is not None and cluster_id in clusters and not is_ephemeral
+        if is_ephemeral:
+            hint = _("Temporary clusters do not support scripts")
+            tooltip = hint
+        else:
+            hint = _("Select a cluster to manage its scripts")
+            tooltip = _("Select a cluster first")
         self._add_script_btn.set_sensitive(has_cluster)
-        self._add_script_btn.set_tooltip_text("" if has_cluster else _("Select a cluster first"))
+        self._add_script_btn.set_tooltip_text("" if has_cluster else tooltip)
+        self._scripts_hint.set_label(hint)
         self._scripts_hint.set_visible(not has_cluster)
         self._scripts_scrolled.set_visible(has_cluster)
-        if cluster_id is None or cluster_id not in clusters:
+        if cluster_id is None or cluster_id not in clusters or is_ephemeral:
             return
 
         cluster = clusters[cluster_id]
@@ -592,12 +604,16 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         """Run a cluster script on all members of the cluster."""
         # Get the cluster for this script
         cluster_id = self._get_selected_cluster_id()
-        if not cluster_id:
+        if not cluster_id or self._config_store is None:
             self._show_toast(_("No cluster selected"))
+            return
+        ephemeral_ids = {c.id for c in self._config_store.ephemeral_clusters}
+        if cluster_id in ephemeral_ids:
+            self._show_toast(_("Temporary clusters do not support scripts"))
             return
 
         cluster = None
-        for c in self._config_store.config.clusters:
+        for c in self._config_store.all_clusters:
             if c.id == cluster_id:
                 cluster = c
                 break
@@ -725,7 +741,7 @@ class PCCWindow(Adw.Window):  # type: ignore[misc]
         if self._config_store is None:
             return
         cluster_id = self._get_selected_cluster_id()
-        clusters = {c.id: c for c in self._config_store.config.clusters}
+        clusters = {c.id: c for c in self._config_store.all_clusters}
         self._populate_scripts(cluster_id, clusters)
 
     def _execute_script_on_sessions(

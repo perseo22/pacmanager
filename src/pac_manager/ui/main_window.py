@@ -1178,9 +1178,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         """Enable broadcast for *cluster*'s open member sessions.
 
         Used for ephemeral "Open in Cluster" groups, which are born
-        broadcasting. Members whose session has not started (or failed to
-        start) are skipped by the coordinator; with nothing running this is a
-        no-op. The state-change callback toasts and refreshes the tab badges.
+        broadcasting, and for a saved cluster opened with Default Broadcast
+        on. Members whose session has not started (or failed to start) are
+        skipped by the coordinator; with nothing running this is a no-op. The
+        state-change callback toasts and refreshes the tab badges.
         """
         if self._session_manager is None:
             return
@@ -1195,6 +1196,43 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if not sessions:
             return
         coordinator.enable_broadcast(cluster, sessions)
+
+    def _sync_broadcast_after_membership_gain(self, cluster_ids: list[str]) -> None:
+        """Broadcast live member sessions after connections join clusters.
+
+        Assigning an already-running connection to a saved cluster (or adding
+        members through an editor) must start mirroring its open sessions
+        right away, and adding a third running connection to an already
+        broadcasting cluster must pull it in. Clusters without running member
+        sessions stay untouched; explicit Disable Broadcast is never undone by
+        unrelated config changes (only membership-gain paths call this).
+        """
+        if self._session_manager is None or self._config_store is None:
+            return
+        coordinator = self._session_manager.cluster_coordinator
+        sessions = self._session_manager.get_all_sessions()
+        for cluster_id in dict.fromkeys(cluster_ids):
+            cluster = next((c for c in self._config_store.all_clusters if c.id == cluster_id), None)
+            if cluster is None:
+                continue
+            member_sessions = [r for r in sessions if r.connection_id in cluster.members]
+            if not member_sessions:
+                continue
+            if coordinator.is_broadcasting(cluster.id):
+                coordinator.reconcile_active(sessions)
+            else:
+                coordinator.enable_broadcast(cluster, member_sessions)
+        self._update_broadcast_badges()
+
+    def _cluster_id_for_record(self, record: SessionRecord) -> str | None:
+        """The saved cluster a session was opened through, if it still exists."""
+        profile = record.profile
+        cluster_id = profile.cluster_id if profile is not None else None
+        if cluster_id is None or self._config_store is None:
+            return None
+        if any(c.id == cluster_id for c in self._config_store.config.clusters):
+            return cluster_id
+        return None
 
     def _toggle_broadcast_for_cluster(self, cluster: Cluster) -> None:
         """Toggle broadcast for *cluster*'s open member sessions."""
@@ -1421,10 +1459,19 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         def on_save(edited_connection: Connection) -> None:
             """Handle save callback from editor."""
+            old_entity = config_store.tree.get(connection.id)
+            previous_cluster_ids: list[str] = []
+            if isinstance(old_entity, Connection):
+                previous_cluster_ids = list(old_entity.cluster_ids)
+                for cluster in config_store.config.clusters:
+                    if connection.id in cluster.members and cluster.id not in previous_cluster_ids:
+                        previous_cluster_ids.append(cluster.id)
+            added_cluster_ids = [
+                cid for cid in edited_connection.cluster_ids if cid not in previous_cluster_ids
+            ]
             with config_store.transaction():
                 # Update the existing connection
                 # Find and replace in tree
-                old_entity = config_store.tree.get(connection.id)
                 if old_entity and isinstance(old_entity, Connection):
                     # Copy from the EDITED copy the callback received, not the
                     # original `connection` — the editor works on a copy, so
@@ -1448,11 +1495,17 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                     old_entity.proxy = edited_connection.proxy
                     old_entity.logging = edited_connection.logging
                     old_entity.wol = edited_connection.wol
-                    old_entity.cluster_ids = edited_connection.cluster_ids
                     old_entity.options = edited_connection.options
                     old_entity.variables = edited_connection.variables
+                    # Update both membership representations (connection
+                    # cluster_ids *and* Cluster.members), and let live
+                    # broadcasts join/leave through the config subscriber.
+                    config_store.set_connection_clusters(
+                        connection.id, edited_connection.cluster_ids
+                    )
 
             self._save_config()
+            self._sync_broadcast_after_membership_gain(added_cluster_ids)
             log.info("Connection %s updated", edited_connection.name)
 
         show_connection_editor(self, config_store, connection, on_save=on_save)
@@ -2091,7 +2144,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if hasattr(self, "toast_overlay") and self.toast_overlay:
             self.toast_overlay.add_toast(toast)
 
-    def _open_connection(self, connection: Connection, *, announce_errors: bool = True) -> bool:
+    def _open_connection(
+        self,
+        connection: Connection,
+        *,
+        announce_errors: bool = True,
+        cluster_id: str | None = None,
+    ) -> bool:
         """Open a connection in a new tab with a real session.
 
         Returns True when the open was started (a tab was created, or an ASK
@@ -2102,7 +2161,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         *announce_errors* controls whether a failed open pops an explanatory
         dialog. Cluster open sets it False (it summarises member failures
         itself); a direct user open leaves it True so a missing executable etc.
-        is surfaced instead of the tab just vanishing.
+        is surfaced instead of the tab just vanishing. *cluster_id* carries
+        the saved cluster whose variables apply when opened through a cluster.
         """
         if not self._tab_manager or not self._session_manager:
             return False
@@ -2111,18 +2171,24 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         ask_prompts = collect_all_ask_prompts(connection)
         if ask_prompts:
             # Show ASK dialog and wait for user response
-            self._show_ask_dialog_and_connect(connection, ask_prompts)
+            self._show_ask_dialog_and_connect(connection, ask_prompts, cluster_id=cluster_id)
             return True
 
-        return self._open_connection_impl(connection, announce_errors=announce_errors)
+        return self._open_connection_impl(
+            connection, announce_errors=announce_errors, cluster_id=cluster_id
+        )
 
     def _show_ask_dialog_and_connect(
-        self, connection: Connection, prompts: list[AskPrompt]
+        self,
+        connection: Connection,
+        prompts: list[AskPrompt],
+        *,
+        cluster_id: str | None = None,
     ) -> None:
         """Show ASK dialog and proceed with connection on submit."""
 
         def on_submit(values: dict[str, str]) -> None:
-            self._open_connection_impl(connection, ask_values=values)
+            self._open_connection_impl(connection, ask_values=values, cluster_id=cluster_id)
 
         def on_cancel() -> None:
             self._show_toast(_("Connection cancelled"))
@@ -2130,7 +2196,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         show_ask_dialog(self, prompts, on_submit=on_submit, on_cancel=on_cancel)
 
     def _open_connection_in_new_window(
-        self, connection: Connection, ask_values: dict[str, str] | None = None
+        self,
+        connection: Connection,
+        ask_values: dict[str, str] | None = None,
+        *,
+        cluster_id: str | None = None,
     ) -> bool:
         """Open *connection* in its own dedicated window.
 
@@ -2161,10 +2231,17 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # The new window must not spawn yet another window for the same
         # connection, so hand it the impl directly with the dedicated-window
         # guard. ASK prompts (if any) were already collected by the caller.
-        new_window._open_connection_impl(connection, ask_values, in_dedicated_window=True)
+        new_window._open_connection_impl(
+            connection,
+            ask_values,
+            in_dedicated_window=True,
+            cluster_id=cluster_id,
+        )
         return True
 
-    def open_connection_in_new_window_by_id(self, entity_id: str) -> bool:
+    def open_connection_in_new_window_by_id(
+        self, entity_id: str, cluster_id: str | None = None
+    ) -> bool:
         """Resolve *entity_id* to a connection and open it in its own window.
 
         Used by the CLI's ``--separate-window`` (app drains pending
@@ -2181,7 +2258,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         entity = self._config_store.tree.get(entity_id)
         if not isinstance(entity, Connection):
             return False
-        return self._open_connection_in_new_window(entity)
+        return self._open_connection_in_new_window(entity, cluster_id=cluster_id)
 
     def _open_connection_impl(
         self,
@@ -2190,6 +2267,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         *,
         in_dedicated_window: bool = False,
         announce_errors: bool = True,
+        cluster_id: str | None = None,
     ) -> bool:
         """Open a connection in a new tab with a real session (internal implementation).
 
@@ -2224,7 +2302,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if (
             connection.options.open_in == OpenIn.WINDOW
             and not in_dedicated_window
-            and self._open_connection_in_new_window(connection, ask_values)
+            and self._open_connection_in_new_window(connection, ask_values, cluster_id=cluster_id)
         ):
             return True
 
@@ -2259,6 +2337,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             tab_page=page,
             config_store=self._config_store,
             ask_values=ask_values,
+            cluster_id=cluster_id,
         )
 
         if not record:
@@ -2346,12 +2425,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         terminal_widget = controller.focused_leaf.terminal
         self._set_tab_loading(record.tab_page, True)
 
-        # Open a new session for the same connection
+        # Open a new session for the same connection, keeping the saved
+        # cluster context (cluster variables) of the original open.
         new_record = self._session_manager.open_connection(
             record.connection,
             terminal_widget=terminal_widget,
             tab_page=record.tab_page,
             config_store=self._config_store,
+            cluster_id=self._cluster_id_for_record(record),
         )
 
         if new_record:
@@ -3088,6 +3169,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # whether the session actually started; a failed member no longer
         # disappears silently (its dead tab is closed), so the summary can be
         # honest about how many connections really opened.
+        from pac_manager.core.model import Connection
+
         opened = 0
         failed = 0
         missing: list[str] = []
@@ -3097,23 +3180,45 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 missing.append(conn_id)
                 continue
             entity = self._config_store.tree.get(conn_id)
-            if entity.kind != "connection":
+            if not isinstance(entity, Connection):
                 missing.append(conn_id)
                 continue
             started = False
-            if separate_windows and not collect_all_ask_prompts(entity):  # type: ignore[arg-type]
+            if separate_windows and not collect_all_ask_prompts(entity):
                 # Members with pending ASK prompts stay on the tab path — the
                 # prompt dialog is collected there, not per dedicated window.
-                started = self._open_connection_in_new_window(entity)  # type: ignore[arg-type]
+                started = self._open_connection_in_new_window(entity, cluster_id=cluster.id)
             if not started:
                 # Cluster open summarises member failures itself, so suppress
                 # the per-member error dialog (announce_errors=False).
-                started = self._open_connection(entity, announce_errors=False)  # type: ignore[arg-type]
+                started = self._open_connection(
+                    entity, announce_errors=False, cluster_id=cluster.id
+                )
             if started:
                 opened += 1
                 opened_ids.append(conn_id)
             else:
                 failed += 1
+
+        # Cluster defaults: a saved cluster opened with "Default Broadcast"
+        # enabled starts broadcasting its running members right away (the
+        # effective profile carries the flag; read the setting directly too
+        # so the behaviour does not depend on any member record).
+        if opened_ids and self._session_manager is not None:
+            is_saved = any(saved.id == cluster.id for saved in self._config_store.config.clusters)
+            if is_saved:
+                default_broadcast = bool(
+                    self._config_store.config.settings.cluster.default_broadcast
+                )
+                if not default_broadcast:
+                    opened_connection_ids = set(opened_ids)
+                    default_broadcast = any(
+                        record.profile is not None and record.profile.broadcast
+                        for record in self._session_manager.get_all_sessions()
+                        if record.connection_id in opened_connection_ids
+                    )
+                if default_broadcast:
+                    self._enable_broadcast_for(cluster)
 
         # "Send on Open" scripts go out when each member session first
         # produces output (see _on_cluster_connected).
@@ -3279,12 +3384,21 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         def on_assign(_btn: Gtk.Button) -> None:
             selected_idx = combo.get_selected()
             if selected_idx >= 0:
+                from pac_manager.core.model import Connection
+
                 cluster = config_store.config.clusters[selected_idx]
                 with config_store.transaction():
                     for conn_id in conn_ids:
-                        if conn_id not in cluster.members:
-                            cluster.members.append(conn_id)
+                        conn = config_store.tree.get(conn_id)
+                        if not isinstance(conn, Connection):
+                            continue
+                        # Membership is stored on both sides; keep any other
+                        # clusters the connection already belongs to instead
+                        # of replacing them with only this cluster.
+                        new_ids = list(dict.fromkeys([*conn.cluster_ids, cluster.id]))
+                        config_store.set_connection_clusters(conn_id, new_ids)
                 self._save_config()
+                self._sync_broadcast_after_membership_gain([cluster.id])
                 self._show_toast(
                     _("Assigned {count} connection(s) to cluster '{name}'").format(
                         count=len(conn_ids), name=cluster.name
@@ -3433,10 +3547,19 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         """Handle cluster editor save."""
         if self._config_store is None:
             return
+        previous_members = {
+            cluster.id: set(cluster.members) for cluster in self._config_store.config.clusters
+        }
+        gained_ids = [
+            cluster.id
+            for cluster in clusters
+            if set(cluster.members) - previous_members.get(cluster.id, set())
+        ]
         with self._config_store.transaction():
-            self._config_store.config.clusters = clusters
+            self._config_store.replace_clusters(clusters)
         self._save_config()
         self._refresh_menus()
+        self._sync_broadcast_after_membership_gain(gained_ids)
         self._show_toast(_("Clusters saved"))
 
     def _on_toggle_broadcast_action(
@@ -3462,13 +3585,27 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         connection = session_record.connection
         if self._config_store is None:
             return
-        cluster_ids = self._config_store.cluster_ids_for(connection)
-        if not cluster_ids:
-            self._show_toast(_("Connection is not part of any cluster"))
-            return
 
-        # For simplicity, use the first cluster (could be enhanced to show a choice dialog)
-        cluster_id = cluster_ids[0]
+        coordinator = self._session_manager.cluster_coordinator
+        # Prefer the broadcast this session is actually in (so toggling off
+        # stops the right cluster), then the saved cluster its tab was opened
+        # through, before falling back to the first membership.
+        cluster_id: str | None = coordinator.get_cluster_for_session(
+            getattr(session_record, "session_id", "")
+        )
+        if cluster_id is None:
+            profile = getattr(session_record, "profile", None)
+            profile_cluster_id = profile.cluster_id if profile is not None else None
+            if profile_cluster_id is not None and any(
+                c.id == profile_cluster_id for c in self._config_store.all_clusters
+            ):
+                cluster_id = profile_cluster_id
+        if cluster_id is None:
+            cluster_ids = self._config_store.cluster_ids_for(connection)
+            if not cluster_ids:
+                self._show_toast(_("Connection is not part of any cluster"))
+                return
+            cluster_id = cluster_ids[0]
 
         # Find the cluster (saved or ephemeral)
         cluster = None

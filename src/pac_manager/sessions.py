@@ -365,6 +365,23 @@ class SessionManager:
         # Cluster broadcast coordinator
         self._cluster_coordinator = ClusterCoordinator(config_store)
 
+        # Membership edits (assigning/removing connections or clusters, the
+        # editors, deletions) are written to the ConfigStore; reconcile every
+        # active broadcast against the new membership and live sessions so
+        # changed members join/leave immediately instead of waiting for a
+        # session restart. Ephemeral add/prune also reconciles (prune removes
+        # last-member groups after the last session already left).
+        subscribe = getattr(config_store, "subscribe", None)
+        if callable(subscribe):
+            subscribe(self._reconcile_broadcast)
+        subscribe_ephemeral = getattr(config_store, "subscribe_ephemeral", None)
+        if callable(subscribe_ephemeral):
+            subscribe_ephemeral(self._reconcile_broadcast)
+
+    def _reconcile_broadcast(self, _store: Any = None) -> None:
+        """Reconcile active broadcasts after a config/membership change."""
+        self._cluster_coordinator.reconcile_active(self.get_all_sessions())
+
     def add_ui_listener(self, listener: Any) -> None:
         """Register a window that follows running-state changes (idempotent)."""
         if listener not in self._ui_listeners:
@@ -888,6 +905,7 @@ class SessionManager:
         tab_page: Any = None,
         config_store: Any = None,
         ask_values: dict[str, str] | None = None,
+        cluster_id: str | None = None,
     ) -> SessionRecord | None:
         """Open a new session for the given connection.
 
@@ -897,6 +915,7 @@ class SessionManager:
             tab_page: The Adw.TabPage to associate with this session
             config_store: ConfigStore for settings (optional, uses instance store if not provided)
             ask_values: Pre-collected ASK prompt values (key -> value)
+            cluster_id: Saved cluster being opened (applies its variables)
 
         Returns:
             The SessionRecord if successful, None if max sessions reached
@@ -914,7 +933,17 @@ class SessionManager:
         if config_store:
             try:
                 if connection.id in config_store.config.tree:
-                    profile = resolve(config_store.config, connection.id)
+                    saved_cluster_id = cluster_id
+                    if saved_cluster_id is not None and not any(
+                        cluster.id == saved_cluster_id for cluster in config_store.config.clusters
+                    ):
+                        # Stale reconnect path or an ephemeral group (whose
+                        # throwaway membership carries no variables): no
+                        # cluster context instead of a hard failure.
+                        saved_cluster_id = None
+                    profile = resolve(
+                        config_store.config, connection.id, cluster_id=saved_cluster_id
+                    )
                 else:
                     # Ad-hoc connection (local shell, quick connect, session
                     # restore): not part of the config tree; resolve against
@@ -1575,12 +1604,27 @@ class SessionManager:
             record.connection_id,
         )
 
-        # Try to open a new session for the same connection
+        # Try to open a new session for the same connection, keeping its
+        # saved cluster context (cluster variables) across the reconnect.
+        reconnect_cluster_id = None
+        if (
+            record.profile is not None
+            and record.profile.cluster_id is not None
+            and (
+                self._config_store is None
+                or any(
+                    cluster.id == record.profile.cluster_id
+                    for cluster in self._config_store.config.clusters
+                )
+            )
+        ):
+            reconnect_cluster_id = record.profile.cluster_id
         new_record = self.open_connection(
             record.connection,
             tab_page=record.tab_page,
             terminal_widget=record.terminal_widget,
             config_store=self._config_store,
+            cluster_id=reconnect_cluster_id,
         )
 
         if new_record:

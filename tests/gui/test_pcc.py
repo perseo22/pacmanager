@@ -523,3 +523,51 @@ def test_pcc_toasts_use_own_overlay(tmp_path: Path) -> None:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+@needs_display
+def test_pcc_ephemeral_cluster_scripts_are_unavailable_with_explanation(tmp_path: Path) -> None:
+    """Selecting a temporary ("Open in Cluster") group in the PCC shows the
+    saved-cluster-only hint instead of "Cluster not found" or a dead editor."""
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    conn = Connection(
+        id=uuid.uuid4().hex,
+        name="c1",
+        type=ConnectionType.SSH,
+        host="h",
+        user="u",
+    )
+    store.add_connection(conn)
+    ephemeral = Cluster(id=uuid.uuid4().hex, name="adhoc", members=[conn.id])
+    store.add_ephemeral_cluster(ephemeral)
+    sm = _StubSessionManager([_FakeSession("sess1", conn)])
+    parent = Adw.Window()
+    win = PCCWindow(parent, sm, store)  # type: ignore[arg-type]
+    toasts: list[str] = []
+    win._show_toast = lambda msg, timeout=3: toasts.append(msg)  # type: ignore[method-assign]
+    try:
+        win._cluster_combo.set_selected(1)
+        _pump()
+        assert win._get_selected_cluster_id() == ephemeral.id
+
+        assert win._scripts_hint.get_visible() is True
+        assert win._scripts_hint.get_label() == "Temporary clusters do not support scripts"
+        assert win._add_script_btn.get_sensitive() is False
+        assert win._add_script_btn.get_tooltip_text() == "Temporary clusters do not support scripts"
+        assert win._scripts_scrolled.get_visible() is False
+
+        toasts.clear()
+        assert win._selected_cluster_for_edit() is None
+        assert toasts == ["Temporary clusters do not support scripts"]
+
+        toasts.clear()
+        win._run_script(ClusterScript(name="deploy", command="echo hi"))
+        assert toasts == ["Temporary clusters do not support scripts"]
+    finally:
+        if win._update_timer:
+            GLib.source_remove(win._update_timer)
+        win.destroy()
+        parent.destroy()
+        store.close()

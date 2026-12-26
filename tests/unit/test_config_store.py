@@ -879,3 +879,79 @@ def test_ephemeral_membership_survives_cluster_membership_sync(path: Path) -> No
     assert ephemeral.members == [C1]
     assert store.cluster_ids_for(store.tree.get(C1)) == [uid(71)]
     store.close()
+
+
+def test_replace_clusters_syncs_membership_both_ways_and_notifies_once(path: Path) -> None:
+    """Saving the cluster editor's copy rewrites connection.cluster_ids from
+    the clusters (add/remove members, drop removed clusters) in one change."""
+    from pac_manager.core.model import Cluster
+
+    store = ConfigStore(path)
+    store.load()
+    a, b, c = uid(101), uid(102), uid(103)
+    dangling = uid(104)
+    store.replace_clusters([Cluster(id=a, name="A"), Cluster(id=b, name="B")])
+    store.add_connection(conn(id_=C1, name="one", cluster_ids=[a]))
+    store.add_connection(conn(id_=C2, name="two", cluster_ids=[b]))
+    store.add_connection(conn(id_=C3, name="three"))
+
+    changes: list[ConfigStore] = []
+    store.subscribe(changes.append)
+
+    # A: keeps C1, gains C2 + an unknown id; B is removed; C is new for C1.
+    store.replace_clusters(
+        [
+            Cluster(id=a, name="A", members=[C1, C2, dangling, C1]),
+            Cluster(id=c, name="C", members=[C1]),
+        ]
+    )
+
+    clusters = {cluster.id: cluster for cluster in store.config.clusters}
+    assert clusters[a].members == [C1, C2, dangling]
+    assert clusters[c].members == [C1]
+    assert store.tree.get(C1).cluster_ids == [a, c]
+    assert store.tree.get(C2).cluster_ids == [a]
+    assert store.tree.get(C3).cluster_ids == []
+    # A foreign member id is kept so opening the cluster still reports it.
+    assert b not in clusters
+    assert len(changes) == 1
+    assert store.dirty is True
+    store.close()
+
+
+def test_set_connection_clusters_is_authoritative_and_validated(path: Path) -> None:
+    from pac_manager.core.model import Cluster
+
+    store = ConfigStore(path)
+    store.load()
+    a, b = uid(111), uid(112)
+    store.replace_clusters([Cluster(id=a, name="A"), Cluster(id=b, name="B")])
+    store.add_connection(conn(id_=C1, name="one"))
+
+    store.set_connection_clusters(C1, [a, b, uid(999), a])
+    assert store.tree.get(C1).cluster_ids == [a, b]
+    assert store.config.clusters[0].members == [C1]
+    assert store.config.clusters[1].members == [C1]
+
+    # Assigning to only B removes the A side too.
+    store.set_connection_clusters(C1, [b])
+    assert store.tree.get(C1).cluster_ids == [b]
+    assert store.config.clusters[0].members == []
+    assert store.config.clusters[1].members == [C1]
+    store.close()
+
+
+def test_deleting_connection_prunes_cluster_members(path: Path) -> None:
+    from pac_manager.core.model import Cluster
+
+    store = ConfigStore(path)
+    store.load()
+    a = uid(121)
+    store.replace_clusters([Cluster(id=a, name="A")])
+    store.add_connection(conn(id_=C1, name="one", cluster_ids=[a]))
+    store.add_connection(conn(id_=C2, name="two", cluster_ids=[a]))
+
+    store.delete(C1)
+
+    assert store.config.clusters[0].members == [C2]
+    store.close()

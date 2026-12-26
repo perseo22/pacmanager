@@ -84,3 +84,20 @@ def test_send_scripts_to_sessions_counts_sends() -> None:
     sessions = [_session(), _session(), _session(running=False)]
     # 2 scripts x 2 running sessions; the dead session is skipped.
     assert send_scripts_to_sessions(scripts, sessions, store) == 4
+
+
+def test_expand_script_command_prefers_effective_profile_variables() -> None:
+    """Cluster/group/global variables come from the session's effective
+    profile (connection < cluster < global), including secret-resolved values."""
+    from types import SimpleNamespace
+
+    store = SimpleNamespace(config=SimpleNamespace(global_variables=[Variable("APP", "pac")]))
+    session = _session(variables=[Variable("PORT", "2222"), Variable("REGION", "local")])
+    session.profile = SimpleNamespace(  # type: ignore[assignment]
+        variables={"PORT": "2222", "REGION": "eu-west", "APP": "from-profile"}
+    )
+    command = "deploy --region <V:REGION> --app <V:APP> -p <V:PORT>"
+    assert (
+        expand_script_command(command, session, store)
+        == "deploy --region eu-west --app from-profile -p 2222"
+    )

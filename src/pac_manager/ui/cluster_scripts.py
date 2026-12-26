@@ -31,11 +31,19 @@ def expand_script_command(
     """Expand the variable tokens in *command* for one member *session*."""
     from pac_manager.core.variables import ExpansionContext, expand
 
-    variables_dict = (
-        {var.name: var.value for var in session.connection.variables}
-        if session.connection.variables
-        else {}
-    )
+    # Use the session's effective variables (connection > group > cluster >
+    # global, including the cluster context the tab was opened through) when
+    # an effective profile is attached; fall back to connection + global
+    # variables for lightweight records without one.
+    profile = getattr(session, "profile", None)
+    if profile is not None:
+        variables_dict = dict(profile.variables)
+    else:
+        variables_dict = (
+            {var.name: var.value for var in session.connection.variables}
+            if session.connection.variables
+            else {}
+        )
     globals_dict: dict[str, str] = {}
     if config_store is not None:
         globals_dict = {var.name: var.value for var in config_store.config.global_variables}

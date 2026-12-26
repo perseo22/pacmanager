@@ -389,7 +389,9 @@ def test_clusters_tab_lists_clusters_and_opens_members(
         sidebar.connect("cluster-activated", lambda _s, cid: activated_signals.append(cid))
         opened: list[Connection] = []
 
-        def _fake_open(conn: Connection, *, announce_errors: bool = True) -> bool:
+        def _fake_open(
+            conn: Connection, *, announce_errors: bool = True, cluster_id: str | None = None
+        ) -> bool:
             opened.append(conn)
             return True
 
@@ -431,7 +433,9 @@ def test_open_cluster_reports_members_that_fail_to_start(
         opened: list[Connection] = []
         errors: list[str] = []
 
-        def _fake_open(conn: Connection, *, announce_errors: bool = True) -> bool:
+        def _fake_open(
+            conn: Connection, *, announce_errors: bool = True, cluster_id: str | None = None
+        ) -> bool:
             opened.append(conn)
             # The first member fails to start, the second succeeds.
             return conn.id == second.id
@@ -588,9 +592,11 @@ def test_open_cluster_separate_windows_skips_tabs(
 
         tab_opened: list[str] = []
         window_opened: list[str] = []
-        window._open_connection = lambda conn: tab_opened.append(conn.id) or True  # type: ignore[method-assign]
-        window._open_connection_in_new_window = lambda conn: (  # type: ignore[method-assign]
-            window_opened.append(conn.id) or True
+        window._open_connection = (  # type: ignore[method-assign]
+            lambda conn, **kwargs: tab_opened.append(conn.id) or True
+        )
+        window._open_connection_in_new_window = (  # type: ignore[method-assign]
+            lambda conn, **kwargs: window_opened.append(conn.id) or True
         )
 
         window._open_cluster(cluster.id, separate_windows=True)

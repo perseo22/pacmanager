@@ -101,6 +101,10 @@ CONNECTING_TIMEOUT_SECONDS = 10
 # after opening had its tab closed because ``was_ready`` was already True.)
 SESSION_STARTUP_FAILURE_SECONDS = 3.0
 
+# Icon shown at the start of a tab whose session is broadcasting (the
+# AdwTabPage indicator slot). Standard Adwaita symbolic icon.
+_BROADCAST_BADGE_ICON = "network-transmit-receive-symbolic"
+
 
 @dataclass
 class _PendingClusterScripts:
@@ -355,6 +359,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # ... and so do session running-state changes, so a sidebar badge
         # never goes stale when its session moves to another window.
         self._session_manager.add_ui_listener(self)
+
+        # Config changes refresh the broadcast tab badges, so toggling the
+        # "Show Badge on Tabs" preference in Preferences takes effect
+        # immediately (the badges are otherwise event-driven).
+        self._config_badge_unsubscribe: Callable[[], None] | None = None
+        if config_store is not None:
+            self._config_badge_unsubscribe = config_store.subscribe(self._on_config_changed_badges)
 
         # Cluster "send on open" auto-send (P7-04). The shared manager fires
         # the connected hook on a session's first output, so the scripts land
@@ -968,6 +979,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             user_host = f"{record.connection.user}@{host}" if record.connection.user else host
             record.tab_page.set_tooltip(user_host)
 
+        # The session may have joined an active broadcast cluster at start-up
+        # (the coordinator's re-join path); its tab needs the badge.
+        self._update_broadcast_badges()
+
     def _on_session_ended(self, record: SessionRecord) -> None:
         """Handle session ended callback."""
         # A window that is already on its way out must not touch widgets that
@@ -980,6 +995,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # Subtle disconnect cue: if the tab stays open its content dims; a
         # reconnect fades it back in (_on_session_started).
         self._set_tab_disconnected(record.tab_page, True)
+        # An ended session leaves its broadcast clusters; clear the tab's
+        # badge if the tab stays open (it no longer mirrors input).
+        self._set_tab_broadcast_badge(record.tab_page, False)
         # Update tree view running indicator (colour + launched count)
         self._refresh_connection_running(record.connection_id)
 
@@ -1066,15 +1084,23 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._set_tab_loading(record.tab_page, False)
         self.feedback.show_error(f"Session error: {message}", message)
 
+    def _on_config_changed_badges(self, _store: Any) -> None:
+        """Config changed: refresh the broadcast badges (preference toggle)."""
+        if self._closing:
+            return
+        self._update_broadcast_badges()
+
     def _on_broadcast_state_changed(self, cluster_id: str, is_active: bool) -> None:
         """Handle broadcast state change for a cluster."""
         if self._closing:
             return
         self._update_broadcast_badges()
         if is_active:
-            self._show_toast(_("Broadcast enabled for cluster"))
+            self._show_toast(
+                _("Broadcast enabled — typing in a member terminal mirrors to the others")
+            )
         else:
-            self._show_toast(_("Broadcast disabled for cluster"))
+            self._show_toast(_("Broadcast disabled for this cluster"))
 
     def _on_entity_activated(self, _tree_view: Any, entity_id: str) -> None:
         """Handle entity activated (double-click/Enter on connection)."""
@@ -1144,6 +1170,28 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._show_error(_("Cluster not found: {}").format(cluster_id))
             return
         self._toggle_broadcast_for_cluster(cluster)
+
+    def _enable_broadcast_for(self, cluster: Cluster) -> None:
+        """Enable broadcast for *cluster*'s open member sessions.
+
+        Used for ephemeral "Open in Cluster" groups, which are born
+        broadcasting. Members whose session has not started (or failed to
+        start) are skipped by the coordinator; with nothing running this is a
+        no-op. The state-change callback toasts and refreshes the tab badges.
+        """
+        if self._session_manager is None:
+            return
+        coordinator = self._session_manager.cluster_coordinator
+        if coordinator.is_broadcasting(cluster.id):
+            return
+        sessions = [
+            record
+            for record in self._session_manager.get_all_sessions()
+            if record.connection_id in cluster.members
+        ]
+        if not sessions:
+            return
+        coordinator.enable_broadcast(cluster, sessions)
 
     def _toggle_broadcast_for_cluster(self, cluster: Cluster) -> None:
         """Toggle broadcast for *cluster*'s open member sessions."""
@@ -2487,6 +2535,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
     def _release_shared_resources(self) -> None:
         """Detach this window from the shared, application-level resources."""
+        if self._config_badge_unsubscribe is not None:
+            with contextlib.suppress(Exception):
+                self._config_badge_unsubscribe()
+            self._config_badge_unsubscribe = None
         manager = self._session_manager
         if manager is not None:
             with contextlib.suppress(Exception):
@@ -3344,6 +3396,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             # The ephemeral cluster's members ARE the selection, so opening it
             # opens exactly what the user picked — no old members to drag in.
             self._open_cluster(cluster.id)
+            # A temporary group exists to be typed into once and mirrored to
+            # every member: it is born broadcasting. The coordinator's
+            # state-change callback toasts and refreshes the tab badges.
+            self._enable_broadcast_for(cluster)
 
         open_btn.connect("clicked", on_open)
         self._keep_dialog_alive(dialog)
@@ -3434,28 +3490,51 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         return None
 
     def _update_broadcast_badges(self) -> None:
-        """Update visual badges on tabs for broadcasting sessions."""
+        """Refresh the broadcast indicator on every tab.
+
+        A tab can host several sessions (split panes); it shows the indicator
+        when ANY of them broadcasts. Tabs whose session ended are not touched
+        here — ``_on_session_ended`` clears their badge.
+        """
         if self._session_manager is None or self._tab_manager is None:
             return
 
         coordinator = self._session_manager.cluster_coordinator
 
-        # Update tab badges
+        broadcasting: dict[Any, bool] = {}
         for record in self._session_manager.get_all_sessions():
-            if record.tab_page and record.terminal_widget:
-                is_broadcasting = coordinator.is_session_broadcasting(record.session_id)
-                self._set_tab_broadcast_badge(record.tab_page, is_broadcasting)
+            if record.tab_page is None:
+                continue
+            is_broadcasting = coordinator.is_session_broadcasting(record.session_id)
+            broadcasting[record.tab_page] = broadcasting.get(record.tab_page, False) or (
+                is_broadcasting
+            )
+        for page, is_broadcasting in broadcasting.items():
+            self._set_tab_broadcast_badge(page, is_broadcasting)
 
     def _set_tab_broadcast_badge(self, tab_page: Any, is_broadcasting: bool) -> None:
-        """Set broadcast badge on a tab page."""
-        # Get the tab title widget
-        if not tab_page:
-            return
+        """Show or clear the broadcast indicator on a member tab.
 
-        # We can't easily modify the tab title from here, but we can use a toast
-        # or update the tab's tooltip. For a proper badge, we'd need to track
-        # tab widgets. For now, use a simple approach.
-        pass
+        The icon goes into AdwTabPage's indicator slot, which libadwaita
+        renders at the start of the tab; the "Show Badge on Tabs" preference
+        (Clusters page) gates it. Test stub pages lack the indicator API —
+        real ``AdwTabPage``s always have it.
+        """
+        if tab_page is None:
+            return
+        setter = getattr(tab_page, "set_indicator_icon", None)
+        if setter is None:
+            return
+        if is_broadcasting and self._badge_preference_enabled():
+            setter(Gio.ThemedIcon.new(_BROADCAST_BADGE_ICON))
+        else:
+            setter(None)
+
+    def _badge_preference_enabled(self) -> bool:
+        """Whether the "Show Badge on Tabs" preference is on."""
+        if self._config_store is None:
+            return True
+        return bool(self._config_store.config.settings.cluster.show_badge_on_tabs)
 
     def _execute_macro(self, macro_id: str) -> None:
         """Execute a macro on the focused terminal."""

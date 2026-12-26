@@ -132,6 +132,11 @@ class TabViewManager:
         # close_page_without_confirmation().
         self._suppress_close_confirm = False
 
+        # Armed by _on_create_window (a tab was dragged out of the window);
+        # consumed by _on_page_detached so the pane controller follows the
+        # page into the new window. One-shot with a disarm timer.
+        self._drag_transfer_target: TabViewManager | None = None
+
         # Setup tab view
         self._setup_tab_view()
 
@@ -181,6 +186,13 @@ class TabViewManager:
 
         # Page reordered
         self._tab_view.connect("page-reordered", self._on_page_reordered)
+
+        # Drag a tab out of the window (drop it on the desktop): libadwaita
+        # emits "create-window" and transfers the page into the tab view we
+        # return. The page-detached hook then walks the pane controller over
+        # to the new window (a native transfer bypasses transfer_page_to).
+        self._tab_view.connect("create-window", self._on_create_window)
+        self._tab_view.connect("page-detached", self._on_page_detached)
 
     def register_page_factory(self, page_type: str, factory: Callable[..., Gtk.Widget]) -> None:
         """Register a factory function for creating tab pages.
@@ -807,6 +819,72 @@ class TabViewManager:
 
         self.transfer_page_to(page, new_tab_manager)
         new_window.present()
+
+    def _on_create_window(self, _tab_view: Adw.TabView) -> Adw.TabView | None:
+        """A tab was dragged out of this window and dropped on the desktop.
+
+        Host it in a new detached-style window — the exploded-session look
+        (no sidebar/menubar, closes when its last tab goes). libadwaita
+        transfers the page into the tab view we return; the pane controller
+        follows via :meth:`_on_page_detached`, because a native transfer
+        does not run through :meth:`transfer_page_to`.
+        """
+        if self._application is None:
+            return None
+        create_window = getattr(self._application, "create_window", None)
+        if create_window is None:
+            log.warning("application does not support create_window()")
+            return None
+
+        new_window = create_window()
+        new_tab_manager = getattr(new_window, "_tab_manager", None)
+        if new_tab_manager is None:  # pragma: no cover — every window has one
+            new_window.present()
+            return None
+
+        set_detached = getattr(new_window, "set_detached_layout", None)
+        if set_detached is not None:
+            set_detached()
+
+        # Arm the one-shot adoption target. If the transfer never follows
+        # (the drag ended up cancelled), a short timer disarms it so a later
+        # unrelated page-detach cannot misplace a pane controller.
+        self._drag_transfer_target = new_tab_manager
+        GLib.timeout_add(1000, self._disarm_drag_transfer_target)
+        new_window.present()
+        return new_tab_manager._tab_view
+
+    def _disarm_drag_transfer_target(self) -> bool:
+        """Disarm timer callback: drop a stale drag target. False: one-shot."""
+        self._drag_transfer_target = None
+        return False
+
+    def _on_page_detached(self, _tab_view: Adw.TabView, page: Adw.TabPage, _position: int) -> None:
+        """A page left this view.
+
+        libadwaita 1.10 emits ``page-detached`` with ``(view, page,
+        position)`` — the position parameter must be accepted even though
+        this handler ignores it (a handler with the wrong arity raises
+        ``TypeError``, which PyGObject prints and swallows: the drag looked
+        half-broken with only a console error).
+
+        For a drag-out transfer armed by :meth:`_on_create_window`, the pane
+        controller must follow the page into the new window — the native
+        transfer never runs :meth:`transfer_page_to`, which is what normally
+        walks it over. Every other detach (a closed tab, an explicit move)
+        has no armed target and is handled elsewhere.
+        """
+        target = self._drag_transfer_target
+        if target is None:
+            return
+        self._drag_transfer_target = None  # one-shot
+        controller = self._pane_controllers.pop(page, None)
+        if controller is not None and page not in target._pane_controllers:
+            target._pane_controllers[page] = controller
+        # A native transfer fires no owner hook of its own (see
+        # transfer_page_to), so refresh both windows' no-tabs overlays.
+        self._fire_pages_changed()
+        target._fire_pages_changed()
 
     def rename_tab(self, page: Adw.TabPage, new_title: str) -> None:
         """Rename a tab."""

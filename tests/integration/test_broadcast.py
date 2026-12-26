@@ -474,5 +474,49 @@ class TestBroadcast:
         assert len(active) == 2
 
 
+def test_enable_broadcast_works_with_real_session_clients() -> None:
+    """Regression (2026-12-26): every test above builds *mock* clients —
+    which hid a fatal bug for four weeks.
+
+    ``SessionClient`` is a plain ``@dataclass`` and therefore unhashable
+    (``__eq__`` generated, ``__hash__ = None``). ``BroadcastSession`` stored
+    the client and the member *set* hashed it on every ``add``, so enabling
+    broadcast for any real session raised ``TypeError: unhashable type:
+    'SessionClient'`` — swallowed by GTK's signal dispatch, so the feature
+    looked dead with nothing but a console error. The fix excludes the
+    client from equality/hashing (members are identified by ``session_id``).
+
+    This test uses the real client class; nothing is spawned (``_running``
+    is set directly and ``write`` is replaced by a recorder).
+    """
+    import uuid
+    from types import SimpleNamespace
+
+    from pac_manager.core.model import Cluster
+
+    coordinator = ClusterCoordinator()
+    c1, c2 = uuid.uuid4().hex, uuid.uuid4().hex
+    cluster = Cluster(id=uuid.uuid4().hex, name="prod", members=[c1, c2])
+
+    def real_client() -> SessionClient:
+        client = SessionClient()
+        client._running = True  # pretend the backend is up; nothing is spawned
+        return client
+
+    r1 = SimpleNamespace(session_id="s1", connection_id=c1, client=real_client())
+    r2 = SimpleNamespace(session_id="s2", connection_id=c2, client=real_client())
+
+    coordinator.enable_broadcast(cluster, [r1, r2])  # used to raise TypeError
+    assert coordinator.is_broadcasting(cluster.id)
+    assert coordinator.is_session_broadcasting("s1")
+    assert coordinator.is_session_broadcasting("s2")
+
+    # And typing in one member is mirrored to the other's client.
+    written: list[bytes] = []
+    r2.client.write = lambda data: written.append(data)  # type: ignore[method-assign]
+    coordinator.broadcast_input("s1", b"hi")
+    assert written == [b"hi"]
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

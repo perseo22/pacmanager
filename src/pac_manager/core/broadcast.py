@@ -8,7 +8,7 @@ from __future__ import annotations
 import contextlib
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -20,10 +20,19 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True, unsafe_hash=True)
 class BroadcastSession:
-    """A session participating in broadcast."""
+    """A session participating in broadcast.
+
+    ``client`` is ``compare=False``: it is excluded from ``__eq__`` and
+    ``__hash__``. The real :class:`~pac_manager.backends.client.SessionClient`
+    is a plain ``@dataclass`` and therefore unhashable (``__hash__ = None``),
+    so hashing it — which the member *set* does on every ``add`` — raised
+    ``TypeError: unhashable type: 'SessionClient'`` and silently broke
+    broadcast for every real session. A member is identified by its
+    ``session_id``; the client is an opaque payload carried alongside.
+    """
 
     session_id: str
-    client: Any  # SessionClient
+    client: Any = field(compare=False, repr=False)  # SessionClient
     cluster_id: str
     connection_id: str
 

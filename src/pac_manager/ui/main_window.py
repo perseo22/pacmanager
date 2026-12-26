@@ -703,6 +703,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             "move-to-new-window": lambda a, p: (
                 self._move_tab_to_new_window() if self._tab_manager else None
             ),
+            "move-to-main-window": lambda a, p: (
+                self._move_tab_to_main_window() if self._tab_manager else None
+            ),
             "rename-tab": lambda a, p: self._rename_tab() if self._tab_manager else None,
         }
 
@@ -3813,6 +3816,63 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             page = self._tab_manager._tab_view.get_selected_page()
             if page:
                 self._tab_manager.move_to_new_window(page)
+
+    @property
+    def is_primary_window(self) -> bool:
+        """True for the main window — not a secondary or detached one.
+
+        Detached/secondary windows use this to offer "Move to Main PAC
+        Window" (and to hide it in the main window itself, where it would be
+        a no-op).
+        """
+        return not self._is_secondary and not self._is_detached
+
+    def _find_primary_window(self) -> PacManagerWindow | None:
+        """The main (primary) window, if it is open and is not this one.
+
+        The primary window is the non-secondary, non-detached one — the first
+        window the application opened. Detached/secondary windows move their
+        tabs back here.
+        """
+        application = self.get_application()
+        if application is None:
+            return None
+        for window in application.get_windows():
+            if window is self or not isinstance(window, PacManagerWindow):
+                continue
+            if not _is_live_window(window):
+                continue
+            if not window._is_secondary and not window._is_detached:
+                return window
+        return None
+
+    def _move_tab_to_main_window(self) -> None:
+        """Move the current tab back into the main (primary) window.
+
+        The inverse of "Move to New Window": the tab — and its live session,
+        which the shared manager keeps running — transfers to the primary
+        window, and a detached window that just lost its last tab closes
+        itself. Only offered outside the main window (the menu hides it
+        there); the guards below cover palette/accelerator activation.
+        """
+        if not self._tab_manager:
+            return
+        if self.is_primary_window:
+            self._show_toast(_("This tab is already in the main window"))
+            return
+        page = self._tab_manager._tab_view.get_selected_page()
+        if page is None:
+            return
+        main = self._find_primary_window()
+        main_manager = getattr(main, "_tab_manager", None) if main is not None else None
+        if main_manager is None:
+            self._show_toast(_("No main window is open"))
+            return
+        self._tab_manager.transfer_page_to(page, main_manager)
+        main.present()  # type: ignore[union-attr]
+        # A detached window that just lost its last tab closes itself.
+        if self._is_detached and self.tab_view is not None and self.tab_view.get_n_pages() == 0:
+            GLib.idle_add(self._maybe_close_detached_window)
 
     # -- Explode / gather windows (P2-12) -------------------------------------
 

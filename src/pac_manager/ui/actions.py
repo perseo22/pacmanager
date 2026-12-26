@@ -349,6 +349,12 @@ _WIN_ACTIONS: tuple[ActionDef, ...] = (
         _("Move the current tab to a new window"),
     ),
     ActionDef(
+        "move-to-main-window",
+        ActionScope.WIN,
+        _("Move to Main PAC Window"),
+        _("Move the current tab back to the main window"),
+    ),
+    ActionDef(
         "save-session-log",
         ActionScope.WIN,
         _("Save Session Log…"),

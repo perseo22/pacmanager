@@ -442,7 +442,9 @@ def test_terminal_context_menu_actions_are_registered(
     """
     window = _open(application, _store(tmp_path, 0))
     try:
-        menu = menus_module.build_terminal_context_menu()
+        # show_move_to_main=True so the menu also references the detach-inverse
+        # action; both must resolve on the window.
+        menu = menus_module.build_terminal_context_menu(show_move_to_main=True)
         assert menu is not None and menu.get_n_items() > 0
 
         # The window must resolve every action the menu references. These are
@@ -460,6 +462,8 @@ def test_terminal_context_menu_actions_are_registered(
             "split-down",
             "close-pane",
             "assign-session-cluster",
+            "move-to-new-window",
+            "move-to-main-window",
         }
         for name in expected:
             assert window.lookup_action(name) is not None, f"win.{name} is not registered"

@@ -314,7 +314,7 @@ def build_tree_background_menu() -> Gio.Menu:
     return menu
 
 
-def build_terminal_context_menu() -> Gio.Menu:
+def build_terminal_context_menu(show_move_to_main: bool = False) -> Gio.Menu:
     """Build the right-click context menu for a terminal.
 
     Every item maps to an existing **window** action (``ActionScope.WIN`` in
@@ -324,10 +324,19 @@ def build_terminal_context_menu() -> Gio.Menu:
     right-clicked terminal before popping this up (see
     :meth:`TerminalWidget._on_right_click`).
 
+    Args:
+        show_move_to_main: offer "Move to Main PAC Window" as well. True
+            outside the main window (detached/secondary), where moving the tab
+            back is meaningful; the main window itself passes False (the item
+            would be a no-op there). "Move to New Window" is always offered.
+
     Was ``build_pane_context_menu`` (pane actions only, and never wired up);
     replaced by this full menu when the terminal right-click was implemented.
     """
     menu = Gio.Menu()
+    window_items = [_item(_("Move to New Window"), "win.move-to-new-window")]
+    if show_move_to_main:
+        window_items.append(_item(_("Move to Main PAC Window"), "win.move-to-main-window"))
     _append_sections(
         menu,
         _section(
@@ -353,6 +362,7 @@ def build_terminal_context_menu() -> Gio.Menu:
             _item(_("Split Down"), "win.split-down"),
             _item(_("Close Pane"), "win.close-pane"),
         ),
+        _section(*window_items),
     )
     return menu
 

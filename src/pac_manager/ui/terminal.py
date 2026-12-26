@@ -332,7 +332,12 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         from pac_manager.ui.menus import build_terminal_context_menu
 
         self.terminal.grab_focus()
-        self._popup_menu(build_terminal_context_menu(), x, y)
+        # "Move to Main PAC Window" only makes sense outside the main window
+        # (detached/secondary); the main window passes False so the item is
+        # hidden there. get_root() is the hosting PacManagerWindow.
+        window = self.get_root()
+        show_move_to_main = not getattr(window, "is_primary_window", True)
+        self._popup_menu(build_terminal_context_menu(show_move_to_main=show_move_to_main), x, y)
 
     def _popup_menu(self, menu: Gio.Menu, x: float, y: float) -> None:
         """Pop *menu* up at terminal coordinates (x, y)."""

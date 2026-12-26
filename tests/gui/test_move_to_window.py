@@ -40,6 +40,10 @@ def application() -> Iterator[Adw.Application]:
         application_id=f"org.pacmanager.MoveToWindow{os.getpid()}",
         flags=Gio.ApplicationFlags.NON_UNIQUE,
     )
+    # Emit GApplication::startup so windows created afterwards are listed by
+    # application.get_windows() — "Move to Main PAC Window" finds the primary
+    # window that way (the real app is always started).
+    app.register(None)
     yield app
 
 
@@ -104,4 +108,91 @@ def test_move_tab_to_new_window(
         for w in created:
             w.destroy()
         window.destroy()
+        _pump(0.2)
+
+
+@needs_display
+def test_move_tab_to_main_window_returns_it_and_closes_the_detached_window(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """'Move to Main PAC Window' is the inverse of moving out: the tab (and
+    its live session) transfers back to the primary window, and the detached
+    window closes itself once it is empty."""
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    conn = Connection(id=uuid.uuid4().hex, name="move-me", type=ConnectionType.LOCAL)
+    store.add_connection(conn)
+
+    main = main_window_module.PacManagerWindow(application=application, config_store=store)
+    main.present()
+    _pump(0.4)
+    main._open_connection(conn)
+    _pump(0.4)
+    record = main._session_manager.get_all_sessions()[0]
+    page = record.tab_page
+
+    created: list = []
+
+    def create_window():  # type: ignore[no-untyped-def]
+        w = main_window_module.PacManagerWindow(
+            application=application, config_store=store, is_secondary=True
+        )
+        created.append(w)
+        return w
+
+    application.create_window = create_window  # type: ignore[attr-defined]
+    try:
+        # Pop the tab out into a detached window.
+        main._tab_manager.move_to_new_window(page)
+        _pump(0.4)
+        detached = created[0]
+        assert detached._is_detached is True
+        assert main._tab_manager._tab_view.get_n_pages() == 0
+        assert detached._tab_manager._tab_view.get_n_pages() == 1
+
+        # From the detached window, move the tab back to the main window.
+        detached._tab_manager._tab_view.set_selected_page(page)
+        _pump(0.2)
+        detached._move_tab_to_main_window()
+        _pump(0.5)
+
+        # The tab is back in the primary window and its session survived.
+        assert main._tab_manager._tab_view.get_n_pages() == 1
+        assert main._session_manager.get_session(record.session_id) is record
+        # The emptied detached window closed itself.
+        assert detached._closing is True
+    finally:
+        if hasattr(application, "create_window"):
+            delattr(application, "create_window")
+        for w in created:
+            w.destroy()
+        main.destroy()
+        _pump(0.2)
+
+
+@needs_display
+def test_move_to_main_window_is_hidden_in_the_primary_window(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The terminal menu offers 'Move to Main PAC Window' only outside the
+    primary window — in the main window the item would be a no-op."""
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+    store = ConfigStore(tmp_path / "pac.yml")
+    main = main_window_module.PacManagerWindow(application=application, config_store=store)
+    main.present()
+    _pump(0.3)
+    secondary: main_window_module.PacManagerWindow | None = None
+    try:
+        assert main.is_primary_window is True
+        secondary = main_window_module.PacManagerWindow(
+            application=application, config_store=store, is_secondary=True
+        )
+        assert secondary.is_primary_window is False
+        secondary.set_detached_layout()
+        assert secondary.is_primary_window is False
+    finally:
+        if secondary is not None:
+            secondary.destroy()
+        main.destroy()
         _pump(0.2)

@@ -829,16 +829,23 @@ class TabViewManager:
         follows via :meth:`_on_page_detached`, because a native transfer
         does not run through :meth:`transfer_page_to`.
         """
+        log.info("create-window: tab dragged out; hosting it in a new window")
         if self._application is None:
+            log.warning("create-window: no application; cannot host the tab")
             return None
         create_window = getattr(self._application, "create_window", None)
         if create_window is None:
             log.warning("application does not support create_window()")
             return None
 
-        new_window = create_window()
+        try:
+            new_window = create_window()
+        except Exception:
+            log.exception("create-window: hosting window failed")
+            return None
         new_tab_manager = getattr(new_window, "_tab_manager", None)
         if new_tab_manager is None:  # pragma: no cover — every window has one
+            log.warning("create-window: new window has no tab manager")
             new_window.present()
             return None
 
@@ -852,6 +859,7 @@ class TabViewManager:
         self._drag_transfer_target = new_tab_manager
         GLib.timeout_add(1000, self._disarm_drag_transfer_target)
         new_window.present()
+        log.info("create-window: new window ready; returning its tab view")
         return new_tab_manager._tab_view
 
     def _disarm_drag_transfer_target(self) -> bool:
@@ -874,13 +882,22 @@ class TabViewManager:
         walks it over. Every other detach (a closed tab, an explicit move)
         has no armed target and is handled elsewhere.
         """
+        title = page.get_title() if hasattr(page, "get_title") else "?"
         target = self._drag_transfer_target
+        log.debug("page-detached: title=%r armed_drag_target=%s", title, target is not None)
         if target is None:
+            # Not a drag-out transfer (a closed tab, an explicit move, or a
+            # drag libadwaita did not arm) — nothing to adopt here.
             return
         self._drag_transfer_target = None  # one-shot
         controller = self._pane_controllers.pop(page, None)
         if controller is not None and page not in target._pane_controllers:
             target._pane_controllers[page] = controller
+        log.info(
+            "page-detached: drag-out transfer completed (title=%r); controller adopted=%s",
+            title,
+            controller is not None,
+        )
         # A native transfer fires no owner hook of its own (see
         # transfer_page_to), so refresh both windows' no-tabs overlays.
         self._fire_pages_changed()

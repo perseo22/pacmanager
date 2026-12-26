@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 18:40+0100\n"
+"POT-Creation-Date: 2026-12-26 13:34+0100\n"
 "PO-Revision-Date: 2026-12-21 08:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -40,9 +40,9 @@ msgid "PAC Manager — Configuration Error"
 msgstr "PAC Manager — configuratiefout"
 
 #: src/pac_manager/app.py:289 src/pac_manager/ui/dialogs.py:361
-#: src/pac_manager/ui/tab_view.py:383 src/pac_manager/ui/preferences.py:1059
+#: src/pac_manager/ui/tab_view.py:395 src/pac_manager/ui/preferences.py:1059
 #: src/pac_manager/ui/preferences.py:1073
-#: src/pac_manager/ui/main_window.py:2272
+#: src/pac_manager/ui/main_window.py:2320
 msgid "Close"
 msgstr "Sluiten"
 
@@ -52,7 +52,7 @@ msgstr "Kan een item niet naar een eigen subitem verplaatsen"
 
 #: src/pac_manager/ui/tree_view.py:1098 src/pac_manager/ui/menus.py:142
 #: src/pac_manager/ui/menus.py:267 src/pac_manager/ui/actions.py:226
-#: src/pac_manager/ui/main_window.py:1724
+#: src/pac_manager/ui/main_window.py:1772
 msgid "Rename"
 msgstr "Naam wijzigen"
 
@@ -76,15 +76,15 @@ msgstr "Deze actie kan niet ongedaan worden gemaakt."
 #: src/pac_manager/ui/pcc.py:680 src/pac_manager/ui/pcc.py:796
 #: src/pac_manager/ui/recording_browser.py:342
 #: src/pac_manager/ui/quick_connect.py:147 src/pac_manager/ui/feedback.py:146
-#: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:383
+#: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:395
 #: src/pac_manager/ui/preferences.py:907
 #: src/pac_manager/ui/preferences.py:1123
-#: src/pac_manager/ui/main_window.py:1625
-#: src/pac_manager/ui/main_window.py:1792
-#: src/pac_manager/ui/main_window.py:3213
-#: src/pac_manager/ui/main_window.py:3326
-#: src/pac_manager/ui/main_window.py:3525
-#: src/pac_manager/ui/main_window.py:4468
+#: src/pac_manager/ui/main_window.py:1673
+#: src/pac_manager/ui/main_window.py:1840
+#: src/pac_manager/ui/main_window.py:3265
+#: src/pac_manager/ui/main_window.py:3378
+#: src/pac_manager/ui/main_window.py:3604
+#: src/pac_manager/ui/main_window.py:4547
 #: src/pac_manager/ui/editor/connection_editor.py:231
 #: src/pac_manager/ui/editor/connection_editor.py:1835
 #: src/pac_manager/ui/editor/connection_editor.py:1987
@@ -116,8 +116,8 @@ msgstr "Annuleren"
 #: src/pac_manager/ui/tree_view.py:1135
 #: src/pac_manager/ui/recording_browser.py:342 src/pac_manager/ui/menus.py:143
 #: src/pac_manager/ui/menus.py:268 src/pac_manager/ui/actions.py:223
-#: src/pac_manager/ui/main_window.py:1625
-#: src/pac_manager/ui/main_window.py:1792
+#: src/pac_manager/ui/main_window.py:1673
+#: src/pac_manager/ui/main_window.py:1840
 msgid "Delete"
 msgstr "Verwijderen"
 
@@ -142,11 +142,11 @@ msgstr "Favorieten"
 msgid "Clusters"
 msgstr "Clusters"
 
-#: src/pac_manager/ui/tree_view.py:1610 src/pac_manager/ui/main_window.py:4568
+#: src/pac_manager/ui/tree_view.py:1610 src/pac_manager/ui/main_window.py:4647
 msgid "Filter connections"
 msgstr "Verbindingen filteren"
 
-#: src/pac_manager/ui/tree_view.py:1623 src/pac_manager/ui/main_window.py:4576
+#: src/pac_manager/ui/tree_view.py:1623 src/pac_manager/ui/main_window.py:4655
 msgid "No connections"
 msgstr "Geen verbindingen"
 
@@ -205,7 +205,7 @@ msgstr "{count} leden"
 
 #: src/pac_manager/ui/tree_view.py:2073
 #: src/pac_manager/ui/recording_browser.py:302
-#: src/pac_manager/ui/main_window.py:3329
+#: src/pac_manager/ui/main_window.py:3381
 msgid "Open"
 msgstr "Openen"
 
@@ -249,7 +249,7 @@ msgstr "PuTTY-sessies (INI)"
 msgid "Import Configuration"
 msgstr "Configuratie importeren"
 
-#: src/pac_manager/ui/import_dialog.py:233 src/pac_manager/ui/tab_view.py:937
+#: src/pac_manager/ui/import_dialog.py:233 src/pac_manager/ui/tab_view.py:1015
 msgid "Welcome"
 msgstr "Welkom"
 
@@ -376,7 +376,7 @@ msgstr "Analyseren van de configuratie mislukt: {error}"
 #: src/pac_manager/ui/quick_connect.py:586
 #: src/pac_manager/ui/quick_connect.py:597 src/pac_manager/ui/feedback.py:130
 #: src/pac_manager/ui/feedback.py:145 src/pac_manager/ui/feedback.py:196
-#: src/pac_manager/ui/main_window.py:2019
+#: src/pac_manager/ui/main_window.py:2067
 #: src/pac_manager/ui/editor/connection_editor.py:898
 #: src/pac_manager/ui/editor/connection_editor.py:1210
 #: src/pac_manager/ui/editor/connection_editor.py:2488
@@ -503,7 +503,7 @@ msgid "Show standard error in the output view"
 msgstr "Foutuitvoer (stderr) weergeven in het uitvoerpaneel"
 
 #: src/pac_manager/ui/pipe_view.py:162 src/pac_manager/ui/pcc.py:558
-#: src/pac_manager/ui/main_window.py:3525
+#: src/pac_manager/ui/main_window.py:3604
 msgid "Run"
 msgstr "Uitvoeren"
 
@@ -659,7 +659,7 @@ msgid "Output saved to {}"
 msgstr "Uitvoer opgeslagen in {}"
 
 #: src/pac_manager/ui/pipe_view.py:727 src/pac_manager/ui/quick_connect.py:595
-#: src/pac_manager/ui/main_window.py:2017
+#: src/pac_manager/ui/main_window.py:2065
 #: src/pac_manager/ui/editor/cluster_editor.py:696
 #: src/pac_manager/ui/editor/cluster_editor.py:824
 #: src/pac_manager/ui/editor/cluster_editor.py:962
@@ -698,8 +698,8 @@ msgstr "(geen)"
 msgid "Power Cluster Controller"
 msgstr "Power Cluster Controller"
 
-#: src/pac_manager/ui/pcc.py:201 src/pac_manager/ui/main_window.py:647
-#: src/pac_manager/ui/main_window.py:3184
+#: src/pac_manager/ui/pcc.py:201 src/pac_manager/ui/main_window.py:658
+#: src/pac_manager/ui/main_window.py:3236
 #: src/pac_manager/ui/editor/macro_editor.py:84
 #: src/pac_manager/ui/editor/macro_editor.py:398
 msgid "Cluster"
@@ -813,7 +813,7 @@ msgstr "Geen cluster geselecteerd"
 msgid "Cluster not found"
 msgstr "Cluster niet gevonden"
 
-#: src/pac_manager/ui/pcc.py:617 src/pac_manager/ui/main_window.py:1158
+#: src/pac_manager/ui/pcc.py:617 src/pac_manager/ui/main_window.py:1206
 msgid "No active sessions for cluster members"
 msgstr "Geen actieve sessies voor clusterleden"
 
@@ -1281,12 +1281,12 @@ msgid "Fullscreen"
 msgstr "Schermvullend"
 
 #: src/pac_manager/ui/menus.py:127 src/pac_manager/ui/menus.py:292
-#: src/pac_manager/ui/actions.py:360 src/pac_manager/ui/tab_view.py:269
+#: src/pac_manager/ui/actions.py:360 src/pac_manager/ui/tab_view.py:281
 msgid "Explode Tabs into Windows"
 msgstr "Tabbladen splitsen in vensters"
 
 #: src/pac_manager/ui/menus.py:128 src/pac_manager/ui/menus.py:293
-#: src/pac_manager/ui/actions.py:366 src/pac_manager/ui/tab_view.py:270
+#: src/pac_manager/ui/actions.py:366 src/pac_manager/ui/tab_view.py:282
 msgid "Gather Windows into Tabs"
 msgstr "Vensters samenvoegen in tabbladen"
 
@@ -1428,37 +1428,37 @@ msgid "Delete Selected"
 msgstr "Selectie verwijderen"
 
 #: src/pac_manager/ui/menus.py:289 src/pac_manager/ui/actions.py:336
-#: src/pac_manager/ui/tab_view.py:266
+#: src/pac_manager/ui/tab_view.py:278
 msgid "Rename Tab…"
 msgstr "Tabbladnaam wijzigen…"
 
 #: src/pac_manager/ui/menus.py:290 src/pac_manager/ui/actions.py:342
-#: src/pac_manager/ui/tab_view.py:267
+#: src/pac_manager/ui/tab_view.py:279
 msgid "Duplicate Tab"
 msgstr "Tabblad dupliceren"
 
 #: src/pac_manager/ui/menus.py:291 src/pac_manager/ui/actions.py:348
-#: src/pac_manager/ui/tab_view.py:268
+#: src/pac_manager/ui/tab_view.py:280
 msgid "Move to New Window"
 msgstr "Verplaatsen naar nieuw venster"
 
 #: src/pac_manager/ui/menus.py:294 src/pac_manager/ui/actions.py:354
-#: src/pac_manager/ui/tab_view.py:271
+#: src/pac_manager/ui/tab_view.py:283
 msgid "Save Session Log…"
 msgstr "Sessielogboek opslaan…"
 
 #: src/pac_manager/ui/menus.py:295 src/pac_manager/ui/actions.py:329
-#: src/pac_manager/ui/dialogs.py:183 src/pac_manager/ui/tab_view.py:272
+#: src/pac_manager/ui/dialogs.py:183 src/pac_manager/ui/tab_view.py:284
 msgid "Close Tab"
 msgstr "Tabblad sluiten"
 
 #: src/pac_manager/ui/menus.py:297 src/pac_manager/ui/actions.py:372
-#: src/pac_manager/ui/tab_view.py:275
+#: src/pac_manager/ui/tab_view.py:287
 msgid "Close Other Tabs"
 msgstr "Andere tabbladen sluiten"
 
 #: src/pac_manager/ui/menus.py:298 src/pac_manager/ui/actions.py:378
-#: src/pac_manager/ui/tab_view.py:276
+#: src/pac_manager/ui/tab_view.py:288
 msgid "Close Tabs to the Right"
 msgstr "Tabbladen rechts sluiten"
 
@@ -1550,7 +1550,7 @@ msgstr "Cluster openen"
 msgid "Open all members of a cluster"
 msgstr "Alle leden van een cluster openen"
 
-#: src/pac_manager/ui/actions.py:155 src/pac_manager/ui/main_window.py:3521
+#: src/pac_manager/ui/actions.py:155 src/pac_manager/ui/main_window.py:3600
 msgid "Run Macro"
 msgstr "Macro uitvoeren"
 
@@ -1756,7 +1756,7 @@ msgstr "Broadcast in-/uitschakelen"
 msgid "Toggle cluster broadcast for the focused tab"
 msgstr "Clusterbroadcast voor het gefocuste tabblad in-/uitschakelen"
 
-#: src/pac_manager/ui/actions.py:404 src/pac_manager/ui/main_window.py:2268
+#: src/pac_manager/ui/actions.py:404 src/pac_manager/ui/main_window.py:2316
 msgid "Reconnect"
 msgstr "Opnieuw verbinden"
 
@@ -1902,7 +1902,7 @@ msgstr "Naar volgend tabblad wisselen"
 msgid "Switch to previous tab"
 msgstr "Naar vorig tabblad wisselen"
 
-#: src/pac_manager/ui/dialogs.py:184 src/pac_manager/ui/tab_view.py:346
+#: src/pac_manager/ui/dialogs.py:184 src/pac_manager/ui/tab_view.py:358
 msgid "Tab Overview"
 msgstr "Tabbladoverzicht"
 
@@ -1946,7 +1946,7 @@ msgstr "Focus naar vorig paneel"
 msgid "Diagnostics"
 msgstr "Diagnostiek"
 
-#: src/pac_manager/ui/dialogs.py:256 src/pac_manager/ui/main_window.py:3318
+#: src/pac_manager/ui/dialogs.py:256 src/pac_manager/ui/main_window.py:3370
 #: src/pac_manager/ui/editor/connection_editor.py:327
 #: src/pac_manager/ui/editor/cluster_editor.py:373
 #: src/pac_manager/ui/editor/cluster_editor.py:753
@@ -2090,33 +2090,33 @@ msgstr "Naar klembord kopiëren"
 msgid "Diagnostics copied to clipboard"
 msgstr "Diagnostiek gekopieerd naar klembord"
 
-#: src/pac_manager/ui/tab_view.py:196 src/pac_manager/ui/main_window.py:4622
+#: src/pac_manager/ui/tab_view.py:208 src/pac_manager/ui/main_window.py:4701
 msgid "No sessions"
 msgstr "Geen sessies"
 
-#: src/pac_manager/ui/tab_view.py:197
+#: src/pac_manager/ui/tab_view.py:209
 msgid "Open a connection to get started."
 msgstr "Open een verbinding om te beginnen."
 
-#: src/pac_manager/ui/tab_view.py:381
+#: src/pac_manager/ui/tab_view.py:393
 msgid "Close Tab?"
 msgstr "Tabblad sluiten?"
 
-#: src/pac_manager/ui/tab_view.py:382
+#: src/pac_manager/ui/tab_view.py:394
 msgid "Are you sure you want to close this tab?"
 msgstr "Weet u zeker dat u dit tabblad wilt sluiten?"
 
-#: src/pac_manager/ui/tab_view.py:615 src/pac_manager/ui/preferences.py:312
-#: src/pac_manager/ui/main_window.py:2373
-#: src/pac_manager/ui/main_window.py:2692
+#: src/pac_manager/ui/tab_view.py:627 src/pac_manager/ui/preferences.py:312
+#: src/pac_manager/ui/main_window.py:2421
+#: src/pac_manager/ui/main_window.py:2744
 msgid "Local Shell"
 msgstr "Locale shell"
 
-#: src/pac_manager/ui/tab_view.py:616
+#: src/pac_manager/ui/tab_view.py:628
 msgid "Local shell"
 msgstr "Locale shell"
 
-#: src/pac_manager/ui/tab_view.py:967
+#: src/pac_manager/ui/tab_view.py:1045
 msgid "Untitled"
 msgstr "Naamloos"
 
@@ -2624,286 +2624,288 @@ msgstr ""
 "Dit zet alle instellingen terug naar de standaardwaarden. Deze actie kan "
 "niet ongedaan worden gemaakt."
 
-#: src/pac_manager/ui/main_window.py:1036
+#: src/pac_manager/ui/main_window.py:1054
 #, python-brace-format
 msgid "The session exited with code {code}."
 msgstr "De sessie is afgesloten met code {code}."
 
-#: src/pac_manager/ui/main_window.py:1039
+#: src/pac_manager/ui/main_window.py:1057
 #, python-brace-format
 msgid "Connection failed: {detail}"
 msgstr "Verbinding mislukt: {detail}"
 
-#: src/pac_manager/ui/main_window.py:1075
-msgid "Broadcast enabled for cluster"
-msgstr "Broadcast ingeschakeld voor cluster"
+#: src/pac_manager/ui/main_window.py:1100
+msgid "Broadcast enabled — typing in a member terminal mirrors to the others"
+msgstr ""
+"Broadcast ingeschakeld — typen in een lidterminal wordt gerepliceerd naar de"
+" anderen"
 
-#: src/pac_manager/ui/main_window.py:1077
-msgid "Broadcast disabled for cluster"
-msgstr "Broadcast uitgeschakeld voor cluster"
+#: src/pac_manager/ui/main_window.py:1103
+msgid "Broadcast disabled for this cluster"
+msgstr "Broadcast uitgeschakeld voor dit cluster"
 
-#: src/pac_manager/ui/main_window.py:1144
-#: src/pac_manager/ui/main_window.py:3024
-#: src/pac_manager/ui/main_window.py:3422
+#: src/pac_manager/ui/main_window.py:1170
+#: src/pac_manager/ui/main_window.py:3076
+#: src/pac_manager/ui/main_window.py:3478
 #, python-brace-format
 msgid "Cluster not found: {}"
 msgstr "Cluster niet gevonden: {}"
 
-#: src/pac_manager/ui/main_window.py:1162
+#: src/pac_manager/ui/main_window.py:1210
 #, python-brace-format
 msgid "Broadcast enabled for cluster '{name}'"
 msgstr "Broadcast ingeschakeld voor cluster '{name}'"
 
-#: src/pac_manager/ui/main_window.py:1164
+#: src/pac_manager/ui/main_window.py:1212
 #, python-brace-format
 msgid "Broadcast disabled for cluster '{name}'"
 msgstr "Broadcast uitgeschakeld voor cluster '{name}'"
 
-#: src/pac_manager/ui/main_window.py:1187
+#: src/pac_manager/ui/main_window.py:1235
 msgid "Favourites apply to connections only"
 msgstr "Favorieten gelden alleen voor verbindingen"
 
-#: src/pac_manager/ui/main_window.py:1193
+#: src/pac_manager/ui/main_window.py:1241
 #, python-brace-format
 msgid "Added {name} to Favourites"
 msgstr "{name} toegevoegd aan favorieten"
 
-#: src/pac_manager/ui/main_window.py:1195
+#: src/pac_manager/ui/main_window.py:1243
 #, python-brace-format
 msgid "Removed {name} from Favourites"
 msgstr "{name} verwijderd uit favorieten"
 
-#: src/pac_manager/ui/main_window.py:1260
+#: src/pac_manager/ui/main_window.py:1308
 #, python-brace-format
 msgid "Opened {opened} of {total} connection(s); {failed} failed to start"
 msgstr ""
 "{opened} van {total} verbinding(en) geopend; {failed} konden niet starten"
 
-#: src/pac_manager/ui/main_window.py:1265
+#: src/pac_manager/ui/main_window.py:1313
 #, python-brace-format
 msgid "Opened {count} connection(s)"
 msgstr "{count} verbinding(en) geopend"
 
-#: src/pac_manager/ui/main_window.py:1334
+#: src/pac_manager/ui/main_window.py:1382
 msgid "Expect rules belong to a connection, not to a group"
 msgstr "Expect-regels behoren bij een verbinding, niet bij een groep"
 
-#: src/pac_manager/ui/main_window.py:1557
+#: src/pac_manager/ui/main_window.py:1605
 #, python-brace-format
 msgid "Duplicated {name}"
 msgstr "{name} gedupliceerd"
 
-#: src/pac_manager/ui/main_window.py:1558
-#: src/pac_manager/ui/main_window.py:1684
-#: src/pac_manager/ui/main_window.py:1832
+#: src/pac_manager/ui/main_window.py:1606
+#: src/pac_manager/ui/main_window.py:1732
+#: src/pac_manager/ui/main_window.py:1880
 msgid "Undo"
 msgstr "Ongedaan maken"
 
-#: src/pac_manager/ui/main_window.py:1621
+#: src/pac_manager/ui/main_window.py:1669
 #, python-brace-format
 msgid "Delete {name}?"
 msgstr "{name} verwijderen?"
 
-#: src/pac_manager/ui/main_window.py:1643
+#: src/pac_manager/ui/main_window.py:1691
 #, python-brace-format
 msgid "{count} item(s) will be deleted (the group and its children)."
 msgstr ""
 "Er worden {count} item(s) verwijderd (de groep en zijn onderliggende items)."
 
-#: src/pac_manager/ui/main_window.py:1647
+#: src/pac_manager/ui/main_window.py:1695
 msgid "This connection will be deleted."
 msgstr "Deze verbinding wordt verwijderd."
 
-#: src/pac_manager/ui/main_window.py:1651
+#: src/pac_manager/ui/main_window.py:1699
 msgid "Some variables are stored as secrets."
 msgstr "Sommige variabelen zijn opgeslagen als geheimen."
 
-#: src/pac_manager/ui/main_window.py:1653
+#: src/pac_manager/ui/main_window.py:1701
 msgid "Authentication secrets will be removed from the secret store."
 msgstr "Authenticatiegeheimen worden verwijderd uit de geheimenopslag."
 
-#: src/pac_manager/ui/main_window.py:1658
+#: src/pac_manager/ui/main_window.py:1706
 msgid "This action can be undone for 10 seconds."
 msgstr "Deze actie kan 10 seconden lang ongedaan worden gemaakt."
 
-#: src/pac_manager/ui/main_window.py:1683
+#: src/pac_manager/ui/main_window.py:1731
 #, python-brace-format
 msgid "Deleted {name}"
 msgstr "{name} verwijderd"
 
-#: src/pac_manager/ui/main_window.py:1725
+#: src/pac_manager/ui/main_window.py:1773
 #, python-brace-format
 msgid "Enter a new name for {name}:"
 msgstr "Voer een nieuwe naam in voor {name}:"
 
-#: src/pac_manager/ui/main_window.py:1739
+#: src/pac_manager/ui/main_window.py:1787
 #, python-brace-format
 msgid "Renamed to {name}"
 msgstr "Hernoemd naar {name}"
 
-#: src/pac_manager/ui/main_window.py:1790
+#: src/pac_manager/ui/main_window.py:1838
 #, python-brace-format
 msgid "Delete {count} item(s)?"
 msgstr "{count} item(s) verwijderen?"
 
-#: src/pac_manager/ui/main_window.py:1831
+#: src/pac_manager/ui/main_window.py:1879
 #, python-brace-format
 msgid "Deleted {count} item(s)"
 msgstr "{count} item(s) verwijderd"
 
-#: src/pac_manager/ui/main_window.py:1891
+#: src/pac_manager/ui/main_window.py:1939
 msgid "Export Connections"
 msgstr "Verbindingen exporteren"
 
-#: src/pac_manager/ui/main_window.py:1896
-#: src/pac_manager/ui/main_window.py:1963
+#: src/pac_manager/ui/main_window.py:1944
+#: src/pac_manager/ui/main_window.py:2011
 msgid "PAC Manager Export (*.pac)"
 msgstr "PAC Manager-export (*.pac)"
 
-#: src/pac_manager/ui/main_window.py:1923
+#: src/pac_manager/ui/main_window.py:1971
 #, python-brace-format
 msgid "Exported {count} item(s)"
 msgstr "{count} item(s) geëxporteerd"
 
-#: src/pac_manager/ui/main_window.py:1930
-#: src/pac_manager/ui/main_window.py:2758
+#: src/pac_manager/ui/main_window.py:1978
+#: src/pac_manager/ui/main_window.py:2810
 #, python-brace-format
 msgid "Export failed: {error}"
 msgstr "Exporteren mislukt: {error}"
 
-#: src/pac_manager/ui/main_window.py:1960
+#: src/pac_manager/ui/main_window.py:2008
 msgid "Import Connections"
 msgstr "Verbindingen importeren"
 
-#: src/pac_manager/ui/main_window.py:1998
+#: src/pac_manager/ui/main_window.py:2046
 #, python-brace-format
 msgid "Imported {count} item(s)"
 msgstr "{count} item(s) geïmporteerd"
 
-#: src/pac_manager/ui/main_window.py:2012
+#: src/pac_manager/ui/main_window.py:2060
 #, python-brace-format
 msgid "Import failed: {error}"
 msgstr "Importeren mislukt: {error}"
 
-#: src/pac_manager/ui/main_window.py:2077
-#: src/pac_manager/ui/main_window.py:3665
+#: src/pac_manager/ui/main_window.py:2125
+#: src/pac_manager/ui/main_window.py:3744
 msgid "Connection cancelled"
 msgstr "Verbinding afgebroken"
 
-#: src/pac_manager/ui/main_window.py:2160
-#: src/pac_manager/ui/main_window.py:2232
+#: src/pac_manager/ui/main_window.py:2208
+#: src/pac_manager/ui/main_window.py:2280
 #, python-brace-format
 msgid "Could not open '{name}': {reason}"
 msgstr "Kan '{name}' niet openen: {reason}"
 
-#: src/pac_manager/ui/main_window.py:2256
+#: src/pac_manager/ui/main_window.py:2304
 msgid "Session Ended"
 msgstr "Sessie beëindigd"
 
-#: src/pac_manager/ui/main_window.py:2261
+#: src/pac_manager/ui/main_window.py:2309
 #, python-brace-format
 msgid "The session has ended (exit code: {})."
 msgstr "De sessie is beëindigd (exitcode: {})."
 
-#: src/pac_manager/ui/main_window.py:2284
+#: src/pac_manager/ui/main_window.py:2332
 msgid "Session ended. Tab kept open for review."
 msgstr "Sessie beëindigd. Tabblad blijft open voor beoordeling."
 
-#: src/pac_manager/ui/main_window.py:2664
+#: src/pac_manager/ui/main_window.py:2716
 msgid "Keyboard shortcuts saved"
 msgstr "Sneltoetsen opgeslagen"
 
-#: src/pac_manager/ui/main_window.py:2732
+#: src/pac_manager/ui/main_window.py:2784
 msgid "Export Configuration"
 msgstr "Configuratie exporteren"
 
-#: src/pac_manager/ui/main_window.py:2735
+#: src/pac_manager/ui/main_window.py:2787
 msgid "PAC Manager Export (*.yml)"
 msgstr "PAC Manager-export (*.yml)"
 
-#: src/pac_manager/ui/main_window.py:2753
+#: src/pac_manager/ui/main_window.py:2805
 msgid "Configuration exported"
 msgstr "Configuratie geëxporteerd"
 
-#: src/pac_manager/ui/main_window.py:2770
+#: src/pac_manager/ui/main_window.py:2822
 msgid "ID copied to clipboard"
 msgstr "ID gekopieerd naar klembord"
 
-#: src/pac_manager/ui/main_window.py:2785
-#: src/pac_manager/ui/main_window.py:2795
-#: src/pac_manager/ui/main_window.py:2814
-#: src/pac_manager/ui/main_window.py:2859
-#: src/pac_manager/ui/main_window.py:3399
+#: src/pac_manager/ui/main_window.py:2837
+#: src/pac_manager/ui/main_window.py:2847
+#: src/pac_manager/ui/main_window.py:2866
+#: src/pac_manager/ui/main_window.py:2911
+#: src/pac_manager/ui/main_window.py:3455
 msgid "No active session for focused terminal"
 msgstr "Geen actieve sessie voor het gefocuste terminal"
 
-#: src/pac_manager/ui/main_window.py:2799
+#: src/pac_manager/ui/main_window.py:2851
 msgid "Logging disabled"
 msgstr "Logboeken uitgeschakeld"
 
-#: src/pac_manager/ui/main_window.py:2801
+#: src/pac_manager/ui/main_window.py:2853
 msgid "Logging could not be changed for this session"
 msgstr "Logboeken konden niet worden gewijzigd voor deze sessie"
 
-#: src/pac_manager/ui/main_window.py:2817
+#: src/pac_manager/ui/main_window.py:2869
 msgid "This session has no recording to save"
 msgstr "Deze sessie heeft geen opname om op te slaan"
 
-#: src/pac_manager/ui/main_window.py:2820
+#: src/pac_manager/ui/main_window.py:2872
 msgid "This session's recording is already saved"
 msgstr "De opname van deze sessie is al opgeslagen"
 
-#: src/pac_manager/ui/main_window.py:2836
+#: src/pac_manager/ui/main_window.py:2888
 #, python-brace-format
 msgid "Could not save the session log: {error}"
 msgstr "Het sessielogboek kon niet worden opgeslagen: {error}"
 
-#: src/pac_manager/ui/main_window.py:2841
-#: src/pac_manager/ui/main_window.py:2848
+#: src/pac_manager/ui/main_window.py:2893
+#: src/pac_manager/ui/main_window.py:2900
 msgid "Session log saved"
 msgstr "Sessielogboek opgeslagen"
 
-#: src/pac_manager/ui/main_window.py:2849
+#: src/pac_manager/ui/main_window.py:2901
 msgid "Open Folder"
 msgstr "Map openen"
 
-#: src/pac_manager/ui/main_window.py:2862
+#: src/pac_manager/ui/main_window.py:2914
 msgid "No log file for this session"
 msgstr "Geen logboekbestand voor deze sessie"
 
-#: src/pac_manager/ui/main_window.py:2908
+#: src/pac_manager/ui/main_window.py:2960
 #, python-brace-format
 msgid "Test failed: {error}"
 msgstr "Test mislukt: {error}"
 
-#: src/pac_manager/ui/main_window.py:2913
+#: src/pac_manager/ui/main_window.py:2965
 #, python-brace-format
 msgid "Testing {name}…"
 msgstr "{name} testen…"
 
-#: src/pac_manager/ui/main_window.py:2918
+#: src/pac_manager/ui/main_window.py:2970
 #, python-brace-format
 msgid "Test succeeded: {name}"
 msgstr "Test geslaagd: {name}"
 
-#: src/pac_manager/ui/main_window.py:2920
+#: src/pac_manager/ui/main_window.py:2972
 #, python-brace-format
 msgid "Test failed: {message}"
 msgstr "Test mislukt: {message}"
 
-#: src/pac_manager/ui/main_window.py:2964
+#: src/pac_manager/ui/main_window.py:3016
 msgid "Recent connections cleared"
 msgstr "Recente verbindingen gewist"
 
-#: src/pac_manager/ui/main_window.py:2991
+#: src/pac_manager/ui/main_window.py:3043
 msgid "Macros saved"
 msgstr "Macro's opgeslagen"
 
-#: src/pac_manager/ui/main_window.py:3029
+#: src/pac_manager/ui/main_window.py:3081
 msgid "Cluster has no members"
 msgstr "Cluster heeft geen leden"
 
-#: src/pac_manager/ui/main_window.py:3074
+#: src/pac_manager/ui/main_window.py:3126
 #, python-brace-format
 msgid ""
 "Cluster '{name}' opened with {opened} connection(s); {missing} member(s) not"
@@ -2912,56 +2914,56 @@ msgstr ""
 "Cluster '{name}' geopend met {opened} verbinding(en); {missing} lid(en) niet"
 " gevonden, {failed} kon/de(n) niet starten"
 
-#: src/pac_manager/ui/main_window.py:3080
+#: src/pac_manager/ui/main_window.py:3132
 #, python-brace-format
 msgid "Opened cluster '{name}' with {count} connections"
 msgstr "Cluster '{name}' geopend met {count} verbindingen"
 
-#: src/pac_manager/ui/main_window.py:3128
+#: src/pac_manager/ui/main_window.py:3180
 msgid "No saved connection for this session to assign"
 msgstr "Geen opgeslagen verbinding voor deze sessie om toe te wijzen"
 
-#: src/pac_manager/ui/main_window.py:3175
+#: src/pac_manager/ui/main_window.py:3227
 msgid "No clusters available. Create one first."
 msgstr "Geen clusters beschikbaar. Maak eerst één."
 
-#: src/pac_manager/ui/main_window.py:3194
+#: src/pac_manager/ui/main_window.py:3246
 msgid "Assign to Cluster"
 msgstr "Toewijzen aan cluster"
 
-#: src/pac_manager/ui/main_window.py:3202
+#: src/pac_manager/ui/main_window.py:3254
 msgid "Select a cluster:"
 msgstr "Selecteer een cluster:"
 
-#: src/pac_manager/ui/main_window.py:3217
+#: src/pac_manager/ui/main_window.py:3269
 #: src/pac_manager/ui/editor/keybindings_editor.py:491
 msgid "Assign"
 msgstr "Toewijzen"
 
-#: src/pac_manager/ui/main_window.py:3234
+#: src/pac_manager/ui/main_window.py:3286
 #, python-brace-format
 msgid "Assigned {count} connection(s) to cluster '{name}'"
 msgstr "{count} verbinding(en) toegewezen aan cluster '{name}'"
 
-#: src/pac_manager/ui/main_window.py:3253
+#: src/pac_manager/ui/main_window.py:3305
 msgid "Select at least one connection"
 msgstr "Selecteer minstens één verbinding"
 
-#: src/pac_manager/ui/main_window.py:3273
+#: src/pac_manager/ui/main_window.py:3325
 #: src/pac_manager/ui/editor/cluster_editor.py:354
 msgid "New Cluster"
 msgstr "Nieuw cluster"
 
-#: src/pac_manager/ui/main_window.py:3276
+#: src/pac_manager/ui/main_window.py:3328
 #, python-brace-format
 msgid "{first} +{count} more"
 msgstr "{first} +{count} meer"
 
-#: src/pac_manager/ui/main_window.py:3295
+#: src/pac_manager/ui/main_window.py:3347
 msgid "Open in Cluster"
 msgstr "Openen in cluster"
 
-#: src/pac_manager/ui/main_window.py:3305
+#: src/pac_manager/ui/main_window.py:3357
 #, python-brace-format
 msgid ""
 "{count} connection(s) will open in a temporary cluster. Temporary clusters "
@@ -2972,32 +2974,32 @@ msgstr ""
 "clusters bestaan alleen zolang hun sessies open zijn en worden nooit in de "
 "configuratie opgeslagen."
 
-#: src/pac_manager/ui/main_window.py:3381
+#: src/pac_manager/ui/main_window.py:3437
 msgid "Clusters saved"
 msgstr "Clusters opgeslagen"
 
-#: src/pac_manager/ui/main_window.py:3393
+#: src/pac_manager/ui/main_window.py:3449
 msgid "No terminal focused"
 msgstr "Geen terminal gefocust"
 
-#: src/pac_manager/ui/main_window.py:3408
+#: src/pac_manager/ui/main_window.py:3464
 msgid "Connection is not part of any cluster"
 msgstr "Verbinding maakt geen deel uit van een cluster"
 
-#: src/pac_manager/ui/main_window.py:3473
+#: src/pac_manager/ui/main_window.py:3552
 #, python-brace-format
 msgid "Macro not found: {}"
 msgstr "Macro niet gevonden: {}"
 
-#: src/pac_manager/ui/main_window.py:3479
+#: src/pac_manager/ui/main_window.py:3558
 msgid "No terminal focused to run macro"
 msgstr "Geen gefocust terminal om de macro uit te voeren"
 
-#: src/pac_manager/ui/main_window.py:3495
+#: src/pac_manager/ui/main_window.py:3574
 msgid "Macro"
 msgstr "Macro"
 
-#: src/pac_manager/ui/main_window.py:3523
+#: src/pac_manager/ui/main_window.py:3602
 #, python-brace-format
 msgid ""
 "Are you sure you want to run macro '{name}'?\n"
@@ -3010,63 +3012,63 @@ msgstr ""
 "Uitgebreid commando:\n"
 "{command}"
 
-#: src/pac_manager/ui/main_window.py:3546
+#: src/pac_manager/ui/main_window.py:3625
 #, python-brace-format
 msgid "Macro executed: {}"
 msgstr "Macro uitgevoerd: {}"
 
-#: src/pac_manager/ui/main_window.py:3805
+#: src/pac_manager/ui/main_window.py:3884
 msgid "No active sessions to explode into windows"
 msgstr "Geen actieve sessies om in vensters te splitsen"
 
-#: src/pac_manager/ui/main_window.py:3823
+#: src/pac_manager/ui/main_window.py:3902
 msgid "Could not open a window for every session"
 msgstr "Kon geen venster openen voor elke sessie"
 
-#: src/pac_manager/ui/main_window.py:3872
+#: src/pac_manager/ui/main_window.py:3951
 msgid "Session exploded into its own window"
 msgstr "Sessie is in een eigen venster gesplitst"
 
-#: src/pac_manager/ui/main_window.py:3875
+#: src/pac_manager/ui/main_window.py:3954
 #, python-brace-format
 msgid "{count} sessions exploded into their own windows"
 msgstr "{count} sessies zijn in eigen vensters gesplitst"
 
-#: src/pac_manager/ui/main_window.py:4011
+#: src/pac_manager/ui/main_window.py:4090
 msgid "No exploded windows to gather"
 msgstr "Geen gesplitste vensters om samen te voegen"
 
-#: src/pac_manager/ui/main_window.py:4016
+#: src/pac_manager/ui/main_window.py:4095
 msgid "No window available to gather the tabs into"
 msgstr "Geen venster beschikbaar om de tabbladen in te voegen"
 
-#: src/pac_manager/ui/main_window.py:4023
-#: src/pac_manager/ui/main_window.py:4040
+#: src/pac_manager/ui/main_window.py:4102
+#: src/pac_manager/ui/main_window.py:4119
 msgid "Could not gather the windows"
 msgstr "Kon de vensters niet samenvoegen"
 
-#: src/pac_manager/ui/main_window.py:4059
+#: src/pac_manager/ui/main_window.py:4138
 msgid "Gathered 1 tab"
 msgstr "1 tabblad samengevoegd"
 
-#: src/pac_manager/ui/main_window.py:4061
+#: src/pac_manager/ui/main_window.py:4140
 #, python-brace-format
 msgid "Gathered {count} tabs"
 msgstr "{count} tabbladen samengevoegd"
 
-#: src/pac_manager/ui/main_window.py:4129
+#: src/pac_manager/ui/main_window.py:4208
 msgid "Rename Tab"
 msgstr "Tabbladnaam wijzigen"
 
-#: src/pac_manager/ui/main_window.py:4130
+#: src/pac_manager/ui/main_window.py:4209
 msgid "Enter a new name for the tab:"
 msgstr "Voer een nieuwe naam in voor het tabblad:"
 
-#: src/pac_manager/ui/main_window.py:4461
+#: src/pac_manager/ui/main_window.py:4540
 msgid "Configuration changed on disk"
 msgstr "Configuratie gewijzigd op schijf"
 
-#: src/pac_manager/ui/main_window.py:4463
+#: src/pac_manager/ui/main_window.py:4542
 msgid ""
 "The configuration file was modified outside PAC Manager.\n"
 "Reload to discard your unsaved changes, overwrite the file with your changes, or save your changes to a new file."
@@ -3074,19 +3076,19 @@ msgstr ""
 "Het configuratiebestand is buiten PAC Manager gewijzigd.\n"
 "Herlaad om uw niet-opgeslagen wijzigingen te verwerpen, overschrijf het bestand met uw wijzigingen, of sla uw wijzigingen op in een nieuw bestand."
 
-#: src/pac_manager/ui/main_window.py:4469
+#: src/pac_manager/ui/main_window.py:4548
 msgid "Reload"
 msgstr "Herladen"
 
-#: src/pac_manager/ui/main_window.py:4470
+#: src/pac_manager/ui/main_window.py:4549
 msgid "Overwrite"
 msgstr "Overschrijven"
 
-#: src/pac_manager/ui/main_window.py:4471
+#: src/pac_manager/ui/main_window.py:4550
 msgid "Save As…"
 msgstr "Opslaan als…"
 
-#: src/pac_manager/ui/main_window.py:4493
+#: src/pac_manager/ui/main_window.py:4572
 msgid ""
 "The configuration is locked by another running instance. Your changes cannot"
 " be saved until it exits."
@@ -3094,38 +3096,38 @@ msgstr ""
 "De configuratie is vergrendeld door een andere draaiende instantie. Uw "
 "wijzigingen kunnen niet worden opgeslagen zolang deze niet is afgesloten."
 
-#: src/pac_manager/ui/main_window.py:4506
+#: src/pac_manager/ui/main_window.py:4585
 msgid "The configuration could not be reloaded."
 msgstr "De configuratie kon niet worden herladen."
 
-#: src/pac_manager/ui/main_window.py:4509
+#: src/pac_manager/ui/main_window.py:4588
 msgid "Configuration reloaded from disk"
 msgstr "Configuratie herladen van schijf"
 
-#: src/pac_manager/ui/main_window.py:4516
+#: src/pac_manager/ui/main_window.py:4595
 msgid "Save Configuration As"
 msgstr "Configuratie opslaan als"
 
-#: src/pac_manager/ui/main_window.py:4531
+#: src/pac_manager/ui/main_window.py:4610
 #, python-brace-format
 msgid "Configuration saved to {path}"
 msgstr "Configuratie opgeslagen in {path}"
 
-#: src/pac_manager/ui/main_window.py:4534
+#: src/pac_manager/ui/main_window.py:4613
 #, python-brace-format
 msgid "Save failed: {error}"
 msgstr "Opslaan mislukt: {error}"
 
-#: src/pac_manager/ui/main_window.py:4549
+#: src/pac_manager/ui/main_window.py:4628
 #: src/pac_manager/ui/editor/cluster_editor.py:385
 msgid "Search connections…"
 msgstr "Verbindingen zoeken…"
 
-#: src/pac_manager/ui/main_window.py:4577
+#: src/pac_manager/ui/main_window.py:4656
 msgid "Connections and groups will appear here."
 msgstr "Verbindingen en groepen verschijnen hier."
 
-#: src/pac_manager/ui/main_window.py:4624
+#: src/pac_manager/ui/main_window.py:4703
 msgid "Open a connection from the sidebar to get started."
 msgstr "Open een verbinding vanuit de zijbalk om te beginnen."
 
@@ -4668,6 +4670,9 @@ msgstr "Geen kleur"
 #: src/pac_manager/ui/widgets/icon_color_picker.py:409
 msgid "Custom:"
 msgstr "Aangepast:"
+
+#~ msgid "Broadcast enabled for cluster"
+#~ msgstr "Broadcast ingeschakeld voor cluster"
 
 #~ msgid "None (ask each time)"
 #~ msgstr "Geen (elke keer vragen)"

@@ -308,6 +308,167 @@ def test_assigning_running_connections_to_saved_cluster_broadcasts_and_badges(
 
 
 @needs_display
+def test_assign_dialog_creates_and_extends_temporary_cluster(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The quick "group these terminals for now" flow, end to end: the
+    assign dialog creates a temporary cluster on the spot, a second
+    connection joins the same one, typing mirrors between them and both
+    tabs are badged — and nothing is ever written to the config file."""
+    _stub_running_backend(monkeypatch)
+    c1, c2 = _connection("one"), _connection("two")
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    store.add_connection(c1)
+    store.add_connection(c2)
+    window = _open(application, store)
+    try:
+        window._open_connection(c1)
+        _pump(0.4)
+        coordinator = window._session_manager.cluster_coordinator
+        records = {r.connection_id: r for r in window._session_manager.get_all_sessions()}
+        assert set(records) == {c1.id}
+
+        # --- First assignment: create the temporary cluster. ---
+        window._show_assign_cluster_dialog([c1.id])
+        _pump(0.2)
+        first_dialog = _presented_dialog(window)
+        assert first_dialog is not None
+        combo = next(w for w in _walk(first_dialog) if isinstance(w, Adw.ComboRow))
+        model = combo.get_model()
+        assert model is not None
+        labels = [model.get_string(i) for i in range(model.get_n_items())]
+        # No saved clusters: the only entry is the create-new one, selected.
+        assert labels == ["New Temporary Cluster…"]
+        assert combo.get_selected() == 0
+        name_row = next(
+            w
+            for w in _walk(first_dialog)
+            if isinstance(w, Adw.EntryRow) and w.get_title() == "Name"
+        )
+        assert name_row.get_visible()
+        assert name_row.get_text() == "one"  # suggested from the selection
+        name_row.set_text("adhoc")
+        assign_btn = next(
+            w
+            for w in _walk(first_dialog)
+            if isinstance(w, Gtk.Button) and w.get_label() == "Assign"
+        )
+        assign_btn.emit("clicked")
+        _pump(0.4)
+
+        # The group exists only in the runtime registry...
+        assert store.config.clusters == []
+        assert len(store.ephemeral_clusters) == 1
+        cluster = store.ephemeral_clusters[0]
+        assert cluster.name == "adhoc"
+        assert cluster.members == [c1.id]
+        assert store.tree.get(c1.id).cluster_ids == []
+        # ...and broadcasting started with the member tab badged.
+        assert coordinator.is_broadcasting(cluster.id)
+        assert _badge(records[c1.id].tab_page) == main_window_module._BROADCAST_BADGE_ICON
+
+        # --- Second assignment: join the same temporary group. ---
+        window._open_connection(c2)
+        _pump(0.4)
+        records = {r.connection_id: r for r in window._session_manager.get_all_sessions()}
+        window._show_assign_cluster_dialog([c2.id])
+        _pump(0.2)
+        dialogs = [d for d in window._transient_dialogs if d is not first_dialog]
+        assert len(dialogs) == 1
+        dialog = dialogs[0]
+        combo = next(w for w in _walk(dialog) if isinstance(w, Adw.ComboRow))
+        model = combo.get_model()
+        assert model is not None
+        labels = [model.get_string(i) for i in range(model.get_n_items())]
+        # The saved list is still empty; the live group shows up marked.
+        assert labels == ["adhoc · temporary", "New Temporary Cluster…"]
+        combo.set_selected(0)
+        name_row = next(
+            w for w in _walk(dialog) if isinstance(w, Adw.EntryRow) and w.get_title() == "Name"
+        )
+        assert not name_row.get_visible(), "existing clusters need no name row"
+        assign_btn = next(
+            w for w in _walk(dialog) if isinstance(w, Gtk.Button) and w.get_label() == "Assign"
+        )
+        assign_btn.emit("clicked")
+        _pump(0.4)
+
+        assert cluster.members == [c1.id, c2.id]
+        assert store.config.clusters == []
+        assert store.tree.get(c2.id).cluster_ids == []
+        assert coordinator.is_broadcasting(cluster.id)
+        assert coordinator.is_session_broadcasting(records[c2.id].session_id)
+        assert _badge(records[c2.id].tab_page) == main_window_module._BROADCAST_BADGE_ICON
+
+        # Typing in one member mirrors to the other.
+        _WRITE_CALLS.clear()
+        records[c1.id].terminal_widget.get_terminal().emit("commit", "hi", 2)
+        _pump(0.2)
+        assert [data for client, data in _WRITE_CALLS if client is records[c2.id].client] == [b"hi"]
+
+        # Nothing was persisted: even an explicit save cannot keep the group.
+        store.save()
+        store.close()  # release the advisory lock so the reload can take it
+        reloaded = ConfigStore(tmp_path / "pac.yml")
+        reloaded.load()
+        assert reloaded.config.clusters == []
+        assert reloaded.ephemeral_clusters == []
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+@needs_display
+def test_assign_dialog_opens_with_zero_clusters(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no saved clusters the dialog still opens (the old "No clusters
+    available. Create one first." refusal is gone): the only entry is the
+    preselected "New Temporary Cluster…" with its name row visible, and
+    Cancel creates nothing."""
+    _stub_running_backend(monkeypatch)
+    c1 = _connection("one")
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    store.add_connection(c1)
+    window = _open(application, store)
+    try:
+        toasts: list[str] = []
+        monkeypatch.setattr(
+            window,
+            "_show_toast",
+            lambda msg, **_kw: toasts.append(msg),  # type: ignore[method-assign]
+        )
+        window._show_assign_cluster_dialog([c1.id])
+        _pump(0.2)
+        dialog = _presented_dialog(window)
+        assert dialog is not None
+        assert toasts == []
+        combo = next(w for w in _walk(dialog) if isinstance(w, Adw.ComboRow))
+        model = combo.get_model()
+        assert model is not None
+        assert model.get_n_items() == 1
+        assert combo.get_selected() == 0
+        name_row = next(
+            w for w in _walk(dialog) if isinstance(w, Adw.EntryRow) and w.get_title() == "Name"
+        )
+        assert name_row.get_visible()
+        assert name_row.get_text() == "one"
+
+        cancel_btn = next(
+            w for w in _walk(dialog) if isinstance(w, Gtk.Button) and w.get_label() == "Cancel"
+        )
+        cancel_btn.emit("clicked")
+        _pump(0.2)
+        assert store.ephemeral_clusters == []
+        assert store.config.clusters == []
+    finally:
+        window.destroy()
+        _pump(0.2)
+
+
+@needs_display
 def test_connection_editor_save_gains_membership_and_broadcasts(
     application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

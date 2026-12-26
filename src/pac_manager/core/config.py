@@ -271,6 +271,30 @@ class ConfigStore:
         self.ephemeral_clusters.append(cluster)
         self._notify_ephemeral()
 
+    def add_ephemeral_members(self, cluster_id: str, connection_ids: list[str]) -> bool:
+        """Add connections to an existing ephemeral cluster's membership.
+
+        Joining a live temporary group is a one-sided mutation — ephemeral
+        membership lives only on the cluster, never in
+        ``Connection.cluster_ids`` (see :meth:`cluster_ids_for`). Appends the
+        new member ids (deduplicated, order preserved), then notifies
+        :meth:`subscribe_ephemeral` listeners when membership actually
+        changed, so the sidebar and the broadcast reconciliation follow.
+        Returns whether *cluster_id* names an ephemeral cluster; the config
+        file is never touched. Callers pass ids of existing connections.
+        """
+        for cluster in self.ephemeral_clusters:
+            if cluster.id != cluster_id:
+                continue
+            members = list(dict.fromkeys([*cluster.members, *connection_ids]))
+            changed = members != cluster.members
+            cluster.members = members
+            if changed:
+                self._notify_ephemeral()
+            return True
+        log.warning("unknown ephemeral cluster %s", cluster_id)
+        return False
+
     def subscribe_ephemeral(self, callback: Callable[[ConfigStore], None]) -> Callable[[], None]:
         """Register an ephemeral-cluster change callback; returns an unsubscribe
         function. Same pattern as :meth:`subscribe`, but fired only for

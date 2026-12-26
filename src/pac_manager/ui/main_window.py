@@ -3326,31 +3326,57 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         dialog.connect("closed", _forget)
 
     def _show_assign_cluster_dialog(self, conn_ids: list[str]) -> None:
-        """Show dialog to assign connections to a cluster."""
+        """Show dialog to assign connections to a cluster.
+
+        The list covers every cluster this session can see: the saved
+        clusters, the live ephemeral ("temporary") groups from
+        ``all_clusters``, and a "New Temporary Cluster…" entry that creates
+        a fresh ephemeral group holding exactly this selection. Assigning
+        into a temporary group never touches the config file — the group is
+        runtime-only and is forgotten when its last member session ends (or
+        when PAC closes) — which makes this dialog a quick way to group
+        terminals for one work session without opening the cluster editor.
+        """
         if self._config_store is None:
             return
         config_store = self._config_store
 
-        if not config_store.config.clusters:
-            self._show_toast(_("No clusters available. Create one first."))
-            return
+        # Combo entries: (label, cluster). ``None`` is the create-new entry.
+        # Saved clusters come first, then the live ephemeral groups (marked
+        # so the two kinds stay distinguishable), then the new one.
+        entries: list[tuple[str, Cluster | None]] = []
+        ephemeral_ids = {c.id for c in config_store.ephemeral_clusters}
+        for cluster in config_store.config.clusters:
+            entries.append((cluster.name, cluster))
+        for cluster in config_store.ephemeral_clusters:
+            entries.append((_("{name} · temporary").format(name=cluster.name), cluster))
+        entries.append((_("New Temporary Cluster…"), None))
 
-        # Add cluster selection via a custom widget. (A MessageDialog was
-        # built here once but never presented — dead code, removed while
-        # converting the remaining dialogs off the deprecated MessageDialog.)
-        # For simplicity, use a basic approach - in a real implementation
-        # we'd use a proper list selection dialog
         combo = Adw.ComboRow()
         combo.set_title(_("Cluster"))
         model = Gtk.StringList()
-        for cluster in config_store.config.clusters:
-            model.append(cluster.name)
+        for label, _cluster in entries:
+            model.append(label)
         combo.set_model(model)
         combo.set_selected(0)
 
+        # Name for a new temporary cluster; only visible while the
+        # create-new entry is selected. Prefilled from the selection, like
+        # the "Open in Cluster" dialog does.
+        name_row = Adw.EntryRow()
+        name_row.set_title(_("Name"))
+        name_row.set_text(self._suggest_ephemeral_cluster_name(conn_ids))
+        name_row.set_visible(entries[0][1] is None)
+
+        def _sync_name_row(_combo: Adw.ComboRow, _param: object) -> None:
+            idx = combo.get_selected()
+            name_row.set_visible(0 <= idx < len(entries) and entries[idx][1] is None)
+
+        combo.connect("notify::selected", _sync_name_row)
+
         # Use a custom dialog with the combo
         custom_dialog = Adw.Dialog()
-        configure_dialog(custom_dialog, 400, 200)
+        configure_dialog(custom_dialog, 400, 0)
         custom_dialog.set_title(_("Assign to Cluster"))
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
@@ -3360,10 +3386,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         content.set_margin_end(12)
 
         content.append(Gtk.Label(label=_("Select a cluster:")))
-        # A ComboRow is a GtkListBoxRow: it must live in a ListBox.
+        # ComboRow/EntryRow are list-box rows: they must live in a ListBox.
         combo_list = Gtk.ListBox()
         combo_list.set_selection_mode(Gtk.SelectionMode.NONE)
         combo_list.append(combo)
+        combo_list.append(name_row)
         content.append(combo_list)
 
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -3383,27 +3410,56 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         def on_assign(_btn: Gtk.Button) -> None:
             selected_idx = combo.get_selected()
-            if selected_idx >= 0:
-                from pac_manager.core.model import Connection
+            if not 0 <= selected_idx < len(entries):
+                return
+            _label, cluster = entries[selected_idx]
+            from pac_manager.core.model import Connection
 
-                cluster = config_store.config.clusters[selected_idx]
+            # Only saved connections can be members; drop anything else
+            # (groups, stale ids) before touching any cluster.
+            connections: list[Connection] = []
+            for conn_id in conn_ids:
+                if conn_id in config_store.tree:
+                    entity = config_store.tree.get(conn_id)
+                    if isinstance(entity, Connection):
+                        connections.append(entity)
+            member_ids = list(dict.fromkeys(conn.id for conn in connections))
+            if not member_ids:
+                custom_dialog.close()
+                return
+
+            if cluster is None:
+                # New temporary cluster: runtime-only, never written to the
+                # config file. The registry notification refreshes the
+                # sidebar and the broadcast reconciliation.
+                from pac_manager.core.model import Cluster, new_id
+
+                name = name_row.get_text().strip() or self._suggest_ephemeral_cluster_name(conn_ids)
+                cluster = Cluster(id=new_id(), name=name, members=list(member_ids))
+                config_store.add_ephemeral_cluster(cluster)
+            elif cluster.id in ephemeral_ids:
+                # Join a live temporary group: membership lives on the
+                # cluster only — no connection.cluster_ids write, no save.
+                config_store.add_ephemeral_members(cluster.id, member_ids)
+            else:
                 with config_store.transaction():
-                    for conn_id in conn_ids:
-                        conn = config_store.tree.get(conn_id)
-                        if not isinstance(conn, Connection):
-                            continue
+                    for conn in connections:
                         # Membership is stored on both sides; keep any other
                         # clusters the connection already belongs to instead
                         # of replacing them with only this cluster.
                         new_ids = list(dict.fromkeys([*conn.cluster_ids, cluster.id]))
-                        config_store.set_connection_clusters(conn_id, new_ids)
+                        config_store.set_connection_clusters(conn.id, new_ids)
                 self._save_config()
-                self._sync_broadcast_after_membership_gain([cluster.id])
-                self._show_toast(
-                    _("Assigned {count} connection(s) to cluster '{name}'").format(
-                        count=len(conn_ids), name=cluster.name
-                    )
+
+            # Running member sessions start mirroring right away (and join
+            # an already-broadcasting group); the state-change callback
+            # toasts and refreshes the member-tab badges.
+            self._sync_broadcast_after_membership_gain([cluster.id])
+            self._show_toast(
+                _("Assigned {count} connection(s) to cluster '{name}'").format(
+                    count=len(member_ids), name=cluster.name
                 )
+            )
             custom_dialog.close()
 
         assign_btn.connect("clicked", on_assign)
@@ -3451,7 +3507,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         the config file), groups exactly the selection, appears in the Clusters
         tab and in PCC while its sessions are open (broadcast included), and
         disappears once the last member session closes. Assigning connections
-        to a *saved* cluster is the separate "Assign to Cluster" dialog.
+        to a cluster — saved, or a new/joined temporary one — is the separate
+        "Assign to Cluster" dialog (which does not open anything).
         """
         config_store = self._config_store
         if config_store is None:

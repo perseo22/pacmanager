@@ -803,6 +803,46 @@ def test_add_ephemeral_cluster_notifies_only_ephemeral_subscribers(path: Path) -
     assert len(ephemeral_changes) == 1
 
 
+def test_add_ephemeral_members_appends_dedupes_and_notifies(path: Path) -> None:
+    """Joining a live temporary group mutates the cluster only — no
+    ``cluster_ids`` write, no config notification — and notifies the
+    ephemeral subscribers exactly when membership changed."""
+    from pac_manager.core.model import Cluster
+
+    store = ConfigStore(path)
+    store.load()
+    store.add_connection(conn(id_=C1, name="alpha"))
+    store.add_connection(conn(id_=C2, name="beta"))
+    ephemeral = Cluster(id=uid(35), name="adhoc", members=[C1])
+    store.add_ephemeral_cluster(ephemeral)
+
+    config_changes: list[ConfigStore] = []
+    ephemeral_changes: list[ConfigStore] = []
+    store.subscribe(config_changes.append)
+    store.subscribe_ephemeral(ephemeral_changes.append)
+
+    assert store.add_ephemeral_members(ephemeral.id, [C2, C1]) is True
+    assert ephemeral.members == [C1, C2]  # deduped, existing order preserved
+    assert ephemeral_changes == [store]
+    # Ephemeral churn is not a config change: no regular notification, so
+    # nothing new marks the store dirty (it is already dirty from the two
+    # add_connection calls above) and no save is prompted by the join.
+    assert config_changes == []
+    # The saved config knows neither the group nor any membership reference.
+    assert store.config.clusters == []
+    assert store.tree.get(C2).cluster_ids == []
+
+    # Re-adding an existing member changes nothing and notifies nobody.
+    assert store.add_ephemeral_members(ephemeral.id, [C1]) is True
+    assert ephemeral.members == [C1, C2]
+    assert len(ephemeral_changes) == 1
+
+    # An unknown cluster id is a no-op False.
+    assert store.add_ephemeral_members(uid(36), [C1]) is False
+    assert len(ephemeral_changes) == 1
+    store.close()
+
+
 def test_cluster_ids_for_merges_saved_and_ephemeral(path: Path) -> None:
     from pac_manager.core.model import Cluster
 

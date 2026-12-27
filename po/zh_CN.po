@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 15:57+0100\n"
+"POT-Creation-Date: 2026-12-27 20:16+0100\n"
 "PO-Revision-Date: 2026-12-14 18:40+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -42,7 +42,7 @@ msgstr "PAC Manager — 配置错误"
 #: src/pac_manager/ui/tab_view.py:391 src/pac_manager/ui/preferences.py:1283
 #: src/pac_manager/ui/preferences.py:1297
 #: src/pac_manager/ui/main_window.py:2429
-#: src/pac_manager/ui/regex_tester.py:133
+#: src/pac_manager/ui/regex_tester.py:137
 msgid "Close"
 msgstr "关闭"
 
@@ -3547,8 +3547,8 @@ msgstr "留空则使用全局模式"
 
 #: src/pac_manager/ui/editor/connection_editor.py:920
 msgid ""
-"Leave empty to use the global pattern (empty marks connected on first output)"
-msgstr "留空则使用全局模式（留空表示首次输出即视为已连接）"
+"Leave empty to use the global pattern (shell-prompt detection by default)"
+msgstr "留空则使用全局模式（默认检测 shell 提示符）"
 
 #: src/pac_manager/ui/editor/connection_editor.py:932
 msgid "Port Forwards"
@@ -4735,74 +4735,74 @@ msgstr "无颜色"
 msgid "Custom:"
 msgstr "自定义:"
 
-#: src/pac_manager/util/pattern_presets.py:50
+#: src/pac_manager/util/pattern_presets.py:73
 msgid "Shell prompt (bash, zsh, cmd, PowerShell)"
 msgstr "Shell 提示符（bash, zsh, cmd, PowerShell）"
 
-#: src/pac_manager/util/pattern_presets.py:53
+#: src/pac_manager/util/pattern_presets.py:76
 msgid ""
 "Matches when the output ends with a shell prompt character — use it as a "
 "connected pattern"
 msgstr "当输出以 shell 提示符字符结尾时匹配——可用作连接模式"
 
-#: src/pac_manager/util/pattern_presets.py:59
+#: src/pac_manager/util/pattern_presets.py:82
 msgid "Username / login prompt"
 msgstr "用户名 / 登录提示"
 
-#: src/pac_manager/util/pattern_presets.py:62
+#: src/pac_manager/util/pattern_presets.py:85
 msgid ""
 "Matches SSH-style login prompts in English or Spanish, such as 'login:' or "
 "'username:'"
 msgstr "匹配英语或西班牙语的 SSH 风格登录提示，例如 login: 或 username:"
 
-#: src/pac_manager/util/pattern_presets.py:68
+#: src/pac_manager/util/pattern_presets.py:91
 msgid "Password prompt (Ásbrú default)"
 msgstr "密码提示（Ásbrú 默认）"
 
-#: src/pac_manager/util/pattern_presets.py:71
+#: src/pac_manager/util/pattern_presets.py:94
 msgid ""
 "Ásbrú's password detection pattern: English, Spanish and SSH key passphrase "
 "prompts"
 msgstr "Ásbrú 的密码检测模式：英语、西班牙语以及 SSH 密钥口令提示"
 
-#: src/pac_manager/ui/regex_tester.py:73
+#: src/pac_manager/ui/regex_tester.py:77
 msgid "Preset"
 msgstr "预设"
 
-#: src/pac_manager/ui/regex_tester.py:74
+#: src/pac_manager/ui/regex_tester.py:78
 msgid "Start from a ready-made prompt pattern"
 msgstr "从现成的提示模式开始"
 
-#: src/pac_manager/ui/regex_tester.py:76
+#: src/pac_manager/ui/regex_tester.py:80
 msgid "Choose a preset…"
 msgstr "选择预设…"
 
-#: src/pac_manager/ui/regex_tester.py:88
+#: src/pac_manager/ui/regex_tester.py:92
 msgid "Regular expression"
 msgstr "正则表达式"
 
-#: src/pac_manager/ui/regex_tester.py:95
+#: src/pac_manager/ui/regex_tester.py:99
 msgid "Sample output"
 msgstr "示例输出"
 
-#: src/pac_manager/ui/regex_tester.py:138
+#: src/pac_manager/ui/regex_tester.py:142
 msgid "Apply pattern"
 msgstr "应用模式"
 
-#: src/pac_manager/ui/regex_tester.py:184
+#: src/pac_manager/ui/regex_tester.py:191
 #, python-brace-format
 msgid "Invalid pattern: {}"
 msgstr "无效的模式：{}"
 
-#: src/pac_manager/ui/regex_tester.py:193
+#: src/pac_manager/ui/regex_tester.py:200
 msgid "Enter sample output to test the pattern against"
 msgstr "输入要测试该模式的示例输出"
 
-#: src/pac_manager/ui/regex_tester.py:200
+#: src/pac_manager/ui/regex_tester.py:207
 msgid "No match"
 msgstr "未找到匹配"
 
-#: src/pac_manager/ui/regex_tester.py:203
+#: src/pac_manager/ui/regex_tester.py:210
 msgid "Match found"
 msgstr "找到匹配"
 

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 15:57+0100\n"
+"POT-Creation-Date: 2026-12-27 20:16+0100\n"
 "PO-Revision-Date: 2026-12-21 08:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -44,7 +44,7 @@ msgstr "PAC Manager — configuratiefout"
 #: src/pac_manager/ui/tab_view.py:391 src/pac_manager/ui/preferences.py:1283
 #: src/pac_manager/ui/preferences.py:1297
 #: src/pac_manager/ui/main_window.py:2429
-#: src/pac_manager/ui/regex_tester.py:133
+#: src/pac_manager/ui/regex_tester.py:137
 msgid "Close"
 msgstr "Sluiten"
 
@@ -3616,10 +3616,8 @@ msgstr "Laat leeg om het globale patroon te gebruiken"
 
 #: src/pac_manager/ui/editor/connection_editor.py:920
 msgid ""
-"Leave empty to use the global pattern (empty marks connected on first output)"
-msgstr ""
-"Laat leeg om het globale patroon te gebruiken (leeg = verbonden bij eerste "
-"output)"
+"Leave empty to use the global pattern (shell-prompt detection by default)"
+msgstr "Laat leeg om het globale patroon te gebruiken (standaard shell-prompt-detectie)"
 
 #: src/pac_manager/ui/editor/connection_editor.py:932
 msgid "Port Forwards"
@@ -4837,74 +4835,80 @@ msgstr "Geen kleur"
 msgid "Custom:"
 msgstr "Aangepast:"
 
-#: src/pac_manager/util/pattern_presets.py:50
+#: src/pac_manager/util/pattern_presets.py:73
 msgid "Shell prompt (bash, zsh, cmd, PowerShell)"
 msgstr "Shell-prompt (bash, zsh, cmd, PowerShell)"
 
-#: src/pac_manager/util/pattern_presets.py:53
+#: src/pac_manager/util/pattern_presets.py:76
 msgid ""
 "Matches when the output ends with a shell prompt character — use it as a "
 "connected pattern"
-msgstr "Komt overeen wanneer de output eindigt met een shell-promptteken — gebruik als verbindingspatroon"
+msgstr ""
+"Komt overeen wanneer de output eindigt met een shell-promptteken — gebruik "
+"als verbindingspatroon"
 
-#: src/pac_manager/util/pattern_presets.py:59
+#: src/pac_manager/util/pattern_presets.py:82
 msgid "Username / login prompt"
 msgstr "Gebruikersnaam-/loginprompt"
 
-#: src/pac_manager/util/pattern_presets.py:62
+#: src/pac_manager/util/pattern_presets.py:85
 msgid ""
 "Matches SSH-style login prompts in English or Spanish, such as 'login:' or "
 "'username:'"
-msgstr "Komt overeen met SSH-achtige loginprompts in het Engels of Spaans, zoals login: of username:"
+msgstr ""
+"Komt overeen met SSH-achtige loginprompts in het Engels of Spaans, zoals "
+"login: of username:"
 
-#: src/pac_manager/util/pattern_presets.py:68
+#: src/pac_manager/util/pattern_presets.py:91
 msgid "Password prompt (Ásbrú default)"
 msgstr "Wachtwoordprompt (Ásbrú-standaard)"
 
-#: src/pac_manager/util/pattern_presets.py:71
+#: src/pac_manager/util/pattern_presets.py:94
 msgid ""
 "Ásbrú's password detection pattern: English, Spanish and SSH key passphrase "
 "prompts"
-msgstr "Ásbrú's wachtwoorddetectiepatroon: prompts in het Engels, Spaans en voor SSH-sleutelwachtwoordzinnen"
+msgstr ""
+"Ásbrú's wachtwoorddetectiepatroon: prompts in het Engels, Spaans en voor SSH-"
+"sleutelwachtwoordzinnen"
 
-#: src/pac_manager/ui/regex_tester.py:73
+#: src/pac_manager/ui/regex_tester.py:77
 msgid "Preset"
 msgstr "Voorinstelling"
 
-#: src/pac_manager/ui/regex_tester.py:74
+#: src/pac_manager/ui/regex_tester.py:78
 msgid "Start from a ready-made prompt pattern"
 msgstr "Start van een kant-en-klaar promptpatroon"
 
-#: src/pac_manager/ui/regex_tester.py:76
+#: src/pac_manager/ui/regex_tester.py:80
 msgid "Choose a preset…"
 msgstr "Kies een voorinstelling…"
 
-#: src/pac_manager/ui/regex_tester.py:88
+#: src/pac_manager/ui/regex_tester.py:92
 msgid "Regular expression"
 msgstr "Reguliere expressie"
 
-#: src/pac_manager/ui/regex_tester.py:95
+#: src/pac_manager/ui/regex_tester.py:99
 msgid "Sample output"
 msgstr "Voorbeelduitvoer"
 
-#: src/pac_manager/ui/regex_tester.py:138
+#: src/pac_manager/ui/regex_tester.py:142
 msgid "Apply pattern"
 msgstr "Patroon toepassen"
 
-#: src/pac_manager/ui/regex_tester.py:184
+#: src/pac_manager/ui/regex_tester.py:191
 #, python-brace-format
 msgid "Invalid pattern: {}"
 msgstr "Ongeldig patroon: {}"
 
-#: src/pac_manager/ui/regex_tester.py:193
+#: src/pac_manager/ui/regex_tester.py:200
 msgid "Enter sample output to test the pattern against"
 msgstr "Voer een voorbeelduitvoer in om het patroon tegen te testen"
 
-#: src/pac_manager/ui/regex_tester.py:200
+#: src/pac_manager/ui/regex_tester.py:207
 msgid "No match"
 msgstr "Geen overeenkomst"
 
-#: src/pac_manager/ui/regex_tester.py:203
+#: src/pac_manager/ui/regex_tester.py:210
 msgid "Match found"
 msgstr "Overeenkomst gevonden"
 

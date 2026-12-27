@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 15:57+0100\n"
+"POT-Creation-Date: 2026-12-27 20:16+0100\n"
 "PO-Revision-Date: 2026-12-14 18:40+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -42,7 +42,7 @@ msgstr "PAC Manager — Errore di configurazione"
 #: src/pac_manager/ui/tab_view.py:391 src/pac_manager/ui/preferences.py:1283
 #: src/pac_manager/ui/preferences.py:1297
 #: src/pac_manager/ui/main_window.py:2429
-#: src/pac_manager/ui/regex_tester.py:133
+#: src/pac_manager/ui/regex_tester.py:137
 msgid "Close"
 msgstr "Chiudi"
 
@@ -3610,9 +3610,8 @@ msgstr "Lascia vuoto per usare il modello globale"
 
 #: src/pac_manager/ui/editor/connection_editor.py:920
 msgid ""
-"Leave empty to use the global pattern (empty marks connected on first output)"
-msgstr ""
-"Lascia vuoto per usare il modello globale (vuoto = connesso al primo output)"
+"Leave empty to use the global pattern (shell-prompt detection by default)"
+msgstr "Lascia vuoto per usare il modello globale (rilevamento del prompt della shell per difetto)"
 
 #: src/pac_manager/ui/editor/connection_editor.py:932
 msgid "Port Forwards"
@@ -4832,74 +4831,80 @@ msgstr "Nessun colore"
 msgid "Custom:"
 msgstr "Personalizzato:"
 
-#: src/pac_manager/util/pattern_presets.py:50
+#: src/pac_manager/util/pattern_presets.py:73
 msgid "Shell prompt (bash, zsh, cmd, PowerShell)"
 msgstr "Prompt della shell (bash, zsh, cmd, PowerShell)"
 
-#: src/pac_manager/util/pattern_presets.py:53
+#: src/pac_manager/util/pattern_presets.py:76
 msgid ""
 "Matches when the output ends with a shell prompt character — use it as a "
 "connected pattern"
-msgstr "Corrisponde quando l'output termina con un carattere di prompt della shell — usa come schema di connessione"
+msgstr ""
+"Corrisponde quando l'output termina con un carattere di prompt della shell — "
+"usa come schema di connessione"
 
-#: src/pac_manager/util/pattern_presets.py:59
+#: src/pac_manager/util/pattern_presets.py:82
 msgid "Username / login prompt"
 msgstr "Richiesta di nome utente / login"
 
-#: src/pac_manager/util/pattern_presets.py:62
+#: src/pac_manager/util/pattern_presets.py:85
 msgid ""
 "Matches SSH-style login prompts in English or Spanish, such as 'login:' or "
 "'username:'"
-msgstr "Corrisponde a richieste di login in stile SSH in inglese o spagnolo, come login: o username:"
+msgstr ""
+"Corrisponde a richieste di login in stile SSH in inglese o spagnolo, come "
+"login: o username:"
 
-#: src/pac_manager/util/pattern_presets.py:68
+#: src/pac_manager/util/pattern_presets.py:91
 msgid "Password prompt (Ásbrú default)"
 msgstr "Richiesta password (predefinito di Ásbrú)"
 
-#: src/pac_manager/util/pattern_presets.py:71
+#: src/pac_manager/util/pattern_presets.py:94
 msgid ""
 "Ásbrú's password detection pattern: English, Spanish and SSH key passphrase "
 "prompts"
-msgstr "Schema di rilevamento password di Ásbrú: richieste in inglese, spagnolo e di passphrase per chiavi SSH"
+msgstr ""
+"Schema di rilevamento password di Ásbrú: richieste in inglese, spagnolo e di "
+"passphrase per chiavi SSH"
 
-#: src/pac_manager/ui/regex_tester.py:73
+#: src/pac_manager/ui/regex_tester.py:77
 msgid "Preset"
 msgstr "Predefinito"
 
-#: src/pac_manager/ui/regex_tester.py:74
+#: src/pac_manager/ui/regex_tester.py:78
 msgid "Start from a ready-made prompt pattern"
 msgstr "Parti da uno schema di prompt predefinito"
 
-#: src/pac_manager/ui/regex_tester.py:76
+#: src/pac_manager/ui/regex_tester.py:80
 msgid "Choose a preset…"
 msgstr "Scegli un predefinito…"
 
-#: src/pac_manager/ui/regex_tester.py:88
+#: src/pac_manager/ui/regex_tester.py:92
 msgid "Regular expression"
 msgstr "Espressione regolare"
 
-#: src/pac_manager/ui/regex_tester.py:95
+#: src/pac_manager/ui/regex_tester.py:99
 msgid "Sample output"
 msgstr "Output di esempio"
 
-#: src/pac_manager/ui/regex_tester.py:138
+#: src/pac_manager/ui/regex_tester.py:142
 msgid "Apply pattern"
 msgstr "Applica schema"
 
-#: src/pac_manager/ui/regex_tester.py:184
+#: src/pac_manager/ui/regex_tester.py:191
 #, python-brace-format
 msgid "Invalid pattern: {}"
 msgstr "Schema non valido: {}"
 
-#: src/pac_manager/ui/regex_tester.py:193
+#: src/pac_manager/ui/regex_tester.py:200
 msgid "Enter sample output to test the pattern against"
 msgstr "Inserisci un output di esempio per testare lo schema"
 
-#: src/pac_manager/ui/regex_tester.py:200
+#: src/pac_manager/ui/regex_tester.py:207
 msgid "No match"
 msgstr "Nessuna corrispondenza"
 
-#: src/pac_manager/ui/regex_tester.py:203
+#: src/pac_manager/ui/regex_tester.py:210
 msgid "Match found"
 msgstr "Corrispondenza trovata"
 

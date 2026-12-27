@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 15:57+0100\n"
+"POT-Creation-Date: 2026-12-27 20:16+0100\n"
 "PO-Revision-Date: 2026-12-21 08:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -43,7 +43,7 @@ msgstr "PAC Manager — asetusvirhe"
 #: src/pac_manager/ui/tab_view.py:391 src/pac_manager/ui/preferences.py:1283
 #: src/pac_manager/ui/preferences.py:1297
 #: src/pac_manager/ui/main_window.py:2429
-#: src/pac_manager/ui/regex_tester.py:133
+#: src/pac_manager/ui/regex_tester.py:137
 msgid "Close"
 msgstr "Sulje"
 
@@ -3600,10 +3600,8 @@ msgstr "Jätä tyhjäksi käyttääksesi globaalia kuviota"
 
 #: src/pac_manager/ui/editor/connection_editor.py:920
 msgid ""
-"Leave empty to use the global pattern (empty marks connected on first output)"
-msgstr ""
-"Jätä tyhjäksi käyttääksesi globaalia kuviota (tyhjä = yhdistetty "
-"ensimmäisessä tulosteessa)"
+"Leave empty to use the global pattern (shell-prompt detection by default)"
+msgstr "Jätä tyhjäksi käyttääksesi globaalia kuviota (shell-kehote oletuksena)"
 
 #: src/pac_manager/ui/editor/connection_editor.py:932
 msgid "Port Forwards"
@@ -4813,74 +4811,80 @@ msgstr "Ei väriä"
 msgid "Custom:"
 msgstr "Mukautettu:"
 
-#: src/pac_manager/util/pattern_presets.py:50
+#: src/pac_manager/util/pattern_presets.py:73
 msgid "Shell prompt (bash, zsh, cmd, PowerShell)"
 msgstr "Shell-kehote (bash, zsh, cmd, PowerShell)"
 
-#: src/pac_manager/util/pattern_presets.py:53
+#: src/pac_manager/util/pattern_presets.py:76
 msgid ""
 "Matches when the output ends with a shell prompt character — use it as a "
 "connected pattern"
-msgstr "Osoittaa, kun tuloste päättyy shell-kehotemerkkiin — käytä yhteyden tunnistusmallina"
+msgstr ""
+"Osoittaa, kun tuloste päättyy shell-kehotemerkkiin — käytä yhteyden "
+"tunnistusmallina"
 
-#: src/pac_manager/util/pattern_presets.py:59
+#: src/pac_manager/util/pattern_presets.py:82
 msgid "Username / login prompt"
 msgstr "Käyttäjätunnus-/kirjautumiskehote"
 
-#: src/pac_manager/util/pattern_presets.py:62
+#: src/pac_manager/util/pattern_presets.py:85
 msgid ""
 "Matches SSH-style login prompts in English or Spanish, such as 'login:' or "
 "'username:'"
-msgstr "Sopii SSH-tyylisiin kirjautumiskehotteiksi englanniksi tai espanjaksi, kuten login: tai username:"
+msgstr ""
+"Sopii SSH-tyylisiin kirjautumiskehotteiksi englanniksi tai espanjaksi, kuten "
+"login: tai username:"
 
-#: src/pac_manager/util/pattern_presets.py:68
+#: src/pac_manager/util/pattern_presets.py:91
 msgid "Password prompt (Ásbrú default)"
 msgstr "Salasanakehote (Ásbrú:n oletus)"
 
-#: src/pac_manager/util/pattern_presets.py:71
+#: src/pac_manager/util/pattern_presets.py:94
 msgid ""
 "Ásbrú's password detection pattern: English, Spanish and SSH key passphrase "
 "prompts"
-msgstr "Ásbrú:n salasanojen tunnistusmalli: englannin-, espanjan- ja SSH-avainsalalausekekehotteet"
+msgstr ""
+"Ásbrú:n salasanojen tunnistusmalli: englannin-, espanjan- ja SSH-"
+"avainsalalausekekehotteet"
 
-#: src/pac_manager/ui/regex_tester.py:73
+#: src/pac_manager/ui/regex_tester.py:77
 msgid "Preset"
 msgstr "Esiasetus"
 
-#: src/pac_manager/ui/regex_tester.py:74
+#: src/pac_manager/ui/regex_tester.py:78
 msgid "Start from a ready-made prompt pattern"
 msgstr "Aloita valmiista mallista, joka tunnistaa kehotteet"
 
-#: src/pac_manager/ui/regex_tester.py:76
+#: src/pac_manager/ui/regex_tester.py:80
 msgid "Choose a preset…"
 msgstr "Valitse esiasetus…"
 
-#: src/pac_manager/ui/regex_tester.py:88
+#: src/pac_manager/ui/regex_tester.py:92
 msgid "Regular expression"
 msgstr "Säännöllinen lauseke"
 
-#: src/pac_manager/ui/regex_tester.py:95
+#: src/pac_manager/ui/regex_tester.py:99
 msgid "Sample output"
 msgstr "Esimerkkituloste"
 
-#: src/pac_manager/ui/regex_tester.py:138
+#: src/pac_manager/ui/regex_tester.py:142
 msgid "Apply pattern"
 msgstr "Käytä mallia"
 
-#: src/pac_manager/ui/regex_tester.py:184
+#: src/pac_manager/ui/regex_tester.py:191
 #, python-brace-format
 msgid "Invalid pattern: {}"
 msgstr "Virheellinen malli: {}"
 
-#: src/pac_manager/ui/regex_tester.py:193
+#: src/pac_manager/ui/regex_tester.py:200
 msgid "Enter sample output to test the pattern against"
 msgstr "Syötä esimerkkituloste, josta mallia testataan"
 
-#: src/pac_manager/ui/regex_tester.py:200
+#: src/pac_manager/ui/regex_tester.py:207
 msgid "No match"
 msgstr "Ei osumaa"
 
-#: src/pac_manager/ui/regex_tester.py:203
+#: src/pac_manager/ui/regex_tester.py:210
 msgid "Match found"
 msgstr "Osuma löytyi"
 

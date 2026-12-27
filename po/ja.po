@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 15:57+0100\n"
+"POT-Creation-Date: 2026-12-27 20:16+0100\n"
 "PO-Revision-Date: 2026-12-14 18:40+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -42,7 +42,7 @@ msgstr "PAC Manager — 設定エラー"
 #: src/pac_manager/ui/tab_view.py:391 src/pac_manager/ui/preferences.py:1283
 #: src/pac_manager/ui/preferences.py:1297
 #: src/pac_manager/ui/main_window.py:2429
-#: src/pac_manager/ui/regex_tester.py:133
+#: src/pac_manager/ui/regex_tester.py:137
 msgid "Close"
 msgstr "閉じる"
 
@@ -3576,10 +3576,8 @@ msgstr "空欄にするとグローバルパターンを使用します"
 
 #: src/pac_manager/ui/editor/connection_editor.py:920
 msgid ""
-"Leave empty to use the global pattern (empty marks connected on first output)"
-msgstr ""
-"空欄にするとグローバルパターンを使用します（空欄の場合、最初の出力で接続とみ"
-"なします）"
+"Leave empty to use the global pattern (shell-prompt detection by default)"
+msgstr "空欄にするとグローバルパターンを使用します（デフォルトでシェルプロンプトを検出）"
 
 #: src/pac_manager/ui/editor/connection_editor.py:932
 msgid "Port Forwards"
@@ -4782,74 +4780,79 @@ msgstr "色なし"
 msgid "Custom:"
 msgstr "カスタム:"
 
-#: src/pac_manager/util/pattern_presets.py:50
+#: src/pac_manager/util/pattern_presets.py:73
 msgid "Shell prompt (bash, zsh, cmd, PowerShell)"
 msgstr "シェルプロンプト（bash, zsh, cmd, PowerShell）"
 
-#: src/pac_manager/util/pattern_presets.py:53
+#: src/pac_manager/util/pattern_presets.py:76
 msgid ""
 "Matches when the output ends with a shell prompt character — use it as a "
 "connected pattern"
-msgstr "出力がシェルプロンプト文字で終わったときに一致 — 接続パターンとして使用"
+msgstr ""
+"出力がシェルプロンプト文字で終わったときに一致 — 接続パターンとして使用"
 
-#: src/pac_manager/util/pattern_presets.py:59
+#: src/pac_manager/util/pattern_presets.py:82
 msgid "Username / login prompt"
 msgstr "ユーザー名 / ログインプロンプト"
 
-#: src/pac_manager/util/pattern_presets.py:62
+#: src/pac_manager/util/pattern_presets.py:85
 msgid ""
 "Matches SSH-style login prompts in English or Spanish, such as 'login:' or "
 "'username:'"
-msgstr "英語またはスペイン語の SSH 風ログインプロンプト（login: や username: など）に一致"
+msgstr ""
+"英語またはスペイン語の SSH 風ログインプロンプト（login: や username: など）に"
+"一致"
 
-#: src/pac_manager/util/pattern_presets.py:68
+#: src/pac_manager/util/pattern_presets.py:91
 msgid "Password prompt (Ásbrú default)"
 msgstr "パスワードプロンプト（Ásbrú デフォルト）"
 
-#: src/pac_manager/util/pattern_presets.py:71
+#: src/pac_manager/util/pattern_presets.py:94
 msgid ""
 "Ásbrú's password detection pattern: English, Spanish and SSH key passphrase "
 "prompts"
-msgstr "Ásbrú のパスワード検出パターン：英語、スペイン語、SSH 鍵パスフレーズのプロンプト"
+msgstr ""
+"Ásbrú のパスワード検出パターン：英語、スペイン語、SSH 鍵パスフレーズのプロン"
+"プト"
 
-#: src/pac_manager/ui/regex_tester.py:73
+#: src/pac_manager/ui/regex_tester.py:77
 msgid "Preset"
 msgstr "プリセット"
 
-#: src/pac_manager/ui/regex_tester.py:74
+#: src/pac_manager/ui/regex_tester.py:78
 msgid "Start from a ready-made prompt pattern"
 msgstr "既成のプロンプトパターンから始める"
 
-#: src/pac_manager/ui/regex_tester.py:76
+#: src/pac_manager/ui/regex_tester.py:80
 msgid "Choose a preset…"
 msgstr "プリセットを選択…"
 
-#: src/pac_manager/ui/regex_tester.py:88
+#: src/pac_manager/ui/regex_tester.py:92
 msgid "Regular expression"
 msgstr "正規表現"
 
-#: src/pac_manager/ui/regex_tester.py:95
+#: src/pac_manager/ui/regex_tester.py:99
 msgid "Sample output"
 msgstr "サンプル出力"
 
-#: src/pac_manager/ui/regex_tester.py:138
+#: src/pac_manager/ui/regex_tester.py:142
 msgid "Apply pattern"
 msgstr "パターンを適用"
 
-#: src/pac_manager/ui/regex_tester.py:184
+#: src/pac_manager/ui/regex_tester.py:191
 #, python-brace-format
 msgid "Invalid pattern: {}"
 msgstr "無効なパターン: {}"
 
-#: src/pac_manager/ui/regex_tester.py:193
+#: src/pac_manager/ui/regex_tester.py:200
 msgid "Enter sample output to test the pattern against"
 msgstr "パターンをテストするサンプル出力を入力"
 
-#: src/pac_manager/ui/regex_tester.py:200
+#: src/pac_manager/ui/regex_tester.py:207
 msgid "No match"
 msgstr "一致なし"
 
-#: src/pac_manager/ui/regex_tester.py:203
+#: src/pac_manager/ui/regex_tester.py:210
 msgid "Match found"
 msgstr "一致が見つかりました"
 

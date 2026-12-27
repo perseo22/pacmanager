@@ -79,3 +79,5 @@ src/pac_manager/ui/widgets/icon_color_picker.py
 src/pac_manager/util/__init__.py
 src/pac_manager/util/session_type.py
 src/pac_manager/ui/script_editor.py
+src/pac_manager/util/pattern_presets.py
+src/pac_manager/ui/regex_tester.py

@@ -66,7 +66,6 @@ def test_default_settings_matches_plan_section_5_2() -> None:
     assert settings == Settings()
     assert settings.terminal.font == "Monospace 10"
     assert settings.terminal.scrollback == 10000
-    assert settings.behavior.auto_save_interval_seconds == 30
     assert settings.logging.filename_pattern == "%n_%Y%m%d_%H%M%S.log"
     assert settings.ui.window.width == 1100
     assert settings.ui.keybindings == {}

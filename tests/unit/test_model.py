@@ -49,7 +49,6 @@ from pac_manager.core.model import (
     TimeoutAction,
     UISettings,
     Variable,
-    WhenNoTabs,
     WindowSettings,
     WolSettings,
     _decode,
@@ -118,7 +117,6 @@ def make_connection(**overrides: Any) -> Connection:
             open_in=OpenIn.WINDOW,
             ask_before_close=True,
             allow_local_commands=False,
-            preflight_ping=True,
             reconnect=ReconnectPolicy(
                 enabled=True, max_attempts=5, backoff_ms=100, only_on_exit_codes=[1, 255]
             ),
@@ -167,12 +165,9 @@ def make_settings(**overrides: Any) -> Settings:
             close_tab_on_exit=False,
             confirm_close_multiple_tabs=False,
             restore_last_session=True,
-            single_click_open=True,
             double_click_action=DoubleClickAction.EDIT,
             show_hidden_files=True,
-            auto_save_interval_seconds=0,
             allow_local_commands=False,
-            when_no_tabs=WhenNoTabs.QUIT,
             connect_timeout=5,
             max_sessions=10,
         ),
@@ -280,7 +275,6 @@ def test_defaults_match_plan_section_5_2() -> None:
     assert settings.terminal.scrollback == 10000
     assert settings.terminal.cursor_shape is CursorShape.BLOCK
     assert settings.behavior.double_click_action is DoubleClickAction.CONNECT
-    assert settings.behavior.when_no_tabs is WhenNoTabs.PLACEHOLDER
     assert settings.local_shell.binary == "/bin/bash"
     assert settings.local_shell.options == ["-login"]
     assert settings.logging.filename_pattern == "%n_%Y%m%d_%H%M%S.log"
@@ -460,12 +454,6 @@ def test_connection_subsystem_validation(factory: Any, path: str, code: str) -> 
         (lambda: TerminalSettings(palette={7: "a"}), "palette", "type"),
         (lambda: TerminalSettings(word_chars=7), "word_chars", "type"),
         (lambda: BehaviorSettings(double_click_action="bad"), "double_click_action", "enum"),
-        (
-            lambda: BehaviorSettings(auto_save_interval_seconds=-1),
-            "auto_save_interval_seconds",
-            "range",
-        ),
-        (lambda: BehaviorSettings(when_no_tabs="bad"), "when_no_tabs", "enum"),
         (lambda: BehaviorSettings(connect_timeout=0), "connect_timeout", "range"),
         (lambda: BehaviorSettings(max_sessions=0), "max_sessions", "range"),
         (lambda: LocalShellSettings(binary=""), "binary", "required"),

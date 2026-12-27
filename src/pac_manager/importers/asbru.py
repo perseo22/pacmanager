@@ -1128,13 +1128,9 @@ def _parse_options(env: dict[str, Any], ctx: _ImportContext) -> ConnectionOption
         backoff_ms=2000,
     )
 
-    # Preflight ping
-    preflight_ping = bool(env.get("ping port before connect", 0))
-
     return ConnectionOptions(
         extra_args=extra_args,
         reconnect=reconnect,
-        preflight_ping=preflight_ping,
     )
 
 

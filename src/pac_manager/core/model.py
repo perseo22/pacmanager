@@ -99,14 +99,6 @@ class DoubleClickAction(StrEnum):
     EDIT = "edit"
 
 
-class WhenNoTabs(StrEnum):
-    """What the content area shows when no tab is open."""
-
-    PLACEHOLDER = "placeholder"
-    LOCAL_SHELL = "local-shell"
-    QUIT = "quit"
-
-
 class SecretBackend(StrEnum):
     """Secret-store selection (plan §6)."""
 
@@ -454,12 +446,9 @@ class BehaviorSettings(_Model):
     close_tab_on_exit: bool = True
     confirm_close_multiple_tabs: bool = True
     restore_last_session: bool = False
-    single_click_open: bool = False
     double_click_action: DoubleClickAction = DoubleClickAction.CONNECT
     show_hidden_files: bool = False
-    auto_save_interval_seconds: int = 30
     allow_local_commands: bool = True
-    when_no_tabs: WhenNoTabs = WhenNoTabs.PLACEHOLDER
     # SSH connect timeout (seconds). This field already existed with a
     # Preferences row but was never consumed — ``build_ssh`` hard-coded
     # ``ConnectTimeout=10``. It is now wired; the default is lowered 40 -> 10 to
@@ -491,8 +480,6 @@ class BehaviorSettings(_Model):
         self.double_click_action = _enum_value(
             self.double_click_action, DoubleClickAction, "double_click_action"
         )
-        _int_in_range(self.auto_save_interval_seconds, "auto_save_interval_seconds", 0)
-        self.when_no_tabs = _enum_value(self.when_no_tabs, WhenNoTabs, "when_no_tabs")
         _int_in_range(self.connect_timeout, "connect_timeout", 1)
         _int_in_range(self.max_sessions, "max_sessions", 1)
         _int_in_range(self.server_alive_interval, "server_alive_interval", 0)
@@ -979,7 +966,6 @@ class ConnectionOptions(_Model):
     open_in: OpenIn = OpenIn.TAB
     ask_before_close: bool = False
     allow_local_commands: bool = True
-    preflight_ping: bool = False
     reconnect: ReconnectPolicy = field(default_factory=ReconnectPolicy)
 
     def __post_init__(self) -> None:

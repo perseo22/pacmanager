@@ -28,7 +28,6 @@ from pac_manager.core.model import (  # noqa: E402
     DoubleClickAction,
     SecretBackend,
     Settings,
-    WhenNoTabs,
 )
 from pac_manager.ui.dialog_utils import (  # noqa: E402
     CONTENT_WINDOW_HEIGHT,
@@ -261,28 +260,10 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         self._double_click_row.connect("notify::selected", self._on_double_click_changed)
         tabs_group.add(self._double_click_row)
 
-        # Single click open
-        self._single_click_row = Adw.SwitchRow.new()
-        self._single_click_row.set_title(_("Single-Click to Open"))
-        self._single_click_row.set_subtitle(_("Open connection on single click"))
-        self._single_click_row.set_active(behavior.single_click_open)
-        self._single_click_row.connect("notify::active", self._on_single_click_changed)
-        tabs_group.add(self._single_click_row)
-
         # General group
         general_group = Adw.PreferencesGroup.new()
         general_group.set_title(_("General"))
         page.add(general_group)
-
-        # Auto-save interval
-        self._auto_save_row = Adw.SpinRow()
-        self._auto_save_row.set_title(_("Auto-Save Interval"))
-        self._auto_save_row.set_subtitle(_("Seconds between automatic config saves"))
-        self._auto_save_row.set_adjustment(
-            Gtk.Adjustment.new(behavior.auto_save_interval_seconds, 0, 3600, 1, 10, 0)
-        )
-        self._auto_save_row.connect("notify::value", self._on_auto_save_changed)
-        general_group.add(self._auto_save_row)
 
         # Max sessions
         self._max_sessions_row = Adw.SpinRow()
@@ -293,20 +274,6 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         )
         self._max_sessions_row.connect("notify::value", self._on_max_sessions_changed)
         general_group.add(self._max_sessions_row)
-
-        # When no tabs
-        self._when_no_tabs_row = Adw.ComboRow.new()
-        self._when_no_tabs_row.set_title(_("When No Tabs"))
-        self._when_no_tabs_row.set_subtitle(_("What to show when all tabs are closed"))
-        options = [_("Placeholder"), _("Local Shell"), _("Quit")]
-        self._when_no_tabs_row.set_model(Gtk.StringList.new(options))
-        self._when_no_tabs_row.set_selected(
-            [WhenNoTabs.PLACEHOLDER, WhenNoTabs.LOCAL_SHELL, WhenNoTabs.QUIT].index(
-                behavior.when_no_tabs
-            )
-        )
-        self._when_no_tabs_row.connect("notify::selected", self._on_when_no_tabs_changed)
-        general_group.add(self._when_no_tabs_row)
 
         # Allow local commands
         self._allow_local_cmd_row = Adw.SwitchRow.new()
@@ -875,18 +842,6 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
             )
             self._config_store.save()
 
-    def _on_single_click_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
-        with self._config_store.transaction():
-            self._config_store.config.settings.behavior.single_click_open = row.get_active()
-            self._config_store.save()
-
-    def _on_auto_save_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
-        with self._config_store.transaction():
-            self._config_store.config.settings.behavior.auto_save_interval_seconds = int(
-                row.get_value()
-            )
-            self._config_store.save()
-
     def _on_connect_timeout_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
         with self._config_store.transaction():
             self._config_store.config.settings.behavior.connect_timeout = int(row.get_value())
@@ -974,12 +929,6 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
     def _on_max_sessions_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
         with self._config_store.transaction():
             self._config_store.config.settings.behavior.max_sessions = int(row.get_value())
-            self._config_store.save()
-
-    def _on_when_no_tabs_changed(self, row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
-        with self._config_store.transaction():
-            options = [WhenNoTabs.PLACEHOLDER, WhenNoTabs.LOCAL_SHELL, WhenNoTabs.QUIT]
-            self._config_store.config.settings.behavior.when_no_tabs = options[row.get_selected()]
             self._config_store.save()
 
     def _on_allow_local_cmd_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:

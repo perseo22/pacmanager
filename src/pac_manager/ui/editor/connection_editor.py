@@ -172,7 +172,6 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
                     open_in=connection.options.open_in,
                     ask_before_close=connection.options.ask_before_close,
                     allow_local_commands=connection.options.allow_local_commands,
-                    preflight_ping=connection.options.preflight_ping,
                     reconnect=connection.options.reconnect,
                 ),
             )
@@ -1212,12 +1211,6 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self._allow_local_cmds_switch.set_subtitle(_("Allow pre/post commands to run"))
         open_group.add(self._allow_local_cmds_switch)
 
-        # Preflight ping
-        self._preflight_ping_switch = Adw.SwitchRow()
-        self._preflight_ping_switch.set_title(_("Preflight Ping"))
-        self._preflight_ping_switch.set_subtitle(_("Ping host before connecting"))
-        open_group.add(self._preflight_ping_switch)
-
         self._advanced_page.add(open_group)
 
     def _on_type_changed(self, _combo: Adw.ComboRow, _param: Any) -> None:
@@ -1385,7 +1378,6 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self._open_in_combo.connect("notify::selected", lambda *_: self._mark_dirty())
         self._ask_before_close_switch.connect("notify::active", lambda *_: self._mark_dirty())
         self._allow_local_cmds_switch.connect("notify::active", lambda *_: self._mark_dirty())
-        self._preflight_ping_switch.connect("notify::active", lambda *_: self._mark_dirty())
 
     def _mark_dirty(self) -> None:
         """Mark the form as dirty.
@@ -1698,7 +1690,6 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self._open_in_combo.set_selected(list(OpenIn).index(conn.options.open_in))
         self._ask_before_close_switch.set_active(conn.options.ask_before_close)
         self._allow_local_cmds_switch.set_active(conn.options.allow_local_commands)
-        self._preflight_ping_switch.set_active(conn.options.preflight_ping)
 
     def _populate_expect_rules(self) -> None:
         """Populate expect rules list."""
@@ -2792,7 +2783,6 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         conn.options.open_in = list(OpenIn)[self._open_in_combo.get_selected()]
         conn.options.ask_before_close = self._ask_before_close_switch.get_active()
         conn.options.allow_local_commands = self._allow_local_cmds_switch.get_active()
-        conn.options.preflight_ping = self._preflight_ping_switch.get_active()
 
         # Variables - already stored in self._connection.variables
         # No additional collection needed

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 19:21+0100\n"
+"POT-Creation-Date: 2026-12-27 03:08+0100\n"
 "PO-Revision-Date: 2026-12-14 18:40+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -39,9 +39,9 @@ msgid "PAC Manager — Configuration Error"
 msgstr "PAC Manager — 配置错误"
 
 #: src/pac_manager/app.py:289 src/pac_manager/ui/dialogs.py:361
-#: src/pac_manager/ui/tab_view.py:391 src/pac_manager/ui/preferences.py:1059
-#: src/pac_manager/ui/preferences.py:1073
-#: src/pac_manager/ui/main_window.py:2402
+#: src/pac_manager/ui/tab_view.py:391 src/pac_manager/ui/preferences.py:1272
+#: src/pac_manager/ui/preferences.py:1286
+#: src/pac_manager/ui/main_window.py:2429
 msgid "Close"
 msgstr "关闭"
 
@@ -51,7 +51,7 @@ msgstr "无法将项目移动到其自身的后代中"
 
 #: src/pac_manager/ui/tree_view.py:1098 src/pac_manager/ui/menus.py:142
 #: src/pac_manager/ui/menus.py:267 src/pac_manager/ui/actions.py:226
-#: src/pac_manager/ui/main_window.py:1828
+#: src/pac_manager/ui/main_window.py:1855
 msgid "Rename"
 msgstr "重命名"
 
@@ -73,19 +73,20 @@ msgstr "此操作无法撤销。"
 #: src/pac_manager/ui/import_dialog.py:502 src/pac_manager/ui/pipe_view.py:167
 #: src/pac_manager/ui/pcc.py:696 src/pac_manager/ui/pcc.py:812
 #: src/pac_manager/ui/recording_browser.py:342
-#: src/pac_manager/ui/quick_connect.py:147 src/pac_manager/ui/feedback.py:146
+#: src/pac_manager/ui/quick_connect.py:148 src/pac_manager/ui/feedback.py:146
 #: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:391
-#: src/pac_manager/ui/preferences.py:907 src/pac_manager/ui/preferences.py:1123
-#: src/pac_manager/ui/main_window.py:1729
-#: src/pac_manager/ui/main_window.py:1896
-#: src/pac_manager/ui/main_window.py:3400
-#: src/pac_manager/ui/main_window.py:3551
-#: src/pac_manager/ui/main_window.py:3800
-#: src/pac_manager/ui/main_window.py:4822
-#: src/pac_manager/ui/editor/connection_editor.py:231
-#: src/pac_manager/ui/editor/connection_editor.py:1835
-#: src/pac_manager/ui/editor/connection_editor.py:1987
-#: src/pac_manager/ui/editor/connection_editor.py:2356
+#: src/pac_manager/ui/preferences.py:1120
+#: src/pac_manager/ui/preferences.py:1336
+#: src/pac_manager/ui/main_window.py:1756
+#: src/pac_manager/ui/main_window.py:1923
+#: src/pac_manager/ui/main_window.py:3429
+#: src/pac_manager/ui/main_window.py:3581
+#: src/pac_manager/ui/main_window.py:3830
+#: src/pac_manager/ui/main_window.py:4852
+#: src/pac_manager/ui/editor/connection_editor.py:235
+#: src/pac_manager/ui/editor/connection_editor.py:1935
+#: src/pac_manager/ui/editor/connection_editor.py:2087
+#: src/pac_manager/ui/editor/connection_editor.py:2456
 #: src/pac_manager/ui/editor/keybindings_editor.py:241
 #: src/pac_manager/ui/editor/keybindings_editor.py:405
 #: src/pac_manager/ui/editor/keybindings_editor.py:483
@@ -113,8 +114,8 @@ msgstr "取消"
 #: src/pac_manager/ui/tree_view.py:1135
 #: src/pac_manager/ui/recording_browser.py:342 src/pac_manager/ui/menus.py:143
 #: src/pac_manager/ui/menus.py:268 src/pac_manager/ui/actions.py:223
-#: src/pac_manager/ui/main_window.py:1729
-#: src/pac_manager/ui/main_window.py:1896
+#: src/pac_manager/ui/main_window.py:1756
+#: src/pac_manager/ui/main_window.py:1923
 msgid "Delete"
 msgstr "删除"
 
@@ -128,8 +129,8 @@ msgid "Favourites"
 msgstr "收藏夹"
 
 #: src/pac_manager/ui/tree_view.py:1571 src/pac_manager/ui/import_dialog.py:712
-#: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:575
-#: src/pac_manager/ui/editor/connection_editor.py:376
+#: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:709
+#: src/pac_manager/ui/editor/connection_editor.py:380
 #: src/pac_manager/ui/editor/cluster_editor.py:84
 #: src/pac_manager/ui/editor/cluster_editor.py:125
 #: src/pac_manager/ui/editor/cluster_editor.py:145
@@ -137,11 +138,11 @@ msgstr "收藏夹"
 msgid "Clusters"
 msgstr "集群"
 
-#: src/pac_manager/ui/tree_view.py:1610 src/pac_manager/ui/main_window.py:4922
+#: src/pac_manager/ui/tree_view.py:1610 src/pac_manager/ui/main_window.py:4952
 msgid "Filter connections"
 msgstr "筛选连接"
 
-#: src/pac_manager/ui/tree_view.py:1623 src/pac_manager/ui/main_window.py:4930
+#: src/pac_manager/ui/tree_view.py:1623 src/pac_manager/ui/main_window.py:4960
 msgid "No connections"
 msgstr "暂无连接"
 
@@ -198,7 +199,7 @@ msgstr "{count} 个成员"
 
 #: src/pac_manager/ui/tree_view.py:2073
 #: src/pac_manager/ui/recording_browser.py:302
-#: src/pac_manager/ui/main_window.py:3554
+#: src/pac_manager/ui/main_window.py:3584
 msgid "Open"
 msgstr "打开"
 
@@ -362,15 +363,16 @@ msgstr "分析配置失败: {error}"
 
 #: src/pac_manager/ui/import_dialog.py:685
 #: src/pac_manager/ui/import_dialog.py:911 src/pac_manager/ui/pipe_view.py:729
-#: src/pac_manager/ui/quick_connect.py:586
-#: src/pac_manager/ui/quick_connect.py:597 src/pac_manager/ui/feedback.py:130
+#: src/pac_manager/ui/quick_connect.py:592
+#: src/pac_manager/ui/quick_connect.py:603 src/pac_manager/ui/feedback.py:130
 #: src/pac_manager/ui/feedback.py:145 src/pac_manager/ui/feedback.py:196
-#: src/pac_manager/ui/main_window.py:2123
-#: src/pac_manager/ui/editor/connection_editor.py:898
-#: src/pac_manager/ui/editor/connection_editor.py:1210
-#: src/pac_manager/ui/editor/connection_editor.py:2488
-#: src/pac_manager/ui/editor/connection_editor.py:2666
-#: src/pac_manager/ui/editor/connection_editor.py:2683
+#: src/pac_manager/ui/main_window.py:2150
+#: src/pac_manager/ui/editor/connection_editor.py:957
+#: src/pac_manager/ui/editor/connection_editor.py:1269
+#: src/pac_manager/ui/editor/connection_editor.py:2591
+#: src/pac_manager/ui/editor/connection_editor.py:2625
+#: src/pac_manager/ui/editor/connection_editor.py:2805
+#: src/pac_manager/ui/editor/connection_editor.py:2822
 #: src/pac_manager/ui/editor/cluster_editor.py:698
 #: src/pac_manager/ui/editor/cluster_editor.py:826
 #: src/pac_manager/ui/editor/cluster_editor.py:964
@@ -399,7 +401,7 @@ msgid "Groups"
 msgstr "组"
 
 #: src/pac_manager/ui/import_dialog.py:713
-#: src/pac_manager/ui/editor/connection_editor.py:651
+#: src/pac_manager/ui/editor/connection_editor.py:659
 #: src/pac_manager/ui/editor/cluster_editor.py:417
 #: src/pac_manager/ui/editor/group_editor.py:296
 #: src/pac_manager/ui/variable_insert.py:156
@@ -447,8 +449,8 @@ msgid "Pipe Output"
 msgstr "管道输出"
 
 #: src/pac_manager/ui/pipe_view.py:123 src/pac_manager/ui/pipe_view.py:127
-#: src/pac_manager/ui/pcc.py:249 src/pac_manager/ui/quick_connect.py:282
-#: src/pac_manager/ui/editor/connection_editor.py:565
+#: src/pac_manager/ui/pcc.py:249 src/pac_manager/ui/quick_connect.py:283
+#: src/pac_manager/ui/editor/connection_editor.py:569
 #: src/pac_manager/ui/editor/macro_editor.py:383
 #: src/pac_manager/ui/script_editor.py:77
 msgid "Command"
@@ -489,7 +491,7 @@ msgid "Show standard error in the output view"
 msgstr "在输出视图中显示标准错误"
 
 #: src/pac_manager/ui/pipe_view.py:162 src/pac_manager/ui/pcc.py:570
-#: src/pac_manager/ui/main_window.py:3800
+#: src/pac_manager/ui/main_window.py:3830
 msgid "Run"
 msgstr "运行"
 
@@ -525,7 +527,7 @@ msgstr "插入终端"
 
 #: src/pac_manager/ui/pipe_view.py:239 src/pac_manager/ui/menus.py:106
 #: src/pac_manager/ui/menus.py:386 src/pac_manager/ui/actions.py:292
-#: src/pac_manager/ui/editor/connection_editor.py:1210
+#: src/pac_manager/ui/editor/connection_editor.py:1269
 msgid "Copy"
 msgstr "复制"
 
@@ -644,8 +646,8 @@ msgstr "保存输出"
 msgid "Output saved to {}"
 msgstr "输出已保存到 {}"
 
-#: src/pac_manager/ui/pipe_view.py:727 src/pac_manager/ui/quick_connect.py:595
-#: src/pac_manager/ui/main_window.py:2121
+#: src/pac_manager/ui/pipe_view.py:727 src/pac_manager/ui/quick_connect.py:601
+#: src/pac_manager/ui/main_window.py:2148
 #: src/pac_manager/ui/editor/cluster_editor.py:696
 #: src/pac_manager/ui/editor/cluster_editor.py:824
 #: src/pac_manager/ui/editor/cluster_editor.py:962
@@ -685,7 +687,7 @@ msgid "Power Cluster Controller"
 msgstr "集群批量控制"
 
 #: src/pac_manager/ui/pcc.py:201 src/pac_manager/ui/main_window.py:658
-#: src/pac_manager/ui/main_window.py:3356
+#: src/pac_manager/ui/main_window.py:3385
 #: src/pac_manager/ui/editor/macro_editor.py:84
 #: src/pac_manager/ui/editor/macro_editor.py:398
 msgid "Cluster"
@@ -804,7 +806,7 @@ msgstr "未选择集群"
 msgid "Cluster not found"
 msgstr "未找到集群"
 
-#: src/pac_manager/ui/pcc.py:633 src/pac_manager/ui/main_window.py:1247
+#: src/pac_manager/ui/pcc.py:633 src/pac_manager/ui/main_window.py:1267
 msgid "No active sessions for cluster members"
 msgstr "集群成员没有活动会话"
 
@@ -824,12 +826,12 @@ msgid "Are you sure you want to remove this script?"
 msgstr "确定要移除此脚本吗?"
 
 #: src/pac_manager/ui/pcc.py:696
-#: src/pac_manager/ui/editor/connection_editor.py:722
-#: src/pac_manager/ui/editor/connection_editor.py:773
-#: src/pac_manager/ui/editor/connection_editor.py:1095
-#: src/pac_manager/ui/editor/connection_editor.py:1121
-#: src/pac_manager/ui/editor/connection_editor.py:1835
-#: src/pac_manager/ui/editor/connection_editor.py:1987
+#: src/pac_manager/ui/editor/connection_editor.py:730
+#: src/pac_manager/ui/editor/connection_editor.py:781
+#: src/pac_manager/ui/editor/connection_editor.py:1154
+#: src/pac_manager/ui/editor/connection_editor.py:1180
+#: src/pac_manager/ui/editor/connection_editor.py:1935
+#: src/pac_manager/ui/editor/connection_editor.py:2087
 #: src/pac_manager/ui/editor/cluster_editor.py:268
 #: src/pac_manager/ui/editor/cluster_editor.py:590
 #: src/pac_manager/ui/editor/cluster_editor.py:652
@@ -980,11 +982,11 @@ msgid ""
 "will not reappear."
 msgstr "删除 {name}？会话会继续向同一文件句柄录制，因此它不会重新出现。"
 
-#: src/pac_manager/ui/quick_connect.py:51
+#: src/pac_manager/ui/quick_connect.py:52
 msgid "Quick Connect"
 msgstr "快速连接"
 
-#: src/pac_manager/ui/quick_connect.py:85
+#: src/pac_manager/ui/quick_connect.py:86
 msgid ""
 "<b>Quick Connect</b>\n"
 "\n"
@@ -995,189 +997,189 @@ msgstr ""
 "\n"
 "输入连接详情以打开临时会话。除非勾选“保存为连接”，否则这些设置不会被保存。"
 
-#: src/pac_manager/ui/quick_connect.py:103
-#: src/pac_manager/ui/editor/connection_editor.py:342
+#: src/pac_manager/ui/quick_connect.py:104
+#: src/pac_manager/ui/editor/connection_editor.py:346
 msgid "Connection Type"
 msgstr "连接类型"
 
-#: src/pac_manager/ui/quick_connect.py:104
+#: src/pac_manager/ui/quick_connect.py:105
 msgid "Select the type of connection"
 msgstr "选择连接类型"
 
-#: src/pac_manager/ui/quick_connect.py:109
-#: src/pac_manager/ui/editor/connection_editor.py:347
+#: src/pac_manager/ui/quick_connect.py:110
+#: src/pac_manager/ui/editor/connection_editor.py:351
 msgid "Custom Command"
 msgstr "自定义命令"
 
-#: src/pac_manager/ui/quick_connect.py:137
+#: src/pac_manager/ui/quick_connect.py:138
 msgid "Save as connection"
 msgstr "保存为连接"
 
-#: src/pac_manager/ui/quick_connect.py:151
-#: src/pac_manager/ui/quick_connect.py:546
-#: src/pac_manager/ui/quick_connect.py:568
+#: src/pac_manager/ui/quick_connect.py:152
+#: src/pac_manager/ui/quick_connect.py:552
+#: src/pac_manager/ui/quick_connect.py:574
 #: src/pac_manager/ui/editor/expect_editor.py:258
 msgid "Test"
 msgstr "测试"
 
-#: src/pac_manager/ui/quick_connect.py:155 src/pac_manager/ui/menus.py:139
+#: src/pac_manager/ui/quick_connect.py:156 src/pac_manager/ui/menus.py:139
 #: src/pac_manager/ui/menus.py:249 src/pac_manager/ui/actions.py:200
-#: src/pac_manager/ui/preferences.py:255
+#: src/pac_manager/ui/preferences.py:256
 #: src/pac_manager/ui/editor/ask_dialog.py:104
 msgid "Connect"
 msgstr "连接"
 
-#: src/pac_manager/ui/quick_connect.py:178
-#: src/pac_manager/ui/quick_connect.py:220
-#: src/pac_manager/ui/quick_connect.py:254
-#: src/pac_manager/ui/editor/connection_editor.py:428
-#: src/pac_manager/ui/editor/connection_editor.py:489
-#: src/pac_manager/ui/editor/connection_editor.py:531
+#: src/pac_manager/ui/quick_connect.py:179
+#: src/pac_manager/ui/quick_connect.py:221
+#: src/pac_manager/ui/quick_connect.py:255
+#: src/pac_manager/ui/editor/connection_editor.py:432
+#: src/pac_manager/ui/editor/connection_editor.py:493
+#: src/pac_manager/ui/editor/connection_editor.py:535
 msgid "Host"
 msgstr "主机"
 
-#: src/pac_manager/ui/quick_connect.py:179
-#: src/pac_manager/ui/editor/connection_editor.py:429
+#: src/pac_manager/ui/quick_connect.py:180
+#: src/pac_manager/ui/editor/connection_editor.py:433
 msgid "e.g., example.com or 192.168.1.1"
 msgstr "例如：example.com 或 192.168.1.1"
 
-#: src/pac_manager/ui/quick_connect.py:184
-#: src/pac_manager/ui/quick_connect.py:226
-#: src/pac_manager/ui/quick_connect.py:260
-#: src/pac_manager/ui/editor/connection_editor.py:434
-#: src/pac_manager/ui/editor/connection_editor.py:495
-#: src/pac_manager/ui/editor/connection_editor.py:537
-#: src/pac_manager/ui/editor/connection_editor.py:846
+#: src/pac_manager/ui/quick_connect.py:185
+#: src/pac_manager/ui/quick_connect.py:227
+#: src/pac_manager/ui/quick_connect.py:261
+#: src/pac_manager/ui/editor/connection_editor.py:438
+#: src/pac_manager/ui/editor/connection_editor.py:499
+#: src/pac_manager/ui/editor/connection_editor.py:541
+#: src/pac_manager/ui/editor/connection_editor.py:854
 msgid "Port"
 msgstr "端口"
 
-#: src/pac_manager/ui/quick_connect.py:185
-#: src/pac_manager/ui/editor/connection_editor.py:435
+#: src/pac_manager/ui/quick_connect.py:186
+#: src/pac_manager/ui/editor/connection_editor.py:439
 msgid "22"
 msgstr "22"
 
-#: src/pac_manager/ui/quick_connect.py:190
-#: src/pac_manager/ui/quick_connect.py:232
-#: src/pac_manager/ui/editor/connection_editor.py:440
-#: src/pac_manager/ui/editor/connection_editor.py:501
+#: src/pac_manager/ui/quick_connect.py:191
+#: src/pac_manager/ui/quick_connect.py:233
+#: src/pac_manager/ui/editor/connection_editor.py:444
+#: src/pac_manager/ui/editor/connection_editor.py:505
 msgid "User"
 msgstr "用户"
 
-#: src/pac_manager/ui/quick_connect.py:191
-#: src/pac_manager/ui/editor/connection_editor.py:441
+#: src/pac_manager/ui/quick_connect.py:192
+#: src/pac_manager/ui/editor/connection_editor.py:445
 msgid "e.g., ubuntu"
 msgstr "例如：ubuntu"
 
-#: src/pac_manager/ui/quick_connect.py:196
-#: src/pac_manager/ui/editor/connection_editor.py:446
+#: src/pac_manager/ui/quick_connect.py:197
+#: src/pac_manager/ui/editor/connection_editor.py:450
 msgid "Auth Method"
 msgstr "认证方式"
 
-#: src/pac_manager/ui/quick_connect.py:206
-#: src/pac_manager/ui/preferences.py:556
-#: src/pac_manager/ui/editor/connection_editor.py:455
+#: src/pac_manager/ui/quick_connect.py:207
+#: src/pac_manager/ui/preferences.py:690
+#: src/pac_manager/ui/editor/connection_editor.py:459
 msgid "Key File"
 msgstr "密钥文件"
 
-#: src/pac_manager/ui/quick_connect.py:207
-#: src/pac_manager/ui/editor/connection_editor.py:456
+#: src/pac_manager/ui/quick_connect.py:208
+#: src/pac_manager/ui/editor/connection_editor.py:460
 msgid "e.g., ~/.ssh/id_ed25519"
 msgstr "例如：~/.ssh/id_ed25519"
 
-#: src/pac_manager/ui/quick_connect.py:221
-#: src/pac_manager/ui/editor/connection_editor.py:490
+#: src/pac_manager/ui/quick_connect.py:222
+#: src/pac_manager/ui/editor/connection_editor.py:494
 msgid "e.g., 192.168.1.100"
 msgstr "例如：192.168.1.100"
 
-#: src/pac_manager/ui/quick_connect.py:227
-#: src/pac_manager/ui/editor/connection_editor.py:496
+#: src/pac_manager/ui/quick_connect.py:228
+#: src/pac_manager/ui/editor/connection_editor.py:500
 msgid "3389"
 msgstr "3389"
 
-#: src/pac_manager/ui/quick_connect.py:233
-#: src/pac_manager/ui/editor/connection_editor.py:502
+#: src/pac_manager/ui/quick_connect.py:234
+#: src/pac_manager/ui/editor/connection_editor.py:506
 msgid "e.g., Administrator"
 msgstr "例如：Administrator"
 
-#: src/pac_manager/ui/quick_connect.py:238
-#: src/pac_manager/ui/editor/connection_editor.py:462
-#: src/pac_manager/ui/editor/connection_editor.py:475
-#: src/pac_manager/ui/editor/connection_editor.py:507
-#: src/pac_manager/ui/editor/connection_editor.py:1518
+#: src/pac_manager/ui/quick_connect.py:239
+#: src/pac_manager/ui/editor/connection_editor.py:466
+#: src/pac_manager/ui/editor/connection_editor.py:479
+#: src/pac_manager/ui/editor/connection_editor.py:511
+#: src/pac_manager/ui/editor/connection_editor.py:1583
 msgid "Password"
 msgstr "密码"
 
-#: src/pac_manager/ui/quick_connect.py:239
-#: src/pac_manager/ui/editor/connection_editor.py:508
+#: src/pac_manager/ui/quick_connect.py:240
+#: src/pac_manager/ui/editor/connection_editor.py:512
 msgid "Enter password"
 msgstr "输入密码"
 
-#: src/pac_manager/ui/quick_connect.py:255
-#: src/pac_manager/ui/editor/connection_editor.py:532
+#: src/pac_manager/ui/quick_connect.py:256
+#: src/pac_manager/ui/editor/connection_editor.py:536
 msgid "e.g., 192.168.1.50"
 msgstr "例如：192.168.1.50"
 
-#: src/pac_manager/ui/quick_connect.py:261
-#: src/pac_manager/ui/editor/connection_editor.py:538
+#: src/pac_manager/ui/quick_connect.py:262
+#: src/pac_manager/ui/editor/connection_editor.py:542
 msgid "5900"
 msgstr "5900"
 
-#: src/pac_manager/ui/quick_connect.py:266
-#: src/pac_manager/ui/editor/connection_editor.py:543
+#: src/pac_manager/ui/quick_connect.py:267
+#: src/pac_manager/ui/editor/connection_editor.py:547
 msgid "Password (optional)"
 msgstr "密码（可选）"
 
-#: src/pac_manager/ui/quick_connect.py:267
-#: src/pac_manager/ui/editor/connection_editor.py:544
+#: src/pac_manager/ui/quick_connect.py:268
+#: src/pac_manager/ui/editor/connection_editor.py:548
 msgid "Leave empty if no password"
 msgstr "无密码则留空"
 
-#: src/pac_manager/ui/quick_connect.py:283
-#: src/pac_manager/ui/editor/connection_editor.py:566
+#: src/pac_manager/ui/quick_connect.py:284
+#: src/pac_manager/ui/editor/connection_editor.py:570
 msgid "e.g., docker exec -it mycontainer /bin/bash"
 msgstr "例如：docker exec -it mycontainer /bin/bash"
 
-#: src/pac_manager/ui/quick_connect.py:341
-#: src/pac_manager/ui/quick_connect.py:368
-#: src/pac_manager/ui/quick_connect.py:391
-#: src/pac_manager/ui/quick_connect.py:442
-#: src/pac_manager/ui/quick_connect.py:469
-#: src/pac_manager/ui/quick_connect.py:492
+#: src/pac_manager/ui/quick_connect.py:342
+#: src/pac_manager/ui/quick_connect.py:369
+#: src/pac_manager/ui/quick_connect.py:392
+#: src/pac_manager/ui/quick_connect.py:443
+#: src/pac_manager/ui/quick_connect.py:470
+#: src/pac_manager/ui/quick_connect.py:493
 msgid "Host is required"
 msgstr "必须提供主机"
 
-#: src/pac_manager/ui/quick_connect.py:350
-#: src/pac_manager/ui/quick_connect.py:377
-#: src/pac_manager/ui/quick_connect.py:400
-#: src/pac_manager/ui/quick_connect.py:451
-#: src/pac_manager/ui/quick_connect.py:478
-#: src/pac_manager/ui/quick_connect.py:501
-#: src/pac_manager/ui/editor/connection_editor.py:1403
-#: src/pac_manager/ui/editor/connection_editor.py:1422
-#: src/pac_manager/ui/editor/connection_editor.py:1441
+#: src/pac_manager/ui/quick_connect.py:351
+#: src/pac_manager/ui/quick_connect.py:378
+#: src/pac_manager/ui/quick_connect.py:401
+#: src/pac_manager/ui/quick_connect.py:452
+#: src/pac_manager/ui/quick_connect.py:479
+#: src/pac_manager/ui/quick_connect.py:502
+#: src/pac_manager/ui/editor/connection_editor.py:1468
+#: src/pac_manager/ui/editor/connection_editor.py:1487
+#: src/pac_manager/ui/editor/connection_editor.py:1506
 #: src/pac_manager/ui/editor/group_editor.py:532
 msgid "Port must be a number"
 msgstr "端口必须是数字"
 
-#: src/pac_manager/ui/quick_connect.py:410
-#: src/pac_manager/ui/quick_connect.py:511
-#: src/pac_manager/ui/editor/connection_editor.py:1447
+#: src/pac_manager/ui/quick_connect.py:411
+#: src/pac_manager/ui/quick_connect.py:512
+#: src/pac_manager/ui/editor/connection_editor.py:1512
 #: src/pac_manager/ui/editor/cluster_editor.py:944
 #: src/pac_manager/ui/editor/macro_editor.py:471
 msgid "Command is required"
 msgstr "必须提供命令"
 
-#: src/pac_manager/ui/quick_connect.py:522
-#: src/pac_manager/ui/quick_connect.py:547
-#: src/pac_manager/ui/quick_connect.py:569
+#: src/pac_manager/ui/quick_connect.py:528
+#: src/pac_manager/ui/quick_connect.py:553
+#: src/pac_manager/ui/quick_connect.py:575
 msgid "Testing..."
 msgstr "测试中..."
 
-#: src/pac_manager/ui/quick_connect.py:558
+#: src/pac_manager/ui/quick_connect.py:564
 msgid "Test Successful"
 msgstr "测试成功"
 
-#: src/pac_manager/ui/quick_connect.py:579
+#: src/pac_manager/ui/quick_connect.py:585
 #, python-brace-format
 msgid "Test error: {}"
 msgstr "测试错误: {}"
@@ -1213,7 +1215,7 @@ msgid "Export…"
 msgstr "导出…"
 
 #: src/pac_manager/ui/menus.py:97 src/pac_manager/ui/actions.py:134
-#: src/pac_manager/ui/preferences.py:312
+#: src/pac_manager/ui/preferences.py:301
 msgid "Quit"
 msgstr "退出"
 
@@ -1231,7 +1233,7 @@ msgid "Search Connections…"
 msgstr "搜索连接…"
 
 #: src/pac_manager/ui/menus.py:110 src/pac_manager/ui/actions.py:114
-#: src/pac_manager/ui/preferences.py:83
+#: src/pac_manager/ui/preferences.py:84
 msgid "Preferences"
 msgstr "偏好设置"
 
@@ -1321,7 +1323,7 @@ msgid "Terminal Search…"
 msgstr "终端搜索…"
 
 #: src/pac_manager/ui/menus.py:163 src/pac_manager/ui/menus.py:401
-#: src/pac_manager/ui/actions.py:304 src/pac_manager/ui/preferences.py:1123
+#: src/pac_manager/ui/actions.py:304 src/pac_manager/ui/preferences.py:1336
 #: src/pac_manager/ui/editor/keybindings_editor.py:89
 msgid "Reset"
 msgstr "重置"
@@ -1352,7 +1354,7 @@ msgid "_Tools"
 msgstr "_工具"
 
 #: src/pac_manager/ui/menus.py:199 src/pac_manager/ui/actions.py:121
-#: src/pac_manager/ui/dialogs.py:147 src/pac_manager/ui/preferences.py:608
+#: src/pac_manager/ui/dialogs.py:147 src/pac_manager/ui/preferences.py:742
 #: src/pac_manager/ui/editor/keybindings_editor.py:124
 #: src/pac_manager/ui/editor/keybindings_editor.py:153
 msgid "Keyboard Shortcuts"
@@ -1532,7 +1534,7 @@ msgstr "打开集群"
 msgid "Open all members of a cluster"
 msgstr "打开集群的所有成员"
 
-#: src/pac_manager/ui/actions.py:155 src/pac_manager/ui/main_window.py:3796
+#: src/pac_manager/ui/actions.py:155 src/pac_manager/ui/main_window.py:3826
 msgid "Run Macro"
 msgstr "运行宏"
 
@@ -1572,11 +1574,11 @@ msgstr "切换收藏"
 msgid "Pin or unpin the selected connection in Favourites"
 msgstr "将所选连接固定到收藏夹或取消固定"
 
-#: src/pac_manager/ui/actions.py:207 src/pac_manager/ui/preferences.py:255
-#: src/pac_manager/ui/editor/connection_editor.py:718
-#: src/pac_manager/ui/editor/connection_editor.py:772
-#: src/pac_manager/ui/editor/connection_editor.py:1092
-#: src/pac_manager/ui/editor/connection_editor.py:1118
+#: src/pac_manager/ui/actions.py:207 src/pac_manager/ui/preferences.py:256
+#: src/pac_manager/ui/editor/connection_editor.py:726
+#: src/pac_manager/ui/editor/connection_editor.py:780
+#: src/pac_manager/ui/editor/connection_editor.py:1151
+#: src/pac_manager/ui/editor/connection_editor.py:1177
 msgid "Edit"
 msgstr "编辑"
 
@@ -1737,7 +1739,7 @@ msgstr "切换广播"
 msgid "Toggle cluster broadcast for the focused tab"
 msgstr "切换聚焦标签页的集群广播"
 
-#: src/pac_manager/ui/actions.py:411 src/pac_manager/ui/main_window.py:2398
+#: src/pac_manager/ui/actions.py:411 src/pac_manager/ui/main_window.py:2425
 msgid "Reconnect"
 msgstr "重新连接"
 
@@ -1866,7 +1868,7 @@ msgstr "应用程序"
 msgid "Window"
 msgstr "窗口"
 
-#: src/pac_manager/ui/dialogs.py:179 src/pac_manager/ui/preferences.py:207
+#: src/pac_manager/ui/dialogs.py:179 src/pac_manager/ui/preferences.py:208
 msgid "Tabs"
 msgstr "标签页"
 
@@ -1922,9 +1924,9 @@ msgstr "聚焦上一面板"
 msgid "Diagnostics"
 msgstr "诊断"
 
-#: src/pac_manager/ui/dialogs.py:256 src/pac_manager/ui/main_window.py:3367
-#: src/pac_manager/ui/main_window.py:3543
-#: src/pac_manager/ui/editor/connection_editor.py:327
+#: src/pac_manager/ui/dialogs.py:256 src/pac_manager/ui/main_window.py:3396
+#: src/pac_manager/ui/main_window.py:3573
+#: src/pac_manager/ui/editor/connection_editor.py:331
 #: src/pac_manager/ui/editor/cluster_editor.py:373
 #: src/pac_manager/ui/editor/cluster_editor.py:753
 #: src/pac_manager/ui/editor/cluster_editor.py:887
@@ -1949,7 +1951,7 @@ msgstr "Python"
 msgid "Platform"
 msgstr "平台"
 
-#: src/pac_manager/ui/dialogs.py:270 src/pac_manager/ui/preferences.py:660
+#: src/pac_manager/ui/dialogs.py:270 src/pac_manager/ui/preferences.py:794
 msgid "Configuration"
 msgstr "配置"
 
@@ -1985,11 +1987,11 @@ msgstr "不在 PATH 中"
 msgid "External Binaries"
 msgstr "外部程序"
 
-#: src/pac_manager/ui/dialogs.py:305 src/pac_manager/ui/preferences.py:527
+#: src/pac_manager/ui/dialogs.py:305 src/pac_manager/ui/preferences.py:661
 msgid "Secret Backend"
 msgstr "密钥后端"
 
-#: src/pac_manager/ui/dialogs.py:307 src/pac_manager/ui/preferences.py:532
+#: src/pac_manager/ui/dialogs.py:307 src/pac_manager/ui/preferences.py:666
 msgid "Backend"
 msgstr "后端"
 
@@ -2013,8 +2015,8 @@ msgstr "KeePass 条目组"
 msgid "Legacy Blowfish Migrated"
 msgstr "旧版 Blowfish 已迁移"
 
-#: src/pac_manager/ui/dialogs.py:323 src/pac_manager/ui/preferences.py:455
-#: src/pac_manager/ui/editor/connection_editor.py:1020
+#: src/pac_manager/ui/dialogs.py:323 src/pac_manager/ui/preferences.py:589
+#: src/pac_manager/ui/editor/connection_editor.py:1079
 msgid "Logging"
 msgstr "日志"
 
@@ -2031,18 +2033,18 @@ msgstr "目录"
 msgid "Pattern"
 msgstr "模式"
 
-#: src/pac_manager/ui/dialogs.py:328 src/pac_manager/ui/preferences.py:495
+#: src/pac_manager/ui/dialogs.py:328 src/pac_manager/ui/preferences.py:629
 msgid "Timestamp Lines"
 msgstr "行时间戳"
 
-#: src/pac_manager/ui/dialogs.py:329 src/pac_manager/ui/preferences.py:503
-#: src/pac_manager/ui/editor/connection_editor.py:1060
+#: src/pac_manager/ui/dialogs.py:329 src/pac_manager/ui/preferences.py:637
+#: src/pac_manager/ui/editor/connection_editor.py:1119
 msgid "Rotate Size (MB)"
 msgstr "轮转大小 (MB)"
 
-#: src/pac_manager/ui/dialogs.py:342 src/pac_manager/ui/preferences.py:163
-#: src/pac_manager/ui/preferences.py:369 src/pac_manager/ui/preferences.py:417
-#: src/pac_manager/ui/editor/connection_editor.py:620
+#: src/pac_manager/ui/dialogs.py:342 src/pac_manager/ui/preferences.py:164
+#: src/pac_manager/ui/preferences.py:503 src/pac_manager/ui/preferences.py:551
+#: src/pac_manager/ui/editor/connection_editor.py:624
 #: src/pac_manager/ui/editor/group_editor.py:411
 msgid "System"
 msgstr "系统"
@@ -2067,7 +2069,7 @@ msgstr "复制到剪贴板"
 msgid "Diagnostics copied to clipboard"
 msgstr "诊断信息已复制到剪贴板"
 
-#: src/pac_manager/ui/tab_view.py:208 src/pac_manager/ui/main_window.py:4976
+#: src/pac_manager/ui/tab_view.py:208 src/pac_manager/ui/main_window.py:5006
 msgid "No sessions"
 msgstr "暂无会话"
 
@@ -2083,9 +2085,9 @@ msgstr "关闭标签页?"
 msgid "Are you sure you want to close this tab?"
 msgstr "确定要关闭此标签页吗?"
 
-#: src/pac_manager/ui/tab_view.py:623 src/pac_manager/ui/preferences.py:312
-#: src/pac_manager/ui/main_window.py:2505
-#: src/pac_manager/ui/main_window.py:2828
+#: src/pac_manager/ui/tab_view.py:623 src/pac_manager/ui/preferences.py:301
+#: src/pac_manager/ui/main_window.py:2532
+#: src/pac_manager/ui/main_window.py:2855
 msgid "Local Shell"
 msgstr "本地 Shell"
 
@@ -2097,306 +2099,404 @@ msgstr "本地 Shell"
 msgid "Untitled"
 msgstr "无标题"
 
-#: src/pac_manager/ui/preferences.py:50
+#: src/pac_manager/ui/preferences.py:51
 msgid "System (default)"
 msgstr "系统（默认）"
 
-#: src/pac_manager/ui/preferences.py:51
+#: src/pac_manager/ui/preferences.py:52
 msgid "English"
 msgstr "英语"
 
-#: src/pac_manager/ui/preferences.py:52
+#: src/pac_manager/ui/preferences.py:53
 msgid "Español"
 msgstr "西班牙语"
 
-#: src/pac_manager/ui/preferences.py:53
+#: src/pac_manager/ui/preferences.py:54
 msgid "Français"
 msgstr "法语"
 
-#: src/pac_manager/ui/preferences.py:54
+#: src/pac_manager/ui/preferences.py:55
 msgid "Italiano"
 msgstr "意大利语"
 
-#: src/pac_manager/ui/preferences.py:55
+#: src/pac_manager/ui/preferences.py:56
 msgid "Deutsch"
 msgstr "德语"
 
-#: src/pac_manager/ui/preferences.py:56
+#: src/pac_manager/ui/preferences.py:57
 msgid "中文 (Zhōngwén)"
 msgstr "中文"
 
-#: src/pac_manager/ui/preferences.py:57
+#: src/pac_manager/ui/preferences.py:58
 msgid "日本語 (Nihongo)"
 msgstr "日本語"
 
-#: src/pac_manager/ui/preferences.py:149 src/pac_manager/ui/preferences.py:345
+#: src/pac_manager/ui/preferences.py:150 src/pac_manager/ui/preferences.py:479
 msgid "Appearance"
 msgstr "外观"
 
-#: src/pac_manager/ui/preferences.py:154 src/pac_manager/ui/preferences.py:160
-#: src/pac_manager/ui/editor/connection_editor.py:609
+#: src/pac_manager/ui/preferences.py:155 src/pac_manager/ui/preferences.py:161
+#: src/pac_manager/ui/editor/connection_editor.py:613
 #: src/pac_manager/ui/editor/group_editor.py:409
 msgid "Theme"
 msgstr "主题"
 
-#: src/pac_manager/ui/preferences.py:155
+#: src/pac_manager/ui/preferences.py:156
 msgid "Application theme and language"
 msgstr "应用主题和语言"
 
-#: src/pac_manager/ui/preferences.py:161
+#: src/pac_manager/ui/preferences.py:162
 msgid "Application color theme"
 msgstr "应用颜色主题"
 
-#: src/pac_manager/ui/preferences.py:163
+#: src/pac_manager/ui/preferences.py:164
 msgid "Light"
 msgstr "浅色"
 
-#: src/pac_manager/ui/preferences.py:163
+#: src/pac_manager/ui/preferences.py:164
 msgid "Dark"
 msgstr "深色"
 
-#: src/pac_manager/ui/preferences.py:175
+#: src/pac_manager/ui/preferences.py:176
 msgid "Language"
 msgstr "语言"
 
-#: src/pac_manager/ui/preferences.py:176
+#: src/pac_manager/ui/preferences.py:177
 msgid "Interface language (applied after restart)"
 msgstr "界面语言（重启后生效）"
 
-#: src/pac_manager/ui/preferences.py:188
+#: src/pac_manager/ui/preferences.py:189
 msgid "Show Recent Connections"
 msgstr "显示最近连接"
 
-#: src/pac_manager/ui/preferences.py:200
+#: src/pac_manager/ui/preferences.py:201
 msgid "Behavior"
 msgstr "行为"
 
-#: src/pac_manager/ui/preferences.py:212
+#: src/pac_manager/ui/preferences.py:213
 msgid "Close Tab on Exit"
 msgstr "退出时关闭标签页"
 
-#: src/pac_manager/ui/preferences.py:213
+#: src/pac_manager/ui/preferences.py:214
 msgid "Close the tab when the session ends"
 msgstr "会话结束时关闭标签页"
 
-#: src/pac_manager/ui/preferences.py:220
+#: src/pac_manager/ui/preferences.py:221
 msgid "Confirm Closing Multiple Tabs"
 msgstr "确认关闭多个标签页"
 
-#: src/pac_manager/ui/preferences.py:221
+#: src/pac_manager/ui/preferences.py:222
 msgid "Ask before closing multiple tabs at once"
 msgstr "一次关闭多个标签页前询问"
 
-#: src/pac_manager/ui/preferences.py:228
+#: src/pac_manager/ui/preferences.py:229
 msgid "Restore Last Session"
 msgstr "恢复上次会话"
 
-#: src/pac_manager/ui/preferences.py:229
+#: src/pac_manager/ui/preferences.py:230
 msgid "Reopen tabs from previous session on startup"
 msgstr "启动时重新打开上次会话的标签页"
 
-#: src/pac_manager/ui/preferences.py:238
+#: src/pac_manager/ui/preferences.py:239
 msgid "Keep Sessions in Other Windows"
 msgstr "保留其他窗口中的会话"
 
-#: src/pac_manager/ui/preferences.py:241
+#: src/pac_manager/ui/preferences.py:242
 msgid ""
 "Let tabs moved or exploded into another window keep running when this window "
 "is closed"
 msgstr "移动或拆分到其他窗口的标签页在此窗口关闭后继续运行"
 
-#: src/pac_manager/ui/preferences.py:253
+#: src/pac_manager/ui/preferences.py:254
 msgid "Double-Click Action"
 msgstr "双击操作"
 
-#: src/pac_manager/ui/preferences.py:254
+#: src/pac_manager/ui/preferences.py:255
 msgid "Action on double-click in connection tree"
 msgstr "在连接树中双击时的操作"
 
-#: src/pac_manager/ui/preferences.py:265
+#: src/pac_manager/ui/preferences.py:266
 msgid "Single-Click to Open"
 msgstr "单击打开"
 
-#: src/pac_manager/ui/preferences.py:266
+#: src/pac_manager/ui/preferences.py:267
 msgid "Open connection on single click"
 msgstr "单击时打开连接"
 
-#: src/pac_manager/ui/preferences.py:273
-#: src/pac_manager/ui/editor/connection_editor.py:319
+#: src/pac_manager/ui/preferences.py:274
+#: src/pac_manager/ui/editor/connection_editor.py:323
 #: src/pac_manager/ui/editor/group_editor.py:246
 msgid "General"
 msgstr "常规"
 
-#: src/pac_manager/ui/preferences.py:278
+#: src/pac_manager/ui/preferences.py:279
 msgid "Auto-Save Interval"
 msgstr "自动保存间隔"
 
-#: src/pac_manager/ui/preferences.py:279
+#: src/pac_manager/ui/preferences.py:280
 msgid "Seconds between automatic config saves"
 msgstr "自动保存配置的间隔秒数"
 
-#: src/pac_manager/ui/preferences.py:288
-msgid "Connect Timeout"
-msgstr "连接超时"
-
-#: src/pac_manager/ui/preferences.py:290
-msgid "Seconds before giving up on a connection attempt"
-msgstr "放弃连接尝试前的等待秒数"
-
-#: src/pac_manager/ui/preferences.py:300
+#: src/pac_manager/ui/preferences.py:289
 msgid "Maximum Sessions"
 msgstr "最大会话数"
 
-#: src/pac_manager/ui/preferences.py:301
+#: src/pac_manager/ui/preferences.py:290
 msgid "Maximum number of concurrent sessions"
 msgstr "并发会话的最大数量"
 
-#: src/pac_manager/ui/preferences.py:310
+#: src/pac_manager/ui/preferences.py:299
 msgid "When No Tabs"
 msgstr "无标签页时"
 
-#: src/pac_manager/ui/preferences.py:311
+#: src/pac_manager/ui/preferences.py:300
 msgid "What to show when all tabs are closed"
 msgstr "所有标签页关闭后显示的内容"
 
-#: src/pac_manager/ui/preferences.py:312
+#: src/pac_manager/ui/preferences.py:301
 msgid "Placeholder"
 msgstr "占位符"
 
-#: src/pac_manager/ui/preferences.py:324
-#: src/pac_manager/ui/editor/connection_editor.py:1152
+#: src/pac_manager/ui/preferences.py:313
+#: src/pac_manager/ui/editor/connection_editor.py:1211
 msgid "Allow Local Commands"
 msgstr "允许本地命令"
 
-#: src/pac_manager/ui/preferences.py:326
+#: src/pac_manager/ui/preferences.py:315
 msgid "Allow &lt;CMD:&gt; variable substitution"
 msgstr "允许 &lt;CMD:&gt; 变量替换"
 
-#: src/pac_manager/ui/preferences.py:338
-#: src/pac_manager/ui/editor/connection_editor.py:572
+#: src/pac_manager/ui/preferences.py:327
+#: src/pac_manager/ui/editor/connection_editor.py:866
+msgid "Connection and Timeouts"
+msgstr "连接与超时"
+
+#: src/pac_manager/ui/preferences.py:328
+msgid "Connection detection, keepalives and timeout defaults"
+msgstr "连接检测、保活和默认超时"
+
+#: src/pac_manager/ui/preferences.py:333
+#: src/pac_manager/ui/editor/connection_editor.py:884
+msgid "Connect Timeout"
+msgstr "连接超时"
+
+#: src/pac_manager/ui/preferences.py:335
+msgid "Seconds before giving up on a connection attempt"
+msgstr "放弃连接尝试前的等待秒数"
+
+#: src/pac_manager/ui/preferences.py:345
+#: src/pac_manager/ui/editor/connection_editor.py:890
+msgid "Server Alive Interval"
+msgstr "服务器保活间隔"
+
+#: src/pac_manager/ui/preferences.py:347
+#: src/pac_manager/ui/editor/connection_editor.py:892
+msgid "SSH keepalive probe interval in seconds; 0 disables keepalives"
+msgstr "SSH 保活探测间隔（秒）；0 表示禁用保活"
+
+#: src/pac_manager/ui/preferences.py:359
+#: src/pac_manager/ui/editor/connection_editor.py:898
+msgid "Server Alive Count Max"
+msgstr "保活丢失次数上限"
+
+#: src/pac_manager/ui/preferences.py:361
+msgid "Missed keepalive probes before SSH declares the link dead"
+msgstr "SSH 判定连接断开前丢失的保活探测次数"
+
+#: src/pac_manager/ui/preferences.py:371
+msgid "Startup Failure Window"
+msgstr "启动失败窗口"
+
+#: src/pac_manager/ui/preferences.py:373
+msgid ""
+"A fast non-zero exit within this many seconds counts as a connection failure"
+msgstr "在此秒数内快速以非零状态退出将被视为连接失败"
+
+#: src/pac_manager/ui/preferences.py:384
+msgid "Connecting Spinner Timeout"
+msgstr "连接指示器超时"
+
+#: src/pac_manager/ui/preferences.py:386
+msgid ""
+"Stop the connecting indicator after this many seconds if no output arrives"
+msgstr "如果在此秒数内没有输出，则停止连接指示器"
+
+#: src/pac_manager/ui/preferences.py:396
+msgid "Test Connection Timeout"
+msgstr "连接测试超时"
+
+#: src/pac_manager/ui/preferences.py:397
+msgid "Timeout for the Test Connection probe"
+msgstr "连接测试探测的超时"
+
+#: src/pac_manager/ui/preferences.py:407
+#: src/pac_manager/ui/editor/connection_editor.py:904
+msgid "Password Prompt Pattern"
+msgstr "密码提示模式"
+
+#: src/pac_manager/ui/preferences.py:410
+msgid ""
+"Regular expression detecting a password prompt; invalid patterns are not "
+"saved"
+msgstr "检测密码提示的正则表达式；无效的模式不会保存"
+
+#: src/pac_manager/ui/preferences.py:418
+msgid "Session Close Grace"
+msgstr "会话关闭宽限"
+
+#: src/pac_manager/ui/preferences.py:420
+msgid "Milliseconds to wait before force-killing a closing session"
+msgstr "强制终止正在关闭的会话前的等待毫秒数"
+
+#: src/pac_manager/ui/preferences.py:430
+msgid "Shutdown Grace"
+msgstr "关闭宽限"
+
+#: src/pac_manager/ui/preferences.py:432
+msgid "Milliseconds to wait before force-killing sessions when PAC quits"
+msgstr "PAC 退出时强制终止会话前的等待毫秒数"
+
+#: src/pac_manager/ui/preferences.py:442
+msgid "Expect Default Timeout"
+msgstr "Expect 默认超时"
+
+#: src/pac_manager/ui/preferences.py:444
+msgid "Timeout in milliseconds for expect rules whose own timeout is 0"
+msgstr "expect 规则自身超时为 0 时使用的超时毫秒数"
+
+#: src/pac_manager/ui/preferences.py:454
+msgid "Command Timeout"
+msgstr "命令超时"
+
+#: src/pac_manager/ui/preferences.py:456
+msgid "Timeout in seconds for pre/post and local commands"
+msgstr "前置/后置命令和本地命令的超时秒数"
+
+#: src/pac_manager/ui/preferences.py:472
+#: src/pac_manager/ui/editor/connection_editor.py:576
 msgid "Terminal"
 msgstr "终端"
 
-#: src/pac_manager/ui/preferences.py:350
-#: src/pac_manager/ui/editor/connection_editor.py:602
+#: src/pac_manager/ui/preferences.py:484
+#: src/pac_manager/ui/editor/connection_editor.py:606
 #: src/pac_manager/ui/editor/group_editor.py:403
 msgid "Font"
 msgstr "字体"
 
-#: src/pac_manager/ui/preferences.py:357
+#: src/pac_manager/ui/preferences.py:491
 msgid "Color Theme"
 msgstr "配色主题"
 
-#: src/pac_manager/ui/preferences.py:358
+#: src/pac_manager/ui/preferences.py:492
 msgid "Terminal color palette"
 msgstr "终端调色板"
 
-#: src/pac_manager/ui/preferences.py:370
-#: src/pac_manager/ui/editor/connection_editor.py:621
+#: src/pac_manager/ui/preferences.py:504
+#: src/pac_manager/ui/editor/connection_editor.py:625
 #: src/pac_manager/ui/editor/group_editor.py:412
 msgid "Tango"
 msgstr "Tango"
 
-#: src/pac_manager/ui/preferences.py:371
-#: src/pac_manager/ui/editor/connection_editor.py:622
+#: src/pac_manager/ui/preferences.py:505
+#: src/pac_manager/ui/editor/connection_editor.py:626
 #: src/pac_manager/ui/editor/group_editor.py:413
 msgid "Solarized Light"
 msgstr "Solarized Light"
 
-#: src/pac_manager/ui/preferences.py:372
-#: src/pac_manager/ui/editor/connection_editor.py:623
+#: src/pac_manager/ui/preferences.py:506
+#: src/pac_manager/ui/editor/connection_editor.py:627
 #: src/pac_manager/ui/editor/group_editor.py:414
 msgid "Solarized Dark"
 msgstr "Solarized Dark"
 
-#: src/pac_manager/ui/preferences.py:373
-#: src/pac_manager/ui/editor/connection_editor.py:624
+#: src/pac_manager/ui/preferences.py:507
+#: src/pac_manager/ui/editor/connection_editor.py:628
 #: src/pac_manager/ui/editor/group_editor.py:415
 msgid "Dracula"
 msgstr "Dracula"
 
-#: src/pac_manager/ui/preferences.py:374
-#: src/pac_manager/ui/editor/connection_editor.py:625
+#: src/pac_manager/ui/preferences.py:508
+#: src/pac_manager/ui/editor/connection_editor.py:629
 #: src/pac_manager/ui/editor/group_editor.py:416
 msgid "Nord"
 msgstr "Nord"
 
-#: src/pac_manager/ui/preferences.py:375
-#: src/pac_manager/ui/editor/connection_editor.py:626
+#: src/pac_manager/ui/preferences.py:509
+#: src/pac_manager/ui/editor/connection_editor.py:630
 #: src/pac_manager/ui/editor/group_editor.py:417
 msgid "One Dark"
 msgstr "One Dark"
 
-#: src/pac_manager/ui/preferences.py:386
+#: src/pac_manager/ui/preferences.py:520
 msgid "Scrollback Lines"
 msgstr "回滚行数"
 
-#: src/pac_manager/ui/preferences.py:387
+#: src/pac_manager/ui/preferences.py:521
 msgid "Number of lines to keep in scrollback buffer"
 msgstr "回滚缓冲区保留的行数"
 
-#: src/pac_manager/ui/preferences.py:396
+#: src/pac_manager/ui/preferences.py:530
 msgid "Cursor Shape"
 msgstr "光标形状"
 
-#: src/pac_manager/ui/preferences.py:397
+#: src/pac_manager/ui/preferences.py:531
 msgid "Block"
 msgstr "方块"
 
-#: src/pac_manager/ui/preferences.py:397
+#: src/pac_manager/ui/preferences.py:531
 msgid "I-Beam"
 msgstr "I 形"
 
-#: src/pac_manager/ui/preferences.py:397
+#: src/pac_manager/ui/preferences.py:531
 msgid "Underline"
 msgstr "下划线"
 
-#: src/pac_manager/ui/preferences.py:409
+#: src/pac_manager/ui/preferences.py:543
 msgid "Cursor Blink"
 msgstr "光标闪烁"
 
-#: src/pac_manager/ui/preferences.py:416
+#: src/pac_manager/ui/preferences.py:550
 msgid "Bell Mode"
 msgstr "响铃模式"
 
-#: src/pac_manager/ui/preferences.py:417
+#: src/pac_manager/ui/preferences.py:551
 msgid "Visual"
 msgstr "视觉"
 
-#: src/pac_manager/ui/preferences.py:417
+#: src/pac_manager/ui/preferences.py:551
 msgid "None"
 msgstr "无"
 
-#: src/pac_manager/ui/preferences.py:427
+#: src/pac_manager/ui/preferences.py:561
 msgid "Copy on Select"
 msgstr "选中即复制"
 
-#: src/pac_manager/ui/preferences.py:428
+#: src/pac_manager/ui/preferences.py:562
 msgid "Automatically copy selected text to clipboard"
 msgstr "自动将所选文本复制到剪贴板"
 
-#: src/pac_manager/ui/preferences.py:435
+#: src/pac_manager/ui/preferences.py:569
 msgid "Middle-Click Paste"
 msgstr "中键粘贴"
 
-#: src/pac_manager/ui/preferences.py:436
+#: src/pac_manager/ui/preferences.py:570
 msgid "Paste clipboard on middle-click"
 msgstr "中键点击时粘贴剪贴板内容"
 
-#: src/pac_manager/ui/preferences.py:443
+#: src/pac_manager/ui/preferences.py:577
 msgid "Word Characters"
 msgstr "单词字符"
 
-#: src/pac_manager/ui/preferences.py:462
-#: src/pac_manager/ui/editor/connection_editor.py:1025
+#: src/pac_manager/ui/preferences.py:596
+#: src/pac_manager/ui/editor/connection_editor.py:1084
 msgid "Session Logging"
 msgstr "会话日志"
 
-#: src/pac_manager/ui/preferences.py:468
+#: src/pac_manager/ui/preferences.py:602
 msgid "Automatically Keep Session Logs"
 msgstr "自动保留会话日志"
 
-#: src/pac_manager/ui/preferences.py:471
+#: src/pac_manager/ui/preferences.py:605
 msgid ""
 "Every session is recorded. With this off, recordings are temporary and are "
 "kept only with the Save Session Log action."
@@ -2404,118 +2504,118 @@ msgstr ""
 "每个会话都会被录制。关闭此项后，录制将是临时的，仅在使用“保存会话日志”操作时"
 "保留。"
 
-#: src/pac_manager/ui/preferences.py:481
-#: src/pac_manager/ui/editor/connection_editor.py:1036
+#: src/pac_manager/ui/preferences.py:615
+#: src/pac_manager/ui/editor/connection_editor.py:1095
 msgid "Log Directory"
 msgstr "日志目录"
 
-#: src/pac_manager/ui/preferences.py:488
-#: src/pac_manager/ui/editor/connection_editor.py:1042
+#: src/pac_manager/ui/preferences.py:622
+#: src/pac_manager/ui/editor/connection_editor.py:1101
 msgid "Filename Pattern"
 msgstr "文件名模式"
 
-#: src/pac_manager/ui/preferences.py:496
+#: src/pac_manager/ui/preferences.py:630
 msgid "Prefix each line with [YYYY-MM-DD HH:MM:SS]"
 msgstr "为每行添加前缀 [YYYY-MM-DD HH:MM:SS]"
 
-#: src/pac_manager/ui/preferences.py:505
+#: src/pac_manager/ui/preferences.py:639
 msgid "Rotate log file when it reaches this size (0 = disabled)"
 msgstr "日志文件达到此大小时轮转（0 = 禁用）"
 
-#: src/pac_manager/ui/preferences.py:520
+#: src/pac_manager/ui/preferences.py:654
 msgid "Secrets"
 msgstr "密钥"
 
-#: src/pac_manager/ui/preferences.py:533
+#: src/pac_manager/ui/preferences.py:667
 msgid "Where to store passwords and passphrases"
 msgstr "密码和口令的存储位置"
 
-#: src/pac_manager/ui/preferences.py:543
+#: src/pac_manager/ui/preferences.py:677
 msgid "KeePassXC Settings"
 msgstr "KeePassXC 设置"
 
-#: src/pac_manager/ui/preferences.py:549
+#: src/pac_manager/ui/preferences.py:683
 msgid "Database File"
 msgstr "数据库文件"
 
-#: src/pac_manager/ui/preferences.py:563
+#: src/pac_manager/ui/preferences.py:697
 msgid "Entry Group"
 msgstr "条目组"
 
-#: src/pac_manager/ui/preferences.py:582
+#: src/pac_manager/ui/preferences.py:716
 msgid "Cluster Defaults"
 msgstr "集群默认值"
 
-#: src/pac_manager/ui/preferences.py:587
+#: src/pac_manager/ui/preferences.py:721
 msgid "Default Broadcast"
 msgstr "默认广播"
 
-#: src/pac_manager/ui/preferences.py:588
+#: src/pac_manager/ui/preferences.py:722
 msgid "Enable broadcast for new clusters by default"
 msgstr "默认对新集群启用广播"
 
-#: src/pac_manager/ui/preferences.py:595
+#: src/pac_manager/ui/preferences.py:729
 msgid "Show Badge on Tabs"
 msgstr "在标签页上显示徽标"
 
-#: src/pac_manager/ui/preferences.py:596
+#: src/pac_manager/ui/preferences.py:730
 msgid "Show cluster badge on cluster member tabs"
 msgstr "在集群成员标签页上显示集群徽标"
 
-#: src/pac_manager/ui/preferences.py:612
+#: src/pac_manager/ui/preferences.py:746
 msgid "Custom Shortcuts"
 msgstr "自定义快捷键"
 
-#: src/pac_manager/ui/preferences.py:614
+#: src/pac_manager/ui/preferences.py:748
 msgid "Override default keyboard shortcuts. Leave empty to use defaults."
 msgstr "覆盖默认键盘快捷键。留空则使用默认值。"
 
-#: src/pac_manager/ui/preferences.py:655
-#: src/pac_manager/ui/editor/connection_editor.py:1074
+#: src/pac_manager/ui/preferences.py:789
+#: src/pac_manager/ui/editor/connection_editor.py:1133
 msgid "Advanced"
 msgstr "高级"
 
-#: src/pac_manager/ui/preferences.py:665
+#: src/pac_manager/ui/preferences.py:799
 msgid "Config File"
 msgstr "配置文件"
 
-#: src/pac_manager/ui/preferences.py:674
+#: src/pac_manager/ui/preferences.py:808
 msgid "Open Config Folder"
 msgstr "打开配置文件夹"
 
-#: src/pac_manager/ui/preferences.py:675
+#: src/pac_manager/ui/preferences.py:809
 msgid "Open the configuration directory in file manager"
 msgstr "在文件管理器中打开配置目录"
 
-#: src/pac_manager/ui/preferences.py:683
+#: src/pac_manager/ui/preferences.py:817
 msgid "Reset All Preferences"
 msgstr "重置所有偏好设置"
 
-#: src/pac_manager/ui/preferences.py:684
+#: src/pac_manager/ui/preferences.py:818
 msgid "Restore all settings to defaults"
 msgstr "将所有设置恢复为默认值"
 
-#: src/pac_manager/ui/preferences.py:863
+#: src/pac_manager/ui/preferences.py:1076
 msgid "Auto"
 msgstr "自动"
 
-#: src/pac_manager/ui/preferences.py:864
+#: src/pac_manager/ui/preferences.py:1077
 msgid "Encrypted file (master password)"
 msgstr "加密文件（主密码）"
 
-#: src/pac_manager/ui/preferences.py:865
+#: src/pac_manager/ui/preferences.py:1078
 msgid "System keyring"
 msgstr "系统密钥环"
 
-#: src/pac_manager/ui/preferences.py:866
+#: src/pac_manager/ui/preferences.py:1079
 msgid "KeePassXC"
 msgstr "KeePassXC"
 
-#: src/pac_manager/ui/preferences.py:870
+#: src/pac_manager/ui/preferences.py:1083
 msgid "None (secrets are not saved)"
 msgstr "无（不保存秘密）"
 
-#: src/pac_manager/ui/preferences.py:892
+#: src/pac_manager/ui/preferences.py:1105
 #, python-brace-format
 msgid ""
 "PAC Manager will store your passwords in a different place.\n"
@@ -2533,7 +2633,7 @@ msgstr ""
 "\n"
 "当前后端中保存的密码可以复制到新后端。旧后端中的副本绝不会删除。"
 
-#: src/pac_manager/ui/preferences.py:900
+#: src/pac_manager/ui/preferences.py:1113
 msgid ""
 "\n"
 "\n"
@@ -2544,19 +2644,19 @@ msgstr ""
 "\n"
 "警告：“无”后端仅将密码保存在内存中；退出 PAC Manager 后将会丢失。"
 
-#: src/pac_manager/ui/preferences.py:904
+#: src/pac_manager/ui/preferences.py:1117
 msgid "Change Secret Backend?"
 msgstr "更改秘密存储后端？"
 
-#: src/pac_manager/ui/preferences.py:908
+#: src/pac_manager/ui/preferences.py:1121
 msgid "Switch without migrating"
 msgstr "切换但不迁移"
 
-#: src/pac_manager/ui/preferences.py:909
+#: src/pac_manager/ui/preferences.py:1122
 msgid "Switch and migrate"
 msgstr "切换并迁移"
 
-#: src/pac_manager/ui/preferences.py:1049
+#: src/pac_manager/ui/preferences.py:1262
 #, python-brace-format
 msgid ""
 "Migrated {moved} of {total} secrets. {count} could not be copied; they are "
@@ -2564,316 +2664,316 @@ msgid ""
 msgstr ""
 "已迁移 {total} 个秘密中的 {moved} 个。{count} 个无法复制；它们留在旧后端中。"
 
-#: src/pac_manager/ui/preferences.py:1053
+#: src/pac_manager/ui/preferences.py:1266
 msgid "There were no saved secrets to migrate."
 msgstr "没有可迁移的已保存秘密。"
 
-#: src/pac_manager/ui/preferences.py:1055
+#: src/pac_manager/ui/preferences.py:1268
 #, python-brace-format
 msgid "Migrated {moved} secrets."
 msgstr "已迁移 {moved} 个秘密。"
 
-#: src/pac_manager/ui/preferences.py:1057
+#: src/pac_manager/ui/preferences.py:1270
 msgid "Secret Backend Changed"
 msgstr "秘密存储后端已更改"
 
-#: src/pac_manager/ui/preferences.py:1069
+#: src/pac_manager/ui/preferences.py:1282
 #, python-brace-format
 msgid "Could not migrate your secrets: {error}"
 msgstr "无法迁移您的秘密：{error}"
 
-#: src/pac_manager/ui/preferences.py:1071
+#: src/pac_manager/ui/preferences.py:1284
 msgid "Migration Failed"
 msgstr "迁移失败"
 
-#: src/pac_manager/ui/preferences.py:1118
+#: src/pac_manager/ui/preferences.py:1331
 msgid "Reset All Preferences?"
 msgstr "重置所有偏好设置?"
 
-#: src/pac_manager/ui/preferences.py:1120
+#: src/pac_manager/ui/preferences.py:1333
 msgid ""
 "This will restore all settings to their default values. This action cannot "
 "be undone."
 msgstr "这将把所有设置恢复为默认值。此操作无法撤销。"
 
-#: src/pac_manager/ui/main_window.py:1057
+#: src/pac_manager/ui/main_window.py:1077
 #, python-brace-format
 msgid "The session exited with code {code}."
 msgstr "会话以代码 {code} 退出。"
 
-#: src/pac_manager/ui/main_window.py:1060
+#: src/pac_manager/ui/main_window.py:1080
 #, python-brace-format
 msgid "Connection failed: {detail}"
 msgstr "连接失败：{detail}"
 
-#: src/pac_manager/ui/main_window.py:1103
+#: src/pac_manager/ui/main_window.py:1123
 msgid "Broadcast enabled — typing in a member terminal mirrors to the others"
 msgstr "广播已启用——在任一成员终端中的输入会同步到其他终端"
 
-#: src/pac_manager/ui/main_window.py:1106
+#: src/pac_manager/ui/main_window.py:1126
 msgid "Broadcast disabled for this cluster"
 msgstr "已禁用此集群的广播"
 
-#: src/pac_manager/ui/main_window.py:1173
-#: src/pac_manager/ui/main_window.py:3160
-#: src/pac_manager/ui/main_window.py:3674
+#: src/pac_manager/ui/main_window.py:1193
+#: src/pac_manager/ui/main_window.py:3189
+#: src/pac_manager/ui/main_window.py:3704
 #, python-brace-format
 msgid "Cluster not found: {}"
 msgstr "未找到集群: {}"
 
-#: src/pac_manager/ui/main_window.py:1251
+#: src/pac_manager/ui/main_window.py:1271
 #, python-brace-format
 msgid "Broadcast enabled for cluster '{name}'"
 msgstr "已启用集群 '{name}' 的广播"
 
-#: src/pac_manager/ui/main_window.py:1253
+#: src/pac_manager/ui/main_window.py:1273
 #, python-brace-format
 msgid "Broadcast disabled for cluster '{name}'"
 msgstr "已禁用集群 '{name}' 的广播"
 
-#: src/pac_manager/ui/main_window.py:1276
+#: src/pac_manager/ui/main_window.py:1296
 msgid "Favourites apply to connections only"
 msgstr "收藏仅适用于连接"
 
-#: src/pac_manager/ui/main_window.py:1282
+#: src/pac_manager/ui/main_window.py:1302
 #, python-brace-format
 msgid "Added {name} to Favourites"
 msgstr "已将 {name} 添加到收藏夹"
 
-#: src/pac_manager/ui/main_window.py:1284
+#: src/pac_manager/ui/main_window.py:1304
 #, python-brace-format
 msgid "Removed {name} from Favourites"
 msgstr "已将 {name} 从收藏夹移除"
 
-#: src/pac_manager/ui/main_window.py:1349
+#: src/pac_manager/ui/main_window.py:1369
 #, python-brace-format
 msgid "Opened {opened} of {total} connection(s); {failed} failed to start"
 msgstr "已打开 {total} 个连接中的 {opened} 个；{failed} 个启动失败"
 
-#: src/pac_manager/ui/main_window.py:1354
+#: src/pac_manager/ui/main_window.py:1374
 #, python-brace-format
 msgid "Opened {count} connection(s)"
 msgstr "已打开 {count} 个连接"
 
-#: src/pac_manager/ui/main_window.py:1423
+#: src/pac_manager/ui/main_window.py:1443
 msgid "Expect rules belong to a connection, not to a group"
 msgstr "Expect 规则属于连接，而非组"
 
-#: src/pac_manager/ui/main_window.py:1661
+#: src/pac_manager/ui/main_window.py:1688
 #, python-brace-format
 msgid "Duplicated {name}"
 msgstr "已复制 {name}"
 
-#: src/pac_manager/ui/main_window.py:1662
-#: src/pac_manager/ui/main_window.py:1788
-#: src/pac_manager/ui/main_window.py:1936
+#: src/pac_manager/ui/main_window.py:1689
+#: src/pac_manager/ui/main_window.py:1815
+#: src/pac_manager/ui/main_window.py:1963
 msgid "Undo"
 msgstr "撤销"
 
-#: src/pac_manager/ui/main_window.py:1725
+#: src/pac_manager/ui/main_window.py:1752
 #, python-brace-format
 msgid "Delete {name}?"
 msgstr "删除 {name}?"
 
-#: src/pac_manager/ui/main_window.py:1747
+#: src/pac_manager/ui/main_window.py:1774
 #, python-brace-format
 msgid "{count} item(s) will be deleted (the group and its children)."
 msgstr "将删除 {count} 个项目（该组及其子项）。"
 
-#: src/pac_manager/ui/main_window.py:1751
+#: src/pac_manager/ui/main_window.py:1778
 msgid "This connection will be deleted."
 msgstr "此连接将被删除。"
 
-#: src/pac_manager/ui/main_window.py:1755
+#: src/pac_manager/ui/main_window.py:1782
 msgid "Some variables are stored as secrets."
 msgstr "部分变量以密钥形式存储。"
 
-#: src/pac_manager/ui/main_window.py:1757
+#: src/pac_manager/ui/main_window.py:1784
 msgid "Authentication secrets will be removed from the secret store."
 msgstr "认证密钥将从密钥存储中移除。"
 
-#: src/pac_manager/ui/main_window.py:1762
+#: src/pac_manager/ui/main_window.py:1789
 msgid "This action can be undone for 10 seconds."
 msgstr "此操作可在 10 秒内撤销。"
 
-#: src/pac_manager/ui/main_window.py:1787
+#: src/pac_manager/ui/main_window.py:1814
 #, python-brace-format
 msgid "Deleted {name}"
 msgstr "已删除 {name}"
 
-#: src/pac_manager/ui/main_window.py:1829
+#: src/pac_manager/ui/main_window.py:1856
 #, python-brace-format
 msgid "Enter a new name for {name}:"
 msgstr "输入 {name} 的新名称:"
 
-#: src/pac_manager/ui/main_window.py:1843
+#: src/pac_manager/ui/main_window.py:1870
 #, python-brace-format
 msgid "Renamed to {name}"
 msgstr "已重命名为 {name}"
 
-#: src/pac_manager/ui/main_window.py:1894
+#: src/pac_manager/ui/main_window.py:1921
 #, python-brace-format
 msgid "Delete {count} item(s)?"
 msgstr "要删除 {count} 个项目吗?"
 
-#: src/pac_manager/ui/main_window.py:1935
+#: src/pac_manager/ui/main_window.py:1962
 #, python-brace-format
 msgid "Deleted {count} item(s)"
 msgstr "已删除 {count} 个项目"
 
-#: src/pac_manager/ui/main_window.py:1995
+#: src/pac_manager/ui/main_window.py:2022
 msgid "Export Connections"
 msgstr "导出连接"
 
-#: src/pac_manager/ui/main_window.py:2000
-#: src/pac_manager/ui/main_window.py:2067
+#: src/pac_manager/ui/main_window.py:2027
+#: src/pac_manager/ui/main_window.py:2094
 msgid "PAC Manager Export (*.pac)"
 msgstr "PAC Manager 导出文件 (*.pac)"
 
-#: src/pac_manager/ui/main_window.py:2027
+#: src/pac_manager/ui/main_window.py:2054
 #, python-brace-format
 msgid "Exported {count} item(s)"
 msgstr "已导出 {count} 个项目"
 
-#: src/pac_manager/ui/main_window.py:2034
-#: src/pac_manager/ui/main_window.py:2894
+#: src/pac_manager/ui/main_window.py:2061
+#: src/pac_manager/ui/main_window.py:2921
 #, python-brace-format
 msgid "Export failed: {error}"
 msgstr "导出失败: {error}"
 
-#: src/pac_manager/ui/main_window.py:2064
+#: src/pac_manager/ui/main_window.py:2091
 msgid "Import Connections"
 msgstr "导入连接"
 
-#: src/pac_manager/ui/main_window.py:2102
+#: src/pac_manager/ui/main_window.py:2129
 #, python-brace-format
 msgid "Imported {count} item(s)"
 msgstr "已导入 {count} 个项目"
 
-#: src/pac_manager/ui/main_window.py:2116
+#: src/pac_manager/ui/main_window.py:2143
 #, python-brace-format
 msgid "Import failed: {error}"
 msgstr "导入失败: {error}"
 
-#: src/pac_manager/ui/main_window.py:2194
-#: src/pac_manager/ui/main_window.py:3940
+#: src/pac_manager/ui/main_window.py:2221
+#: src/pac_manager/ui/main_window.py:3970
 msgid "Connection cancelled"
 msgstr "连接已取消"
 
-#: src/pac_manager/ui/main_window.py:2289
-#: src/pac_manager/ui/main_window.py:2362
+#: src/pac_manager/ui/main_window.py:2316
+#: src/pac_manager/ui/main_window.py:2389
 #, python-brace-format
 msgid "Could not open '{name}': {reason}"
 msgstr "无法打开 '{name}'：{reason}"
 
-#: src/pac_manager/ui/main_window.py:2386
+#: src/pac_manager/ui/main_window.py:2413
 msgid "Session Ended"
 msgstr "会话已结束"
 
-#: src/pac_manager/ui/main_window.py:2391
+#: src/pac_manager/ui/main_window.py:2418
 #, python-brace-format
 msgid "The session has ended (exit code: {})."
 msgstr "会话已结束（退出码: {}）。"
 
-#: src/pac_manager/ui/main_window.py:2414
+#: src/pac_manager/ui/main_window.py:2441
 msgid "Session ended. Tab kept open for review."
 msgstr "会话已结束。标签页保持打开以供查看。"
 
-#: src/pac_manager/ui/main_window.py:2800
+#: src/pac_manager/ui/main_window.py:2827
 msgid "Keyboard shortcuts saved"
 msgstr "键盘快捷键已保存"
 
-#: src/pac_manager/ui/main_window.py:2868
+#: src/pac_manager/ui/main_window.py:2895
 msgid "Export Configuration"
 msgstr "导出配置"
 
-#: src/pac_manager/ui/main_window.py:2871
+#: src/pac_manager/ui/main_window.py:2898
 msgid "PAC Manager Export (*.yml)"
 msgstr "PAC Manager 导出文件 (*.yml)"
 
-#: src/pac_manager/ui/main_window.py:2889
+#: src/pac_manager/ui/main_window.py:2916
 msgid "Configuration exported"
 msgstr "配置已导出"
 
-#: src/pac_manager/ui/main_window.py:2906
+#: src/pac_manager/ui/main_window.py:2933
 msgid "ID copied to clipboard"
 msgstr "ID 已复制到剪贴板"
 
-#: src/pac_manager/ui/main_window.py:2921
-#: src/pac_manager/ui/main_window.py:2931
-#: src/pac_manager/ui/main_window.py:2950
-#: src/pac_manager/ui/main_window.py:2995
-#: src/pac_manager/ui/main_window.py:3637
+#: src/pac_manager/ui/main_window.py:2948
+#: src/pac_manager/ui/main_window.py:2958
+#: src/pac_manager/ui/main_window.py:2977
+#: src/pac_manager/ui/main_window.py:3022
+#: src/pac_manager/ui/main_window.py:3667
 msgid "No active session for focused terminal"
 msgstr "聚焦的终端没有活动会话"
 
-#: src/pac_manager/ui/main_window.py:2935
+#: src/pac_manager/ui/main_window.py:2962
 msgid "Logging disabled"
 msgstr "日志记录已禁用"
 
-#: src/pac_manager/ui/main_window.py:2937
+#: src/pac_manager/ui/main_window.py:2964
 msgid "Logging could not be changed for this session"
 msgstr "无法更改此会话的日志记录设置"
 
-#: src/pac_manager/ui/main_window.py:2953
+#: src/pac_manager/ui/main_window.py:2980
 msgid "This session has no recording to save"
 msgstr "此会话没有可保存的录制"
 
-#: src/pac_manager/ui/main_window.py:2956
+#: src/pac_manager/ui/main_window.py:2983
 msgid "This session's recording is already saved"
 msgstr "此会话的录制已保存"
 
-#: src/pac_manager/ui/main_window.py:2972
+#: src/pac_manager/ui/main_window.py:2999
 #, python-brace-format
 msgid "Could not save the session log: {error}"
 msgstr "无法保存会话日志: {error}"
 
-#: src/pac_manager/ui/main_window.py:2977
-#: src/pac_manager/ui/main_window.py:2984
+#: src/pac_manager/ui/main_window.py:3004
+#: src/pac_manager/ui/main_window.py:3011
 msgid "Session log saved"
 msgstr "会话日志已保存"
 
-#: src/pac_manager/ui/main_window.py:2985
+#: src/pac_manager/ui/main_window.py:3012
 msgid "Open Folder"
 msgstr "打开文件夹"
 
-#: src/pac_manager/ui/main_window.py:2998
+#: src/pac_manager/ui/main_window.py:3025
 msgid "No log file for this session"
 msgstr "此会话没有日志文件"
 
-#: src/pac_manager/ui/main_window.py:3044
+#: src/pac_manager/ui/main_window.py:3073
 #, python-brace-format
 msgid "Test failed: {error}"
 msgstr "测试失败: {error}"
 
-#: src/pac_manager/ui/main_window.py:3049
+#: src/pac_manager/ui/main_window.py:3078
 #, python-brace-format
 msgid "Testing {name}…"
 msgstr "正在测试 {name}…"
 
-#: src/pac_manager/ui/main_window.py:3054
+#: src/pac_manager/ui/main_window.py:3083
 #, python-brace-format
 msgid "Test succeeded: {name}"
 msgstr "测试成功: {name}"
 
-#: src/pac_manager/ui/main_window.py:3056
+#: src/pac_manager/ui/main_window.py:3085
 #, python-brace-format
 msgid "Test failed: {message}"
 msgstr "测试失败: {message}"
 
-#: src/pac_manager/ui/main_window.py:3100
+#: src/pac_manager/ui/main_window.py:3129
 msgid "Recent connections cleared"
 msgstr "最近连接已清除"
 
-#: src/pac_manager/ui/main_window.py:3127
+#: src/pac_manager/ui/main_window.py:3156
 msgid "Macros saved"
 msgstr "宏已保存"
 
-#: src/pac_manager/ui/main_window.py:3165
+#: src/pac_manager/ui/main_window.py:3194
 msgid "Cluster has no members"
 msgstr "集群没有成员"
 
-#: src/pac_manager/ui/main_window.py:3234
+#: src/pac_manager/ui/main_window.py:3263
 #, python-brace-format
 msgid ""
 "Cluster '{name}' opened with {opened} connection(s); {missing} member(s) not "
@@ -2882,61 +2982,61 @@ msgstr ""
 "集群 '{name}' 已打开 {opened} 个连接；未找到 {missing} 个成员，{failed} 个启"
 "动失败"
 
-#: src/pac_manager/ui/main_window.py:3240
+#: src/pac_manager/ui/main_window.py:3269
 #, python-brace-format
 msgid "Opened cluster '{name}' with {count} connections"
 msgstr "已打开集群 '{name}'，包含 {count} 个连接"
 
-#: src/pac_manager/ui/main_window.py:3288
+#: src/pac_manager/ui/main_window.py:3317
 msgid "No saved connection for this session to assign"
 msgstr "此会话没有可分配的已保存连接"
 
-#: src/pac_manager/ui/main_window.py:3352
+#: src/pac_manager/ui/main_window.py:3381
 #, python-brace-format
 msgid "{name} · temporary"
 msgstr "{name} · 临时"
 
-#: src/pac_manager/ui/main_window.py:3353
+#: src/pac_manager/ui/main_window.py:3382
 msgid "New Temporary Cluster…"
 msgstr "新建临时集群…"
 
-#: src/pac_manager/ui/main_window.py:3380
+#: src/pac_manager/ui/main_window.py:3409
 msgid "Assign to Cluster"
 msgstr "分配到集群"
 
-#: src/pac_manager/ui/main_window.py:3388
+#: src/pac_manager/ui/main_window.py:3417
 msgid "Select a cluster:"
 msgstr "选择集群:"
 
-#: src/pac_manager/ui/main_window.py:3404
+#: src/pac_manager/ui/main_window.py:3433
 #: src/pac_manager/ui/editor/keybindings_editor.py:491
 msgid "Assign"
 msgstr "分配"
 
-#: src/pac_manager/ui/main_window.py:3459
+#: src/pac_manager/ui/main_window.py:3488
 #, python-brace-format
 msgid "Assigned {count} connection(s) to cluster '{name}'"
 msgstr "已将 {count} 个连接分配到集群 '{name}'"
 
-#: src/pac_manager/ui/main_window.py:3478
+#: src/pac_manager/ui/main_window.py:3507
 msgid "Select at least one connection"
 msgstr "请至少选择一个连接"
 
-#: src/pac_manager/ui/main_window.py:3498
+#: src/pac_manager/ui/main_window.py:3527
 #: src/pac_manager/ui/editor/cluster_editor.py:354
 msgid "New Cluster"
 msgstr "新建集群"
 
-#: src/pac_manager/ui/main_window.py:3501
+#: src/pac_manager/ui/main_window.py:3530
 #, python-brace-format
 msgid "{first} +{count} more"
 msgstr "{first} 等 {count} 个"
 
-#: src/pac_manager/ui/main_window.py:3520
+#: src/pac_manager/ui/main_window.py:3550
 msgid "Open in Cluster"
 msgstr "在集群中打开"
 
-#: src/pac_manager/ui/main_window.py:3530
+#: src/pac_manager/ui/main_window.py:3560
 #, python-brace-format
 msgid ""
 "{count} connection(s) will open in a temporary cluster. Temporary clusters "
@@ -2946,32 +3046,32 @@ msgstr ""
 "{count} 个连接将在临时集群中打开。临时集群仅在其会话打开期间存在，绝不会保存"
 "到配置中。"
 
-#: src/pac_manager/ui/main_window.py:3619
+#: src/pac_manager/ui/main_window.py:3649
 msgid "Clusters saved"
 msgstr "集群已保存"
 
-#: src/pac_manager/ui/main_window.py:3631
+#: src/pac_manager/ui/main_window.py:3661
 msgid "No terminal focused"
 msgstr "没有聚焦的终端"
 
-#: src/pac_manager/ui/main_window.py:3662
+#: src/pac_manager/ui/main_window.py:3692
 msgid "Connection is not part of any cluster"
 msgstr "该连接不属于任何集群"
 
-#: src/pac_manager/ui/main_window.py:3748
+#: src/pac_manager/ui/main_window.py:3778
 #, python-brace-format
 msgid "Macro not found: {}"
 msgstr "未找到宏: {}"
 
-#: src/pac_manager/ui/main_window.py:3754
+#: src/pac_manager/ui/main_window.py:3784
 msgid "No terminal focused to run macro"
 msgstr "没有聚焦的终端来运行宏"
 
-#: src/pac_manager/ui/main_window.py:3770
+#: src/pac_manager/ui/main_window.py:3800
 msgid "Macro"
 msgstr "宏"
 
-#: src/pac_manager/ui/main_window.py:3798
+#: src/pac_manager/ui/main_window.py:3828
 #, python-brace-format
 msgid ""
 "Are you sure you want to run macro '{name}'?\n"
@@ -2984,71 +3084,71 @@ msgstr ""
 "展开后的命令:\n"
 "{command}"
 
-#: src/pac_manager/ui/main_window.py:3821
+#: src/pac_manager/ui/main_window.py:3851
 #, python-brace-format
 msgid "Macro executed: {}"
 msgstr "宏已执行: {}"
 
-#: src/pac_manager/ui/main_window.py:4071
+#: src/pac_manager/ui/main_window.py:4101
 msgid "This tab is already in the main window"
 msgstr "此标签页已在主窗口中"
 
-#: src/pac_manager/ui/main_window.py:4079
+#: src/pac_manager/ui/main_window.py:4109
 msgid "No main window is open"
 msgstr "没有打开的主窗口"
 
-#: src/pac_manager/ui/main_window.py:4159
+#: src/pac_manager/ui/main_window.py:4189
 msgid "No active sessions to explode into windows"
 msgstr "没有可拆分到窗口的活动会话"
 
-#: src/pac_manager/ui/main_window.py:4177
+#: src/pac_manager/ui/main_window.py:4207
 msgid "Could not open a window for every session"
 msgstr "无法为每个会话打开一个窗口"
 
-#: src/pac_manager/ui/main_window.py:4226
+#: src/pac_manager/ui/main_window.py:4256
 msgid "Session exploded into its own window"
 msgstr "会话已拆分到独立窗口"
 
-#: src/pac_manager/ui/main_window.py:4229
+#: src/pac_manager/ui/main_window.py:4259
 #, python-brace-format
 msgid "{count} sessions exploded into their own windows"
 msgstr "已将 {count} 个会话拆分到各自的窗口"
 
-#: src/pac_manager/ui/main_window.py:4365
+#: src/pac_manager/ui/main_window.py:4395
 msgid "No exploded windows to gather"
 msgstr "没有可合并的拆分窗口"
 
-#: src/pac_manager/ui/main_window.py:4370
+#: src/pac_manager/ui/main_window.py:4400
 msgid "No window available to gather the tabs into"
 msgstr "没有可用于合并标签页的窗口"
 
-#: src/pac_manager/ui/main_window.py:4377
-#: src/pac_manager/ui/main_window.py:4394
+#: src/pac_manager/ui/main_window.py:4407
+#: src/pac_manager/ui/main_window.py:4424
 msgid "Could not gather the windows"
 msgstr "无法合并窗口"
 
-#: src/pac_manager/ui/main_window.py:4413
+#: src/pac_manager/ui/main_window.py:4443
 msgid "Gathered 1 tab"
 msgstr "已合并 1 个标签页"
 
-#: src/pac_manager/ui/main_window.py:4415
+#: src/pac_manager/ui/main_window.py:4445
 #, python-brace-format
 msgid "Gathered {count} tabs"
 msgstr "已合并 {count} 个标签页"
 
-#: src/pac_manager/ui/main_window.py:4483
+#: src/pac_manager/ui/main_window.py:4513
 msgid "Rename Tab"
 msgstr "重命名标签页"
 
-#: src/pac_manager/ui/main_window.py:4484
+#: src/pac_manager/ui/main_window.py:4514
 msgid "Enter a new name for the tab:"
 msgstr "输入标签页的新名称:"
 
-#: src/pac_manager/ui/main_window.py:4815
+#: src/pac_manager/ui/main_window.py:4845
 msgid "Configuration changed on disk"
 msgstr "磁盘上的配置已更改"
 
-#: src/pac_manager/ui/main_window.py:4817
+#: src/pac_manager/ui/main_window.py:4847
 msgid ""
 "The configuration file was modified outside PAC Manager.\n"
 "Reload to discard your unsaved changes, overwrite the file with your "
@@ -3058,78 +3158,78 @@ msgstr ""
 "重新加载将放弃您未保存的更改，覆盖将用您的更改覆盖该文件，另存为则将更改保存"
 "到新文件。"
 
-#: src/pac_manager/ui/main_window.py:4823
+#: src/pac_manager/ui/main_window.py:4853
 msgid "Reload"
 msgstr "重新加载"
 
-#: src/pac_manager/ui/main_window.py:4824
+#: src/pac_manager/ui/main_window.py:4854
 msgid "Overwrite"
 msgstr "覆盖"
 
-#: src/pac_manager/ui/main_window.py:4825
+#: src/pac_manager/ui/main_window.py:4855
 msgid "Save As…"
 msgstr "另存为…"
 
-#: src/pac_manager/ui/main_window.py:4847
+#: src/pac_manager/ui/main_window.py:4877
 msgid ""
 "The configuration is locked by another running instance. Your changes cannot "
 "be saved until it exits."
 msgstr "配置被另一个正在运行的实例锁定。在其退出之前无法保存您的更改。"
 
-#: src/pac_manager/ui/main_window.py:4860
+#: src/pac_manager/ui/main_window.py:4890
 msgid "The configuration could not be reloaded."
 msgstr "无法重新加载配置。"
 
-#: src/pac_manager/ui/main_window.py:4863
+#: src/pac_manager/ui/main_window.py:4893
 msgid "Configuration reloaded from disk"
 msgstr "已从磁盘重新加载配置"
 
-#: src/pac_manager/ui/main_window.py:4870
+#: src/pac_manager/ui/main_window.py:4900
 msgid "Save Configuration As"
 msgstr "配置另存为"
 
-#: src/pac_manager/ui/main_window.py:4885
+#: src/pac_manager/ui/main_window.py:4915
 #, python-brace-format
 msgid "Configuration saved to {path}"
 msgstr "配置已保存到 {path}"
 
-#: src/pac_manager/ui/main_window.py:4888
+#: src/pac_manager/ui/main_window.py:4918
 #, python-brace-format
 msgid "Save failed: {error}"
 msgstr "保存失败: {error}"
 
-#: src/pac_manager/ui/main_window.py:4903
+#: src/pac_manager/ui/main_window.py:4933
 #: src/pac_manager/ui/editor/cluster_editor.py:385
 msgid "Search connections…"
 msgstr "搜索连接…"
 
-#: src/pac_manager/ui/main_window.py:4931
+#: src/pac_manager/ui/main_window.py:4961
 msgid "Connections and groups will appear here."
 msgstr "连接和组将显示在此处。"
 
-#: src/pac_manager/ui/main_window.py:4978
+#: src/pac_manager/ui/main_window.py:5008
 msgid "Open a connection from the sidebar to get started."
 msgstr "从侧边栏打开一个连接以开始使用。"
 
-#: src/pac_manager/ui/editor/connection_editor.py:112
+#: src/pac_manager/ui/editor/connection_editor.py:113
 msgid "Connection Editor"
 msgstr "连接编辑器"
 
-#: src/pac_manager/ui/editor/connection_editor.py:181
+#: src/pac_manager/ui/editor/connection_editor.py:185
 msgid "New Connection"
 msgstr "新建连接"
 
-#: src/pac_manager/ui/editor/connection_editor.py:199
+#: src/pac_manager/ui/editor/connection_editor.py:203
 msgid "Create New Connection"
 msgstr "创建新连接"
 
-#: src/pac_manager/ui/editor/connection_editor.py:201
+#: src/pac_manager/ui/editor/connection_editor.py:205
 #, python-brace-format
 msgid "Edit Connection: {name}"
 msgstr "编辑连接: {name}"
 
-#: src/pac_manager/ui/editor/connection_editor.py:235
-#: src/pac_manager/ui/editor/connection_editor.py:2356
+#: src/pac_manager/ui/editor/connection_editor.py:239
+#: src/pac_manager/ui/editor/connection_editor.py:2456
 #: src/pac_manager/ui/editor/keybindings_editor.py:245
 #: src/pac_manager/ui/editor/cluster_editor.py:170
 #: src/pac_manager/ui/editor/cluster_editor.py:458
@@ -3144,147 +3244,148 @@ msgstr "编辑连接: {name}"
 msgid "Save"
 msgstr "保存"
 
-#: src/pac_manager/ui/editor/connection_editor.py:328
+#: src/pac_manager/ui/editor/connection_editor.py:332
 msgid "e.g., Production Web Server"
 msgstr "例如：生产 Web 服务器"
 
-#: src/pac_manager/ui/editor/connection_editor.py:333
+#: src/pac_manager/ui/editor/connection_editor.py:337
 #: src/pac_manager/ui/editor/group_editor.py:260
 msgid "Parent Group"
 msgstr "父组"
 
-#: src/pac_manager/ui/editor/connection_editor.py:334
+#: src/pac_manager/ui/editor/connection_editor.py:338
 #: src/pac_manager/ui/editor/group_editor.py:261
 msgid "Select the parent group"
 msgstr "选择父组"
 
-#: src/pac_manager/ui/editor/connection_editor.py:336
-#: src/pac_manager/ui/editor/connection_editor.py:2308
+#: src/pac_manager/ui/editor/connection_editor.py:340
+#: src/pac_manager/ui/editor/connection_editor.py:2408
 #: src/pac_manager/ui/editor/group_editor.py:263
 #: src/pac_manager/ui/editor/group_editor.py:654
 msgid "Root"
 msgstr "根"
 
-#: src/pac_manager/ui/editor/connection_editor.py:343
+#: src/pac_manager/ui/editor/connection_editor.py:347
 msgid "Select the connection type"
 msgstr "选择连接类型"
 
-#: src/pac_manager/ui/editor/connection_editor.py:356
+#: src/pac_manager/ui/editor/connection_editor.py:360
 #: src/pac_manager/ui/editor/group_editor.py:269
 msgid "Icon"
 msgstr "图标"
 
-#: src/pac_manager/ui/editor/connection_editor.py:357
+#: src/pac_manager/ui/editor/connection_editor.py:361
 msgid "e.g., server-symbolic, folder-symbolic"
 msgstr "例如：server-symbolic、folder-symbolic"
 
-#: src/pac_manager/ui/editor/connection_editor.py:358
+#: src/pac_manager/ui/editor/connection_editor.py:362
 #: src/pac_manager/ui/editor/group_editor.py:271
 msgid "Pick icon…"
 msgstr "选择图标…"
 
-#: src/pac_manager/ui/editor/connection_editor.py:363
+#: src/pac_manager/ui/editor/connection_editor.py:367
 #: src/pac_manager/ui/editor/group_editor.py:276
 msgid "Color"
 msgstr "颜色"
 
-#: src/pac_manager/ui/editor/connection_editor.py:364
+#: src/pac_manager/ui/editor/connection_editor.py:368
 #: src/pac_manager/ui/editor/group_editor.py:277
 msgid "CSS color (e.g., #ff0000, red)"
 msgstr "CSS 颜色（例如 #ff0000、red）"
 
-#: src/pac_manager/ui/editor/connection_editor.py:365
+#: src/pac_manager/ui/editor/connection_editor.py:369
 #: src/pac_manager/ui/editor/group_editor.py:278
 msgid "Pick color…"
 msgstr "选择颜色…"
 
-#: src/pac_manager/ui/editor/connection_editor.py:370
+#: src/pac_manager/ui/editor/connection_editor.py:374
 #: src/pac_manager/ui/editor/cluster_editor.py:771
 #: src/pac_manager/ui/editor/group_editor.py:289
 msgid "Description"
 msgstr "描述"
 
-#: src/pac_manager/ui/editor/connection_editor.py:371
+#: src/pac_manager/ui/editor/connection_editor.py:375
 #: src/pac_manager/ui/editor/cluster_editor.py:772
 #: src/pac_manager/ui/editor/group_editor.py:290
 msgid "Optional description"
 msgstr "可选描述"
 
-#: src/pac_manager/ui/editor/connection_editor.py:377
+#: src/pac_manager/ui/editor/connection_editor.py:381
 msgid "Include this connection in clusters"
 msgstr "将此连接纳入集群"
 
-#: src/pac_manager/ui/editor/connection_editor.py:385
+#: src/pac_manager/ui/editor/connection_editor.py:389
 #: src/pac_manager/ui/editor/macro_editor.py:83
 #: src/pac_manager/ui/editor/macro_editor.py:397
 msgid "Connection"
 msgstr "连接"
 
-#: src/pac_manager/ui/editor/connection_editor.py:463
+#: src/pac_manager/ui/editor/connection_editor.py:467
 msgid "Stored encrypted — leave empty for none"
 msgstr "加密存储 — 留空表示无"
 
-#: src/pac_manager/ui/editor/connection_editor.py:472
-#: src/pac_manager/ui/editor/connection_editor.py:516
-#: src/pac_manager/ui/editor/connection_editor.py:550
+#: src/pac_manager/ui/editor/connection_editor.py:476
+#: src/pac_manager/ui/editor/connection_editor.py:520
+#: src/pac_manager/ui/editor/connection_editor.py:554
 msgid "Reveal"
 msgstr "显示"
 
-#: src/pac_manager/ui/editor/connection_editor.py:473
-#: src/pac_manager/ui/editor/connection_editor.py:517
-#: src/pac_manager/ui/editor/connection_editor.py:551
+#: src/pac_manager/ui/editor/connection_editor.py:477
+#: src/pac_manager/ui/editor/connection_editor.py:521
+#: src/pac_manager/ui/editor/connection_editor.py:555
 msgid "Reveal password"
 msgstr "显示密码"
 
-#: src/pac_manager/ui/editor/connection_editor.py:577
+#: src/pac_manager/ui/editor/connection_editor.py:581
 msgid "Terminal Appearance"
 msgstr "终端外观"
 
-#: src/pac_manager/ui/editor/connection_editor.py:579
+#: src/pac_manager/ui/editor/connection_editor.py:583
 msgid ""
 "Configure terminal appearance. When inherit is enabled, global settings are "
 "used."
 msgstr "配置终端外观。启用继承时使用全局设置。"
 
-#: src/pac_manager/ui/editor/connection_editor.py:584
+#: src/pac_manager/ui/editor/connection_editor.py:588
 msgid "Inherit global terminal settings"
 msgstr "继承全局终端设置"
 
-#: src/pac_manager/ui/editor/connection_editor.py:586
+#: src/pac_manager/ui/editor/connection_editor.py:590
 msgid ""
 "When enabled, uses global terminal settings; when disabled, uses overrides "
 "below"
 msgstr "启用时使用全局终端设置；禁用时使用下方的覆盖设置"
 
-#: src/pac_manager/ui/editor/connection_editor.py:595
+#: src/pac_manager/ui/editor/connection_editor.py:599
+#: src/pac_manager/ui/editor/connection_editor.py:878
 msgid "Overrides"
 msgstr "覆盖设置"
 
-#: src/pac_manager/ui/editor/connection_editor.py:597
+#: src/pac_manager/ui/editor/connection_editor.py:601
 msgid "These settings override global settings when inherit is disabled"
 msgstr "禁用继承时，这些设置将覆盖全局设置"
 
-#: src/pac_manager/ui/editor/connection_editor.py:603
+#: src/pac_manager/ui/editor/connection_editor.py:607
 #: src/pac_manager/ui/editor/group_editor.py:404
 msgid "e.g., Monospace 11"
 msgstr "例如：Monospace 11"
 
-#: src/pac_manager/ui/editor/connection_editor.py:635
+#: src/pac_manager/ui/editor/connection_editor.py:639
 #: src/pac_manager/ui/editor/group_editor.py:424
 msgid "Scrollback"
 msgstr "回滚"
 
-#: src/pac_manager/ui/editor/connection_editor.py:636
+#: src/pac_manager/ui/editor/connection_editor.py:640
 #: src/pac_manager/ui/editor/group_editor.py:425
 msgid "e.g., 10000"
 msgstr "例如：10000"
 
-#: src/pac_manager/ui/editor/connection_editor.py:656
+#: src/pac_manager/ui/editor/connection_editor.py:664
 msgid "Connection Variables"
 msgstr "连接变量"
 
-#: src/pac_manager/ui/editor/connection_editor.py:659
-#: src/pac_manager/ui/editor/connection_editor.py:1773
+#: src/pac_manager/ui/editor/connection_editor.py:667
+#: src/pac_manager/ui/editor/connection_editor.py:1873
 #: src/pac_manager/ui/editor/cluster_editor.py:422
 #: src/pac_manager/ui/editor/cluster_editor.py:517
 #: src/pac_manager/ui/editor/group_editor.py:304
@@ -3292,296 +3393,324 @@ msgstr "连接变量"
 msgid "Add Variable"
 msgstr "添加变量"
 
-#: src/pac_manager/ui/editor/connection_editor.py:673
+#: src/pac_manager/ui/editor/connection_editor.py:681
 #: src/pac_manager/ui/editor/group_editor.py:318
 msgid "Inherited Variables"
 msgstr "继承的变量"
 
-#: src/pac_manager/ui/editor/connection_editor.py:675
+#: src/pac_manager/ui/editor/connection_editor.py:683
 #: src/pac_manager/ui/editor/group_editor.py:320
 msgid "Variables inherited from parent groups (read-only)"
 msgstr "从父组继承的变量（只读）"
 
-#: src/pac_manager/ui/editor/connection_editor.py:687
+#: src/pac_manager/ui/editor/connection_editor.py:695
 msgid "Automation"
 msgstr "自动化"
 
-#: src/pac_manager/ui/editor/connection_editor.py:692
+#: src/pac_manager/ui/editor/connection_editor.py:700
 #: src/pac_manager/ui/editor/expect_editor.py:183
 msgid "Expect Rules"
 msgstr "Expect 规则"
 
-#: src/pac_manager/ui/editor/connection_editor.py:693
+#: src/pac_manager/ui/editor/connection_editor.py:701
 msgid "Automate responses to prompts during connection"
 msgstr "自动响应连接期间的提示"
 
-#: src/pac_manager/ui/editor/connection_editor.py:696
+#: src/pac_manager/ui/editor/connection_editor.py:704
 #: src/pac_manager/ui/editor/expect_editor.py:203
 msgid "Enable Expect Rules"
 msgstr "启用 Expect 规则"
 
-#: src/pac_manager/ui/editor/connection_editor.py:698
+#: src/pac_manager/ui/editor/connection_editor.py:706
 msgid "Automatically respond to prompts during connection"
 msgstr "在连接期间自动响应提示"
 
-#: src/pac_manager/ui/editor/connection_editor.py:713
+#: src/pac_manager/ui/editor/connection_editor.py:721
 #: src/pac_manager/ui/editor/expect_editor.py:219
 #: src/pac_manager/ui/editor/expect_editor.py:392
 msgid "Add Rule"
 msgstr "添加规则"
 
-#: src/pac_manager/ui/editor/connection_editor.py:740
+#: src/pac_manager/ui/editor/connection_editor.py:748
 msgid "Pre-commands"
 msgstr "前置命令"
 
-#: src/pac_manager/ui/editor/connection_editor.py:741
+#: src/pac_manager/ui/editor/connection_editor.py:749
 msgid "Local commands to run before connecting"
 msgstr "连接前运行的本地命令"
 
-#: src/pac_manager/ui/editor/connection_editor.py:748
+#: src/pac_manager/ui/editor/connection_editor.py:756
 msgid "Post-commands"
 msgstr "后置命令"
 
-#: src/pac_manager/ui/editor/connection_editor.py:749
+#: src/pac_manager/ui/editor/connection_editor.py:757
 msgid "Local commands to run after disconnecting"
 msgstr "断开连接后运行的本地命令"
 
-#: src/pac_manager/ui/editor/connection_editor.py:771
-#: src/pac_manager/ui/editor/connection_editor.py:1089
-#: src/pac_manager/ui/editor/connection_editor.py:1115
+#: src/pac_manager/ui/editor/connection_editor.py:779
+#: src/pac_manager/ui/editor/connection_editor.py:1148
+#: src/pac_manager/ui/editor/connection_editor.py:1174
 msgid "Add"
 msgstr "添加"
 
-#: src/pac_manager/ui/editor/connection_editor.py:787
+#: src/pac_manager/ui/editor/connection_editor.py:795
 msgid "Proxy / Jump"
 msgstr "代理 / 跳板"
 
-#: src/pac_manager/ui/editor/connection_editor.py:788
+#: src/pac_manager/ui/editor/connection_editor.py:796
 msgid "Configure jump hosts or command proxies"
 msgstr "配置跳板机或命令代理"
 
-#: src/pac_manager/ui/editor/connection_editor.py:791
+#: src/pac_manager/ui/editor/connection_editor.py:799
 msgid "Proxy Type"
 msgstr "代理类型"
 
-#: src/pac_manager/ui/editor/connection_editor.py:801
+#: src/pac_manager/ui/editor/connection_editor.py:809
 msgid "Jump Host"
 msgstr "跳板机"
 
-#: src/pac_manager/ui/editor/connection_editor.py:802
+#: src/pac_manager/ui/editor/connection_editor.py:810
 msgid "Select an SSH connection to use as jump host"
 msgstr "选择用作跳板机的 SSH 连接"
 
-#: src/pac_manager/ui/editor/connection_editor.py:809
+#: src/pac_manager/ui/editor/connection_editor.py:817
 msgid "Proxy Command"
 msgstr "代理命令"
 
-#: src/pac_manager/ui/editor/connection_editor.py:810
+#: src/pac_manager/ui/editor/connection_editor.py:818
 msgid "e.g., nc -X connect %h %p"
 msgstr "例如：nc -X connect %h %p"
 
-#: src/pac_manager/ui/editor/connection_editor.py:818
+#: src/pac_manager/ui/editor/connection_editor.py:826
 msgid "Network"
 msgstr "网络"
 
-#: src/pac_manager/ui/editor/connection_editor.py:823
+#: src/pac_manager/ui/editor/connection_editor.py:831
 msgid "Wake-on-LAN"
 msgstr "网络唤醒"
 
-#: src/pac_manager/ui/editor/connection_editor.py:824
+#: src/pac_manager/ui/editor/connection_editor.py:832
 msgid "Send a magic packet to wake the host before connecting"
 msgstr "连接前发送魔术包以唤醒主机"
 
-#: src/pac_manager/ui/editor/connection_editor.py:827
+#: src/pac_manager/ui/editor/connection_editor.py:835
 msgid "Enable Wake-on-LAN"
 msgstr "启用网络唤醒"
 
-#: src/pac_manager/ui/editor/connection_editor.py:828
+#: src/pac_manager/ui/editor/connection_editor.py:836
 msgid "Send magic packet before connecting"
 msgstr "连接前发送魔术包"
 
-#: src/pac_manager/ui/editor/connection_editor.py:833
+#: src/pac_manager/ui/editor/connection_editor.py:841
 msgid "MAC Address"
 msgstr "MAC 地址"
 
-#: src/pac_manager/ui/editor/connection_editor.py:834
+#: src/pac_manager/ui/editor/connection_editor.py:842
 msgid "e.g., aa:bb:cc:dd:ee:ff"
 msgstr "例如：aa:bb:cc:dd:ee:ff"
 
-#: src/pac_manager/ui/editor/connection_editor.py:839
+#: src/pac_manager/ui/editor/connection_editor.py:847
 msgid "Broadcast Address"
 msgstr "广播地址"
 
-#: src/pac_manager/ui/editor/connection_editor.py:840
+#: src/pac_manager/ui/editor/connection_editor.py:848
 msgid "255.255.255.255"
 msgstr "255.255.255.255"
 
-#: src/pac_manager/ui/editor/connection_editor.py:847
+#: src/pac_manager/ui/editor/connection_editor.py:855
 msgid "9"
 msgstr "9"
 
-#: src/pac_manager/ui/editor/connection_editor.py:855
+#: src/pac_manager/ui/editor/connection_editor.py:867
+msgid "Per-connection connect and keepalive overrides for this host"
+msgstr "此主机的按连接覆盖连接与保活设置"
+
+#: src/pac_manager/ui/editor/connection_editor.py:869
+msgid "Override global network settings"
+msgstr "覆盖全局网络设置"
+
+#: src/pac_manager/ui/editor/connection_editor.py:871
+msgid "Use connection-specific timeouts instead of the global defaults"
+msgstr "使用此连接专用的超时，而非全局默认值"
+
+#: src/pac_manager/ui/editor/connection_editor.py:880
+msgid "These values override the global defaults when the switch above is on"
+msgstr "当上方开关打开时，这些值将覆盖全局默认值"
+
+#: src/pac_manager/ui/editor/connection_editor.py:885
+msgid "Seconds before giving up on this host"
+msgstr "放弃此主机前的秒数"
+
+#: src/pac_manager/ui/editor/connection_editor.py:899
+msgid "Missed probes before SSH declares the link dead"
+msgstr "SSH 判定连接断开前丢失的探测次数"
+
+#: src/pac_manager/ui/editor/connection_editor.py:907
+msgid "Leave empty to use the global pattern"
+msgstr "留空则使用全局模式"
+
+#: src/pac_manager/ui/editor/connection_editor.py:914
 msgid "Port Forwards"
 msgstr "端口转发"
 
-#: src/pac_manager/ui/editor/connection_editor.py:858
+#: src/pac_manager/ui/editor/connection_editor.py:917
 msgid ""
 "Tunnels opened with this SSH connection: local (-L), remote (-R) or a "
 "dynamic SOCKS proxy (-D)"
 msgstr "通过此 SSH 连接打开的隧道：本地 (-L)、远程 (-R) 或动态 SOCKS 代理 (-D)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:862
+#: src/pac_manager/ui/editor/connection_editor.py:921
 msgid "Add…"
 msgstr "添加…"
 
-#: src/pac_manager/ui/editor/connection_editor.py:875
+#: src/pac_manager/ui/editor/connection_editor.py:934
 msgid "Local (-L)"
 msgstr "本地 (-L)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:875
+#: src/pac_manager/ui/editor/connection_editor.py:934
 msgid "Remote (-R)"
 msgstr "远程 (-R)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:875
+#: src/pac_manager/ui/editor/connection_editor.py:934
 msgid "Dynamic SOCKS (-D)"
 msgstr "动态 SOCKS (-D)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:896
+#: src/pac_manager/ui/editor/connection_editor.py:955
 msgid "Too Many Port Forwards"
 msgstr "端口转发过多"
 
-#: src/pac_manager/ui/editor/connection_editor.py:897
+#: src/pac_manager/ui/editor/connection_editor.py:956
 msgid "A connection supports at most 16 port forwards."
 msgstr "每个连接最多支持 16 个端口转发。"
 
-#: src/pac_manager/ui/editor/connection_editor.py:928
+#: src/pac_manager/ui/editor/connection_editor.py:987
 msgid "Enable this forward"
 msgstr "启用此转发"
 
-#: src/pac_manager/ui/editor/connection_editor.py:934
+#: src/pac_manager/ui/editor/connection_editor.py:993
 msgid "Remove this forward"
 msgstr "移除此转发"
 
-#: src/pac_manager/ui/editor/connection_editor.py:941
+#: src/pac_manager/ui/editor/connection_editor.py:1000
 msgid "Bind address"
 msgstr "绑定地址"
 
-#: src/pac_manager/ui/editor/connection_editor.py:945
+#: src/pac_manager/ui/editor/connection_editor.py:1004
 msgid "Listen port"
 msgstr "监听端口"
 
-#: src/pac_manager/ui/editor/connection_editor.py:950
+#: src/pac_manager/ui/editor/connection_editor.py:1009
 msgid "Target host"
 msgstr "目标主机"
 
-#: src/pac_manager/ui/editor/connection_editor.py:954
+#: src/pac_manager/ui/editor/connection_editor.py:1013
 msgid "Target port"
 msgstr "目标端口"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1026
+#: src/pac_manager/ui/editor/connection_editor.py:1085
 msgid "Configure session log file output"
 msgstr "配置会话日志文件输出"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1029
+#: src/pac_manager/ui/editor/connection_editor.py:1088
 msgid "Enable Session Logging"
 msgstr "启用会话日志"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1030
+#: src/pac_manager/ui/editor/connection_editor.py:1089
 msgid "Write session output to log file"
 msgstr "将会话输出写入日志文件"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1037
+#: src/pac_manager/ui/editor/connection_editor.py:1096
 msgid "e.g., ~/.local/state/pac-manager/logs"
 msgstr "例如：~/.local/state/pac-manager/logs"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1043
+#: src/pac_manager/ui/editor/connection_editor.py:1102
 msgid "%n_%Y%m%d_%H%M%S.log"
 msgstr "%n_%Y%m%d_%H%M%S.log"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1048
+#: src/pac_manager/ui/editor/connection_editor.py:1107
 msgid "Log Path Preview"
 msgstr "日志路径预览"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1049
+#: src/pac_manager/ui/editor/connection_editor.py:1108
 msgid "Preview will appear here"
 msgstr "预览将显示在此处"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1054
+#: src/pac_manager/ui/editor/connection_editor.py:1113
 msgid "Timestamp Each Line"
 msgstr "为每行添加时间戳"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1055
+#: src/pac_manager/ui/editor/connection_editor.py:1114
 msgid "Prefix each line with timestamp"
 msgstr "为每行添加时间戳前缀"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1061
+#: src/pac_manager/ui/editor/connection_editor.py:1120
 msgid "0 = no rotation"
 msgstr "0 = 不轮转"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1079
-#: src/pac_manager/ui/editor/connection_editor.py:1084
+#: src/pac_manager/ui/editor/connection_editor.py:1138
+#: src/pac_manager/ui/editor/connection_editor.py:1143
 msgid "Extra Arguments"
 msgstr "额外参数"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1080
+#: src/pac_manager/ui/editor/connection_editor.py:1139
 msgid "Additional arguments passed to the connection command"
 msgstr "传递给连接命令的额外参数"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1105
-#: src/pac_manager/ui/editor/connection_editor.py:1110
+#: src/pac_manager/ui/editor/connection_editor.py:1164
+#: src/pac_manager/ui/editor/connection_editor.py:1169
 msgid "Environment Variables"
 msgstr "环境变量"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1106
+#: src/pac_manager/ui/editor/connection_editor.py:1165
 msgid "Additional environment variables for the connection"
 msgstr "连接的额外环境变量"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1131
-#: src/pac_manager/ui/editor/connection_editor.py:1134
+#: src/pac_manager/ui/editor/connection_editor.py:1190
+#: src/pac_manager/ui/editor/connection_editor.py:1193
 msgid "Open In"
 msgstr "打开方式"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1135
+#: src/pac_manager/ui/editor/connection_editor.py:1194
 msgid "Where to open the session"
 msgstr "会话的打开位置"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1144
+#: src/pac_manager/ui/editor/connection_editor.py:1203
 msgid "Ask Before Close"
 msgstr "关闭前询问"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1146
+#: src/pac_manager/ui/editor/connection_editor.py:1205
 msgid "Confirm before closing tab with active session"
 msgstr "关闭含活动会话的标签页前确认"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1153
+#: src/pac_manager/ui/editor/connection_editor.py:1212
 msgid "Allow pre/post commands to run"
 msgstr "允许运行前置/后置命令"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1158
+#: src/pac_manager/ui/editor/connection_editor.py:1217
 msgid "Preflight Ping"
 msgstr "预检 Ping"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1159
+#: src/pac_manager/ui/editor/connection_editor.py:1218
 msgid "Ping host before connecting"
 msgstr "连接前 Ping 主机"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1171
+#: src/pac_manager/ui/editor/connection_editor.py:1230
 msgid "RDP Password"
 msgstr "RDP 密码"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1175
+#: src/pac_manager/ui/editor/connection_editor.py:1234
 msgid "VNC Password"
 msgstr "VNC 密码"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1181
+#: src/pac_manager/ui/editor/connection_editor.py:1240
 msgid "No password set"
 msgstr "未设置密码"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1219
+#: src/pac_manager/ui/editor/connection_editor.py:1278
 msgid "Password copied to clipboard"
 msgstr "密码已复制到剪贴板"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1375
+#: src/pac_manager/ui/editor/connection_editor.py:1440
 #: src/pac_manager/ui/editor/cluster_editor.py:676
 #: src/pac_manager/ui/editor/cluster_editor.py:803
 #: src/pac_manager/ui/editor/cluster_editor.py:939
@@ -3589,247 +3718,251 @@ msgstr "密码已复制到剪贴板"
 msgid "Name is required"
 msgstr "必须提供名称"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1392
+#: src/pac_manager/ui/editor/connection_editor.py:1457
 msgid "Host is required for this connection type"
 msgstr "此连接类型必须提供主机"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1400
-#: src/pac_manager/ui/editor/connection_editor.py:1418
-#: src/pac_manager/ui/editor/connection_editor.py:1437
+#: src/pac_manager/ui/editor/connection_editor.py:1465
+#: src/pac_manager/ui/editor/connection_editor.py:1483
+#: src/pac_manager/ui/editor/connection_editor.py:1502
 #: src/pac_manager/ui/editor/group_editor.py:528
 msgid "Port must be between 1 and 65535"
 msgstr "端口必须在 1 到 65535 之间"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1409
+#: src/pac_manager/ui/editor/connection_editor.py:1474
 msgid "Host is required for RDP"
 msgstr "RDP 必须提供主机"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1428
+#: src/pac_manager/ui/editor/connection_editor.py:1493
 msgid "Host is required for VNC"
 msgstr "VNC 必须提供主机"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1516
+#: src/pac_manager/ui/editor/connection_editor.py:1581
 msgid "Password (saved)"
 msgstr "密码（已保存）"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1730
+#: src/pac_manager/ui/editor/connection_editor.py:1830
 #: src/pac_manager/ui/editor/group_editor.py:719
 msgid "Secret (stored in secret store)"
 msgstr "密钥（存储在密钥存储中）"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1762
+#: src/pac_manager/ui/editor/connection_editor.py:1862
 #: src/pac_manager/ui/editor/group_editor.py:751
 msgid "Secret (inherited)"
 msgstr "密钥（继承）"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1764
+#: src/pac_manager/ui/editor/connection_editor.py:1864
 #: src/pac_manager/ui/editor/group_editor.py:753
 #, python-brace-format
 msgid "{} (inherited)"
 msgstr "{}（继承）"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1774
+#: src/pac_manager/ui/editor/connection_editor.py:1874
 #: src/pac_manager/ui/editor/group_editor.py:763
 msgid "Enter variable name:"
 msgstr "输入变量名称:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1787
+#: src/pac_manager/ui/editor/connection_editor.py:1887
 #: src/pac_manager/ui/editor/group_editor.py:776
 #, python-brace-format
 msgid "Variable '{}' already exists"
 msgstr "变量 '{}' 已存在"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1797
+#: src/pac_manager/ui/editor/connection_editor.py:1897
 #: src/pac_manager/ui/editor/group_editor.py:786
 #, python-brace-format
 msgid "Variable '{}' is inherited from parent group"
 msgstr "变量 '{}' 从父组继承"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1813
+#: src/pac_manager/ui/editor/connection_editor.py:1913
 #: src/pac_manager/ui/editor/cluster_editor.py:574
 #: src/pac_manager/ui/editor/group_editor.py:807
 msgid "Edit Variable"
 msgstr "编辑变量"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1814
+#: src/pac_manager/ui/editor/connection_editor.py:1914
 #: src/pac_manager/ui/editor/group_editor.py:808
 #, python-brace-format
 msgid "Enter new value for '{}':"
 msgstr "输入 '{}' 的新值:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1833
+#: src/pac_manager/ui/editor/connection_editor.py:1933
 #: src/pac_manager/ui/editor/cluster_editor.py:588
 msgid "Remove Variable"
 msgstr "移除变量"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1834
+#: src/pac_manager/ui/editor/connection_editor.py:1934
 #, python-brace-format
 msgid "Are you sure you want to remove variable '{}'?"
 msgstr "确定要移除变量 '{}' 吗?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1931
+#: src/pac_manager/ui/editor/connection_editor.py:2031
 msgid "Enter command:"
 msgstr "输入命令:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1960
-#: src/pac_manager/ui/editor/connection_editor.py:2061
-#: src/pac_manager/ui/editor/connection_editor.py:2109
-#: src/pac_manager/ui/editor/connection_editor.py:2147
-#: src/pac_manager/ui/editor/connection_editor.py:2189
-#: src/pac_manager/ui/editor/connection_editor.py:2244
-#: src/pac_manager/ui/editor/connection_editor.py:2283
+#: src/pac_manager/ui/editor/connection_editor.py:2060
+#: src/pac_manager/ui/editor/connection_editor.py:2161
+#: src/pac_manager/ui/editor/connection_editor.py:2209
+#: src/pac_manager/ui/editor/connection_editor.py:2247
+#: src/pac_manager/ui/editor/connection_editor.py:2289
+#: src/pac_manager/ui/editor/connection_editor.py:2344
+#: src/pac_manager/ui/editor/connection_editor.py:2383
 msgid "Select an entry first"
 msgstr "请先选择一个条目"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1966
+#: src/pac_manager/ui/editor/connection_editor.py:2066
 msgid "Edit command:"
 msgstr "编辑命令:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2007
+#: src/pac_manager/ui/editor/connection_editor.py:2107
 #, python-brace-format
 msgid "Expect: {pattern}  →  Send: {send}"
 msgstr "匹配: {pattern}  →  发送: {send}"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2008
+#: src/pac_manager/ui/editor/connection_editor.py:2108
 msgid "(no pattern)"
 msgstr "（无模式）"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2009
+#: src/pac_manager/ui/editor/connection_editor.py:2109
 msgid "(nothing)"
 msgstr "（无）"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2017
+#: src/pac_manager/ui/editor/connection_editor.py:2117
 msgid "Add Expect Rule"
 msgstr "添加 Expect 规则"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2018
+#: src/pac_manager/ui/editor/connection_editor.py:2118
 msgid "Pattern to match (regex):"
 msgstr "要匹配的模式（正则表达式）:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2038
+#: src/pac_manager/ui/editor/connection_editor.py:2138
 msgid "Config store unavailable"
 msgstr "配置存储不可用"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2071
+#: src/pac_manager/ui/editor/connection_editor.py:2171
 msgid "Remove Expect Rule"
 msgstr "移除 Expect 规则"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2072
+#: src/pac_manager/ui/editor/connection_editor.py:2172
 #, python-brace-format
 msgid "Remove the rule matching '{pattern}'?"
 msgstr "要移除匹配 '{pattern}' 的规则吗?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2089
+#: src/pac_manager/ui/editor/connection_editor.py:2189
 msgid "Add Pre-Command"
 msgstr "添加前置命令"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2100
+#: src/pac_manager/ui/editor/connection_editor.py:2200
 msgid "Edit Pre-Command"
 msgstr "编辑前置命令"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2119
+#: src/pac_manager/ui/editor/connection_editor.py:2219
 msgid "Remove Pre-Command"
 msgstr "移除前置命令"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2120
-#: src/pac_manager/ui/editor/connection_editor.py:2158
+#: src/pac_manager/ui/editor/connection_editor.py:2220
+#: src/pac_manager/ui/editor/connection_editor.py:2258
 #, python-brace-format
 msgid "Remove '{command}'?"
 msgstr "要移除 '{command}' 吗?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2127
+#: src/pac_manager/ui/editor/connection_editor.py:2227
 msgid "Add Post-Command"
 msgstr "添加后置命令"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2138
+#: src/pac_manager/ui/editor/connection_editor.py:2238
 msgid "Edit Post-Command"
 msgstr "编辑后置命令"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2157
+#: src/pac_manager/ui/editor/connection_editor.py:2257
 msgid "Remove Post-Command"
 msgstr "移除后置命令"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2171
+#: src/pac_manager/ui/editor/connection_editor.py:2271
 msgid "Add Extra Argument"
 msgstr "添加额外参数"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2181
+#: src/pac_manager/ui/editor/connection_editor.py:2281
 msgid "Edit Extra Argument"
 msgstr "编辑额外参数"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2199
+#: src/pac_manager/ui/editor/connection_editor.py:2299
 msgid "Remove Extra Argument"
 msgstr "移除额外参数"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2200
+#: src/pac_manager/ui/editor/connection_editor.py:2300
 #, python-brace-format
 msgid "Remove '{arg}'?"
 msgstr "要移除 '{arg}' 吗?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2214
+#: src/pac_manager/ui/editor/connection_editor.py:2314
 msgid "Add Environment Variable"
 msgstr "添加环境变量"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2215
-#: src/pac_manager/ui/editor/connection_editor.py:2251
+#: src/pac_manager/ui/editor/connection_editor.py:2315
+#: src/pac_manager/ui/editor/connection_editor.py:2351
 msgid "Enter NAME=VALUE:"
 msgstr "输入 NAME=VALUE:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2225
-#: src/pac_manager/ui/editor/connection_editor.py:2261
+#: src/pac_manager/ui/editor/connection_editor.py:2325
+#: src/pac_manager/ui/editor/connection_editor.py:2361
 msgid "Enter the variable as NAME=VALUE"
 msgstr "以 NAME=VALUE 格式输入变量"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2230
-#: src/pac_manager/ui/editor/connection_editor.py:2266
+#: src/pac_manager/ui/editor/connection_editor.py:2330
+#: src/pac_manager/ui/editor/connection_editor.py:2366
 msgid "Variable name is empty"
 msgstr "变量名为空"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2250
+#: src/pac_manager/ui/editor/connection_editor.py:2350
 msgid "Edit Environment Variable"
 msgstr "编辑环境变量"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2293
+#: src/pac_manager/ui/editor/connection_editor.py:2393
 msgid "Remove Environment Variable"
 msgstr "移除环境变量"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2294
+#: src/pac_manager/ui/editor/connection_editor.py:2394
 #, python-brace-format
 msgid "Remove '{key}'?"
 msgstr "要移除 '{key}' 吗?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2346
+#: src/pac_manager/ui/editor/connection_editor.py:2446
 msgid "No clusters defined"
 msgstr "未定义集群"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2347
+#: src/pac_manager/ui/editor/connection_editor.py:2447
 msgid "Create clusters via the Clusters editor"
 msgstr "通过集群编辑器创建集群"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2354
+#: src/pac_manager/ui/editor/connection_editor.py:2454
 #: src/pac_manager/ui/editor/group_editor.py:221
 msgid "Discard unsaved changes?"
 msgstr "放弃未保存的更改?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2355
+#: src/pac_manager/ui/editor/connection_editor.py:2455
 #: src/pac_manager/ui/editor/group_editor.py:222
 msgid "You have unsaved changes. Do you want to discard them?"
 msgstr "您有未保存的更改。要放弃它们吗?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2356
+#: src/pac_manager/ui/editor/connection_editor.py:2456
 #: src/pac_manager/ui/editor/group_editor.py:223
 msgid "Discard"
 msgstr "放弃"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2486
+#: src/pac_manager/ui/editor/connection_editor.py:2589
 msgid "Invalid Port Forward"
 msgstr "无效的端口转发"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2664
+#: src/pac_manager/ui/editor/connection_editor.py:2623
+msgid "Invalid Network Settings"
+msgstr "网络设置无效"
+
+#: src/pac_manager/ui/editor/connection_editor.py:2803
 msgid "Validation Error"
 msgstr "验证错误"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2681
+#: src/pac_manager/ui/editor/connection_editor.py:2820
 msgid "Notice"
 msgstr "注意"
 

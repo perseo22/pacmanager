@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 03:08+0100\n"
+"POT-Creation-Date: 2026-12-27 09:08+0100\n"
 "PO-Revision-Date: 2026-12-21 08:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -40,8 +40,8 @@ msgid "PAC Manager — Configuration Error"
 msgstr "PAC Manager — asetusvirhe"
 
 #: src/pac_manager/app.py:289 src/pac_manager/ui/dialogs.py:361
-#: src/pac_manager/ui/tab_view.py:391 src/pac_manager/ui/preferences.py:1272
-#: src/pac_manager/ui/preferences.py:1286
+#: src/pac_manager/ui/tab_view.py:391 src/pac_manager/ui/preferences.py:1221
+#: src/pac_manager/ui/preferences.py:1235
 #: src/pac_manager/ui/main_window.py:2429
 msgid "Close"
 msgstr "Sulje"
@@ -76,18 +76,18 @@ msgstr "Toimintoa ei voi perua."
 #: src/pac_manager/ui/recording_browser.py:342
 #: src/pac_manager/ui/quick_connect.py:148 src/pac_manager/ui/feedback.py:146
 #: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:391
-#: src/pac_manager/ui/preferences.py:1120
-#: src/pac_manager/ui/preferences.py:1336
+#: src/pac_manager/ui/preferences.py:1069
+#: src/pac_manager/ui/preferences.py:1285
 #: src/pac_manager/ui/main_window.py:1756
 #: src/pac_manager/ui/main_window.py:1923
 #: src/pac_manager/ui/main_window.py:3429
 #: src/pac_manager/ui/main_window.py:3581
 #: src/pac_manager/ui/main_window.py:3830
 #: src/pac_manager/ui/main_window.py:4852
-#: src/pac_manager/ui/editor/connection_editor.py:235
-#: src/pac_manager/ui/editor/connection_editor.py:1935
-#: src/pac_manager/ui/editor/connection_editor.py:2087
-#: src/pac_manager/ui/editor/connection_editor.py:2456
+#: src/pac_manager/ui/editor/connection_editor.py:234
+#: src/pac_manager/ui/editor/connection_editor.py:1926
+#: src/pac_manager/ui/editor/connection_editor.py:2078
+#: src/pac_manager/ui/editor/connection_editor.py:2447
 #: src/pac_manager/ui/editor/keybindings_editor.py:241
 #: src/pac_manager/ui/editor/keybindings_editor.py:405
 #: src/pac_manager/ui/editor/keybindings_editor.py:483
@@ -130,8 +130,8 @@ msgid "Favourites"
 msgstr "Suosikit"
 
 #: src/pac_manager/ui/tree_view.py:1571 src/pac_manager/ui/import_dialog.py:712
-#: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:709
-#: src/pac_manager/ui/editor/connection_editor.py:380
+#: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:676
+#: src/pac_manager/ui/editor/connection_editor.py:379
 #: src/pac_manager/ui/editor/cluster_editor.py:84
 #: src/pac_manager/ui/editor/cluster_editor.py:125
 #: src/pac_manager/ui/editor/cluster_editor.py:145
@@ -374,12 +374,12 @@ msgstr "Asetusten analysointi epäonnistui: {error}"
 #: src/pac_manager/ui/quick_connect.py:603 src/pac_manager/ui/feedback.py:130
 #: src/pac_manager/ui/feedback.py:145 src/pac_manager/ui/feedback.py:196
 #: src/pac_manager/ui/main_window.py:2150
-#: src/pac_manager/ui/editor/connection_editor.py:957
-#: src/pac_manager/ui/editor/connection_editor.py:1269
-#: src/pac_manager/ui/editor/connection_editor.py:2591
-#: src/pac_manager/ui/editor/connection_editor.py:2625
-#: src/pac_manager/ui/editor/connection_editor.py:2805
-#: src/pac_manager/ui/editor/connection_editor.py:2822
+#: src/pac_manager/ui/editor/connection_editor.py:956
+#: src/pac_manager/ui/editor/connection_editor.py:1262
+#: src/pac_manager/ui/editor/connection_editor.py:2582
+#: src/pac_manager/ui/editor/connection_editor.py:2616
+#: src/pac_manager/ui/editor/connection_editor.py:2795
+#: src/pac_manager/ui/editor/connection_editor.py:2812
 #: src/pac_manager/ui/editor/cluster_editor.py:698
 #: src/pac_manager/ui/editor/cluster_editor.py:826
 #: src/pac_manager/ui/editor/cluster_editor.py:964
@@ -408,7 +408,7 @@ msgid "Groups"
 msgstr "Ryhmät"
 
 #: src/pac_manager/ui/import_dialog.py:713
-#: src/pac_manager/ui/editor/connection_editor.py:659
+#: src/pac_manager/ui/editor/connection_editor.py:658
 #: src/pac_manager/ui/editor/cluster_editor.py:417
 #: src/pac_manager/ui/editor/group_editor.py:296
 #: src/pac_manager/ui/variable_insert.py:156
@@ -457,7 +457,7 @@ msgstr "Liitä tuloste"
 
 #: src/pac_manager/ui/pipe_view.py:123 src/pac_manager/ui/pipe_view.py:127
 #: src/pac_manager/ui/pcc.py:249 src/pac_manager/ui/quick_connect.py:283
-#: src/pac_manager/ui/editor/connection_editor.py:569
+#: src/pac_manager/ui/editor/connection_editor.py:568
 #: src/pac_manager/ui/editor/macro_editor.py:383
 #: src/pac_manager/ui/script_editor.py:77
 msgid "Command"
@@ -536,7 +536,7 @@ msgstr "Lisää terminaaliin"
 
 #: src/pac_manager/ui/pipe_view.py:239 src/pac_manager/ui/menus.py:106
 #: src/pac_manager/ui/menus.py:386 src/pac_manager/ui/actions.py:292
-#: src/pac_manager/ui/editor/connection_editor.py:1269
+#: src/pac_manager/ui/editor/connection_editor.py:1262
 msgid "Copy"
 msgstr "Kopioi"
 
@@ -836,12 +836,12 @@ msgid "Are you sure you want to remove this script?"
 msgstr "Haluatko todella poistaa tämän skriptin?"
 
 #: src/pac_manager/ui/pcc.py:696
-#: src/pac_manager/ui/editor/connection_editor.py:730
-#: src/pac_manager/ui/editor/connection_editor.py:781
-#: src/pac_manager/ui/editor/connection_editor.py:1154
-#: src/pac_manager/ui/editor/connection_editor.py:1180
-#: src/pac_manager/ui/editor/connection_editor.py:1935
-#: src/pac_manager/ui/editor/connection_editor.py:2087
+#: src/pac_manager/ui/editor/connection_editor.py:729
+#: src/pac_manager/ui/editor/connection_editor.py:780
+#: src/pac_manager/ui/editor/connection_editor.py:1153
+#: src/pac_manager/ui/editor/connection_editor.py:1179
+#: src/pac_manager/ui/editor/connection_editor.py:1926
+#: src/pac_manager/ui/editor/connection_editor.py:2078
 #: src/pac_manager/ui/editor/cluster_editor.py:268
 #: src/pac_manager/ui/editor/cluster_editor.py:590
 #: src/pac_manager/ui/editor/cluster_editor.py:652
@@ -1015,7 +1015,7 @@ msgstr ""
 "tallenneta, ellei valitse \"Tallenna yhteytenä\"."
 
 #: src/pac_manager/ui/quick_connect.py:104
-#: src/pac_manager/ui/editor/connection_editor.py:346
+#: src/pac_manager/ui/editor/connection_editor.py:345
 msgid "Connection Type"
 msgstr "Yhteyden tyyppi"
 
@@ -1024,7 +1024,7 @@ msgid "Select the type of connection"
 msgstr "Valitse yhdistämistyyppi"
 
 #: src/pac_manager/ui/quick_connect.py:110
-#: src/pac_manager/ui/editor/connection_editor.py:351
+#: src/pac_manager/ui/editor/connection_editor.py:350
 msgid "Custom Command"
 msgstr "Mukautettu komento"
 
@@ -1041,7 +1041,7 @@ msgstr "Testaa"
 
 #: src/pac_manager/ui/quick_connect.py:156 src/pac_manager/ui/menus.py:139
 #: src/pac_manager/ui/menus.py:249 src/pac_manager/ui/actions.py:200
-#: src/pac_manager/ui/preferences.py:256
+#: src/pac_manager/ui/preferences.py:255
 #: src/pac_manager/ui/editor/ask_dialog.py:104
 msgid "Connect"
 msgstr "Yhdistä"
@@ -1049,110 +1049,110 @@ msgstr "Yhdistä"
 #: src/pac_manager/ui/quick_connect.py:179
 #: src/pac_manager/ui/quick_connect.py:221
 #: src/pac_manager/ui/quick_connect.py:255
-#: src/pac_manager/ui/editor/connection_editor.py:432
-#: src/pac_manager/ui/editor/connection_editor.py:493
-#: src/pac_manager/ui/editor/connection_editor.py:535
+#: src/pac_manager/ui/editor/connection_editor.py:431
+#: src/pac_manager/ui/editor/connection_editor.py:492
+#: src/pac_manager/ui/editor/connection_editor.py:534
 msgid "Host"
 msgstr "Isäntä"
 
 #: src/pac_manager/ui/quick_connect.py:180
-#: src/pac_manager/ui/editor/connection_editor.py:433
+#: src/pac_manager/ui/editor/connection_editor.py:432
 msgid "e.g., example.com or 192.168.1.1"
 msgstr "esim. example.com tai 192.168.1.1"
 
 #: src/pac_manager/ui/quick_connect.py:185
 #: src/pac_manager/ui/quick_connect.py:227
 #: src/pac_manager/ui/quick_connect.py:261
-#: src/pac_manager/ui/editor/connection_editor.py:438
-#: src/pac_manager/ui/editor/connection_editor.py:499
-#: src/pac_manager/ui/editor/connection_editor.py:541
-#: src/pac_manager/ui/editor/connection_editor.py:854
+#: src/pac_manager/ui/editor/connection_editor.py:437
+#: src/pac_manager/ui/editor/connection_editor.py:498
+#: src/pac_manager/ui/editor/connection_editor.py:540
+#: src/pac_manager/ui/editor/connection_editor.py:853
 msgid "Port"
 msgstr "Portti"
 
 #: src/pac_manager/ui/quick_connect.py:186
-#: src/pac_manager/ui/editor/connection_editor.py:439
+#: src/pac_manager/ui/editor/connection_editor.py:438
 msgid "22"
 msgstr "22"
 
 #: src/pac_manager/ui/quick_connect.py:191
 #: src/pac_manager/ui/quick_connect.py:233
-#: src/pac_manager/ui/editor/connection_editor.py:444
-#: src/pac_manager/ui/editor/connection_editor.py:505
+#: src/pac_manager/ui/editor/connection_editor.py:443
+#: src/pac_manager/ui/editor/connection_editor.py:504
 msgid "User"
 msgstr "Käyttäjä"
 
 #: src/pac_manager/ui/quick_connect.py:192
-#: src/pac_manager/ui/editor/connection_editor.py:445
+#: src/pac_manager/ui/editor/connection_editor.py:444
 msgid "e.g., ubuntu"
 msgstr "esim. ubuntu"
 
 #: src/pac_manager/ui/quick_connect.py:197
-#: src/pac_manager/ui/editor/connection_editor.py:450
+#: src/pac_manager/ui/editor/connection_editor.py:449
 msgid "Auth Method"
 msgstr "Todennusmenetelmä"
 
 #: src/pac_manager/ui/quick_connect.py:207
-#: src/pac_manager/ui/preferences.py:690
-#: src/pac_manager/ui/editor/connection_editor.py:459
+#: src/pac_manager/ui/preferences.py:657
+#: src/pac_manager/ui/editor/connection_editor.py:458
 msgid "Key File"
 msgstr "Avaintiedosto"
 
 #: src/pac_manager/ui/quick_connect.py:208
-#: src/pac_manager/ui/editor/connection_editor.py:460
+#: src/pac_manager/ui/editor/connection_editor.py:459
 msgid "e.g., ~/.ssh/id_ed25519"
 msgstr "esim. ~/.ssh/id_ed25519"
 
 #: src/pac_manager/ui/quick_connect.py:222
-#: src/pac_manager/ui/editor/connection_editor.py:494
+#: src/pac_manager/ui/editor/connection_editor.py:493
 msgid "e.g., 192.168.1.100"
 msgstr "esim. 192.168.1.100"
 
 #: src/pac_manager/ui/quick_connect.py:228
-#: src/pac_manager/ui/editor/connection_editor.py:500
+#: src/pac_manager/ui/editor/connection_editor.py:499
 msgid "3389"
 msgstr "3389"
 
 #: src/pac_manager/ui/quick_connect.py:234
-#: src/pac_manager/ui/editor/connection_editor.py:506
+#: src/pac_manager/ui/editor/connection_editor.py:505
 msgid "e.g., Administrator"
 msgstr "esim. Administrator"
 
 #: src/pac_manager/ui/quick_connect.py:239
-#: src/pac_manager/ui/editor/connection_editor.py:466
-#: src/pac_manager/ui/editor/connection_editor.py:479
-#: src/pac_manager/ui/editor/connection_editor.py:511
-#: src/pac_manager/ui/editor/connection_editor.py:1583
+#: src/pac_manager/ui/editor/connection_editor.py:465
+#: src/pac_manager/ui/editor/connection_editor.py:478
+#: src/pac_manager/ui/editor/connection_editor.py:510
+#: src/pac_manager/ui/editor/connection_editor.py:1575
 msgid "Password"
 msgstr "Salasana"
 
 #: src/pac_manager/ui/quick_connect.py:240
-#: src/pac_manager/ui/editor/connection_editor.py:512
+#: src/pac_manager/ui/editor/connection_editor.py:511
 msgid "Enter password"
 msgstr "Anna salasana"
 
 #: src/pac_manager/ui/quick_connect.py:256
-#: src/pac_manager/ui/editor/connection_editor.py:536
+#: src/pac_manager/ui/editor/connection_editor.py:535
 msgid "e.g., 192.168.1.50"
 msgstr "esim. 192.168.1.50"
 
 #: src/pac_manager/ui/quick_connect.py:262
-#: src/pac_manager/ui/editor/connection_editor.py:542
+#: src/pac_manager/ui/editor/connection_editor.py:541
 msgid "5900"
 msgstr "5900"
 
 #: src/pac_manager/ui/quick_connect.py:267
-#: src/pac_manager/ui/editor/connection_editor.py:547
+#: src/pac_manager/ui/editor/connection_editor.py:546
 msgid "Password (optional)"
 msgstr "Salasana (valinnainen)"
 
 #: src/pac_manager/ui/quick_connect.py:268
-#: src/pac_manager/ui/editor/connection_editor.py:548
+#: src/pac_manager/ui/editor/connection_editor.py:547
 msgid "Leave empty if no password"
 msgstr "Jätä tyhjäksi, jos salasanaa ei ole"
 
 #: src/pac_manager/ui/quick_connect.py:284
-#: src/pac_manager/ui/editor/connection_editor.py:570
+#: src/pac_manager/ui/editor/connection_editor.py:569
 msgid "e.g., docker exec -it mycontainer /bin/bash"
 msgstr "esim. docker exec -it mycontainer /bin/bash"
 
@@ -1171,16 +1171,16 @@ msgstr "Isäntä on pakollinen"
 #: src/pac_manager/ui/quick_connect.py:452
 #: src/pac_manager/ui/quick_connect.py:479
 #: src/pac_manager/ui/quick_connect.py:502
-#: src/pac_manager/ui/editor/connection_editor.py:1468
-#: src/pac_manager/ui/editor/connection_editor.py:1487
-#: src/pac_manager/ui/editor/connection_editor.py:1506
+#: src/pac_manager/ui/editor/connection_editor.py:1460
+#: src/pac_manager/ui/editor/connection_editor.py:1479
+#: src/pac_manager/ui/editor/connection_editor.py:1498
 #: src/pac_manager/ui/editor/group_editor.py:532
 msgid "Port must be a number"
 msgstr "Portin on oltava numero"
 
 #: src/pac_manager/ui/quick_connect.py:411
 #: src/pac_manager/ui/quick_connect.py:512
-#: src/pac_manager/ui/editor/connection_editor.py:1512
+#: src/pac_manager/ui/editor/connection_editor.py:1504
 #: src/pac_manager/ui/editor/cluster_editor.py:944
 #: src/pac_manager/ui/editor/macro_editor.py:471
 msgid "Command is required"
@@ -1232,7 +1232,6 @@ msgid "Export…"
 msgstr "Vie…"
 
 #: src/pac_manager/ui/menus.py:97 src/pac_manager/ui/actions.py:134
-#: src/pac_manager/ui/preferences.py:301
 msgid "Quit"
 msgstr "Lopeta"
 
@@ -1250,7 +1249,7 @@ msgid "Search Connections…"
 msgstr "Etsi yhteyksiä…"
 
 #: src/pac_manager/ui/menus.py:110 src/pac_manager/ui/actions.py:114
-#: src/pac_manager/ui/preferences.py:84
+#: src/pac_manager/ui/preferences.py:83
 msgid "Preferences"
 msgstr "Asetukset"
 
@@ -1340,7 +1339,7 @@ msgid "Terminal Search…"
 msgstr "Terminaalin haku…"
 
 #: src/pac_manager/ui/menus.py:163 src/pac_manager/ui/menus.py:401
-#: src/pac_manager/ui/actions.py:304 src/pac_manager/ui/preferences.py:1336
+#: src/pac_manager/ui/actions.py:304 src/pac_manager/ui/preferences.py:1285
 #: src/pac_manager/ui/editor/keybindings_editor.py:89
 msgid "Reset"
 msgstr "Palauta"
@@ -1371,7 +1370,7 @@ msgid "_Tools"
 msgstr "_Työkalut"
 
 #: src/pac_manager/ui/menus.py:199 src/pac_manager/ui/actions.py:121
-#: src/pac_manager/ui/dialogs.py:147 src/pac_manager/ui/preferences.py:742
+#: src/pac_manager/ui/dialogs.py:147 src/pac_manager/ui/preferences.py:709
 #: src/pac_manager/ui/editor/keybindings_editor.py:124
 #: src/pac_manager/ui/editor/keybindings_editor.py:153
 msgid "Keyboard Shortcuts"
@@ -1591,11 +1590,11 @@ msgstr "Vaihda suosikkitila"
 msgid "Pin or unpin the selected connection in Favourites"
 msgstr "Kiinnitä valittu yhteys suosikkeihin tai poista kiinnitys"
 
-#: src/pac_manager/ui/actions.py:207 src/pac_manager/ui/preferences.py:256
-#: src/pac_manager/ui/editor/connection_editor.py:726
-#: src/pac_manager/ui/editor/connection_editor.py:780
-#: src/pac_manager/ui/editor/connection_editor.py:1151
-#: src/pac_manager/ui/editor/connection_editor.py:1177
+#: src/pac_manager/ui/actions.py:207 src/pac_manager/ui/preferences.py:255
+#: src/pac_manager/ui/editor/connection_editor.py:725
+#: src/pac_manager/ui/editor/connection_editor.py:779
+#: src/pac_manager/ui/editor/connection_editor.py:1150
+#: src/pac_manager/ui/editor/connection_editor.py:1176
 msgid "Edit"
 msgstr "Muokkaa"
 
@@ -1889,7 +1888,7 @@ msgstr "Sovellus"
 msgid "Window"
 msgstr "Ikkuna"
 
-#: src/pac_manager/ui/dialogs.py:179 src/pac_manager/ui/preferences.py:208
+#: src/pac_manager/ui/dialogs.py:179 src/pac_manager/ui/preferences.py:207
 msgid "Tabs"
 msgstr "Välilehdet"
 
@@ -1947,7 +1946,7 @@ msgstr "Diagnostiikka"
 
 #: src/pac_manager/ui/dialogs.py:256 src/pac_manager/ui/main_window.py:3396
 #: src/pac_manager/ui/main_window.py:3573
-#: src/pac_manager/ui/editor/connection_editor.py:331
+#: src/pac_manager/ui/editor/connection_editor.py:330
 #: src/pac_manager/ui/editor/cluster_editor.py:373
 #: src/pac_manager/ui/editor/cluster_editor.py:753
 #: src/pac_manager/ui/editor/cluster_editor.py:887
@@ -1972,7 +1971,7 @@ msgstr "Python"
 msgid "Platform"
 msgstr "Alusta"
 
-#: src/pac_manager/ui/dialogs.py:270 src/pac_manager/ui/preferences.py:794
+#: src/pac_manager/ui/dialogs.py:270 src/pac_manager/ui/preferences.py:761
 msgid "Configuration"
 msgstr "Asetukset"
 
@@ -2008,11 +2007,11 @@ msgstr "Ei PATHissa"
 msgid "External Binaries"
 msgstr "Ulkoiset suoritettavat tiedostot"
 
-#: src/pac_manager/ui/dialogs.py:305 src/pac_manager/ui/preferences.py:661
+#: src/pac_manager/ui/dialogs.py:305 src/pac_manager/ui/preferences.py:628
 msgid "Secret Backend"
 msgstr "Salaisuuksien tautajärjestelmä"
 
-#: src/pac_manager/ui/dialogs.py:307 src/pac_manager/ui/preferences.py:666
+#: src/pac_manager/ui/dialogs.py:307 src/pac_manager/ui/preferences.py:633
 msgid "Backend"
 msgstr "Tautajärjestelmä"
 
@@ -2036,8 +2035,8 @@ msgstr "KeePass-merkintäryhmä"
 msgid "Legacy Blowfish Migrated"
 msgstr "Vanhat Blowfish-salaukset migroitu"
 
-#: src/pac_manager/ui/dialogs.py:323 src/pac_manager/ui/preferences.py:589
-#: src/pac_manager/ui/editor/connection_editor.py:1079
+#: src/pac_manager/ui/dialogs.py:323 src/pac_manager/ui/preferences.py:556
+#: src/pac_manager/ui/editor/connection_editor.py:1078
 msgid "Logging"
 msgstr "Lokitus"
 
@@ -2054,18 +2053,18 @@ msgstr "Hakemisto"
 msgid "Pattern"
 msgstr "Malli"
 
-#: src/pac_manager/ui/dialogs.py:328 src/pac_manager/ui/preferences.py:629
+#: src/pac_manager/ui/dialogs.py:328 src/pac_manager/ui/preferences.py:596
 msgid "Timestamp Lines"
 msgstr "Aikaleimat riveille"
 
-#: src/pac_manager/ui/dialogs.py:329 src/pac_manager/ui/preferences.py:637
-#: src/pac_manager/ui/editor/connection_editor.py:1119
+#: src/pac_manager/ui/dialogs.py:329 src/pac_manager/ui/preferences.py:604
+#: src/pac_manager/ui/editor/connection_editor.py:1118
 msgid "Rotate Size (MB)"
 msgstr "Kiertokoko (MB)"
 
-#: src/pac_manager/ui/dialogs.py:342 src/pac_manager/ui/preferences.py:164
-#: src/pac_manager/ui/preferences.py:503 src/pac_manager/ui/preferences.py:551
-#: src/pac_manager/ui/editor/connection_editor.py:624
+#: src/pac_manager/ui/dialogs.py:342 src/pac_manager/ui/preferences.py:163
+#: src/pac_manager/ui/preferences.py:470 src/pac_manager/ui/preferences.py:518
+#: src/pac_manager/ui/editor/connection_editor.py:623
 #: src/pac_manager/ui/editor/group_editor.py:411
 msgid "System"
 msgstr "Järjestelmä"
@@ -2106,8 +2105,7 @@ msgstr "Suljetaanko välilehti?"
 msgid "Are you sure you want to close this tab?"
 msgstr "Haluatko todella sulkea tämän välilehden?"
 
-#: src/pac_manager/ui/tab_view.py:623 src/pac_manager/ui/preferences.py:301
-#: src/pac_manager/ui/main_window.py:2532
+#: src/pac_manager/ui/tab_view.py:623 src/pac_manager/ui/main_window.py:2532
 #: src/pac_manager/ui/main_window.py:2855
 msgid "Local Shell"
 msgstr "Paikallinen shell"
@@ -2120,110 +2118,110 @@ msgstr "Paikallinen shell"
 msgid "Untitled"
 msgstr "Nimeämätön"
 
-#: src/pac_manager/ui/preferences.py:51
+#: src/pac_manager/ui/preferences.py:50
 msgid "System (default)"
 msgstr "Järjestelmä (oletus)"
 
-#: src/pac_manager/ui/preferences.py:52
+#: src/pac_manager/ui/preferences.py:51
 msgid "English"
 msgstr "Englanti"
 
-#: src/pac_manager/ui/preferences.py:53
+#: src/pac_manager/ui/preferences.py:52
 msgid "Español"
 msgstr "Espanja"
 
-#: src/pac_manager/ui/preferences.py:54
+#: src/pac_manager/ui/preferences.py:53
 msgid "Français"
 msgstr "Ranska"
 
-#: src/pac_manager/ui/preferences.py:55
+#: src/pac_manager/ui/preferences.py:54
 msgid "Italiano"
 msgstr "Italia"
 
-#: src/pac_manager/ui/preferences.py:56
+#: src/pac_manager/ui/preferences.py:55
 msgid "Deutsch"
 msgstr "Saksa"
 
-#: src/pac_manager/ui/preferences.py:57
+#: src/pac_manager/ui/preferences.py:56
 msgid "中文 (Zhōngwén)"
 msgstr "Kiina (Zhōngwén)"
 
-#: src/pac_manager/ui/preferences.py:58
+#: src/pac_manager/ui/preferences.py:57
 msgid "日本語 (Nihongo)"
 msgstr "Japani (Nihongo)"
 
-#: src/pac_manager/ui/preferences.py:150 src/pac_manager/ui/preferences.py:479
+#: src/pac_manager/ui/preferences.py:149 src/pac_manager/ui/preferences.py:446
 msgid "Appearance"
 msgstr "Ulkoasu"
 
-#: src/pac_manager/ui/preferences.py:155 src/pac_manager/ui/preferences.py:161
-#: src/pac_manager/ui/editor/connection_editor.py:613
+#: src/pac_manager/ui/preferences.py:154 src/pac_manager/ui/preferences.py:160
+#: src/pac_manager/ui/editor/connection_editor.py:612
 #: src/pac_manager/ui/editor/group_editor.py:409
 msgid "Theme"
 msgstr "Teema"
 
-#: src/pac_manager/ui/preferences.py:156
+#: src/pac_manager/ui/preferences.py:155
 msgid "Application theme and language"
 msgstr "Sovelluksen teema ja kieli"
 
-#: src/pac_manager/ui/preferences.py:162
+#: src/pac_manager/ui/preferences.py:161
 msgid "Application color theme"
 msgstr "Sovelluksen väriteema"
 
-#: src/pac_manager/ui/preferences.py:164
+#: src/pac_manager/ui/preferences.py:163
 msgid "Light"
 msgstr "Vaalea"
 
-#: src/pac_manager/ui/preferences.py:164
+#: src/pac_manager/ui/preferences.py:163
 msgid "Dark"
 msgstr "Tumma"
 
-#: src/pac_manager/ui/preferences.py:176
+#: src/pac_manager/ui/preferences.py:175
 msgid "Language"
 msgstr "Kieli"
 
-#: src/pac_manager/ui/preferences.py:177
+#: src/pac_manager/ui/preferences.py:176
 msgid "Interface language (applied after restart)"
 msgstr ""
 "Käyttöliittymän kieli (otetaan käyttöön uudelleenkäynnistyksen jälkeen)"
 
-#: src/pac_manager/ui/preferences.py:189
+#: src/pac_manager/ui/preferences.py:188
 msgid "Show Recent Connections"
 msgstr "Näytä viimeisimmät yhteydet"
 
-#: src/pac_manager/ui/preferences.py:201
+#: src/pac_manager/ui/preferences.py:200
 msgid "Behavior"
 msgstr "Käyttäytyminen"
 
-#: src/pac_manager/ui/preferences.py:213
+#: src/pac_manager/ui/preferences.py:212
 msgid "Close Tab on Exit"
 msgstr "Sulje välilehti poistuttaessa"
 
-#: src/pac_manager/ui/preferences.py:214
+#: src/pac_manager/ui/preferences.py:213
 msgid "Close the tab when the session ends"
 msgstr "Sulje välilehti, kun istunto päättyy"
 
-#: src/pac_manager/ui/preferences.py:221
+#: src/pac_manager/ui/preferences.py:220
 msgid "Confirm Closing Multiple Tabs"
 msgstr "Vahvista useiden välilehtien sulkeminen"
 
-#: src/pac_manager/ui/preferences.py:222
+#: src/pac_manager/ui/preferences.py:221
 msgid "Ask before closing multiple tabs at once"
 msgstr "Kysy ennen useiden välilehtien sulkemista kerralla"
 
-#: src/pac_manager/ui/preferences.py:229
+#: src/pac_manager/ui/preferences.py:228
 msgid "Restore Last Session"
 msgstr "Palauta edellinen istunto"
 
-#: src/pac_manager/ui/preferences.py:230
+#: src/pac_manager/ui/preferences.py:229
 msgid "Reopen tabs from previous session on startup"
 msgstr "Avaa edellisen istunnon välilehdet käynnistyessä"
 
-#: src/pac_manager/ui/preferences.py:239
+#: src/pac_manager/ui/preferences.py:238
 msgid "Keep Sessions in Other Windows"
 msgstr "Säilytä istunnot muissa ikkunoissa"
 
-#: src/pac_manager/ui/preferences.py:242
+#: src/pac_manager/ui/preferences.py:241
 msgid ""
 "Let tabs moved or exploded into another window keep running when this window "
 "is closed"
@@ -2231,296 +2229,279 @@ msgstr ""
 "Pidä toiseen ikkunaan siirretyt tai jaetut välilehdet käynnissä, kun tämä "
 "ikkuna sulkeutuu"
 
-#: src/pac_manager/ui/preferences.py:254
+#: src/pac_manager/ui/preferences.py:253
 msgid "Double-Click Action"
 msgstr "Kaksoisnapsautuksen toiminto"
 
-#: src/pac_manager/ui/preferences.py:255
+#: src/pac_manager/ui/preferences.py:254
 msgid "Action on double-click in connection tree"
 msgstr "Toiminto kaksoisnapsautettaessa yhteyspuussa"
 
-#: src/pac_manager/ui/preferences.py:266
-msgid "Single-Click to Open"
-msgstr "Avaa yksinkertaisella napsautuksella"
-
-#: src/pac_manager/ui/preferences.py:267
-msgid "Open connection on single click"
-msgstr "Avaa yhteys yksinkertaisella napsautuksella"
-
-#: src/pac_manager/ui/preferences.py:274
-#: src/pac_manager/ui/editor/connection_editor.py:323
+#: src/pac_manager/ui/preferences.py:265
+#: src/pac_manager/ui/editor/connection_editor.py:322
 #: src/pac_manager/ui/editor/group_editor.py:246
 msgid "General"
 msgstr "Yleiset"
 
-#: src/pac_manager/ui/preferences.py:279
-msgid "Auto-Save Interval"
-msgstr "Automaattisen tallennuksen väliaika"
-
-#: src/pac_manager/ui/preferences.py:280
-msgid "Seconds between automatic config saves"
-msgstr "Sekunnit automaattisten asetustallennusten välillä"
-
-#: src/pac_manager/ui/preferences.py:289
+#: src/pac_manager/ui/preferences.py:270
 msgid "Maximum Sessions"
 msgstr "Istuntojen enimmäismäärä"
 
-#: src/pac_manager/ui/preferences.py:290
+#: src/pac_manager/ui/preferences.py:271
 msgid "Maximum number of concurrent sessions"
 msgstr "Samanaikaisten istuntojen enimmäismäärä"
 
-#: src/pac_manager/ui/preferences.py:299
-msgid "When No Tabs"
-msgstr "Kun välilehtiä ei ole"
-
-#: src/pac_manager/ui/preferences.py:300
-msgid "What to show when all tabs are closed"
-msgstr "Mitä näytetään, kun kaikki välilehdet on suljettu"
-
-#: src/pac_manager/ui/preferences.py:301
-msgid "Placeholder"
-msgstr "Pidike"
-
-#: src/pac_manager/ui/preferences.py:313
-#: src/pac_manager/ui/editor/connection_editor.py:1211
+#: src/pac_manager/ui/preferences.py:280
+#: src/pac_manager/ui/editor/connection_editor.py:1210
 msgid "Allow Local Commands"
 msgstr "Salli paikalliset komennot"
 
-#: src/pac_manager/ui/preferences.py:315
+#: src/pac_manager/ui/preferences.py:282
 msgid "Allow &lt;CMD:&gt; variable substitution"
 msgstr "Salli &lt;CMD:&gt;-muuttujankorvaus"
 
-#: src/pac_manager/ui/preferences.py:327
-#: src/pac_manager/ui/editor/connection_editor.py:866
+#: src/pac_manager/ui/preferences.py:294
+#: src/pac_manager/ui/editor/connection_editor.py:865
 msgid "Connection and Timeouts"
 msgstr "Yhteys ja aikakatkaisut"
 
-#: src/pac_manager/ui/preferences.py:328
+#: src/pac_manager/ui/preferences.py:295
 msgid "Connection detection, keepalives and timeout defaults"
 msgstr "Yhteyden tunnistus, keepalive- ja oletusaikakatkaisut"
 
-#: src/pac_manager/ui/preferences.py:333
-#: src/pac_manager/ui/editor/connection_editor.py:884
+#: src/pac_manager/ui/preferences.py:300
+#: src/pac_manager/ui/editor/connection_editor.py:883
 msgid "Connect Timeout"
 msgstr "Yhdistämisen aikakatkaisu"
 
-#: src/pac_manager/ui/preferences.py:335
+#: src/pac_manager/ui/preferences.py:302
 msgid "Seconds before giving up on a connection attempt"
 msgstr "Sekunnit, ennen kuin yhdistämisen yritys hylätään"
 
-#: src/pac_manager/ui/preferences.py:345
-#: src/pac_manager/ui/editor/connection_editor.py:890
+#: src/pac_manager/ui/preferences.py:312
+#: src/pac_manager/ui/editor/connection_editor.py:889
 msgid "Server Alive Interval"
 msgstr "Palvelimen keepalive-väli"
 
-#: src/pac_manager/ui/preferences.py:347
-#: src/pac_manager/ui/editor/connection_editor.py:892
+#: src/pac_manager/ui/preferences.py:314
+#: src/pac_manager/ui/editor/connection_editor.py:891
 msgid "SSH keepalive probe interval in seconds; 0 disables keepalives"
 msgstr "SSH keepalive -testien väli sekunneina; 0 poistaa keepalive käytöstä"
 
-#: src/pac_manager/ui/preferences.py:359
-#: src/pac_manager/ui/editor/connection_editor.py:898
+#: src/pac_manager/ui/preferences.py:326
+#: src/pac_manager/ui/editor/connection_editor.py:897
 msgid "Server Alive Count Max"
 msgstr "Hävinneiden keepalive-enimmäismäärä"
 
-#: src/pac_manager/ui/preferences.py:361
+#: src/pac_manager/ui/preferences.py:328
 msgid "Missed keepalive probes before SSH declares the link dead"
 msgstr "Hävinneet keepalive-testit ennen kuin SSH julistaa yhteyden kuolleeksi"
 
-#: src/pac_manager/ui/preferences.py:371
+#: src/pac_manager/ui/preferences.py:338
 msgid "Startup Failure Window"
 msgstr "Käynnistyksen virheikkuna"
 
-#: src/pac_manager/ui/preferences.py:373
+#: src/pac_manager/ui/preferences.py:340
 msgid ""
 "A fast non-zero exit within this many seconds counts as a connection failure"
-msgstr "Nopea ei-nollapositiivinen poistuminen näiden sekunnin sisällä lasketaan yhteyden virheeksi"
+msgstr ""
+"Nopea ei-nollapositiivinen poistuminen näiden sekunnin sisällä lasketaan "
+"yhteyden virheeksi"
 
-#: src/pac_manager/ui/preferences.py:384
+#: src/pac_manager/ui/preferences.py:351
 msgid "Connecting Spinner Timeout"
 msgstr "Yhdistämisen osoittimen aikakatkaisu"
 
-#: src/pac_manager/ui/preferences.py:386
+#: src/pac_manager/ui/preferences.py:353
 msgid ""
 "Stop the connecting indicator after this many seconds if no output arrives"
-msgstr "Pysäyttää yhdistämisosoittimen näiden sekunnin kuluttua, ellei tulostetta ala saapua"
+msgstr ""
+"Pysäyttää yhdistämisosoittimen näiden sekunnin kuluttua, ellei tulostetta "
+"ala saapua"
 
-#: src/pac_manager/ui/preferences.py:396
+#: src/pac_manager/ui/preferences.py:363
 msgid "Test Connection Timeout"
 msgstr "Yhteyden testin aikakatkaisu"
 
-#: src/pac_manager/ui/preferences.py:397
+#: src/pac_manager/ui/preferences.py:364
 msgid "Timeout for the Test Connection probe"
 msgstr "Yhteyden testiprobin aikakatkaisu"
 
-#: src/pac_manager/ui/preferences.py:407
-#: src/pac_manager/ui/editor/connection_editor.py:904
+#: src/pac_manager/ui/preferences.py:374
+#: src/pac_manager/ui/editor/connection_editor.py:903
 msgid "Password Prompt Pattern"
 msgstr "Salasanasypyötteen kuvio"
 
-#: src/pac_manager/ui/preferences.py:410
+#: src/pac_manager/ui/preferences.py:377
 msgid ""
 "Regular expression detecting a password prompt; invalid patterns are not "
 "saved"
-msgstr "Säännöllinen lauseke, joka tunnistaa salasanasypyötteen; virheellisiä kuvioita ei tallenneta"
+msgstr ""
+"Säännöllinen lauseke, joka tunnistaa salasanasypyötteen; virheellisiä "
+"kuvioita ei tallenneta"
 
-#: src/pac_manager/ui/preferences.py:418
+#: src/pac_manager/ui/preferences.py:385
 msgid "Session Close Grace"
 msgstr "Istunnon sulkemisenarmi"
 
-#: src/pac_manager/ui/preferences.py:420
+#: src/pac_manager/ui/preferences.py:387
 msgid "Milliseconds to wait before force-killing a closing session"
-msgstr "Millisekuntrit odotusta ennen istuntonsa sulkemisen väkivaltaista lopettamista"
+msgstr ""
+"Millisekuntrit odotusta ennen istuntonsa sulkemisen väkivaltaista "
+"lopettamista"
 
-#: src/pac_manager/ui/preferences.py:430
+#: src/pac_manager/ui/preferences.py:397
 msgid "Shutdown Grace"
 msgstr "Sammutusarmi"
 
-#: src/pac_manager/ui/preferences.py:432
+#: src/pac_manager/ui/preferences.py:399
 msgid "Milliseconds to wait before force-killing sessions when PAC quits"
-msgstr "Millisekuntrit odotusta ennen istuntojen väkivaltaista lopettamista, kun PAC lopettaa"
+msgstr ""
+"Millisekuntrit odotusta ennen istuntojen väkivaltaista lopettamista, kun PAC "
+"lopettaa"
 
-#: src/pac_manager/ui/preferences.py:442
+#: src/pac_manager/ui/preferences.py:409
 msgid "Expect Default Timeout"
 msgstr "Expectin oletusaikakatkaisu"
 
-#: src/pac_manager/ui/preferences.py:444
+#: src/pac_manager/ui/preferences.py:411
 msgid "Timeout in milliseconds for expect rules whose own timeout is 0"
-msgstr "Aikakatkaisu millisekunneina expect-säännöille, joiden oma aikakatkaisu on 0"
+msgstr ""
+"Aikakatkaisu millisekunneina expect-säännöille, joiden oma aikakatkaisu on 0"
 
-#: src/pac_manager/ui/preferences.py:454
+#: src/pac_manager/ui/preferences.py:421
 msgid "Command Timeout"
 msgstr "Komenton aikakatkaisu"
 
-#: src/pac_manager/ui/preferences.py:456
+#: src/pac_manager/ui/preferences.py:423
 msgid "Timeout in seconds for pre/post and local commands"
 msgstr "Aikakatkaisu sekunneina es-/jälki- ja paikallisille komentoille"
 
-#: src/pac_manager/ui/preferences.py:472
-#: src/pac_manager/ui/editor/connection_editor.py:576
+#: src/pac_manager/ui/preferences.py:439
+#: src/pac_manager/ui/editor/connection_editor.py:575
 msgid "Terminal"
 msgstr "Terminaali"
 
-#: src/pac_manager/ui/preferences.py:484
-#: src/pac_manager/ui/editor/connection_editor.py:606
+#: src/pac_manager/ui/preferences.py:451
+#: src/pac_manager/ui/editor/connection_editor.py:605
 #: src/pac_manager/ui/editor/group_editor.py:403
 msgid "Font"
 msgstr "Fontti"
 
-#: src/pac_manager/ui/preferences.py:491
+#: src/pac_manager/ui/preferences.py:458
 msgid "Color Theme"
 msgstr "Väriteema"
 
-#: src/pac_manager/ui/preferences.py:492
+#: src/pac_manager/ui/preferences.py:459
 msgid "Terminal color palette"
 msgstr "Terminaalin väripaletti"
 
-#: src/pac_manager/ui/preferences.py:504
-#: src/pac_manager/ui/editor/connection_editor.py:625
+#: src/pac_manager/ui/preferences.py:471
+#: src/pac_manager/ui/editor/connection_editor.py:624
 #: src/pac_manager/ui/editor/group_editor.py:412
 msgid "Tango"
 msgstr "Tango"
 
-#: src/pac_manager/ui/preferences.py:505
-#: src/pac_manager/ui/editor/connection_editor.py:626
+#: src/pac_manager/ui/preferences.py:472
+#: src/pac_manager/ui/editor/connection_editor.py:625
 #: src/pac_manager/ui/editor/group_editor.py:413
 msgid "Solarized Light"
 msgstr "Solarized Light"
 
-#: src/pac_manager/ui/preferences.py:506
-#: src/pac_manager/ui/editor/connection_editor.py:627
+#: src/pac_manager/ui/preferences.py:473
+#: src/pac_manager/ui/editor/connection_editor.py:626
 #: src/pac_manager/ui/editor/group_editor.py:414
 msgid "Solarized Dark"
 msgstr "Solarized Dark"
 
-#: src/pac_manager/ui/preferences.py:507
-#: src/pac_manager/ui/editor/connection_editor.py:628
+#: src/pac_manager/ui/preferences.py:474
+#: src/pac_manager/ui/editor/connection_editor.py:627
 #: src/pac_manager/ui/editor/group_editor.py:415
 msgid "Dracula"
 msgstr "Dracula"
 
-#: src/pac_manager/ui/preferences.py:508
-#: src/pac_manager/ui/editor/connection_editor.py:629
+#: src/pac_manager/ui/preferences.py:475
+#: src/pac_manager/ui/editor/connection_editor.py:628
 #: src/pac_manager/ui/editor/group_editor.py:416
 msgid "Nord"
 msgstr "Nord"
 
-#: src/pac_manager/ui/preferences.py:509
-#: src/pac_manager/ui/editor/connection_editor.py:630
+#: src/pac_manager/ui/preferences.py:476
+#: src/pac_manager/ui/editor/connection_editor.py:629
 #: src/pac_manager/ui/editor/group_editor.py:417
 msgid "One Dark"
 msgstr "One Dark"
 
-#: src/pac_manager/ui/preferences.py:520
+#: src/pac_manager/ui/preferences.py:487
 msgid "Scrollback Lines"
 msgstr "Vierityspuskurin rivit"
 
-#: src/pac_manager/ui/preferences.py:521
+#: src/pac_manager/ui/preferences.py:488
 msgid "Number of lines to keep in scrollback buffer"
 msgstr "Vierityspuskuriin säilytettävien rivien määrä"
 
-#: src/pac_manager/ui/preferences.py:530
+#: src/pac_manager/ui/preferences.py:497
 msgid "Cursor Shape"
 msgstr "Kursorin muoto"
 
-#: src/pac_manager/ui/preferences.py:531
+#: src/pac_manager/ui/preferences.py:498
 msgid "Block"
 msgstr "Lohko"
 
-#: src/pac_manager/ui/preferences.py:531
+#: src/pac_manager/ui/preferences.py:498
 msgid "I-Beam"
 msgstr "I-merkki"
 
-#: src/pac_manager/ui/preferences.py:531
+#: src/pac_manager/ui/preferences.py:498
 msgid "Underline"
 msgstr "Alleviivaus"
 
-#: src/pac_manager/ui/preferences.py:543
+#: src/pac_manager/ui/preferences.py:510
 msgid "Cursor Blink"
 msgstr "Kursorivilkku"
 
-#: src/pac_manager/ui/preferences.py:550
+#: src/pac_manager/ui/preferences.py:517
 msgid "Bell Mode"
 msgstr "Hälytystila"
 
-#: src/pac_manager/ui/preferences.py:551
+#: src/pac_manager/ui/preferences.py:518
 msgid "Visual"
 msgstr "Näkyvä"
 
-#: src/pac_manager/ui/preferences.py:551
+#: src/pac_manager/ui/preferences.py:518
 msgid "None"
 msgstr "Ei mitään"
 
-#: src/pac_manager/ui/preferences.py:561
+#: src/pac_manager/ui/preferences.py:528
 msgid "Copy on Select"
 msgstr "Kopioi valittaessa"
 
-#: src/pac_manager/ui/preferences.py:562
+#: src/pac_manager/ui/preferences.py:529
 msgid "Automatically copy selected text to clipboard"
 msgstr "Kopioi valittu teksti automaattisesti leikepöydälle"
 
-#: src/pac_manager/ui/preferences.py:569
+#: src/pac_manager/ui/preferences.py:536
 msgid "Middle-Click Paste"
 msgstr "Liitä keskinapsauttamalla"
 
-#: src/pac_manager/ui/preferences.py:570
+#: src/pac_manager/ui/preferences.py:537
 msgid "Paste clipboard on middle-click"
 msgstr "Liitä leikepöydän sisältö keskinapsauttamalla"
 
-#: src/pac_manager/ui/preferences.py:577
+#: src/pac_manager/ui/preferences.py:544
 msgid "Word Characters"
 msgstr "Sananmerkit"
 
-#: src/pac_manager/ui/preferences.py:596
-#: src/pac_manager/ui/editor/connection_editor.py:1084
+#: src/pac_manager/ui/preferences.py:563
+#: src/pac_manager/ui/editor/connection_editor.py:1083
 msgid "Session Logging"
 msgstr "Istunnon lokitus"
 
-#: src/pac_manager/ui/preferences.py:602
+#: src/pac_manager/ui/preferences.py:569
 msgid "Automatically Keep Session Logs"
 msgstr "Säilytä istuntolokit automaattisesti"
 
-#: src/pac_manager/ui/preferences.py:605
+#: src/pac_manager/ui/preferences.py:572
 msgid ""
 "Every session is recorded. With this off, recordings are temporary and are "
 "kept only with the Save Session Log action."
@@ -2528,118 +2509,118 @@ msgstr ""
 "Joka istunto tallennetaan. Kun tämä on pois päältä, tallenteet ovat "
 "väliaikaisia ja ne säilytetään vain toiminnolla Tallenna istuntoloki."
 
-#: src/pac_manager/ui/preferences.py:615
-#: src/pac_manager/ui/editor/connection_editor.py:1095
+#: src/pac_manager/ui/preferences.py:582
+#: src/pac_manager/ui/editor/connection_editor.py:1094
 msgid "Log Directory"
 msgstr "Lokihakemisto"
 
-#: src/pac_manager/ui/preferences.py:622
-#: src/pac_manager/ui/editor/connection_editor.py:1101
+#: src/pac_manager/ui/preferences.py:589
+#: src/pac_manager/ui/editor/connection_editor.py:1100
 msgid "Filename Pattern"
 msgstr "Tiedostonimen malli"
 
-#: src/pac_manager/ui/preferences.py:630
+#: src/pac_manager/ui/preferences.py:597
 msgid "Prefix each line with [YYYY-MM-DD HH:MM:SS]"
 msgstr "Aikaleima [YYYY-MM-DD HH:MM:SS] jokaisen rivin alussa"
 
-#: src/pac_manager/ui/preferences.py:639
+#: src/pac_manager/ui/preferences.py:606
 msgid "Rotate log file when it reaches this size (0 = disabled)"
 msgstr "Kierrä lokitiedosto, kun se saavuttaa tämän koon (0 = pois käytöstä)"
 
-#: src/pac_manager/ui/preferences.py:654
+#: src/pac_manager/ui/preferences.py:621
 msgid "Secrets"
 msgstr "Salaisuudet"
 
-#: src/pac_manager/ui/preferences.py:667
+#: src/pac_manager/ui/preferences.py:634
 msgid "Where to store passwords and passphrases"
 msgstr "Sijainti, johon salasanat ja salalausekkeet tallennetaan"
 
-#: src/pac_manager/ui/preferences.py:677
+#: src/pac_manager/ui/preferences.py:644
 msgid "KeePassXC Settings"
 msgstr "KeePassXC-asetukset"
 
-#: src/pac_manager/ui/preferences.py:683
+#: src/pac_manager/ui/preferences.py:650
 msgid "Database File"
 msgstr "Tietokantatiedosto"
 
-#: src/pac_manager/ui/preferences.py:697
+#: src/pac_manager/ui/preferences.py:664
 msgid "Entry Group"
 msgstr "Merkintäryhmä"
 
-#: src/pac_manager/ui/preferences.py:716
+#: src/pac_manager/ui/preferences.py:683
 msgid "Cluster Defaults"
 msgstr "Klusterin oletukset"
 
-#: src/pac_manager/ui/preferences.py:721
+#: src/pac_manager/ui/preferences.py:688
 msgid "Default Broadcast"
 msgstr "Oletuslähetys"
 
-#: src/pac_manager/ui/preferences.py:722
+#: src/pac_manager/ui/preferences.py:689
 msgid "Enable broadcast for new clusters by default"
 msgstr "Ota lähetys käyttöön uusille klustereille oletuksena"
 
-#: src/pac_manager/ui/preferences.py:729
+#: src/pac_manager/ui/preferences.py:696
 msgid "Show Badge on Tabs"
 msgstr "Näytä tunnus välilehdissä"
 
-#: src/pac_manager/ui/preferences.py:730
+#: src/pac_manager/ui/preferences.py:697
 msgid "Show cluster badge on cluster member tabs"
 msgstr "Näytä klusteritunnus klusterin jäsenien välilehdissä"
 
-#: src/pac_manager/ui/preferences.py:746
+#: src/pac_manager/ui/preferences.py:713
 msgid "Custom Shortcuts"
 msgstr "Mukautetut pikanäppäimet"
 
-#: src/pac_manager/ui/preferences.py:748
+#: src/pac_manager/ui/preferences.py:715
 msgid "Override default keyboard shortcuts. Leave empty to use defaults."
 msgstr "Korvaa oletuspikanäppäimet. Jätä tyhjäksi käyttääksesi oletuksia."
 
-#: src/pac_manager/ui/preferences.py:789
-#: src/pac_manager/ui/editor/connection_editor.py:1133
+#: src/pac_manager/ui/preferences.py:756
+#: src/pac_manager/ui/editor/connection_editor.py:1132
 msgid "Advanced"
 msgstr "Lisäasetukset"
 
-#: src/pac_manager/ui/preferences.py:799
+#: src/pac_manager/ui/preferences.py:766
 msgid "Config File"
 msgstr "Asetustiedosto"
 
-#: src/pac_manager/ui/preferences.py:808
+#: src/pac_manager/ui/preferences.py:775
 msgid "Open Config Folder"
 msgstr "Avaa asetushakemisto"
 
-#: src/pac_manager/ui/preferences.py:809
+#: src/pac_manager/ui/preferences.py:776
 msgid "Open the configuration directory in file manager"
 msgstr "Avaa asetushakemisto tiedostonhallinnassa"
 
-#: src/pac_manager/ui/preferences.py:817
+#: src/pac_manager/ui/preferences.py:784
 msgid "Reset All Preferences"
 msgstr "Palauta kaikki asetukset"
 
-#: src/pac_manager/ui/preferences.py:818
+#: src/pac_manager/ui/preferences.py:785
 msgid "Restore all settings to defaults"
 msgstr "Palauta kaikki asetukset oletuksiin"
 
-#: src/pac_manager/ui/preferences.py:1076
+#: src/pac_manager/ui/preferences.py:1025
 msgid "Auto"
 msgstr "Automaattinen"
 
-#: src/pac_manager/ui/preferences.py:1077
+#: src/pac_manager/ui/preferences.py:1026
 msgid "Encrypted file (master password)"
 msgstr "Salattu tiedosto (pääsalasana)"
 
-#: src/pac_manager/ui/preferences.py:1078
+#: src/pac_manager/ui/preferences.py:1027
 msgid "System keyring"
 msgstr "Järjestelmän avainnippu"
 
-#: src/pac_manager/ui/preferences.py:1079
+#: src/pac_manager/ui/preferences.py:1028
 msgid "KeePassXC"
 msgstr "KeePassXC"
 
-#: src/pac_manager/ui/preferences.py:1083
+#: src/pac_manager/ui/preferences.py:1032
 msgid "None (secrets are not saved)"
 msgstr "Ei mitään (salaisuuksia ei tallenneta)"
 
-#: src/pac_manager/ui/preferences.py:1105
+#: src/pac_manager/ui/preferences.py:1054
 #, python-brace-format
 msgid ""
 "PAC Manager will store your passwords in a different place.\n"
@@ -2658,7 +2639,7 @@ msgstr ""
 "Nykytaustajärjestelmässä tallennetut salasanat voidaan kopioida uuteen. "
 "Vanhan taustajärjestelmän kopiota ei poisteta koskaan."
 
-#: src/pac_manager/ui/preferences.py:1113
+#: src/pac_manager/ui/preferences.py:1062
 msgid ""
 "\n"
 "\n"
@@ -2670,19 +2651,19 @@ msgstr ""
 "Varoitus: Ei mitään -taustajärjestelmä pitää salasanat vain muistissa; ne "
 "menetetään, kun PAC Manager sulkeutuu."
 
-#: src/pac_manager/ui/preferences.py:1117
+#: src/pac_manager/ui/preferences.py:1066
 msgid "Change Secret Backend?"
 msgstr "Vaihtaako salaisuuksien tallennetta?"
 
-#: src/pac_manager/ui/preferences.py:1121
+#: src/pac_manager/ui/preferences.py:1070
 msgid "Switch without migrating"
 msgstr "Vaihda migroimatta"
 
-#: src/pac_manager/ui/preferences.py:1122
+#: src/pac_manager/ui/preferences.py:1071
 msgid "Switch and migrate"
 msgstr "Vaihda ja migroi"
 
-#: src/pac_manager/ui/preferences.py:1262
+#: src/pac_manager/ui/preferences.py:1211
 #, python-brace-format
 msgid ""
 "Migrated {moved} of {total} secrets. {count} could not be copied; they are "
@@ -2691,33 +2672,33 @@ msgstr ""
 "Siirretty {moved}/{total} salaisuutta. {count} ei voitu kopioida; ne jäävät "
 "vanhaan taustajärjestelmään."
 
-#: src/pac_manager/ui/preferences.py:1266
+#: src/pac_manager/ui/preferences.py:1215
 msgid "There were no saved secrets to migrate."
 msgstr "Ei siirrettäviä tallennettuja salaisuuksia."
 
-#: src/pac_manager/ui/preferences.py:1268
+#: src/pac_manager/ui/preferences.py:1217
 #, python-brace-format
 msgid "Migrated {moved} secrets."
 msgstr "Siirretty {moved} salaisuutta."
 
-#: src/pac_manager/ui/preferences.py:1270
+#: src/pac_manager/ui/preferences.py:1219
 msgid "Secret Backend Changed"
 msgstr "Salaisuuksien tallennetta vaiennettu"
 
-#: src/pac_manager/ui/preferences.py:1282
+#: src/pac_manager/ui/preferences.py:1231
 #, python-brace-format
 msgid "Could not migrate your secrets: {error}"
 msgstr "Salaisuuksiasi ei voitu siirtää: {error}"
 
-#: src/pac_manager/ui/preferences.py:1284
+#: src/pac_manager/ui/preferences.py:1233
 msgid "Migration Failed"
 msgstr "Siirto epäonnistui"
 
-#: src/pac_manager/ui/preferences.py:1331
+#: src/pac_manager/ui/preferences.py:1280
 msgid "Reset All Preferences?"
 msgstr "Palautetaanko kaikki asetukset?"
 
-#: src/pac_manager/ui/preferences.py:1333
+#: src/pac_manager/ui/preferences.py:1282
 msgid ""
 "This will restore all settings to their default values. This action cannot "
 "be undone."
@@ -3249,21 +3230,21 @@ msgstr "Avaa yhteys sivupaneelista aloittaaksesi."
 msgid "Connection Editor"
 msgstr "Yhteyseditori"
 
-#: src/pac_manager/ui/editor/connection_editor.py:185
+#: src/pac_manager/ui/editor/connection_editor.py:184
 msgid "New Connection"
 msgstr "Uusi yhteys"
 
-#: src/pac_manager/ui/editor/connection_editor.py:203
+#: src/pac_manager/ui/editor/connection_editor.py:202
 msgid "Create New Connection"
 msgstr "Luo uusi yhteys"
 
-#: src/pac_manager/ui/editor/connection_editor.py:205
+#: src/pac_manager/ui/editor/connection_editor.py:204
 #, python-brace-format
 msgid "Edit Connection: {name}"
 msgstr "Muokkaa yhteyttä: {name}"
 
-#: src/pac_manager/ui/editor/connection_editor.py:239
-#: src/pac_manager/ui/editor/connection_editor.py:2456
+#: src/pac_manager/ui/editor/connection_editor.py:238
+#: src/pac_manager/ui/editor/connection_editor.py:2447
 #: src/pac_manager/ui/editor/keybindings_editor.py:245
 #: src/pac_manager/ui/editor/cluster_editor.py:170
 #: src/pac_manager/ui/editor/cluster_editor.py:458
@@ -3278,103 +3259,103 @@ msgstr "Muokkaa yhteyttä: {name}"
 msgid "Save"
 msgstr "Tallenna"
 
-#: src/pac_manager/ui/editor/connection_editor.py:332
+#: src/pac_manager/ui/editor/connection_editor.py:331
 msgid "e.g., Production Web Server"
 msgstr "esim. Tuotannon web-palvelin"
 
-#: src/pac_manager/ui/editor/connection_editor.py:337
+#: src/pac_manager/ui/editor/connection_editor.py:336
 #: src/pac_manager/ui/editor/group_editor.py:260
 msgid "Parent Group"
 msgstr "Yläryhmä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:338
+#: src/pac_manager/ui/editor/connection_editor.py:337
 #: src/pac_manager/ui/editor/group_editor.py:261
 msgid "Select the parent group"
 msgstr "Valitse yläryhmä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:340
-#: src/pac_manager/ui/editor/connection_editor.py:2408
+#: src/pac_manager/ui/editor/connection_editor.py:339
+#: src/pac_manager/ui/editor/connection_editor.py:2399
 #: src/pac_manager/ui/editor/group_editor.py:263
 #: src/pac_manager/ui/editor/group_editor.py:654
 msgid "Root"
 msgstr "Juuri"
 
-#: src/pac_manager/ui/editor/connection_editor.py:347
+#: src/pac_manager/ui/editor/connection_editor.py:346
 msgid "Select the connection type"
 msgstr "Valitse yhdistämistyyppi"
 
-#: src/pac_manager/ui/editor/connection_editor.py:360
+#: src/pac_manager/ui/editor/connection_editor.py:359
 #: src/pac_manager/ui/editor/group_editor.py:269
 msgid "Icon"
 msgstr "Kuvake"
 
-#: src/pac_manager/ui/editor/connection_editor.py:361
+#: src/pac_manager/ui/editor/connection_editor.py:360
 msgid "e.g., server-symbolic, folder-symbolic"
 msgstr "esim. server-symbolic, folder-symbolic"
 
-#: src/pac_manager/ui/editor/connection_editor.py:362
+#: src/pac_manager/ui/editor/connection_editor.py:361
 #: src/pac_manager/ui/editor/group_editor.py:271
 msgid "Pick icon…"
 msgstr "Valitse kuvake…"
 
-#: src/pac_manager/ui/editor/connection_editor.py:367
+#: src/pac_manager/ui/editor/connection_editor.py:366
 #: src/pac_manager/ui/editor/group_editor.py:276
 msgid "Color"
 msgstr "Väri"
 
-#: src/pac_manager/ui/editor/connection_editor.py:368
+#: src/pac_manager/ui/editor/connection_editor.py:367
 #: src/pac_manager/ui/editor/group_editor.py:277
 msgid "CSS color (e.g., #ff0000, red)"
 msgstr "CSS-väri (esim. #ff0000, red)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:369
+#: src/pac_manager/ui/editor/connection_editor.py:368
 #: src/pac_manager/ui/editor/group_editor.py:278
 msgid "Pick color…"
 msgstr "Valitse väri…"
 
-#: src/pac_manager/ui/editor/connection_editor.py:374
+#: src/pac_manager/ui/editor/connection_editor.py:373
 #: src/pac_manager/ui/editor/cluster_editor.py:771
 #: src/pac_manager/ui/editor/group_editor.py:289
 msgid "Description"
 msgstr "Kuvaus"
 
-#: src/pac_manager/ui/editor/connection_editor.py:375
+#: src/pac_manager/ui/editor/connection_editor.py:374
 #: src/pac_manager/ui/editor/cluster_editor.py:772
 #: src/pac_manager/ui/editor/group_editor.py:290
 msgid "Optional description"
 msgstr "Valinnainen kuvaus"
 
-#: src/pac_manager/ui/editor/connection_editor.py:381
+#: src/pac_manager/ui/editor/connection_editor.py:380
 msgid "Include this connection in clusters"
 msgstr "Sisällytä tämä yhteys klustereihin"
 
-#: src/pac_manager/ui/editor/connection_editor.py:389
+#: src/pac_manager/ui/editor/connection_editor.py:388
 #: src/pac_manager/ui/editor/macro_editor.py:83
 #: src/pac_manager/ui/editor/macro_editor.py:397
 msgid "Connection"
 msgstr "Yhteys"
 
-#: src/pac_manager/ui/editor/connection_editor.py:467
+#: src/pac_manager/ui/editor/connection_editor.py:466
 msgid "Stored encrypted — leave empty for none"
 msgstr "Tallennettu salattuna — jätä tyhjäksi, jos et halua arvoa"
+
+#: src/pac_manager/ui/editor/connection_editor.py:475
+#: src/pac_manager/ui/editor/connection_editor.py:519
+#: src/pac_manager/ui/editor/connection_editor.py:553
+msgid "Reveal"
+msgstr "Näytä"
 
 #: src/pac_manager/ui/editor/connection_editor.py:476
 #: src/pac_manager/ui/editor/connection_editor.py:520
 #: src/pac_manager/ui/editor/connection_editor.py:554
-msgid "Reveal"
-msgstr "Näytä"
-
-#: src/pac_manager/ui/editor/connection_editor.py:477
-#: src/pac_manager/ui/editor/connection_editor.py:521
-#: src/pac_manager/ui/editor/connection_editor.py:555
 msgid "Reveal password"
 msgstr "Näytä salasana"
 
-#: src/pac_manager/ui/editor/connection_editor.py:581
+#: src/pac_manager/ui/editor/connection_editor.py:580
 msgid "Terminal Appearance"
 msgstr "Terminaalin ulkoasu"
 
-#: src/pac_manager/ui/editor/connection_editor.py:583
+#: src/pac_manager/ui/editor/connection_editor.py:582
 msgid ""
 "Configure terminal appearance. When inherit is enabled, global settings are "
 "used."
@@ -3382,11 +3363,11 @@ msgstr ""
 "Määritä terminaalin ulkoasu. Kun perintä on käytössä, globaaleja asetuksia "
 "käytetään."
 
-#: src/pac_manager/ui/editor/connection_editor.py:588
+#: src/pac_manager/ui/editor/connection_editor.py:587
 msgid "Inherit global terminal settings"
 msgstr "Peri globaalit terminaali-asetukset"
 
-#: src/pac_manager/ui/editor/connection_editor.py:590
+#: src/pac_manager/ui/editor/connection_editor.py:589
 msgid ""
 "When enabled, uses global terminal settings; when disabled, uses overrides "
 "below"
@@ -3394,37 +3375,37 @@ msgstr ""
 "Kun käytössä, käytetään globaaleja terminaali-asetuksia; kun ei käytössä, "
 "käytetään alla olevia ohitusarvoja"
 
-#: src/pac_manager/ui/editor/connection_editor.py:599
-#: src/pac_manager/ui/editor/connection_editor.py:878
+#: src/pac_manager/ui/editor/connection_editor.py:598
+#: src/pac_manager/ui/editor/connection_editor.py:877
 msgid "Overrides"
 msgstr "Ohitukset"
 
-#: src/pac_manager/ui/editor/connection_editor.py:601
+#: src/pac_manager/ui/editor/connection_editor.py:600
 msgid "These settings override global settings when inherit is disabled"
 msgstr ""
 "Nämä asetukset ohittavat globaalit asetukset, kun perintä ei ole käytössä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:607
+#: src/pac_manager/ui/editor/connection_editor.py:606
 #: src/pac_manager/ui/editor/group_editor.py:404
 msgid "e.g., Monospace 11"
 msgstr "esim. Monospace 11"
 
-#: src/pac_manager/ui/editor/connection_editor.py:639
+#: src/pac_manager/ui/editor/connection_editor.py:638
 #: src/pac_manager/ui/editor/group_editor.py:424
 msgid "Scrollback"
 msgstr "Vierityspuskuri"
 
-#: src/pac_manager/ui/editor/connection_editor.py:640
+#: src/pac_manager/ui/editor/connection_editor.py:639
 #: src/pac_manager/ui/editor/group_editor.py:425
 msgid "e.g., 10000"
 msgstr "esim. 10000"
 
-#: src/pac_manager/ui/editor/connection_editor.py:664
+#: src/pac_manager/ui/editor/connection_editor.py:663
 msgid "Connection Variables"
 msgstr "Yhteyden muuttujat"
 
-#: src/pac_manager/ui/editor/connection_editor.py:667
-#: src/pac_manager/ui/editor/connection_editor.py:1873
+#: src/pac_manager/ui/editor/connection_editor.py:666
+#: src/pac_manager/ui/editor/connection_editor.py:1864
 #: src/pac_manager/ui/editor/cluster_editor.py:422
 #: src/pac_manager/ui/editor/cluster_editor.py:517
 #: src/pac_manager/ui/editor/group_editor.py:304
@@ -3432,168 +3413,169 @@ msgstr "Yhteyden muuttujat"
 msgid "Add Variable"
 msgstr "Lisää muuttuja"
 
-#: src/pac_manager/ui/editor/connection_editor.py:681
+#: src/pac_manager/ui/editor/connection_editor.py:680
 #: src/pac_manager/ui/editor/group_editor.py:318
 msgid "Inherited Variables"
 msgstr "Perityt muuttujat"
 
-#: src/pac_manager/ui/editor/connection_editor.py:683
+#: src/pac_manager/ui/editor/connection_editor.py:682
 #: src/pac_manager/ui/editor/group_editor.py:320
 msgid "Variables inherited from parent groups (read-only)"
 msgstr "Yläryhmistä perityt muuttujat (vain luku)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:695
+#: src/pac_manager/ui/editor/connection_editor.py:694
 msgid "Automation"
 msgstr "Automaatio"
 
-#: src/pac_manager/ui/editor/connection_editor.py:700
+#: src/pac_manager/ui/editor/connection_editor.py:699
 #: src/pac_manager/ui/editor/expect_editor.py:183
 msgid "Expect Rules"
 msgstr "Expect-säännöt"
 
-#: src/pac_manager/ui/editor/connection_editor.py:701
+#: src/pac_manager/ui/editor/connection_editor.py:700
 msgid "Automate responses to prompts during connection"
 msgstr "Automatisoi kehotteisiin vastaaminen yhdistämisen aikana"
 
-#: src/pac_manager/ui/editor/connection_editor.py:704
+#: src/pac_manager/ui/editor/connection_editor.py:703
 #: src/pac_manager/ui/editor/expect_editor.py:203
 msgid "Enable Expect Rules"
 msgstr "Ota expect-säännöt käyttöön"
 
-#: src/pac_manager/ui/editor/connection_editor.py:706
+#: src/pac_manager/ui/editor/connection_editor.py:705
 msgid "Automatically respond to prompts during connection"
 msgstr "Vastaa automaattisesti kehotteisiin yhdistämisen aikana"
 
-#: src/pac_manager/ui/editor/connection_editor.py:721
+#: src/pac_manager/ui/editor/connection_editor.py:720
 #: src/pac_manager/ui/editor/expect_editor.py:219
 #: src/pac_manager/ui/editor/expect_editor.py:392
 msgid "Add Rule"
 msgstr "Lisää sääntö"
 
-#: src/pac_manager/ui/editor/connection_editor.py:748
+#: src/pac_manager/ui/editor/connection_editor.py:747
 msgid "Pre-commands"
 msgstr "Esikomennot"
 
-#: src/pac_manager/ui/editor/connection_editor.py:749
+#: src/pac_manager/ui/editor/connection_editor.py:748
 msgid "Local commands to run before connecting"
 msgstr "Paikalliset komennot, jotka suoritetaan ennen yhdistämistä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:756
+#: src/pac_manager/ui/editor/connection_editor.py:755
 msgid "Post-commands"
 msgstr "Jälkikomennot"
 
-#: src/pac_manager/ui/editor/connection_editor.py:757
+#: src/pac_manager/ui/editor/connection_editor.py:756
 msgid "Local commands to run after disconnecting"
 msgstr "Paikalliset komennot, jotka suoritetaan yhteyden katkaisemisen jälkeen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:779
-#: src/pac_manager/ui/editor/connection_editor.py:1148
-#: src/pac_manager/ui/editor/connection_editor.py:1174
+#: src/pac_manager/ui/editor/connection_editor.py:778
+#: src/pac_manager/ui/editor/connection_editor.py:1147
+#: src/pac_manager/ui/editor/connection_editor.py:1173
 msgid "Add"
 msgstr "Lisää"
 
-#: src/pac_manager/ui/editor/connection_editor.py:795
+#: src/pac_manager/ui/editor/connection_editor.py:794
 msgid "Proxy / Jump"
 msgstr "Proxy / hyppypalvelin"
 
-#: src/pac_manager/ui/editor/connection_editor.py:796
+#: src/pac_manager/ui/editor/connection_editor.py:795
 msgid "Configure jump hosts or command proxies"
 msgstr "Määritä hyppypalvelimet tai komento-proxyt"
 
-#: src/pac_manager/ui/editor/connection_editor.py:799
+#: src/pac_manager/ui/editor/connection_editor.py:798
 msgid "Proxy Type"
 msgstr "Proxyn tyyppi"
 
-#: src/pac_manager/ui/editor/connection_editor.py:809
+#: src/pac_manager/ui/editor/connection_editor.py:808
 msgid "Jump Host"
 msgstr "Hyppypalvelin"
 
-#: src/pac_manager/ui/editor/connection_editor.py:810
+#: src/pac_manager/ui/editor/connection_editor.py:809
 msgid "Select an SSH connection to use as jump host"
 msgstr "Valitse SSH-yhteys, jota käytetään hyppypalvelimena"
 
-#: src/pac_manager/ui/editor/connection_editor.py:817
+#: src/pac_manager/ui/editor/connection_editor.py:816
 msgid "Proxy Command"
 msgstr "Proxy-komento"
 
-#: src/pac_manager/ui/editor/connection_editor.py:818
+#: src/pac_manager/ui/editor/connection_editor.py:817
 msgid "e.g., nc -X connect %h %p"
 msgstr "esim. nc -X connect %h %p"
 
-#: src/pac_manager/ui/editor/connection_editor.py:826
+#: src/pac_manager/ui/editor/connection_editor.py:825
 msgid "Network"
 msgstr "Verkko"
 
-#: src/pac_manager/ui/editor/connection_editor.py:831
+#: src/pac_manager/ui/editor/connection_editor.py:830
 msgid "Wake-on-LAN"
 msgstr "Wake-on-LAN"
 
-#: src/pac_manager/ui/editor/connection_editor.py:832
+#: src/pac_manager/ui/editor/connection_editor.py:831
 msgid "Send a magic packet to wake the host before connecting"
 msgstr ""
 "Lähettää magic packet -paketin herättääkseen isännän ennen yhdistämistä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:835
+#: src/pac_manager/ui/editor/connection_editor.py:834
 msgid "Enable Wake-on-LAN"
 msgstr "Ota Wake-on-LAN käyttöön"
 
-#: src/pac_manager/ui/editor/connection_editor.py:836
+#: src/pac_manager/ui/editor/connection_editor.py:835
 msgid "Send magic packet before connecting"
 msgstr "Lähetä magic packet -paketti ennen yhdistämistä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:841
+#: src/pac_manager/ui/editor/connection_editor.py:840
 msgid "MAC Address"
 msgstr "MAC-osoite"
 
-#: src/pac_manager/ui/editor/connection_editor.py:842
+#: src/pac_manager/ui/editor/connection_editor.py:841
 msgid "e.g., aa:bb:cc:dd:ee:ff"
 msgstr "esim. aa:bb:cc:dd:ee:ff"
 
-#: src/pac_manager/ui/editor/connection_editor.py:847
+#: src/pac_manager/ui/editor/connection_editor.py:846
 msgid "Broadcast Address"
 msgstr "Lähetysosoite"
 
-#: src/pac_manager/ui/editor/connection_editor.py:848
+#: src/pac_manager/ui/editor/connection_editor.py:847
 msgid "255.255.255.255"
 msgstr "255.255.255.255"
 
-#: src/pac_manager/ui/editor/connection_editor.py:855
+#: src/pac_manager/ui/editor/connection_editor.py:854
 msgid "9"
 msgstr "9"
 
-#: src/pac_manager/ui/editor/connection_editor.py:867
+#: src/pac_manager/ui/editor/connection_editor.py:866
 msgid "Per-connection connect and keepalive overrides for this host"
 msgstr "Yhteykohtaiset asettamat tämän isännän yhteydelle ja keepalive’ille"
 
-#: src/pac_manager/ui/editor/connection_editor.py:869
+#: src/pac_manager/ui/editor/connection_editor.py:868
 msgid "Override global network settings"
 msgstr "Ohita globaalit verkko-asetukset"
 
-#: src/pac_manager/ui/editor/connection_editor.py:871
+#: src/pac_manager/ui/editor/connection_editor.py:870
 msgid "Use connection-specific timeouts instead of the global defaults"
 msgstr "Käytä yhteykohtaisia aikakatkaisuja globaalien oletusten sijaan"
 
-#: src/pac_manager/ui/editor/connection_editor.py:880
+#: src/pac_manager/ui/editor/connection_editor.py:879
 msgid "These values override the global defaults when the switch above is on"
-msgstr "Nämä arvot ohittavat globaalit oletukset, kun yllä oleva kytkin on päällä"
+msgstr ""
+"Nämä arvot ohittavat globaalit oletukset, kun yllä oleva kytkin on päällä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:885
+#: src/pac_manager/ui/editor/connection_editor.py:884
 msgid "Seconds before giving up on this host"
 msgstr "Sekuntia ennen tämän isännän hylkäämistä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:899
+#: src/pac_manager/ui/editor/connection_editor.py:898
 msgid "Missed probes before SSH declares the link dead"
 msgstr "Hävinneet testit ennen kuin SSH julistaa yhteyden kuolleeksi"
 
-#: src/pac_manager/ui/editor/connection_editor.py:907
+#: src/pac_manager/ui/editor/connection_editor.py:906
 msgid "Leave empty to use the global pattern"
 msgstr "Jätä tyhjäksi käyttääksesi globaalia kuviota"
 
-#: src/pac_manager/ui/editor/connection_editor.py:914
+#: src/pac_manager/ui/editor/connection_editor.py:913
 msgid "Port Forwards"
 msgstr "Porttivälitykset"
 
-#: src/pac_manager/ui/editor/connection_editor.py:917
+#: src/pac_manager/ui/editor/connection_editor.py:916
 msgid ""
 "Tunnels opened with this SSH connection: local (-L), remote (-R) or a "
 "dynamic SOCKS proxy (-D)"
@@ -3601,158 +3583,150 @@ msgstr ""
 "Tämän SSH-yhteyden kanssa avattavat tunnelit: paikallinen (-L), etä (-R) tai "
 "dynaaminen SOCKS-proxy (-D)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:921
+#: src/pac_manager/ui/editor/connection_editor.py:920
 msgid "Add…"
 msgstr "Lisää…"
 
-#: src/pac_manager/ui/editor/connection_editor.py:934
+#: src/pac_manager/ui/editor/connection_editor.py:933
 msgid "Local (-L)"
 msgstr "Paikallinen (-L)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:934
+#: src/pac_manager/ui/editor/connection_editor.py:933
 msgid "Remote (-R)"
 msgstr "Etä (-R)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:934
+#: src/pac_manager/ui/editor/connection_editor.py:933
 msgid "Dynamic SOCKS (-D)"
 msgstr "Dynaaminen SOCKS (-D)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:955
+#: src/pac_manager/ui/editor/connection_editor.py:954
 msgid "Too Many Port Forwards"
 msgstr "Liian monta porttivälitystä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:956
+#: src/pac_manager/ui/editor/connection_editor.py:955
 msgid "A connection supports at most 16 port forwards."
 msgstr "Yhteys tukee enintään 16 porttivälitystä."
 
-#: src/pac_manager/ui/editor/connection_editor.py:987
+#: src/pac_manager/ui/editor/connection_editor.py:986
 msgid "Enable this forward"
 msgstr "Ota tämä porttivälitys käyttöön"
 
-#: src/pac_manager/ui/editor/connection_editor.py:993
+#: src/pac_manager/ui/editor/connection_editor.py:992
 msgid "Remove this forward"
 msgstr "Poista tämä porttivälitys"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1000
+#: src/pac_manager/ui/editor/connection_editor.py:999
 msgid "Bind address"
 msgstr "Sidontaosoite"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1004
+#: src/pac_manager/ui/editor/connection_editor.py:1003
 msgid "Listen port"
 msgstr "Kuunteluportti"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1009
+#: src/pac_manager/ui/editor/connection_editor.py:1008
 msgid "Target host"
 msgstr "Kohdeisäntä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1013
+#: src/pac_manager/ui/editor/connection_editor.py:1012
 msgid "Target port"
 msgstr "Kohteportti"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1085
+#: src/pac_manager/ui/editor/connection_editor.py:1084
 msgid "Configure session log file output"
 msgstr "Määritä istunnon lokitiedoston tallennus"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1088
+#: src/pac_manager/ui/editor/connection_editor.py:1087
 msgid "Enable Session Logging"
 msgstr "Ota istunnon lokitus käyttöön"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1089
+#: src/pac_manager/ui/editor/connection_editor.py:1088
 msgid "Write session output to log file"
 msgstr "Kirjoita istunnon tuloste lokitiedostoon"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1096
+#: src/pac_manager/ui/editor/connection_editor.py:1095
 msgid "e.g., ~/.local/state/pac-manager/logs"
 msgstr "esim. ~/.local/state/pac-manager/logs"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1102
+#: src/pac_manager/ui/editor/connection_editor.py:1101
 msgid "%n_%Y%m%d_%H%M%S.log"
 msgstr "%n_%Y%m%d_%H%M%S.log"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1107
+#: src/pac_manager/ui/editor/connection_editor.py:1106
 msgid "Log Path Preview"
 msgstr "Lokipolun esikatselu"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1108
+#: src/pac_manager/ui/editor/connection_editor.py:1107
 msgid "Preview will appear here"
 msgstr "Esikatselu näkyy täällä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1113
+#: src/pac_manager/ui/editor/connection_editor.py:1112
 msgid "Timestamp Each Line"
 msgstr "Aikaleima jokaiselle riville"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1114
+#: src/pac_manager/ui/editor/connection_editor.py:1113
 msgid "Prefix each line with timestamp"
 msgstr "Aikaleima jokaisen rivin alussa"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1120
+#: src/pac_manager/ui/editor/connection_editor.py:1119
 msgid "0 = no rotation"
 msgstr "0 = ei kierrätystä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1138
-#: src/pac_manager/ui/editor/connection_editor.py:1143
+#: src/pac_manager/ui/editor/connection_editor.py:1137
+#: src/pac_manager/ui/editor/connection_editor.py:1142
 msgid "Extra Arguments"
 msgstr "Lisäargumentit"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1139
+#: src/pac_manager/ui/editor/connection_editor.py:1138
 msgid "Additional arguments passed to the connection command"
 msgstr "Lisäargumentit, jotka välitetään yhdistämiskomennolle"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1164
-#: src/pac_manager/ui/editor/connection_editor.py:1169
+#: src/pac_manager/ui/editor/connection_editor.py:1163
+#: src/pac_manager/ui/editor/connection_editor.py:1168
 msgid "Environment Variables"
 msgstr "Ympäristömuuttujat"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1165
+#: src/pac_manager/ui/editor/connection_editor.py:1164
 msgid "Additional environment variables for the connection"
 msgstr "Yhteyden lisäympäristömuuttujat"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1190
-#: src/pac_manager/ui/editor/connection_editor.py:1193
+#: src/pac_manager/ui/editor/connection_editor.py:1189
+#: src/pac_manager/ui/editor/connection_editor.py:1192
 msgid "Open In"
 msgstr "Avauspaikka"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1194
+#: src/pac_manager/ui/editor/connection_editor.py:1193
 msgid "Where to open the session"
 msgstr "Valitse, missä istunto avataan"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1203
+#: src/pac_manager/ui/editor/connection_editor.py:1202
 msgid "Ask Before Close"
 msgstr "Kysy ennen sulkemista"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1205
+#: src/pac_manager/ui/editor/connection_editor.py:1204
 msgid "Confirm before closing tab with active session"
 msgstr "Vahvista ennen aktiivista istuntoa sisältävän välilehden sulkemista"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1212
+#: src/pac_manager/ui/editor/connection_editor.py:1211
 msgid "Allow pre/post commands to run"
 msgstr "Salli es- ja jälkikomentojen suorittaminen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1217
-msgid "Preflight Ping"
-msgstr "Ennakkotarkistuspingi"
-
-#: src/pac_manager/ui/editor/connection_editor.py:1218
-msgid "Ping host before connecting"
-msgstr "Pingaa isäntä ennen yhdistämistä"
-
-#: src/pac_manager/ui/editor/connection_editor.py:1230
+#: src/pac_manager/ui/editor/connection_editor.py:1223
 msgid "RDP Password"
 msgstr "RDP-salasana"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1234
+#: src/pac_manager/ui/editor/connection_editor.py:1227
 msgid "VNC Password"
 msgstr "VNC-salasana"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1240
+#: src/pac_manager/ui/editor/connection_editor.py:1233
 msgid "No password set"
 msgstr "Salasanaa ei ole asetettu"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1278
+#: src/pac_manager/ui/editor/connection_editor.py:1271
 msgid "Password copied to clipboard"
 msgstr "Salasana kopioitu leikepöydälle"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1440
+#: src/pac_manager/ui/editor/connection_editor.py:1432
 #: src/pac_manager/ui/editor/cluster_editor.py:676
 #: src/pac_manager/ui/editor/cluster_editor.py:803
 #: src/pac_manager/ui/editor/cluster_editor.py:939
@@ -3760,251 +3734,251 @@ msgstr "Salasana kopioitu leikepöydälle"
 msgid "Name is required"
 msgstr "Nimi on pakollinen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1457
+#: src/pac_manager/ui/editor/connection_editor.py:1449
 msgid "Host is required for this connection type"
 msgstr "Isäntä on pakollinen tälle yhdistämistyypille"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1465
-#: src/pac_manager/ui/editor/connection_editor.py:1483
-#: src/pac_manager/ui/editor/connection_editor.py:1502
+#: src/pac_manager/ui/editor/connection_editor.py:1457
+#: src/pac_manager/ui/editor/connection_editor.py:1475
+#: src/pac_manager/ui/editor/connection_editor.py:1494
 #: src/pac_manager/ui/editor/group_editor.py:528
 msgid "Port must be between 1 and 65535"
 msgstr "Portin on oltava välillä 1–65535"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1474
+#: src/pac_manager/ui/editor/connection_editor.py:1466
 msgid "Host is required for RDP"
 msgstr "Isäntä on pakollinen RDP-yhteydelle"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1493
+#: src/pac_manager/ui/editor/connection_editor.py:1485
 msgid "Host is required for VNC"
 msgstr "Isäntä on pakollinen VNC-yhteydelle"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1581
+#: src/pac_manager/ui/editor/connection_editor.py:1573
 msgid "Password (saved)"
 msgstr "Salasana (tallennettu)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1830
+#: src/pac_manager/ui/editor/connection_editor.py:1821
 #: src/pac_manager/ui/editor/group_editor.py:719
 msgid "Secret (stored in secret store)"
 msgstr "Salaisuus (tallennettu salaisuuksien varastoon)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1862
+#: src/pac_manager/ui/editor/connection_editor.py:1853
 #: src/pac_manager/ui/editor/group_editor.py:751
 msgid "Secret (inherited)"
 msgstr "Salaisuus (peritty)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1864
+#: src/pac_manager/ui/editor/connection_editor.py:1855
 #: src/pac_manager/ui/editor/group_editor.py:753
 #, python-brace-format
 msgid "{} (inherited)"
 msgstr "{} (peritty)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1874
+#: src/pac_manager/ui/editor/connection_editor.py:1865
 #: src/pac_manager/ui/editor/group_editor.py:763
 msgid "Enter variable name:"
 msgstr "Anna muuttujan nimi:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1887
+#: src/pac_manager/ui/editor/connection_editor.py:1878
 #: src/pac_manager/ui/editor/group_editor.py:776
 #, python-brace-format
 msgid "Variable '{}' already exists"
 msgstr "Muuttuja '{}' on jo olemassa"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1897
+#: src/pac_manager/ui/editor/connection_editor.py:1888
 #: src/pac_manager/ui/editor/group_editor.py:786
 #, python-brace-format
 msgid "Variable '{}' is inherited from parent group"
 msgstr "Muuttuja '{}' on peritty yläryhmästä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1913
+#: src/pac_manager/ui/editor/connection_editor.py:1904
 #: src/pac_manager/ui/editor/cluster_editor.py:574
 #: src/pac_manager/ui/editor/group_editor.py:807
 msgid "Edit Variable"
 msgstr "Muokkaa muuttujaa"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1914
+#: src/pac_manager/ui/editor/connection_editor.py:1905
 #: src/pac_manager/ui/editor/group_editor.py:808
 #, python-brace-format
 msgid "Enter new value for '{}':"
 msgstr "Anna '{}':n uusi arvo:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1933
+#: src/pac_manager/ui/editor/connection_editor.py:1924
 #: src/pac_manager/ui/editor/cluster_editor.py:588
 msgid "Remove Variable"
 msgstr "Poista muuttuja"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1934
+#: src/pac_manager/ui/editor/connection_editor.py:1925
 #, python-brace-format
 msgid "Are you sure you want to remove variable '{}'?"
 msgstr "Haluatko todella poistaa muuttujan '{}'?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2031
+#: src/pac_manager/ui/editor/connection_editor.py:2022
 msgid "Enter command:"
 msgstr "Anna komento:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2060
-#: src/pac_manager/ui/editor/connection_editor.py:2161
-#: src/pac_manager/ui/editor/connection_editor.py:2209
-#: src/pac_manager/ui/editor/connection_editor.py:2247
-#: src/pac_manager/ui/editor/connection_editor.py:2289
-#: src/pac_manager/ui/editor/connection_editor.py:2344
-#: src/pac_manager/ui/editor/connection_editor.py:2383
+#: src/pac_manager/ui/editor/connection_editor.py:2051
+#: src/pac_manager/ui/editor/connection_editor.py:2152
+#: src/pac_manager/ui/editor/connection_editor.py:2200
+#: src/pac_manager/ui/editor/connection_editor.py:2238
+#: src/pac_manager/ui/editor/connection_editor.py:2280
+#: src/pac_manager/ui/editor/connection_editor.py:2335
+#: src/pac_manager/ui/editor/connection_editor.py:2374
 msgid "Select an entry first"
 msgstr "Valitse ensin merkintä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2066
+#: src/pac_manager/ui/editor/connection_editor.py:2057
 msgid "Edit command:"
 msgstr "Muokkaa komentoa:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2107
+#: src/pac_manager/ui/editor/connection_editor.py:2098
 #, python-brace-format
 msgid "Expect: {pattern}  →  Send: {send}"
 msgstr "Expect: {pattern}  →  Lähetä: {send}"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2108
+#: src/pac_manager/ui/editor/connection_editor.py:2099
 msgid "(no pattern)"
 msgstr "(ei mallia)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2109
+#: src/pac_manager/ui/editor/connection_editor.py:2100
 msgid "(nothing)"
 msgstr "(ei mitään)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2117
+#: src/pac_manager/ui/editor/connection_editor.py:2108
 msgid "Add Expect Rule"
 msgstr "Lisää expect-sääntö"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2118
+#: src/pac_manager/ui/editor/connection_editor.py:2109
 msgid "Pattern to match (regex):"
 msgstr "Etsittävä malli (regex):"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2138
+#: src/pac_manager/ui/editor/connection_editor.py:2129
 msgid "Config store unavailable"
 msgstr "Asetustallennus ei ole käytettävissä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2171
+#: src/pac_manager/ui/editor/connection_editor.py:2162
 msgid "Remove Expect Rule"
 msgstr "Poista expect-sääntö"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2172
+#: src/pac_manager/ui/editor/connection_editor.py:2163
 #, python-brace-format
 msgid "Remove the rule matching '{pattern}'?"
 msgstr "Poistetaanko sääntö, joka vastaa mallia '{pattern}'?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2189
+#: src/pac_manager/ui/editor/connection_editor.py:2180
 msgid "Add Pre-Command"
 msgstr "Lisää esikomento"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2200
+#: src/pac_manager/ui/editor/connection_editor.py:2191
 msgid "Edit Pre-Command"
 msgstr "Muokkaa esikomentoa"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2219
+#: src/pac_manager/ui/editor/connection_editor.py:2210
 msgid "Remove Pre-Command"
 msgstr "Poista esikomento"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2220
-#: src/pac_manager/ui/editor/connection_editor.py:2258
+#: src/pac_manager/ui/editor/connection_editor.py:2211
+#: src/pac_manager/ui/editor/connection_editor.py:2249
 #, python-brace-format
 msgid "Remove '{command}'?"
 msgstr "Poistetaanko '{command}'?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2227
+#: src/pac_manager/ui/editor/connection_editor.py:2218
 msgid "Add Post-Command"
 msgstr "Lisää jälkikomento"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2238
+#: src/pac_manager/ui/editor/connection_editor.py:2229
 msgid "Edit Post-Command"
 msgstr "Muokkaa jälkikomentoa"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2257
+#: src/pac_manager/ui/editor/connection_editor.py:2248
 msgid "Remove Post-Command"
 msgstr "Poista jälkikomento"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2271
+#: src/pac_manager/ui/editor/connection_editor.py:2262
 msgid "Add Extra Argument"
 msgstr "Lisää lisäargumentti"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2281
+#: src/pac_manager/ui/editor/connection_editor.py:2272
 msgid "Edit Extra Argument"
 msgstr "Muokkaa lisäargumenttia"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2299
+#: src/pac_manager/ui/editor/connection_editor.py:2290
 msgid "Remove Extra Argument"
 msgstr "Poista lisäargumentti"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2300
+#: src/pac_manager/ui/editor/connection_editor.py:2291
 #, python-brace-format
 msgid "Remove '{arg}'?"
 msgstr "Poistetaanko '{arg}'?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2314
+#: src/pac_manager/ui/editor/connection_editor.py:2305
 msgid "Add Environment Variable"
 msgstr "Lisää ympäristömuuttuja"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2315
-#: src/pac_manager/ui/editor/connection_editor.py:2351
+#: src/pac_manager/ui/editor/connection_editor.py:2306
+#: src/pac_manager/ui/editor/connection_editor.py:2342
 msgid "Enter NAME=VALUE:"
 msgstr "Anna NIMI=ARVO:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2325
-#: src/pac_manager/ui/editor/connection_editor.py:2361
+#: src/pac_manager/ui/editor/connection_editor.py:2316
+#: src/pac_manager/ui/editor/connection_editor.py:2352
 msgid "Enter the variable as NAME=VALUE"
 msgstr "Anna muuttuja muodossa NIMI=ARVO"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2330
-#: src/pac_manager/ui/editor/connection_editor.py:2366
+#: src/pac_manager/ui/editor/connection_editor.py:2321
+#: src/pac_manager/ui/editor/connection_editor.py:2357
 msgid "Variable name is empty"
 msgstr "Muuttujan nimi on tyhjä"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2350
+#: src/pac_manager/ui/editor/connection_editor.py:2341
 msgid "Edit Environment Variable"
 msgstr "Muokkaa ympäristömuuttujaa"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2393
+#: src/pac_manager/ui/editor/connection_editor.py:2384
 msgid "Remove Environment Variable"
 msgstr "Poista ympäristömuuttuja"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2394
+#: src/pac_manager/ui/editor/connection_editor.py:2385
 #, python-brace-format
 msgid "Remove '{key}'?"
 msgstr "Poistetaanko '{key}'?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2446
+#: src/pac_manager/ui/editor/connection_editor.py:2437
 msgid "No clusters defined"
 msgstr "Klustereita ei ole määritetty"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2447
+#: src/pac_manager/ui/editor/connection_editor.py:2438
 msgid "Create clusters via the Clusters editor"
 msgstr "Luo klustereita klusterieditorin kautta"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2454
+#: src/pac_manager/ui/editor/connection_editor.py:2445
 #: src/pac_manager/ui/editor/group_editor.py:221
 msgid "Discard unsaved changes?"
 msgstr "Hylätäänkö tallentamattomat muutokset?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2455
+#: src/pac_manager/ui/editor/connection_editor.py:2446
 #: src/pac_manager/ui/editor/group_editor.py:222
 msgid "You have unsaved changes. Do you want to discard them?"
 msgstr "Sinulla on tallentamattomia muutoksia. Haluatko hylätä ne?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2456
+#: src/pac_manager/ui/editor/connection_editor.py:2447
 #: src/pac_manager/ui/editor/group_editor.py:223
 msgid "Discard"
 msgstr "Hylkää"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2589
+#: src/pac_manager/ui/editor/connection_editor.py:2580
 msgid "Invalid Port Forward"
 msgstr "Virheellinen porttivälitys"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2623
+#: src/pac_manager/ui/editor/connection_editor.py:2614
 msgid "Invalid Network Settings"
 msgstr "Virheelliset verkko-asetukset"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2803
+#: src/pac_manager/ui/editor/connection_editor.py:2793
 msgid "Validation Error"
 msgstr "Tarkistusvirhe"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2820
+#: src/pac_manager/ui/editor/connection_editor.py:2810
 msgid "Notice"
 msgstr "Ilmoitus"
 
@@ -4804,6 +4778,33 @@ msgstr "Ei väriä"
 #: src/pac_manager/ui/widgets/icon_color_picker.py:409
 msgid "Custom:"
 msgstr "Mukautettu:"
+
+#~ msgid "Single-Click to Open"
+#~ msgstr "Avaa yksinkertaisella napsautuksella"
+
+#~ msgid "Open connection on single click"
+#~ msgstr "Avaa yhteys yksinkertaisella napsautuksella"
+
+#~ msgid "Auto-Save Interval"
+#~ msgstr "Automaattisen tallennuksen väliaika"
+
+#~ msgid "Seconds between automatic config saves"
+#~ msgstr "Sekunnit automaattisten asetustallennusten välillä"
+
+#~ msgid "When No Tabs"
+#~ msgstr "Kun välilehtiä ei ole"
+
+#~ msgid "What to show when all tabs are closed"
+#~ msgstr "Mitä näytetään, kun kaikki välilehdet on suljettu"
+
+#~ msgid "Placeholder"
+#~ msgstr "Pidike"
+
+#~ msgid "Preflight Ping"
+#~ msgstr "Ennakkotarkistuspingi"
+
+#~ msgid "Ping host before connecting"
+#~ msgstr "Pingaa isäntä ennen yhdistämistä"
 
 #~ msgid "No clusters available. Create one first."
 #~ msgstr "Klustereita ei ole. Luo ensin klusteri."

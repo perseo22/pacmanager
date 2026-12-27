@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 03:08+0100\n"
+"POT-Creation-Date: 2026-12-27 09:08+0100\n"
 "PO-Revision-Date: 2026-12-21 08:00+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -41,8 +41,8 @@ msgid "PAC Manager — Configuration Error"
 msgstr "PAC Manager — configuratiefout"
 
 #: src/pac_manager/app.py:289 src/pac_manager/ui/dialogs.py:361
-#: src/pac_manager/ui/tab_view.py:391 src/pac_manager/ui/preferences.py:1272
-#: src/pac_manager/ui/preferences.py:1286
+#: src/pac_manager/ui/tab_view.py:391 src/pac_manager/ui/preferences.py:1221
+#: src/pac_manager/ui/preferences.py:1235
 #: src/pac_manager/ui/main_window.py:2429
 msgid "Close"
 msgstr "Sluiten"
@@ -77,18 +77,18 @@ msgstr "Deze actie kan niet ongedaan worden gemaakt."
 #: src/pac_manager/ui/recording_browser.py:342
 #: src/pac_manager/ui/quick_connect.py:148 src/pac_manager/ui/feedback.py:146
 #: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:391
-#: src/pac_manager/ui/preferences.py:1120
-#: src/pac_manager/ui/preferences.py:1336
+#: src/pac_manager/ui/preferences.py:1069
+#: src/pac_manager/ui/preferences.py:1285
 #: src/pac_manager/ui/main_window.py:1756
 #: src/pac_manager/ui/main_window.py:1923
 #: src/pac_manager/ui/main_window.py:3429
 #: src/pac_manager/ui/main_window.py:3581
 #: src/pac_manager/ui/main_window.py:3830
 #: src/pac_manager/ui/main_window.py:4852
-#: src/pac_manager/ui/editor/connection_editor.py:235
-#: src/pac_manager/ui/editor/connection_editor.py:1935
-#: src/pac_manager/ui/editor/connection_editor.py:2087
-#: src/pac_manager/ui/editor/connection_editor.py:2456
+#: src/pac_manager/ui/editor/connection_editor.py:234
+#: src/pac_manager/ui/editor/connection_editor.py:1926
+#: src/pac_manager/ui/editor/connection_editor.py:2078
+#: src/pac_manager/ui/editor/connection_editor.py:2447
 #: src/pac_manager/ui/editor/keybindings_editor.py:241
 #: src/pac_manager/ui/editor/keybindings_editor.py:405
 #: src/pac_manager/ui/editor/keybindings_editor.py:483
@@ -131,8 +131,8 @@ msgid "Favourites"
 msgstr "Favorieten"
 
 #: src/pac_manager/ui/tree_view.py:1571 src/pac_manager/ui/import_dialog.py:712
-#: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:709
-#: src/pac_manager/ui/editor/connection_editor.py:380
+#: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:676
+#: src/pac_manager/ui/editor/connection_editor.py:379
 #: src/pac_manager/ui/editor/cluster_editor.py:84
 #: src/pac_manager/ui/editor/cluster_editor.py:125
 #: src/pac_manager/ui/editor/cluster_editor.py:145
@@ -375,12 +375,12 @@ msgstr "Analyseren van de configuratie mislukt: {error}"
 #: src/pac_manager/ui/quick_connect.py:603 src/pac_manager/ui/feedback.py:130
 #: src/pac_manager/ui/feedback.py:145 src/pac_manager/ui/feedback.py:196
 #: src/pac_manager/ui/main_window.py:2150
-#: src/pac_manager/ui/editor/connection_editor.py:957
-#: src/pac_manager/ui/editor/connection_editor.py:1269
-#: src/pac_manager/ui/editor/connection_editor.py:2591
-#: src/pac_manager/ui/editor/connection_editor.py:2625
-#: src/pac_manager/ui/editor/connection_editor.py:2805
-#: src/pac_manager/ui/editor/connection_editor.py:2822
+#: src/pac_manager/ui/editor/connection_editor.py:956
+#: src/pac_manager/ui/editor/connection_editor.py:1262
+#: src/pac_manager/ui/editor/connection_editor.py:2582
+#: src/pac_manager/ui/editor/connection_editor.py:2616
+#: src/pac_manager/ui/editor/connection_editor.py:2795
+#: src/pac_manager/ui/editor/connection_editor.py:2812
 #: src/pac_manager/ui/editor/cluster_editor.py:698
 #: src/pac_manager/ui/editor/cluster_editor.py:826
 #: src/pac_manager/ui/editor/cluster_editor.py:964
@@ -409,7 +409,7 @@ msgid "Groups"
 msgstr "Groepen"
 
 #: src/pac_manager/ui/import_dialog.py:713
-#: src/pac_manager/ui/editor/connection_editor.py:659
+#: src/pac_manager/ui/editor/connection_editor.py:658
 #: src/pac_manager/ui/editor/cluster_editor.py:417
 #: src/pac_manager/ui/editor/group_editor.py:296
 #: src/pac_manager/ui/variable_insert.py:156
@@ -458,7 +458,7 @@ msgstr "Uitvoer via pipe"
 
 #: src/pac_manager/ui/pipe_view.py:123 src/pac_manager/ui/pipe_view.py:127
 #: src/pac_manager/ui/pcc.py:249 src/pac_manager/ui/quick_connect.py:283
-#: src/pac_manager/ui/editor/connection_editor.py:569
+#: src/pac_manager/ui/editor/connection_editor.py:568
 #: src/pac_manager/ui/editor/macro_editor.py:383
 #: src/pac_manager/ui/script_editor.py:77
 msgid "Command"
@@ -537,7 +537,7 @@ msgstr "Invoegen in terminal"
 
 #: src/pac_manager/ui/pipe_view.py:239 src/pac_manager/ui/menus.py:106
 #: src/pac_manager/ui/menus.py:386 src/pac_manager/ui/actions.py:292
-#: src/pac_manager/ui/editor/connection_editor.py:1269
+#: src/pac_manager/ui/editor/connection_editor.py:1262
 msgid "Copy"
 msgstr "Kopiëren"
 
@@ -836,12 +836,12 @@ msgid "Are you sure you want to remove this script?"
 msgstr "Weet u zeker dat u dit script wilt verwijderen?"
 
 #: src/pac_manager/ui/pcc.py:696
-#: src/pac_manager/ui/editor/connection_editor.py:730
-#: src/pac_manager/ui/editor/connection_editor.py:781
-#: src/pac_manager/ui/editor/connection_editor.py:1154
-#: src/pac_manager/ui/editor/connection_editor.py:1180
-#: src/pac_manager/ui/editor/connection_editor.py:1935
-#: src/pac_manager/ui/editor/connection_editor.py:2087
+#: src/pac_manager/ui/editor/connection_editor.py:729
+#: src/pac_manager/ui/editor/connection_editor.py:780
+#: src/pac_manager/ui/editor/connection_editor.py:1153
+#: src/pac_manager/ui/editor/connection_editor.py:1179
+#: src/pac_manager/ui/editor/connection_editor.py:1926
+#: src/pac_manager/ui/editor/connection_editor.py:2078
 #: src/pac_manager/ui/editor/cluster_editor.py:268
 #: src/pac_manager/ui/editor/cluster_editor.py:590
 #: src/pac_manager/ui/editor/cluster_editor.py:652
@@ -1016,7 +1016,7 @@ msgstr ""
 "aanvinkt."
 
 #: src/pac_manager/ui/quick_connect.py:104
-#: src/pac_manager/ui/editor/connection_editor.py:346
+#: src/pac_manager/ui/editor/connection_editor.py:345
 msgid "Connection Type"
 msgstr "Soort verbinding"
 
@@ -1025,7 +1025,7 @@ msgid "Select the type of connection"
 msgstr "Selecteer het soort verbinding"
 
 #: src/pac_manager/ui/quick_connect.py:110
-#: src/pac_manager/ui/editor/connection_editor.py:351
+#: src/pac_manager/ui/editor/connection_editor.py:350
 msgid "Custom Command"
 msgstr "Aangepast commando"
 
@@ -1042,7 +1042,7 @@ msgstr "Testen"
 
 #: src/pac_manager/ui/quick_connect.py:156 src/pac_manager/ui/menus.py:139
 #: src/pac_manager/ui/menus.py:249 src/pac_manager/ui/actions.py:200
-#: src/pac_manager/ui/preferences.py:256
+#: src/pac_manager/ui/preferences.py:255
 #: src/pac_manager/ui/editor/ask_dialog.py:104
 msgid "Connect"
 msgstr "Verbinden"
@@ -1050,110 +1050,110 @@ msgstr "Verbinden"
 #: src/pac_manager/ui/quick_connect.py:179
 #: src/pac_manager/ui/quick_connect.py:221
 #: src/pac_manager/ui/quick_connect.py:255
-#: src/pac_manager/ui/editor/connection_editor.py:432
-#: src/pac_manager/ui/editor/connection_editor.py:493
-#: src/pac_manager/ui/editor/connection_editor.py:535
+#: src/pac_manager/ui/editor/connection_editor.py:431
+#: src/pac_manager/ui/editor/connection_editor.py:492
+#: src/pac_manager/ui/editor/connection_editor.py:534
 msgid "Host"
 msgstr "Host"
 
 #: src/pac_manager/ui/quick_connect.py:180
-#: src/pac_manager/ui/editor/connection_editor.py:433
+#: src/pac_manager/ui/editor/connection_editor.py:432
 msgid "e.g., example.com or 192.168.1.1"
 msgstr "bijv. example.com of 192.168.1.1"
 
 #: src/pac_manager/ui/quick_connect.py:185
 #: src/pac_manager/ui/quick_connect.py:227
 #: src/pac_manager/ui/quick_connect.py:261
-#: src/pac_manager/ui/editor/connection_editor.py:438
-#: src/pac_manager/ui/editor/connection_editor.py:499
-#: src/pac_manager/ui/editor/connection_editor.py:541
-#: src/pac_manager/ui/editor/connection_editor.py:854
+#: src/pac_manager/ui/editor/connection_editor.py:437
+#: src/pac_manager/ui/editor/connection_editor.py:498
+#: src/pac_manager/ui/editor/connection_editor.py:540
+#: src/pac_manager/ui/editor/connection_editor.py:853
 msgid "Port"
 msgstr "Poort"
 
 #: src/pac_manager/ui/quick_connect.py:186
-#: src/pac_manager/ui/editor/connection_editor.py:439
+#: src/pac_manager/ui/editor/connection_editor.py:438
 msgid "22"
 msgstr "22"
 
 #: src/pac_manager/ui/quick_connect.py:191
 #: src/pac_manager/ui/quick_connect.py:233
-#: src/pac_manager/ui/editor/connection_editor.py:444
-#: src/pac_manager/ui/editor/connection_editor.py:505
+#: src/pac_manager/ui/editor/connection_editor.py:443
+#: src/pac_manager/ui/editor/connection_editor.py:504
 msgid "User"
 msgstr "Gebruiker"
 
 #: src/pac_manager/ui/quick_connect.py:192
-#: src/pac_manager/ui/editor/connection_editor.py:445
+#: src/pac_manager/ui/editor/connection_editor.py:444
 msgid "e.g., ubuntu"
 msgstr "bijv. ubuntu"
 
 #: src/pac_manager/ui/quick_connect.py:197
-#: src/pac_manager/ui/editor/connection_editor.py:450
+#: src/pac_manager/ui/editor/connection_editor.py:449
 msgid "Auth Method"
 msgstr "Authenticatiemethode"
 
 #: src/pac_manager/ui/quick_connect.py:207
-#: src/pac_manager/ui/preferences.py:690
-#: src/pac_manager/ui/editor/connection_editor.py:459
+#: src/pac_manager/ui/preferences.py:657
+#: src/pac_manager/ui/editor/connection_editor.py:458
 msgid "Key File"
 msgstr "Sleutelbestand"
 
 #: src/pac_manager/ui/quick_connect.py:208
-#: src/pac_manager/ui/editor/connection_editor.py:460
+#: src/pac_manager/ui/editor/connection_editor.py:459
 msgid "e.g., ~/.ssh/id_ed25519"
 msgstr "bijv. ~/.ssh/id_ed25519"
 
 #: src/pac_manager/ui/quick_connect.py:222
-#: src/pac_manager/ui/editor/connection_editor.py:494
+#: src/pac_manager/ui/editor/connection_editor.py:493
 msgid "e.g., 192.168.1.100"
 msgstr "bijv. 192.168.1.100"
 
 #: src/pac_manager/ui/quick_connect.py:228
-#: src/pac_manager/ui/editor/connection_editor.py:500
+#: src/pac_manager/ui/editor/connection_editor.py:499
 msgid "3389"
 msgstr "3389"
 
 #: src/pac_manager/ui/quick_connect.py:234
-#: src/pac_manager/ui/editor/connection_editor.py:506
+#: src/pac_manager/ui/editor/connection_editor.py:505
 msgid "e.g., Administrator"
 msgstr "bijv. Administrator"
 
 #: src/pac_manager/ui/quick_connect.py:239
-#: src/pac_manager/ui/editor/connection_editor.py:466
-#: src/pac_manager/ui/editor/connection_editor.py:479
-#: src/pac_manager/ui/editor/connection_editor.py:511
-#: src/pac_manager/ui/editor/connection_editor.py:1583
+#: src/pac_manager/ui/editor/connection_editor.py:465
+#: src/pac_manager/ui/editor/connection_editor.py:478
+#: src/pac_manager/ui/editor/connection_editor.py:510
+#: src/pac_manager/ui/editor/connection_editor.py:1575
 msgid "Password"
 msgstr "Wachtwoord"
 
 #: src/pac_manager/ui/quick_connect.py:240
-#: src/pac_manager/ui/editor/connection_editor.py:512
+#: src/pac_manager/ui/editor/connection_editor.py:511
 msgid "Enter password"
 msgstr "Voer wachtwoord in"
 
 #: src/pac_manager/ui/quick_connect.py:256
-#: src/pac_manager/ui/editor/connection_editor.py:536
+#: src/pac_manager/ui/editor/connection_editor.py:535
 msgid "e.g., 192.168.1.50"
 msgstr "bijv. 192.168.1.50"
 
 #: src/pac_manager/ui/quick_connect.py:262
-#: src/pac_manager/ui/editor/connection_editor.py:542
+#: src/pac_manager/ui/editor/connection_editor.py:541
 msgid "5900"
 msgstr "5900"
 
 #: src/pac_manager/ui/quick_connect.py:267
-#: src/pac_manager/ui/editor/connection_editor.py:547
+#: src/pac_manager/ui/editor/connection_editor.py:546
 msgid "Password (optional)"
 msgstr "Wachtwoord (optioneel)"
 
 #: src/pac_manager/ui/quick_connect.py:268
-#: src/pac_manager/ui/editor/connection_editor.py:548
+#: src/pac_manager/ui/editor/connection_editor.py:547
 msgid "Leave empty if no password"
 msgstr "Leeg laten als er geen wachtwoord is"
 
 #: src/pac_manager/ui/quick_connect.py:284
-#: src/pac_manager/ui/editor/connection_editor.py:570
+#: src/pac_manager/ui/editor/connection_editor.py:569
 msgid "e.g., docker exec -it mycontainer /bin/bash"
 msgstr "bijv. docker exec -it mycontainer /bin/bash"
 
@@ -1172,16 +1172,16 @@ msgstr "Host is vereist"
 #: src/pac_manager/ui/quick_connect.py:452
 #: src/pac_manager/ui/quick_connect.py:479
 #: src/pac_manager/ui/quick_connect.py:502
-#: src/pac_manager/ui/editor/connection_editor.py:1468
-#: src/pac_manager/ui/editor/connection_editor.py:1487
-#: src/pac_manager/ui/editor/connection_editor.py:1506
+#: src/pac_manager/ui/editor/connection_editor.py:1460
+#: src/pac_manager/ui/editor/connection_editor.py:1479
+#: src/pac_manager/ui/editor/connection_editor.py:1498
 #: src/pac_manager/ui/editor/group_editor.py:532
 msgid "Port must be a number"
 msgstr "Poort moet een getal zijn"
 
 #: src/pac_manager/ui/quick_connect.py:411
 #: src/pac_manager/ui/quick_connect.py:512
-#: src/pac_manager/ui/editor/connection_editor.py:1512
+#: src/pac_manager/ui/editor/connection_editor.py:1504
 #: src/pac_manager/ui/editor/cluster_editor.py:944
 #: src/pac_manager/ui/editor/macro_editor.py:471
 msgid "Command is required"
@@ -1233,7 +1233,6 @@ msgid "Export…"
 msgstr "Exporteren…"
 
 #: src/pac_manager/ui/menus.py:97 src/pac_manager/ui/actions.py:134
-#: src/pac_manager/ui/preferences.py:301
 msgid "Quit"
 msgstr "Afsluiten"
 
@@ -1251,7 +1250,7 @@ msgid "Search Connections…"
 msgstr "Verbindingen zoeken…"
 
 #: src/pac_manager/ui/menus.py:110 src/pac_manager/ui/actions.py:114
-#: src/pac_manager/ui/preferences.py:84
+#: src/pac_manager/ui/preferences.py:83
 msgid "Preferences"
 msgstr "Voorkeuren"
 
@@ -1341,7 +1340,7 @@ msgid "Terminal Search…"
 msgstr "Zoeken in terminal…"
 
 #: src/pac_manager/ui/menus.py:163 src/pac_manager/ui/menus.py:401
-#: src/pac_manager/ui/actions.py:304 src/pac_manager/ui/preferences.py:1336
+#: src/pac_manager/ui/actions.py:304 src/pac_manager/ui/preferences.py:1285
 #: src/pac_manager/ui/editor/keybindings_editor.py:89
 msgid "Reset"
 msgstr "Herstellen"
@@ -1372,7 +1371,7 @@ msgid "_Tools"
 msgstr "_Extra"
 
 #: src/pac_manager/ui/menus.py:199 src/pac_manager/ui/actions.py:121
-#: src/pac_manager/ui/dialogs.py:147 src/pac_manager/ui/preferences.py:742
+#: src/pac_manager/ui/dialogs.py:147 src/pac_manager/ui/preferences.py:709
 #: src/pac_manager/ui/editor/keybindings_editor.py:124
 #: src/pac_manager/ui/editor/keybindings_editor.py:153
 msgid "Keyboard Shortcuts"
@@ -1592,11 +1591,11 @@ msgstr "Favoriet in-/uitschakelen"
 msgid "Pin or unpin the selected connection in Favourites"
 msgstr "De geselecteerde verbinding aan de favorieten vastzetten of losmaken"
 
-#: src/pac_manager/ui/actions.py:207 src/pac_manager/ui/preferences.py:256
-#: src/pac_manager/ui/editor/connection_editor.py:726
-#: src/pac_manager/ui/editor/connection_editor.py:780
-#: src/pac_manager/ui/editor/connection_editor.py:1151
-#: src/pac_manager/ui/editor/connection_editor.py:1177
+#: src/pac_manager/ui/actions.py:207 src/pac_manager/ui/preferences.py:255
+#: src/pac_manager/ui/editor/connection_editor.py:725
+#: src/pac_manager/ui/editor/connection_editor.py:779
+#: src/pac_manager/ui/editor/connection_editor.py:1150
+#: src/pac_manager/ui/editor/connection_editor.py:1176
 msgid "Edit"
 msgstr "Bewerken"
 
@@ -1898,7 +1897,7 @@ msgstr "Applicatie"
 msgid "Window"
 msgstr "Venster"
 
-#: src/pac_manager/ui/dialogs.py:179 src/pac_manager/ui/preferences.py:208
+#: src/pac_manager/ui/dialogs.py:179 src/pac_manager/ui/preferences.py:207
 msgid "Tabs"
 msgstr "Tabbladen"
 
@@ -1956,7 +1955,7 @@ msgstr "Diagnostiek"
 
 #: src/pac_manager/ui/dialogs.py:256 src/pac_manager/ui/main_window.py:3396
 #: src/pac_manager/ui/main_window.py:3573
-#: src/pac_manager/ui/editor/connection_editor.py:331
+#: src/pac_manager/ui/editor/connection_editor.py:330
 #: src/pac_manager/ui/editor/cluster_editor.py:373
 #: src/pac_manager/ui/editor/cluster_editor.py:753
 #: src/pac_manager/ui/editor/cluster_editor.py:887
@@ -1981,7 +1980,7 @@ msgstr "Python"
 msgid "Platform"
 msgstr "Platform"
 
-#: src/pac_manager/ui/dialogs.py:270 src/pac_manager/ui/preferences.py:794
+#: src/pac_manager/ui/dialogs.py:270 src/pac_manager/ui/preferences.py:761
 msgid "Configuration"
 msgstr "Configuratie"
 
@@ -2017,11 +2016,11 @@ msgstr "Niet in PATH"
 msgid "External Binaries"
 msgstr "Externe binary's"
 
-#: src/pac_manager/ui/dialogs.py:305 src/pac_manager/ui/preferences.py:661
+#: src/pac_manager/ui/dialogs.py:305 src/pac_manager/ui/preferences.py:628
 msgid "Secret Backend"
 msgstr "Geheimen-backend"
 
-#: src/pac_manager/ui/dialogs.py:307 src/pac_manager/ui/preferences.py:666
+#: src/pac_manager/ui/dialogs.py:307 src/pac_manager/ui/preferences.py:633
 msgid "Backend"
 msgstr "Backend"
 
@@ -2045,8 +2044,8 @@ msgstr "KeePass-groep"
 msgid "Legacy Blowfish Migrated"
 msgstr "Verouderde Blowfish gemigreerd"
 
-#: src/pac_manager/ui/dialogs.py:323 src/pac_manager/ui/preferences.py:589
-#: src/pac_manager/ui/editor/connection_editor.py:1079
+#: src/pac_manager/ui/dialogs.py:323 src/pac_manager/ui/preferences.py:556
+#: src/pac_manager/ui/editor/connection_editor.py:1078
 msgid "Logging"
 msgstr "Logboeken"
 
@@ -2063,18 +2062,18 @@ msgstr "Map"
 msgid "Pattern"
 msgstr "Patroon"
 
-#: src/pac_manager/ui/dialogs.py:328 src/pac_manager/ui/preferences.py:629
+#: src/pac_manager/ui/dialogs.py:328 src/pac_manager/ui/preferences.py:596
 msgid "Timestamp Lines"
 msgstr "Tijdzuil per regel"
 
-#: src/pac_manager/ui/dialogs.py:329 src/pac_manager/ui/preferences.py:637
-#: src/pac_manager/ui/editor/connection_editor.py:1119
+#: src/pac_manager/ui/dialogs.py:329 src/pac_manager/ui/preferences.py:604
+#: src/pac_manager/ui/editor/connection_editor.py:1118
 msgid "Rotate Size (MB)"
 msgstr "Rotatiegrootte (MB)"
 
-#: src/pac_manager/ui/dialogs.py:342 src/pac_manager/ui/preferences.py:164
-#: src/pac_manager/ui/preferences.py:503 src/pac_manager/ui/preferences.py:551
-#: src/pac_manager/ui/editor/connection_editor.py:624
+#: src/pac_manager/ui/dialogs.py:342 src/pac_manager/ui/preferences.py:163
+#: src/pac_manager/ui/preferences.py:470 src/pac_manager/ui/preferences.py:518
+#: src/pac_manager/ui/editor/connection_editor.py:623
 #: src/pac_manager/ui/editor/group_editor.py:411
 msgid "System"
 msgstr "Systeem"
@@ -2115,8 +2114,7 @@ msgstr "Tabblad sluiten?"
 msgid "Are you sure you want to close this tab?"
 msgstr "Weet u zeker dat u dit tabblad wilt sluiten?"
 
-#: src/pac_manager/ui/tab_view.py:623 src/pac_manager/ui/preferences.py:301
-#: src/pac_manager/ui/main_window.py:2532
+#: src/pac_manager/ui/tab_view.py:623 src/pac_manager/ui/main_window.py:2532
 #: src/pac_manager/ui/main_window.py:2855
 msgid "Local Shell"
 msgstr "Locale shell"
@@ -2129,109 +2127,109 @@ msgstr "Locale shell"
 msgid "Untitled"
 msgstr "Naamloos"
 
-#: src/pac_manager/ui/preferences.py:51
+#: src/pac_manager/ui/preferences.py:50
 msgid "System (default)"
 msgstr "Systeem (standaard)"
 
-#: src/pac_manager/ui/preferences.py:52
+#: src/pac_manager/ui/preferences.py:51
 msgid "English"
 msgstr "English"
 
-#: src/pac_manager/ui/preferences.py:53
+#: src/pac_manager/ui/preferences.py:52
 msgid "Español"
 msgstr "Español"
 
-#: src/pac_manager/ui/preferences.py:54
+#: src/pac_manager/ui/preferences.py:53
 msgid "Français"
 msgstr "Français"
 
-#: src/pac_manager/ui/preferences.py:55
+#: src/pac_manager/ui/preferences.py:54
 msgid "Italiano"
 msgstr "Italiano"
 
-#: src/pac_manager/ui/preferences.py:56
+#: src/pac_manager/ui/preferences.py:55
 msgid "Deutsch"
 msgstr "Deutsch"
 
-#: src/pac_manager/ui/preferences.py:57
+#: src/pac_manager/ui/preferences.py:56
 msgid "中文 (Zhōngwén)"
 msgstr "中文 (Zhōngwén)"
 
-#: src/pac_manager/ui/preferences.py:58
+#: src/pac_manager/ui/preferences.py:57
 msgid "日本語 (Nihongo)"
 msgstr "日本語 (Nihongo)"
 
-#: src/pac_manager/ui/preferences.py:150 src/pac_manager/ui/preferences.py:479
+#: src/pac_manager/ui/preferences.py:149 src/pac_manager/ui/preferences.py:446
 msgid "Appearance"
 msgstr "Uiterlijk"
 
-#: src/pac_manager/ui/preferences.py:155 src/pac_manager/ui/preferences.py:161
-#: src/pac_manager/ui/editor/connection_editor.py:613
+#: src/pac_manager/ui/preferences.py:154 src/pac_manager/ui/preferences.py:160
+#: src/pac_manager/ui/editor/connection_editor.py:612
 #: src/pac_manager/ui/editor/group_editor.py:409
 msgid "Theme"
 msgstr "Thema"
 
-#: src/pac_manager/ui/preferences.py:156
+#: src/pac_manager/ui/preferences.py:155
 msgid "Application theme and language"
 msgstr "Applicatiethema en -taal"
 
-#: src/pac_manager/ui/preferences.py:162
+#: src/pac_manager/ui/preferences.py:161
 msgid "Application color theme"
 msgstr "Kleurenthema van de applicatie"
 
-#: src/pac_manager/ui/preferences.py:164
+#: src/pac_manager/ui/preferences.py:163
 msgid "Light"
 msgstr "Licht"
 
-#: src/pac_manager/ui/preferences.py:164
+#: src/pac_manager/ui/preferences.py:163
 msgid "Dark"
 msgstr "Donker"
 
-#: src/pac_manager/ui/preferences.py:176
+#: src/pac_manager/ui/preferences.py:175
 msgid "Language"
 msgstr "Taal"
 
-#: src/pac_manager/ui/preferences.py:177
+#: src/pac_manager/ui/preferences.py:176
 msgid "Interface language (applied after restart)"
 msgstr "Interfacetaal (van toepassing na herstart)"
 
-#: src/pac_manager/ui/preferences.py:189
+#: src/pac_manager/ui/preferences.py:188
 msgid "Show Recent Connections"
 msgstr "Recente verbindingen weergeven"
 
-#: src/pac_manager/ui/preferences.py:201
+#: src/pac_manager/ui/preferences.py:200
 msgid "Behavior"
 msgstr "Gedrag"
 
-#: src/pac_manager/ui/preferences.py:213
+#: src/pac_manager/ui/preferences.py:212
 msgid "Close Tab on Exit"
 msgstr "Tabblad sluiten bij afsluiten"
 
-#: src/pac_manager/ui/preferences.py:214
+#: src/pac_manager/ui/preferences.py:213
 msgid "Close the tab when the session ends"
 msgstr "Het tabblad sluiten wanneer de sessie eindigt"
 
-#: src/pac_manager/ui/preferences.py:221
+#: src/pac_manager/ui/preferences.py:220
 msgid "Confirm Closing Multiple Tabs"
 msgstr "Sluiten van meerdere tabbladen bevestigen"
 
-#: src/pac_manager/ui/preferences.py:222
+#: src/pac_manager/ui/preferences.py:221
 msgid "Ask before closing multiple tabs at once"
 msgstr "Vragen voordat meerdere tabbladen tegelijk worden gesloten"
 
-#: src/pac_manager/ui/preferences.py:229
+#: src/pac_manager/ui/preferences.py:228
 msgid "Restore Last Session"
 msgstr "Laatste sessie herstellen"
 
-#: src/pac_manager/ui/preferences.py:230
+#: src/pac_manager/ui/preferences.py:229
 msgid "Reopen tabs from previous session on startup"
 msgstr "Tabbladen van de vorige sessie heropenen bij opstarten"
 
-#: src/pac_manager/ui/preferences.py:239
+#: src/pac_manager/ui/preferences.py:238
 msgid "Keep Sessions in Other Windows"
 msgstr "Sessies in andere vensters behouden"
 
-#: src/pac_manager/ui/preferences.py:242
+#: src/pac_manager/ui/preferences.py:241
 msgid ""
 "Let tabs moved or exploded into another window keep running when this window "
 "is closed"
@@ -2239,296 +2237,277 @@ msgstr ""
 "Zorg dat tabbladen die naar een ander venster zijn verplaatst of gesplitst, "
 "blijven draaien wanneer dit venster wordt gesloten"
 
-#: src/pac_manager/ui/preferences.py:254
+#: src/pac_manager/ui/preferences.py:253
 msgid "Double-Click Action"
 msgstr "Actie bij dubbelklikken"
 
-#: src/pac_manager/ui/preferences.py:255
+#: src/pac_manager/ui/preferences.py:254
 msgid "Action on double-click in connection tree"
 msgstr "Actie bij dubbelklikken in de verbindingenboom"
 
-#: src/pac_manager/ui/preferences.py:266
-msgid "Single-Click to Open"
-msgstr "Eénklik om te openen"
-
-#: src/pac_manager/ui/preferences.py:267
-msgid "Open connection on single click"
-msgstr "Verbinding openen bij éénklik"
-
-#: src/pac_manager/ui/preferences.py:274
-#: src/pac_manager/ui/editor/connection_editor.py:323
+#: src/pac_manager/ui/preferences.py:265
+#: src/pac_manager/ui/editor/connection_editor.py:322
 #: src/pac_manager/ui/editor/group_editor.py:246
 msgid "General"
 msgstr "Algemeen"
 
-#: src/pac_manager/ui/preferences.py:279
-msgid "Auto-Save Interval"
-msgstr "Interval voor automatisch opslaan"
-
-#: src/pac_manager/ui/preferences.py:280
-msgid "Seconds between automatic config saves"
-msgstr "Seconden tussen automatische configuratie-opslagen"
-
-#: src/pac_manager/ui/preferences.py:289
+#: src/pac_manager/ui/preferences.py:270
 msgid "Maximum Sessions"
 msgstr "Maximaal aantal sessies"
 
-#: src/pac_manager/ui/preferences.py:290
+#: src/pac_manager/ui/preferences.py:271
 msgid "Maximum number of concurrent sessions"
 msgstr "Maximaal aantal gelijktijdige sessies"
 
-#: src/pac_manager/ui/preferences.py:299
-msgid "When No Tabs"
-msgstr "Zonder tabbladen"
-
-#: src/pac_manager/ui/preferences.py:300
-msgid "What to show when all tabs are closed"
-msgstr "Wat weergeven wanneer alle tabbladen zijn gesloten"
-
-#: src/pac_manager/ui/preferences.py:301
-msgid "Placeholder"
-msgstr "Placeholder"
-
-#: src/pac_manager/ui/preferences.py:313
-#: src/pac_manager/ui/editor/connection_editor.py:1211
+#: src/pac_manager/ui/preferences.py:280
+#: src/pac_manager/ui/editor/connection_editor.py:1210
 msgid "Allow Local Commands"
 msgstr "Lokale commando's toestaan"
 
-#: src/pac_manager/ui/preferences.py:315
+#: src/pac_manager/ui/preferences.py:282
 msgid "Allow &lt;CMD:&gt; variable substitution"
 msgstr "&lt;CMD:&gt;-vervangingen toestaan"
 
-#: src/pac_manager/ui/preferences.py:327
-#: src/pac_manager/ui/editor/connection_editor.py:866
+#: src/pac_manager/ui/preferences.py:294
+#: src/pac_manager/ui/editor/connection_editor.py:865
 msgid "Connection and Timeouts"
 msgstr "Verbinding en time-outs"
 
-#: src/pac_manager/ui/preferences.py:328
+#: src/pac_manager/ui/preferences.py:295
 msgid "Connection detection, keepalives and timeout defaults"
 msgstr "Verbindingsdetectie, keepalives en standaard time-outs"
 
-#: src/pac_manager/ui/preferences.py:333
-#: src/pac_manager/ui/editor/connection_editor.py:884
+#: src/pac_manager/ui/preferences.py:300
+#: src/pac_manager/ui/editor/connection_editor.py:883
 msgid "Connect Timeout"
 msgstr "Time-out bij verbinden"
 
-#: src/pac_manager/ui/preferences.py:335
+#: src/pac_manager/ui/preferences.py:302
 msgid "Seconds before giving up on a connection attempt"
 msgstr "Seconden voordat een verbindingspoging wordt opgegeven"
 
-#: src/pac_manager/ui/preferences.py:345
-#: src/pac_manager/ui/editor/connection_editor.py:890
+#: src/pac_manager/ui/preferences.py:312
+#: src/pac_manager/ui/editor/connection_editor.py:889
 msgid "Server Alive Interval"
 msgstr "Server-keepalive-interval"
 
-#: src/pac_manager/ui/preferences.py:347
-#: src/pac_manager/ui/editor/connection_editor.py:892
+#: src/pac_manager/ui/preferences.py:314
+#: src/pac_manager/ui/editor/connection_editor.py:891
 msgid "SSH keepalive probe interval in seconds; 0 disables keepalives"
 msgstr "SSH keepalive-peiling-interval in seconden; 0 schakelt keepalives uit"
 
-#: src/pac_manager/ui/preferences.py:359
-#: src/pac_manager/ui/editor/connection_editor.py:898
+#: src/pac_manager/ui/preferences.py:326
+#: src/pac_manager/ui/editor/connection_editor.py:897
 msgid "Server Alive Count Max"
 msgstr "Max. aantal mislukte keepalives"
 
-#: src/pac_manager/ui/preferences.py:361
+#: src/pac_manager/ui/preferences.py:328
 msgid "Missed keepalive probes before SSH declares the link dead"
 msgstr "Gemiste keepalive-peilingen voordat SSH de verbinding dood verklaart"
 
-#: src/pac_manager/ui/preferences.py:371
+#: src/pac_manager/ui/preferences.py:338
 msgid "Startup Failure Window"
 msgstr "Opstartfout-venster"
 
-#: src/pac_manager/ui/preferences.py:373
+#: src/pac_manager/ui/preferences.py:340
 msgid ""
 "A fast non-zero exit within this many seconds counts as a connection failure"
-msgstr "Een snelle afsluiting met niet-nul code binnen deze seconden telt als verbindingsfout"
+msgstr ""
+"Een snelle afsluiting met niet-nul code binnen deze seconden telt als "
+"verbindingsfout"
 
-#: src/pac_manager/ui/preferences.py:384
+#: src/pac_manager/ui/preferences.py:351
 msgid "Connecting Spinner Timeout"
 msgstr "Time-out voor verbindingsindicator"
 
-#: src/pac_manager/ui/preferences.py:386
+#: src/pac_manager/ui/preferences.py:353
 msgid ""
 "Stop the connecting indicator after this many seconds if no output arrives"
-msgstr "Stopt de verbindingsindicator na deze seconden als er geen output binnenkomt"
+msgstr ""
+"Stopt de verbindingsindicator na deze seconden als er geen output binnenkomt"
 
-#: src/pac_manager/ui/preferences.py:396
+#: src/pac_manager/ui/preferences.py:363
 msgid "Test Connection Timeout"
 msgstr "Time-out voor verbindingstest"
 
-#: src/pac_manager/ui/preferences.py:397
+#: src/pac_manager/ui/preferences.py:364
 msgid "Timeout for the Test Connection probe"
 msgstr "Time-out voor de verbindingstest-peiling"
 
-#: src/pac_manager/ui/preferences.py:407
-#: src/pac_manager/ui/editor/connection_editor.py:904
+#: src/pac_manager/ui/preferences.py:374
+#: src/pac_manager/ui/editor/connection_editor.py:903
 msgid "Password Prompt Pattern"
 msgstr "Wachtwoordprompt-patroon"
 
-#: src/pac_manager/ui/preferences.py:410
+#: src/pac_manager/ui/preferences.py:377
 msgid ""
 "Regular expression detecting a password prompt; invalid patterns are not "
 "saved"
-msgstr "Reguliere expressie die een wachtwoordprompt detecteert; ongeldige patronen worden niet opgeslagen"
+msgstr ""
+"Reguliere expressie die een wachtwoordprompt detecteert; ongeldige patronen "
+"worden niet opgeslagen"
 
-#: src/pac_manager/ui/preferences.py:418
+#: src/pac_manager/ui/preferences.py:385
 msgid "Session Close Grace"
 msgstr "Marges voor sessiesluiten"
 
-#: src/pac_manager/ui/preferences.py:420
+#: src/pac_manager/ui/preferences.py:387
 msgid "Milliseconds to wait before force-killing a closing session"
-msgstr "Milliseconden wachten voordat een sluitende sessie geforceerd wordt beëindigd"
+msgstr ""
+"Milliseconden wachten voordat een sluitende sessie geforceerd wordt beëindigd"
 
-#: src/pac_manager/ui/preferences.py:430
+#: src/pac_manager/ui/preferences.py:397
 msgid "Shutdown Grace"
 msgstr "Marges voor afsluiten"
 
-#: src/pac_manager/ui/preferences.py:432
+#: src/pac_manager/ui/preferences.py:399
 msgid "Milliseconds to wait before force-killing sessions when PAC quits"
-msgstr "Milliseconden wachten voordat sessies gedwongen worden beëindigd wanneer PAC afsluit"
+msgstr ""
+"Milliseconden wachten voordat sessies gedwongen worden beëindigd wanneer PAC "
+"afsluit"
 
-#: src/pac_manager/ui/preferences.py:442
+#: src/pac_manager/ui/preferences.py:409
 msgid "Expect Default Timeout"
 msgstr "Standaard time-out voor Expect"
 
-#: src/pac_manager/ui/preferences.py:444
+#: src/pac_manager/ui/preferences.py:411
 msgid "Timeout in milliseconds for expect rules whose own timeout is 0"
-msgstr "Time-out in milliseconden voor expect-regels waarvan de eigen time-out 0 is"
+msgstr ""
+"Time-out in milliseconden voor expect-regels waarvan de eigen time-out 0 is"
 
-#: src/pac_manager/ui/preferences.py:454
+#: src/pac_manager/ui/preferences.py:421
 msgid "Command Timeout"
 msgstr "Opdracht-time-out"
 
-#: src/pac_manager/ui/preferences.py:456
+#: src/pac_manager/ui/preferences.py:423
 msgid "Timeout in seconds for pre/post and local commands"
 msgstr "Time-out in seconden voor pre/post en lokale opdrachten"
 
-#: src/pac_manager/ui/preferences.py:472
-#: src/pac_manager/ui/editor/connection_editor.py:576
+#: src/pac_manager/ui/preferences.py:439
+#: src/pac_manager/ui/editor/connection_editor.py:575
 msgid "Terminal"
 msgstr "Terminal"
 
-#: src/pac_manager/ui/preferences.py:484
-#: src/pac_manager/ui/editor/connection_editor.py:606
+#: src/pac_manager/ui/preferences.py:451
+#: src/pac_manager/ui/editor/connection_editor.py:605
 #: src/pac_manager/ui/editor/group_editor.py:403
 msgid "Font"
 msgstr "Lettertype"
 
-#: src/pac_manager/ui/preferences.py:491
+#: src/pac_manager/ui/preferences.py:458
 msgid "Color Theme"
 msgstr "Kleurenthema"
 
-#: src/pac_manager/ui/preferences.py:492
+#: src/pac_manager/ui/preferences.py:459
 msgid "Terminal color palette"
 msgstr "Kleurenpalet van de terminal"
 
-#: src/pac_manager/ui/preferences.py:504
-#: src/pac_manager/ui/editor/connection_editor.py:625
+#: src/pac_manager/ui/preferences.py:471
+#: src/pac_manager/ui/editor/connection_editor.py:624
 #: src/pac_manager/ui/editor/group_editor.py:412
 msgid "Tango"
 msgstr "Tango"
 
-#: src/pac_manager/ui/preferences.py:505
-#: src/pac_manager/ui/editor/connection_editor.py:626
+#: src/pac_manager/ui/preferences.py:472
+#: src/pac_manager/ui/editor/connection_editor.py:625
 #: src/pac_manager/ui/editor/group_editor.py:413
 msgid "Solarized Light"
 msgstr "Solarized Light"
 
-#: src/pac_manager/ui/preferences.py:506
-#: src/pac_manager/ui/editor/connection_editor.py:627
+#: src/pac_manager/ui/preferences.py:473
+#: src/pac_manager/ui/editor/connection_editor.py:626
 #: src/pac_manager/ui/editor/group_editor.py:414
 msgid "Solarized Dark"
 msgstr "Solarized Dark"
 
-#: src/pac_manager/ui/preferences.py:507
-#: src/pac_manager/ui/editor/connection_editor.py:628
+#: src/pac_manager/ui/preferences.py:474
+#: src/pac_manager/ui/editor/connection_editor.py:627
 #: src/pac_manager/ui/editor/group_editor.py:415
 msgid "Dracula"
 msgstr "Dracula"
 
-#: src/pac_manager/ui/preferences.py:508
-#: src/pac_manager/ui/editor/connection_editor.py:629
+#: src/pac_manager/ui/preferences.py:475
+#: src/pac_manager/ui/editor/connection_editor.py:628
 #: src/pac_manager/ui/editor/group_editor.py:416
 msgid "Nord"
 msgstr "Nord"
 
-#: src/pac_manager/ui/preferences.py:509
-#: src/pac_manager/ui/editor/connection_editor.py:630
+#: src/pac_manager/ui/preferences.py:476
+#: src/pac_manager/ui/editor/connection_editor.py:629
 #: src/pac_manager/ui/editor/group_editor.py:417
 msgid "One Dark"
 msgstr "One Dark"
 
-#: src/pac_manager/ui/preferences.py:520
+#: src/pac_manager/ui/preferences.py:487
 msgid "Scrollback Lines"
 msgstr "Scrollbackregels"
 
-#: src/pac_manager/ui/preferences.py:521
+#: src/pac_manager/ui/preferences.py:488
 msgid "Number of lines to keep in scrollback buffer"
 msgstr "Aantal regels dat in de scrollback-buffer wordt bewaard"
 
-#: src/pac_manager/ui/preferences.py:530
+#: src/pac_manager/ui/preferences.py:497
 msgid "Cursor Shape"
 msgstr "Vorm van de cursor"
 
-#: src/pac_manager/ui/preferences.py:531
+#: src/pac_manager/ui/preferences.py:498
 msgid "Block"
 msgstr "Blok"
 
-#: src/pac_manager/ui/preferences.py:531
+#: src/pac_manager/ui/preferences.py:498
 msgid "I-Beam"
 msgstr "I-balk"
 
-#: src/pac_manager/ui/preferences.py:531
+#: src/pac_manager/ui/preferences.py:498
 msgid "Underline"
 msgstr "Onderlijn"
 
-#: src/pac_manager/ui/preferences.py:543
+#: src/pac_manager/ui/preferences.py:510
 msgid "Cursor Blink"
 msgstr "Knipperende cursor"
 
-#: src/pac_manager/ui/preferences.py:550
+#: src/pac_manager/ui/preferences.py:517
 msgid "Bell Mode"
 msgstr "Bell-modus"
 
-#: src/pac_manager/ui/preferences.py:551
+#: src/pac_manager/ui/preferences.py:518
 msgid "Visual"
 msgstr "Visueel"
 
-#: src/pac_manager/ui/preferences.py:551
+#: src/pac_manager/ui/preferences.py:518
 msgid "None"
 msgstr "Geen"
 
-#: src/pac_manager/ui/preferences.py:561
+#: src/pac_manager/ui/preferences.py:528
 msgid "Copy on Select"
 msgstr "Kopiëren bij selectie"
 
-#: src/pac_manager/ui/preferences.py:562
+#: src/pac_manager/ui/preferences.py:529
 msgid "Automatically copy selected text to clipboard"
 msgstr "Geselecteerde tekst automatisch naar het klembord kopiëren"
 
-#: src/pac_manager/ui/preferences.py:569
+#: src/pac_manager/ui/preferences.py:536
 msgid "Middle-Click Paste"
 msgstr "Plakken met middenklik"
 
-#: src/pac_manager/ui/preferences.py:570
+#: src/pac_manager/ui/preferences.py:537
 msgid "Paste clipboard on middle-click"
 msgstr "Klembord plakken bij middenklik"
 
-#: src/pac_manager/ui/preferences.py:577
+#: src/pac_manager/ui/preferences.py:544
 msgid "Word Characters"
 msgstr "Woordtekens"
 
-#: src/pac_manager/ui/preferences.py:596
-#: src/pac_manager/ui/editor/connection_editor.py:1084
+#: src/pac_manager/ui/preferences.py:563
+#: src/pac_manager/ui/editor/connection_editor.py:1083
 msgid "Session Logging"
 msgstr "Sessielogboeken"
 
-#: src/pac_manager/ui/preferences.py:602
+#: src/pac_manager/ui/preferences.py:569
 msgid "Automatically Keep Session Logs"
 msgstr "Sessielogboeken automatisch bewaren"
 
-#: src/pac_manager/ui/preferences.py:605
+#: src/pac_manager/ui/preferences.py:572
 msgid ""
 "Every session is recorded. With this off, recordings are temporary and are "
 "kept only with the Save Session Log action."
@@ -2536,120 +2515,120 @@ msgstr ""
 "Elke sessie wordt opgenomen. Met deze optie uit zijn opnames tijdelijk en "
 "worden ze alleen bewaard via de actie Sessielogboek opslaan."
 
-#: src/pac_manager/ui/preferences.py:615
-#: src/pac_manager/ui/editor/connection_editor.py:1095
+#: src/pac_manager/ui/preferences.py:582
+#: src/pac_manager/ui/editor/connection_editor.py:1094
 msgid "Log Directory"
 msgstr "Logboekmap"
 
-#: src/pac_manager/ui/preferences.py:622
-#: src/pac_manager/ui/editor/connection_editor.py:1101
+#: src/pac_manager/ui/preferences.py:589
+#: src/pac_manager/ui/editor/connection_editor.py:1100
 msgid "Filename Pattern"
 msgstr "Bestandsnaampatroon"
 
-#: src/pac_manager/ui/preferences.py:630
+#: src/pac_manager/ui/preferences.py:597
 msgid "Prefix each line with [YYYY-MM-DD HH:MM:SS]"
 msgstr "Elke regel voorafgaan van [YYYY-MM-DD HH:MM:SS]"
 
-#: src/pac_manager/ui/preferences.py:639
+#: src/pac_manager/ui/preferences.py:606
 msgid "Rotate log file when it reaches this size (0 = disabled)"
 msgstr "Logboekbestand roteren wanneer het deze grootte bereikt (0 = uit)"
 
-#: src/pac_manager/ui/preferences.py:654
+#: src/pac_manager/ui/preferences.py:621
 msgid "Secrets"
 msgstr "Geheimen"
 
-#: src/pac_manager/ui/preferences.py:667
+#: src/pac_manager/ui/preferences.py:634
 msgid "Where to store passwords and passphrases"
 msgstr "Waar wachtwoorden en wachtwoordzinnen worden opgeslagen"
 
-#: src/pac_manager/ui/preferences.py:677
+#: src/pac_manager/ui/preferences.py:644
 msgid "KeePassXC Settings"
 msgstr "KeePassXC-instellingen"
 
-#: src/pac_manager/ui/preferences.py:683
+#: src/pac_manager/ui/preferences.py:650
 msgid "Database File"
 msgstr "Databasebestand"
 
-#: src/pac_manager/ui/preferences.py:697
+#: src/pac_manager/ui/preferences.py:664
 msgid "Entry Group"
 msgstr "Itemsgroep"
 
-#: src/pac_manager/ui/preferences.py:716
+#: src/pac_manager/ui/preferences.py:683
 msgid "Cluster Defaults"
 msgstr "Clusterstandaarden"
 
-#: src/pac_manager/ui/preferences.py:721
+#: src/pac_manager/ui/preferences.py:688
 msgid "Default Broadcast"
 msgstr "Standaardbroadcast"
 
-#: src/pac_manager/ui/preferences.py:722
+#: src/pac_manager/ui/preferences.py:689
 msgid "Enable broadcast for new clusters by default"
 msgstr "Broadcast voor nieuwe clusters standaard inschakelen"
 
-#: src/pac_manager/ui/preferences.py:729
+#: src/pac_manager/ui/preferences.py:696
 msgid "Show Badge on Tabs"
 msgstr "Badge op tabbladen weergeven"
 
-#: src/pac_manager/ui/preferences.py:730
+#: src/pac_manager/ui/preferences.py:697
 msgid "Show cluster badge on cluster member tabs"
 msgstr "Clusterbadge weergeven op tabbladen van clusterleden"
 
-#: src/pac_manager/ui/preferences.py:746
+#: src/pac_manager/ui/preferences.py:713
 msgid "Custom Shortcuts"
 msgstr "Aangepaste sneltoetsen"
 
-#: src/pac_manager/ui/preferences.py:748
+#: src/pac_manager/ui/preferences.py:715
 msgid "Override default keyboard shortcuts. Leave empty to use defaults."
 msgstr ""
 "Standaardsneltoetsen overschrijven. Leeg laten om de standaardwaarden te "
 "gebruiken."
 
-#: src/pac_manager/ui/preferences.py:789
-#: src/pac_manager/ui/editor/connection_editor.py:1133
+#: src/pac_manager/ui/preferences.py:756
+#: src/pac_manager/ui/editor/connection_editor.py:1132
 msgid "Advanced"
 msgstr "Geavanceerd"
 
-#: src/pac_manager/ui/preferences.py:799
+#: src/pac_manager/ui/preferences.py:766
 msgid "Config File"
 msgstr "Configuratiebestand"
 
-#: src/pac_manager/ui/preferences.py:808
+#: src/pac_manager/ui/preferences.py:775
 msgid "Open Config Folder"
 msgstr "Configuratiemap openen"
 
-#: src/pac_manager/ui/preferences.py:809
+#: src/pac_manager/ui/preferences.py:776
 msgid "Open the configuration directory in file manager"
 msgstr "De configuratiemap openen in bestandsbeheerder"
 
-#: src/pac_manager/ui/preferences.py:817
+#: src/pac_manager/ui/preferences.py:784
 msgid "Reset All Preferences"
 msgstr "Alle voorkeuren herstellen"
 
-#: src/pac_manager/ui/preferences.py:818
+#: src/pac_manager/ui/preferences.py:785
 msgid "Restore all settings to defaults"
 msgstr "Alle instellingen terugzetten naar standaardwaarden"
 
-#: src/pac_manager/ui/preferences.py:1076
+#: src/pac_manager/ui/preferences.py:1025
 msgid "Auto"
 msgstr "Automatisch"
 
-#: src/pac_manager/ui/preferences.py:1077
+#: src/pac_manager/ui/preferences.py:1026
 msgid "Encrypted file (master password)"
 msgstr "Versleuteld bestand (hoofdwachtwoord)"
 
-#: src/pac_manager/ui/preferences.py:1078
+#: src/pac_manager/ui/preferences.py:1027
 msgid "System keyring"
 msgstr "Sleutelbos van het systeem"
 
-#: src/pac_manager/ui/preferences.py:1079
+#: src/pac_manager/ui/preferences.py:1028
 msgid "KeePassXC"
 msgstr "KeePassXC"
 
-#: src/pac_manager/ui/preferences.py:1083
+#: src/pac_manager/ui/preferences.py:1032
 msgid "None (secrets are not saved)"
 msgstr "Geen (secrets worden niet opgeslagen)"
 
-#: src/pac_manager/ui/preferences.py:1105
+#: src/pac_manager/ui/preferences.py:1054
 #, python-brace-format
 msgid ""
 "PAC Manager will store your passwords in a different place.\n"
@@ -2668,7 +2647,7 @@ msgstr ""
 "Wachtwoorden in het huidige backend kunnen naar het nieuwe worden "
 "gekopieerd. De kopieën in het oude backend worden nooit verwijderd."
 
-#: src/pac_manager/ui/preferences.py:1113
+#: src/pac_manager/ui/preferences.py:1062
 msgid ""
 "\n"
 "\n"
@@ -2680,19 +2659,19 @@ msgstr ""
 "Waarschuwing: het backend Geen bewaart wachtwoorden alleen in het geheugen; "
 "ze gaan verloren wanneer PAC Manager afsluit."
 
-#: src/pac_manager/ui/preferences.py:1117
+#: src/pac_manager/ui/preferences.py:1066
 msgid "Change Secret Backend?"
 msgstr "Secret-backend wijzigen?"
 
-#: src/pac_manager/ui/preferences.py:1121
+#: src/pac_manager/ui/preferences.py:1070
 msgid "Switch without migrating"
 msgstr "Overschakelen zonder migratie"
 
-#: src/pac_manager/ui/preferences.py:1122
+#: src/pac_manager/ui/preferences.py:1071
 msgid "Switch and migrate"
 msgstr "Overschakelen en migreren"
 
-#: src/pac_manager/ui/preferences.py:1262
+#: src/pac_manager/ui/preferences.py:1211
 #, python-brace-format
 msgid ""
 "Migrated {moved} of {total} secrets. {count} could not be copied; they are "
@@ -2701,33 +2680,33 @@ msgstr ""
 "{moved} van {total} secrets gemigreerd. {count} konden niet worden "
 "gekopieerd; ze blijven in de oude backend."
 
-#: src/pac_manager/ui/preferences.py:1266
+#: src/pac_manager/ui/preferences.py:1215
 msgid "There were no saved secrets to migrate."
 msgstr "Er waren geen opgeslagen secrets om te migreren."
 
-#: src/pac_manager/ui/preferences.py:1268
+#: src/pac_manager/ui/preferences.py:1217
 #, python-brace-format
 msgid "Migrated {moved} secrets."
 msgstr "{moved} secrets gemigreerd."
 
-#: src/pac_manager/ui/preferences.py:1270
+#: src/pac_manager/ui/preferences.py:1219
 msgid "Secret Backend Changed"
 msgstr "Secret-backend gewijzigd"
 
-#: src/pac_manager/ui/preferences.py:1282
+#: src/pac_manager/ui/preferences.py:1231
 #, python-brace-format
 msgid "Could not migrate your secrets: {error}"
 msgstr "Uw secrets konden niet worden gemigreerd: {error}"
 
-#: src/pac_manager/ui/preferences.py:1284
+#: src/pac_manager/ui/preferences.py:1233
 msgid "Migration Failed"
 msgstr "Migratie mislukt"
 
-#: src/pac_manager/ui/preferences.py:1331
+#: src/pac_manager/ui/preferences.py:1280
 msgid "Reset All Preferences?"
 msgstr "Alle voorkeuren herstellen?"
 
-#: src/pac_manager/ui/preferences.py:1333
+#: src/pac_manager/ui/preferences.py:1282
 msgid ""
 "This will restore all settings to their default values. This action cannot "
 "be undone."
@@ -3261,21 +3240,21 @@ msgstr "Open een verbinding vanuit de zijbalk om te beginnen."
 msgid "Connection Editor"
 msgstr "Verbindingseditor"
 
-#: src/pac_manager/ui/editor/connection_editor.py:185
+#: src/pac_manager/ui/editor/connection_editor.py:184
 msgid "New Connection"
 msgstr "Nieuwe verbinding"
 
-#: src/pac_manager/ui/editor/connection_editor.py:203
+#: src/pac_manager/ui/editor/connection_editor.py:202
 msgid "Create New Connection"
 msgstr "Nieuwe verbinding maken"
 
-#: src/pac_manager/ui/editor/connection_editor.py:205
+#: src/pac_manager/ui/editor/connection_editor.py:204
 #, python-brace-format
 msgid "Edit Connection: {name}"
 msgstr "Verbinding bewerken: {name}"
 
-#: src/pac_manager/ui/editor/connection_editor.py:239
-#: src/pac_manager/ui/editor/connection_editor.py:2456
+#: src/pac_manager/ui/editor/connection_editor.py:238
+#: src/pac_manager/ui/editor/connection_editor.py:2447
 #: src/pac_manager/ui/editor/keybindings_editor.py:245
 #: src/pac_manager/ui/editor/cluster_editor.py:170
 #: src/pac_manager/ui/editor/cluster_editor.py:458
@@ -3290,103 +3269,103 @@ msgstr "Verbinding bewerken: {name}"
 msgid "Save"
 msgstr "Opslaan"
 
-#: src/pac_manager/ui/editor/connection_editor.py:332
+#: src/pac_manager/ui/editor/connection_editor.py:331
 msgid "e.g., Production Web Server"
 msgstr "bijv. Production Web Server"
 
-#: src/pac_manager/ui/editor/connection_editor.py:337
+#: src/pac_manager/ui/editor/connection_editor.py:336
 #: src/pac_manager/ui/editor/group_editor.py:260
 msgid "Parent Group"
 msgstr "Bovenliggende groep"
 
-#: src/pac_manager/ui/editor/connection_editor.py:338
+#: src/pac_manager/ui/editor/connection_editor.py:337
 #: src/pac_manager/ui/editor/group_editor.py:261
 msgid "Select the parent group"
 msgstr "Selecteer de bovenliggende groep"
 
-#: src/pac_manager/ui/editor/connection_editor.py:340
-#: src/pac_manager/ui/editor/connection_editor.py:2408
+#: src/pac_manager/ui/editor/connection_editor.py:339
+#: src/pac_manager/ui/editor/connection_editor.py:2399
 #: src/pac_manager/ui/editor/group_editor.py:263
 #: src/pac_manager/ui/editor/group_editor.py:654
 msgid "Root"
 msgstr "Root"
 
-#: src/pac_manager/ui/editor/connection_editor.py:347
+#: src/pac_manager/ui/editor/connection_editor.py:346
 msgid "Select the connection type"
 msgstr "Selecteer het verbindingstype"
 
-#: src/pac_manager/ui/editor/connection_editor.py:360
+#: src/pac_manager/ui/editor/connection_editor.py:359
 #: src/pac_manager/ui/editor/group_editor.py:269
 msgid "Icon"
 msgstr "Pictogram"
 
-#: src/pac_manager/ui/editor/connection_editor.py:361
+#: src/pac_manager/ui/editor/connection_editor.py:360
 msgid "e.g., server-symbolic, folder-symbolic"
 msgstr "bijv. server-symbolic, folder-symbolic"
 
-#: src/pac_manager/ui/editor/connection_editor.py:362
+#: src/pac_manager/ui/editor/connection_editor.py:361
 #: src/pac_manager/ui/editor/group_editor.py:271
 msgid "Pick icon…"
 msgstr "Pictogram kiezen…"
 
-#: src/pac_manager/ui/editor/connection_editor.py:367
+#: src/pac_manager/ui/editor/connection_editor.py:366
 #: src/pac_manager/ui/editor/group_editor.py:276
 msgid "Color"
 msgstr "Kleur"
 
-#: src/pac_manager/ui/editor/connection_editor.py:368
+#: src/pac_manager/ui/editor/connection_editor.py:367
 #: src/pac_manager/ui/editor/group_editor.py:277
 msgid "CSS color (e.g., #ff0000, red)"
 msgstr "CSS-kleur (bijv. #ff0000, red)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:369
+#: src/pac_manager/ui/editor/connection_editor.py:368
 #: src/pac_manager/ui/editor/group_editor.py:278
 msgid "Pick color…"
 msgstr "Kleur kiezen…"
 
-#: src/pac_manager/ui/editor/connection_editor.py:374
+#: src/pac_manager/ui/editor/connection_editor.py:373
 #: src/pac_manager/ui/editor/cluster_editor.py:771
 #: src/pac_manager/ui/editor/group_editor.py:289
 msgid "Description"
 msgstr "Beschrijving"
 
-#: src/pac_manager/ui/editor/connection_editor.py:375
+#: src/pac_manager/ui/editor/connection_editor.py:374
 #: src/pac_manager/ui/editor/cluster_editor.py:772
 #: src/pac_manager/ui/editor/group_editor.py:290
 msgid "Optional description"
 msgstr "Optionele beschrijving"
 
-#: src/pac_manager/ui/editor/connection_editor.py:381
+#: src/pac_manager/ui/editor/connection_editor.py:380
 msgid "Include this connection in clusters"
 msgstr "Deze verbinding opnemen in clusters"
 
-#: src/pac_manager/ui/editor/connection_editor.py:389
+#: src/pac_manager/ui/editor/connection_editor.py:388
 #: src/pac_manager/ui/editor/macro_editor.py:83
 #: src/pac_manager/ui/editor/macro_editor.py:397
 msgid "Connection"
 msgstr "Verbinding"
 
-#: src/pac_manager/ui/editor/connection_editor.py:467
+#: src/pac_manager/ui/editor/connection_editor.py:466
 msgid "Stored encrypted — leave empty for none"
 msgstr "Versleuteld opgeslagen — leeg laten voor geen"
+
+#: src/pac_manager/ui/editor/connection_editor.py:475
+#: src/pac_manager/ui/editor/connection_editor.py:519
+#: src/pac_manager/ui/editor/connection_editor.py:553
+msgid "Reveal"
+msgstr "Tonen"
 
 #: src/pac_manager/ui/editor/connection_editor.py:476
 #: src/pac_manager/ui/editor/connection_editor.py:520
 #: src/pac_manager/ui/editor/connection_editor.py:554
-msgid "Reveal"
-msgstr "Tonen"
-
-#: src/pac_manager/ui/editor/connection_editor.py:477
-#: src/pac_manager/ui/editor/connection_editor.py:521
-#: src/pac_manager/ui/editor/connection_editor.py:555
 msgid "Reveal password"
 msgstr "Wachtwoord tonen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:581
+#: src/pac_manager/ui/editor/connection_editor.py:580
 msgid "Terminal Appearance"
 msgstr "Terminal-uiterlijk"
 
-#: src/pac_manager/ui/editor/connection_editor.py:583
+#: src/pac_manager/ui/editor/connection_editor.py:582
 msgid ""
 "Configure terminal appearance. When inherit is enabled, global settings are "
 "used."
@@ -3394,11 +3373,11 @@ msgstr ""
 "Configureer het uiterlijk van de terminal. Wanneer overerving is "
 "ingeschakeld, worden de globale instellingen gebruikt."
 
-#: src/pac_manager/ui/editor/connection_editor.py:588
+#: src/pac_manager/ui/editor/connection_editor.py:587
 msgid "Inherit global terminal settings"
 msgstr "Globale terminalinstellingen overnemen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:590
+#: src/pac_manager/ui/editor/connection_editor.py:589
 msgid ""
 "When enabled, uses global terminal settings; when disabled, uses overrides "
 "below"
@@ -3406,38 +3385,38 @@ msgstr ""
 "Indien ingeschakeld worden de globale terminalinstellingen gebruikt; indien "
 "uitgeschakeld worden de hieronder staande overschrijvingen gebruikt"
 
-#: src/pac_manager/ui/editor/connection_editor.py:599
-#: src/pac_manager/ui/editor/connection_editor.py:878
+#: src/pac_manager/ui/editor/connection_editor.py:598
+#: src/pac_manager/ui/editor/connection_editor.py:877
 msgid "Overrides"
 msgstr "Overschrijvingen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:601
+#: src/pac_manager/ui/editor/connection_editor.py:600
 msgid "These settings override global settings when inherit is disabled"
 msgstr ""
 "Deze instellingen overschrijven de globale instellingen wanneer overerving "
 "is uitgeschakeld"
 
-#: src/pac_manager/ui/editor/connection_editor.py:607
+#: src/pac_manager/ui/editor/connection_editor.py:606
 #: src/pac_manager/ui/editor/group_editor.py:404
 msgid "e.g., Monospace 11"
 msgstr "bijv. Monospace 11"
 
-#: src/pac_manager/ui/editor/connection_editor.py:639
+#: src/pac_manager/ui/editor/connection_editor.py:638
 #: src/pac_manager/ui/editor/group_editor.py:424
 msgid "Scrollback"
 msgstr "Scrollback"
 
-#: src/pac_manager/ui/editor/connection_editor.py:640
+#: src/pac_manager/ui/editor/connection_editor.py:639
 #: src/pac_manager/ui/editor/group_editor.py:425
 msgid "e.g., 10000"
 msgstr "bijv. 10000"
 
-#: src/pac_manager/ui/editor/connection_editor.py:664
+#: src/pac_manager/ui/editor/connection_editor.py:663
 msgid "Connection Variables"
 msgstr "Verbindingsvariabelen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:667
-#: src/pac_manager/ui/editor/connection_editor.py:1873
+#: src/pac_manager/ui/editor/connection_editor.py:666
+#: src/pac_manager/ui/editor/connection_editor.py:1864
 #: src/pac_manager/ui/editor/cluster_editor.py:422
 #: src/pac_manager/ui/editor/cluster_editor.py:517
 #: src/pac_manager/ui/editor/group_editor.py:304
@@ -3445,169 +3424,174 @@ msgstr "Verbindingsvariabelen"
 msgid "Add Variable"
 msgstr "Variabele toevoegen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:681
+#: src/pac_manager/ui/editor/connection_editor.py:680
 #: src/pac_manager/ui/editor/group_editor.py:318
 msgid "Inherited Variables"
 msgstr "Geërfde variabelen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:683
+#: src/pac_manager/ui/editor/connection_editor.py:682
 #: src/pac_manager/ui/editor/group_editor.py:320
 msgid "Variables inherited from parent groups (read-only)"
 msgstr "Variabelen geërfd van bovenliggende groepen (alleen-lezen)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:695
+#: src/pac_manager/ui/editor/connection_editor.py:694
 msgid "Automation"
 msgstr "Automatisering"
 
-#: src/pac_manager/ui/editor/connection_editor.py:700
+#: src/pac_manager/ui/editor/connection_editor.py:699
 #: src/pac_manager/ui/editor/expect_editor.py:183
 msgid "Expect Rules"
 msgstr "Expect-regels"
 
-#: src/pac_manager/ui/editor/connection_editor.py:701
+#: src/pac_manager/ui/editor/connection_editor.py:700
 msgid "Automate responses to prompts during connection"
 msgstr "Automatiseer antwoorden op prompts tijdens de verbinding"
 
-#: src/pac_manager/ui/editor/connection_editor.py:704
+#: src/pac_manager/ui/editor/connection_editor.py:703
 #: src/pac_manager/ui/editor/expect_editor.py:203
 msgid "Enable Expect Rules"
 msgstr "Expect-regels inschakelen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:706
+#: src/pac_manager/ui/editor/connection_editor.py:705
 msgid "Automatically respond to prompts during connection"
 msgstr "Automatisch reageren op prompts tijdens de verbinding"
 
-#: src/pac_manager/ui/editor/connection_editor.py:721
+#: src/pac_manager/ui/editor/connection_editor.py:720
 #: src/pac_manager/ui/editor/expect_editor.py:219
 #: src/pac_manager/ui/editor/expect_editor.py:392
 msgid "Add Rule"
 msgstr "Regel toevoegen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:748
+#: src/pac_manager/ui/editor/connection_editor.py:747
 msgid "Pre-commands"
 msgstr "Voorcommando's"
 
-#: src/pac_manager/ui/editor/connection_editor.py:749
+#: src/pac_manager/ui/editor/connection_editor.py:748
 msgid "Local commands to run before connecting"
 msgstr "Lokale commando's die vóór het verbinden moeten worden uitgevoerd"
 
-#: src/pac_manager/ui/editor/connection_editor.py:756
+#: src/pac_manager/ui/editor/connection_editor.py:755
 msgid "Post-commands"
 msgstr "Nacommando's"
 
-#: src/pac_manager/ui/editor/connection_editor.py:757
+#: src/pac_manager/ui/editor/connection_editor.py:756
 msgid "Local commands to run after disconnecting"
 msgstr ""
 "Lokale commando's die na het verbreken van de verbinding moeten worden "
 "uitgevoerd"
 
-#: src/pac_manager/ui/editor/connection_editor.py:779
-#: src/pac_manager/ui/editor/connection_editor.py:1148
-#: src/pac_manager/ui/editor/connection_editor.py:1174
+#: src/pac_manager/ui/editor/connection_editor.py:778
+#: src/pac_manager/ui/editor/connection_editor.py:1147
+#: src/pac_manager/ui/editor/connection_editor.py:1173
 msgid "Add"
 msgstr "Toevoegen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:795
+#: src/pac_manager/ui/editor/connection_editor.py:794
 msgid "Proxy / Jump"
 msgstr "Proxy / jump"
 
-#: src/pac_manager/ui/editor/connection_editor.py:796
+#: src/pac_manager/ui/editor/connection_editor.py:795
 msgid "Configure jump hosts or command proxies"
 msgstr "Configureer jump hosts of commando-proxies"
 
-#: src/pac_manager/ui/editor/connection_editor.py:799
+#: src/pac_manager/ui/editor/connection_editor.py:798
 msgid "Proxy Type"
 msgstr "Proxytype"
 
-#: src/pac_manager/ui/editor/connection_editor.py:809
+#: src/pac_manager/ui/editor/connection_editor.py:808
 msgid "Jump Host"
 msgstr "Jump host"
 
-#: src/pac_manager/ui/editor/connection_editor.py:810
+#: src/pac_manager/ui/editor/connection_editor.py:809
 msgid "Select an SSH connection to use as jump host"
 msgstr "Selecteer een SSH-verbinding om te gebruiken als jump host"
 
-#: src/pac_manager/ui/editor/connection_editor.py:817
+#: src/pac_manager/ui/editor/connection_editor.py:816
 msgid "Proxy Command"
 msgstr "Proxycommando"
 
-#: src/pac_manager/ui/editor/connection_editor.py:818
+#: src/pac_manager/ui/editor/connection_editor.py:817
 msgid "e.g., nc -X connect %h %p"
 msgstr "bijv. nc -X connect %h %p"
 
-#: src/pac_manager/ui/editor/connection_editor.py:826
+#: src/pac_manager/ui/editor/connection_editor.py:825
 msgid "Network"
 msgstr "Netwerk"
 
-#: src/pac_manager/ui/editor/connection_editor.py:831
+#: src/pac_manager/ui/editor/connection_editor.py:830
 msgid "Wake-on-LAN"
 msgstr "Wake-on-LAN"
 
-#: src/pac_manager/ui/editor/connection_editor.py:832
+#: src/pac_manager/ui/editor/connection_editor.py:831
 msgid "Send a magic packet to wake the host before connecting"
 msgstr "Stuur een magic packet om de host te wekken vóór het verbinden"
 
-#: src/pac_manager/ui/editor/connection_editor.py:835
+#: src/pac_manager/ui/editor/connection_editor.py:834
 msgid "Enable Wake-on-LAN"
 msgstr "Wake-on-LAN inschakelen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:836
+#: src/pac_manager/ui/editor/connection_editor.py:835
 msgid "Send magic packet before connecting"
 msgstr "Magic packet sturen vóór het verbinden"
 
-#: src/pac_manager/ui/editor/connection_editor.py:841
+#: src/pac_manager/ui/editor/connection_editor.py:840
 msgid "MAC Address"
 msgstr "MAC-adres"
 
-#: src/pac_manager/ui/editor/connection_editor.py:842
+#: src/pac_manager/ui/editor/connection_editor.py:841
 msgid "e.g., aa:bb:cc:dd:ee:ff"
 msgstr "bijv. aa:bb:cc:dd:ee:ff"
 
-#: src/pac_manager/ui/editor/connection_editor.py:847
+#: src/pac_manager/ui/editor/connection_editor.py:846
 msgid "Broadcast Address"
 msgstr "Broadcastadres"
 
-#: src/pac_manager/ui/editor/connection_editor.py:848
+#: src/pac_manager/ui/editor/connection_editor.py:847
 msgid "255.255.255.255"
 msgstr "255.255.255.255"
 
-#: src/pac_manager/ui/editor/connection_editor.py:855
+#: src/pac_manager/ui/editor/connection_editor.py:854
 msgid "9"
 msgstr "9"
 
-#: src/pac_manager/ui/editor/connection_editor.py:867
+#: src/pac_manager/ui/editor/connection_editor.py:866
 msgid "Per-connection connect and keepalive overrides for this host"
-msgstr "Verbindingspecifieke connect- en keepalive-overschrijvingen voor deze host"
+msgstr ""
+"Verbindingspecifieke connect- en keepalive-overschrijvingen voor deze host"
 
-#: src/pac_manager/ui/editor/connection_editor.py:869
+#: src/pac_manager/ui/editor/connection_editor.py:868
 msgid "Override global network settings"
 msgstr "Globale netwerkinstellingen negeren"
 
-#: src/pac_manager/ui/editor/connection_editor.py:871
+#: src/pac_manager/ui/editor/connection_editor.py:870
 msgid "Use connection-specific timeouts instead of the global defaults"
-msgstr "Verbindingspecifieke time-outs gebruiken in plaats van de globale standaardwaarden"
+msgstr ""
+"Verbindingspecifieke time-outs gebruiken in plaats van de globale "
+"standaardwaarden"
 
-#: src/pac_manager/ui/editor/connection_editor.py:880
+#: src/pac_manager/ui/editor/connection_editor.py:879
 msgid "These values override the global defaults when the switch above is on"
-msgstr "Deze waarden overschrijven de globale standaardwaarden wanneer de schakelaar hierboven aan staat"
+msgstr ""
+"Deze waarden overschrijven de globale standaardwaarden wanneer de schakelaar "
+"hierboven aan staat"
 
-#: src/pac_manager/ui/editor/connection_editor.py:885
+#: src/pac_manager/ui/editor/connection_editor.py:884
 msgid "Seconds before giving up on this host"
 msgstr "Seconden voordat deze host wordt opgegeven"
 
-#: src/pac_manager/ui/editor/connection_editor.py:899
+#: src/pac_manager/ui/editor/connection_editor.py:898
 msgid "Missed probes before SSH declares the link dead"
 msgstr "Gemiste peilingen voordat SSH de verbinding dood verklaart"
 
-#: src/pac_manager/ui/editor/connection_editor.py:907
+#: src/pac_manager/ui/editor/connection_editor.py:906
 msgid "Leave empty to use the global pattern"
 msgstr "Laat leeg om het globale patroon te gebruiken"
 
-#: src/pac_manager/ui/editor/connection_editor.py:914
+#: src/pac_manager/ui/editor/connection_editor.py:913
 msgid "Port Forwards"
 msgstr "Poortforwards"
 
-#: src/pac_manager/ui/editor/connection_editor.py:917
+#: src/pac_manager/ui/editor/connection_editor.py:916
 msgid ""
 "Tunnels opened with this SSH connection: local (-L), remote (-R) or a "
 "dynamic SOCKS proxy (-D)"
@@ -3615,158 +3599,150 @@ msgstr ""
 "Tunnels die met deze SSH-verbinding worden geopend: lokaal (-L), remote (-R) "
 "of een dynamische SOCKS-proxy (-D)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:921
+#: src/pac_manager/ui/editor/connection_editor.py:920
 msgid "Add…"
 msgstr "Toevoegen…"
 
-#: src/pac_manager/ui/editor/connection_editor.py:934
+#: src/pac_manager/ui/editor/connection_editor.py:933
 msgid "Local (-L)"
 msgstr "Lokaal (-L)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:934
+#: src/pac_manager/ui/editor/connection_editor.py:933
 msgid "Remote (-R)"
 msgstr "Remote (-R)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:934
+#: src/pac_manager/ui/editor/connection_editor.py:933
 msgid "Dynamic SOCKS (-D)"
 msgstr "Dynamische SOCKS (-D)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:955
+#: src/pac_manager/ui/editor/connection_editor.py:954
 msgid "Too Many Port Forwards"
 msgstr "Te veel poortforwards"
 
-#: src/pac_manager/ui/editor/connection_editor.py:956
+#: src/pac_manager/ui/editor/connection_editor.py:955
 msgid "A connection supports at most 16 port forwards."
 msgstr "Een verbinding ondersteunt maximaal 16 poortforwards."
 
-#: src/pac_manager/ui/editor/connection_editor.py:987
+#: src/pac_manager/ui/editor/connection_editor.py:986
 msgid "Enable this forward"
 msgstr "Deze forward inschakelen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:993
+#: src/pac_manager/ui/editor/connection_editor.py:992
 msgid "Remove this forward"
 msgstr "Deze forward verwijderen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1000
+#: src/pac_manager/ui/editor/connection_editor.py:999
 msgid "Bind address"
 msgstr "Bindadres"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1004
+#: src/pac_manager/ui/editor/connection_editor.py:1003
 msgid "Listen port"
 msgstr "Luisterpoort"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1009
+#: src/pac_manager/ui/editor/connection_editor.py:1008
 msgid "Target host"
 msgstr "Doelhost"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1013
+#: src/pac_manager/ui/editor/connection_editor.py:1012
 msgid "Target port"
 msgstr "Doelpoort"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1085
+#: src/pac_manager/ui/editor/connection_editor.py:1084
 msgid "Configure session log file output"
 msgstr "Uitvoer naar sessielogboekbestand configureren"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1088
+#: src/pac_manager/ui/editor/connection_editor.py:1087
 msgid "Enable Session Logging"
 msgstr "Sessielogboeken inschakelen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1089
+#: src/pac_manager/ui/editor/connection_editor.py:1088
 msgid "Write session output to log file"
 msgstr "Sessie-uitvoer wegschrijven naar logboekbestand"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1096
+#: src/pac_manager/ui/editor/connection_editor.py:1095
 msgid "e.g., ~/.local/state/pac-manager/logs"
 msgstr "bijv. ~/.local/state/pac-manager/logs"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1102
+#: src/pac_manager/ui/editor/connection_editor.py:1101
 msgid "%n_%Y%m%d_%H%M%S.log"
 msgstr "%n_%Y%m%d_%H%M%S.log"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1107
+#: src/pac_manager/ui/editor/connection_editor.py:1106
 msgid "Log Path Preview"
 msgstr "Voorbeeld van logboekpad"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1108
+#: src/pac_manager/ui/editor/connection_editor.py:1107
 msgid "Preview will appear here"
 msgstr "Voorbeeld verschijnt hier"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1113
+#: src/pac_manager/ui/editor/connection_editor.py:1112
 msgid "Timestamp Each Line"
 msgstr "Elke regel van een tijdzuil voorzien"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1114
+#: src/pac_manager/ui/editor/connection_editor.py:1113
 msgid "Prefix each line with timestamp"
 msgstr "Elke regel voorafgaan van een tijdzuil"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1120
+#: src/pac_manager/ui/editor/connection_editor.py:1119
 msgid "0 = no rotation"
 msgstr "0 = geen rotatie"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1138
-#: src/pac_manager/ui/editor/connection_editor.py:1143
+#: src/pac_manager/ui/editor/connection_editor.py:1137
+#: src/pac_manager/ui/editor/connection_editor.py:1142
 msgid "Extra Arguments"
 msgstr "Extra argumenten"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1139
+#: src/pac_manager/ui/editor/connection_editor.py:1138
 msgid "Additional arguments passed to the connection command"
 msgstr "Extra argumenten die worden doorgegeven aan het verbindingscommando"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1164
-#: src/pac_manager/ui/editor/connection_editor.py:1169
+#: src/pac_manager/ui/editor/connection_editor.py:1163
+#: src/pac_manager/ui/editor/connection_editor.py:1168
 msgid "Environment Variables"
 msgstr "Omgevingsvariabelen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1165
+#: src/pac_manager/ui/editor/connection_editor.py:1164
 msgid "Additional environment variables for the connection"
 msgstr "Extra omgevingsvariabelen voor de verbinding"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1190
-#: src/pac_manager/ui/editor/connection_editor.py:1193
+#: src/pac_manager/ui/editor/connection_editor.py:1189
+#: src/pac_manager/ui/editor/connection_editor.py:1192
 msgid "Open In"
 msgstr "Openen in"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1194
+#: src/pac_manager/ui/editor/connection_editor.py:1193
 msgid "Where to open the session"
 msgstr "Waar de sessie moet worden geopend"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1203
+#: src/pac_manager/ui/editor/connection_editor.py:1202
 msgid "Ask Before Close"
 msgstr "Vragen vóór sluiten"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1205
+#: src/pac_manager/ui/editor/connection_editor.py:1204
 msgid "Confirm before closing tab with active session"
 msgstr "Bevestigen voordat een tabblad met een actieve sessie wordt gesloten"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1212
+#: src/pac_manager/ui/editor/connection_editor.py:1211
 msgid "Allow pre/post commands to run"
 msgstr "Toestaan dat voor-/nacommando's worden uitgevoerd"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1217
-msgid "Preflight Ping"
-msgstr "Ping vooraf"
-
-#: src/pac_manager/ui/editor/connection_editor.py:1218
-msgid "Ping host before connecting"
-msgstr "Host pingen vóór het verbinden"
-
-#: src/pac_manager/ui/editor/connection_editor.py:1230
+#: src/pac_manager/ui/editor/connection_editor.py:1223
 msgid "RDP Password"
 msgstr "RDP-wachtwoord"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1234
+#: src/pac_manager/ui/editor/connection_editor.py:1227
 msgid "VNC Password"
 msgstr "VNC-wachtwoord"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1240
+#: src/pac_manager/ui/editor/connection_editor.py:1233
 msgid "No password set"
 msgstr "Geen wachtwoord ingesteld"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1278
+#: src/pac_manager/ui/editor/connection_editor.py:1271
 msgid "Password copied to clipboard"
 msgstr "Wachtwoord gekopieerd naar klembord"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1440
+#: src/pac_manager/ui/editor/connection_editor.py:1432
 #: src/pac_manager/ui/editor/cluster_editor.py:676
 #: src/pac_manager/ui/editor/cluster_editor.py:803
 #: src/pac_manager/ui/editor/cluster_editor.py:939
@@ -3774,251 +3750,251 @@ msgstr "Wachtwoord gekopieerd naar klembord"
 msgid "Name is required"
 msgstr "Naam is vereist"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1457
+#: src/pac_manager/ui/editor/connection_editor.py:1449
 msgid "Host is required for this connection type"
 msgstr "Host is vereist voor dit verbindingstype"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1465
-#: src/pac_manager/ui/editor/connection_editor.py:1483
-#: src/pac_manager/ui/editor/connection_editor.py:1502
+#: src/pac_manager/ui/editor/connection_editor.py:1457
+#: src/pac_manager/ui/editor/connection_editor.py:1475
+#: src/pac_manager/ui/editor/connection_editor.py:1494
 #: src/pac_manager/ui/editor/group_editor.py:528
 msgid "Port must be between 1 and 65535"
 msgstr "Poort moet tussen 1 en 65535 liggen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1474
+#: src/pac_manager/ui/editor/connection_editor.py:1466
 msgid "Host is required for RDP"
 msgstr "Host is vereist voor RDP"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1493
+#: src/pac_manager/ui/editor/connection_editor.py:1485
 msgid "Host is required for VNC"
 msgstr "Host is vereist voor VNC"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1581
+#: src/pac_manager/ui/editor/connection_editor.py:1573
 msgid "Password (saved)"
 msgstr "Wachtwoord (opgeslagen)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1830
+#: src/pac_manager/ui/editor/connection_editor.py:1821
 #: src/pac_manager/ui/editor/group_editor.py:719
 msgid "Secret (stored in secret store)"
 msgstr "Geheim (opgeslagen in geheimenopslag)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1862
+#: src/pac_manager/ui/editor/connection_editor.py:1853
 #: src/pac_manager/ui/editor/group_editor.py:751
 msgid "Secret (inherited)"
 msgstr "Geheim (geërfd)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1864
+#: src/pac_manager/ui/editor/connection_editor.py:1855
 #: src/pac_manager/ui/editor/group_editor.py:753
 #, python-brace-format
 msgid "{} (inherited)"
 msgstr "{} (geërfd)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1874
+#: src/pac_manager/ui/editor/connection_editor.py:1865
 #: src/pac_manager/ui/editor/group_editor.py:763
 msgid "Enter variable name:"
 msgstr "Voer variablenaam in:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1887
+#: src/pac_manager/ui/editor/connection_editor.py:1878
 #: src/pac_manager/ui/editor/group_editor.py:776
 #, python-brace-format
 msgid "Variable '{}' already exists"
 msgstr "Variabele '{}' bestaat al"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1897
+#: src/pac_manager/ui/editor/connection_editor.py:1888
 #: src/pac_manager/ui/editor/group_editor.py:786
 #, python-brace-format
 msgid "Variable '{}' is inherited from parent group"
 msgstr "Variabele '{}' is geërfd van de bovenliggende groep"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1913
+#: src/pac_manager/ui/editor/connection_editor.py:1904
 #: src/pac_manager/ui/editor/cluster_editor.py:574
 #: src/pac_manager/ui/editor/group_editor.py:807
 msgid "Edit Variable"
 msgstr "Variabele bewerken"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1914
+#: src/pac_manager/ui/editor/connection_editor.py:1905
 #: src/pac_manager/ui/editor/group_editor.py:808
 #, python-brace-format
 msgid "Enter new value for '{}':"
 msgstr "Voer een nieuwe waarde in voor '{}':"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1933
+#: src/pac_manager/ui/editor/connection_editor.py:1924
 #: src/pac_manager/ui/editor/cluster_editor.py:588
 msgid "Remove Variable"
 msgstr "Variabele verwijderen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1934
+#: src/pac_manager/ui/editor/connection_editor.py:1925
 #, python-brace-format
 msgid "Are you sure you want to remove variable '{}'?"
 msgstr "Weet u zeker dat u variabele '{}' wilt verwijderen?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2031
+#: src/pac_manager/ui/editor/connection_editor.py:2022
 msgid "Enter command:"
 msgstr "Voer commando in:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2060
-#: src/pac_manager/ui/editor/connection_editor.py:2161
-#: src/pac_manager/ui/editor/connection_editor.py:2209
-#: src/pac_manager/ui/editor/connection_editor.py:2247
-#: src/pac_manager/ui/editor/connection_editor.py:2289
-#: src/pac_manager/ui/editor/connection_editor.py:2344
-#: src/pac_manager/ui/editor/connection_editor.py:2383
+#: src/pac_manager/ui/editor/connection_editor.py:2051
+#: src/pac_manager/ui/editor/connection_editor.py:2152
+#: src/pac_manager/ui/editor/connection_editor.py:2200
+#: src/pac_manager/ui/editor/connection_editor.py:2238
+#: src/pac_manager/ui/editor/connection_editor.py:2280
+#: src/pac_manager/ui/editor/connection_editor.py:2335
+#: src/pac_manager/ui/editor/connection_editor.py:2374
 msgid "Select an entry first"
 msgstr "Selecteer eerst een item"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2066
+#: src/pac_manager/ui/editor/connection_editor.py:2057
 msgid "Edit command:"
 msgstr "Commando bewerken:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2107
+#: src/pac_manager/ui/editor/connection_editor.py:2098
 #, python-brace-format
 msgid "Expect: {pattern}  →  Send: {send}"
 msgstr "Expect: {pattern}  →  Verzenden: {send}"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2108
+#: src/pac_manager/ui/editor/connection_editor.py:2099
 msgid "(no pattern)"
 msgstr "(geen patroon)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2109
+#: src/pac_manager/ui/editor/connection_editor.py:2100
 msgid "(nothing)"
 msgstr "(niets)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2117
+#: src/pac_manager/ui/editor/connection_editor.py:2108
 msgid "Add Expect Rule"
 msgstr "Expect-regel toevoegen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2118
+#: src/pac_manager/ui/editor/connection_editor.py:2109
 msgid "Pattern to match (regex):"
 msgstr "Te matchen patroon (regex):"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2138
+#: src/pac_manager/ui/editor/connection_editor.py:2129
 msgid "Config store unavailable"
 msgstr "Configuratieopslag niet beschikbaar"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2171
+#: src/pac_manager/ui/editor/connection_editor.py:2162
 msgid "Remove Expect Rule"
 msgstr "Expect-regel verwijderen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2172
+#: src/pac_manager/ui/editor/connection_editor.py:2163
 #, python-brace-format
 msgid "Remove the rule matching '{pattern}'?"
 msgstr "De regel die overeenkomt met '{pattern}' verwijderen?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2189
+#: src/pac_manager/ui/editor/connection_editor.py:2180
 msgid "Add Pre-Command"
 msgstr "Voorcommando toevoegen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2200
+#: src/pac_manager/ui/editor/connection_editor.py:2191
 msgid "Edit Pre-Command"
 msgstr "Voorcommando bewerken"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2219
+#: src/pac_manager/ui/editor/connection_editor.py:2210
 msgid "Remove Pre-Command"
 msgstr "Voorcommando verwijderen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2220
-#: src/pac_manager/ui/editor/connection_editor.py:2258
+#: src/pac_manager/ui/editor/connection_editor.py:2211
+#: src/pac_manager/ui/editor/connection_editor.py:2249
 #, python-brace-format
 msgid "Remove '{command}'?"
 msgstr "'{command}' verwijderen?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2227
+#: src/pac_manager/ui/editor/connection_editor.py:2218
 msgid "Add Post-Command"
 msgstr "Nacommando toevoegen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2238
+#: src/pac_manager/ui/editor/connection_editor.py:2229
 msgid "Edit Post-Command"
 msgstr "Nacommando bewerken"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2257
+#: src/pac_manager/ui/editor/connection_editor.py:2248
 msgid "Remove Post-Command"
 msgstr "Nacommando verwijderen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2271
+#: src/pac_manager/ui/editor/connection_editor.py:2262
 msgid "Add Extra Argument"
 msgstr "Extra argument toevoegen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2281
+#: src/pac_manager/ui/editor/connection_editor.py:2272
 msgid "Edit Extra Argument"
 msgstr "Extra argument bewerken"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2299
+#: src/pac_manager/ui/editor/connection_editor.py:2290
 msgid "Remove Extra Argument"
 msgstr "Extra argument verwijderen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2300
+#: src/pac_manager/ui/editor/connection_editor.py:2291
 #, python-brace-format
 msgid "Remove '{arg}'?"
 msgstr "'{arg}' verwijderen?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2314
+#: src/pac_manager/ui/editor/connection_editor.py:2305
 msgid "Add Environment Variable"
 msgstr "Omgevingsvariabele toevoegen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2315
-#: src/pac_manager/ui/editor/connection_editor.py:2351
+#: src/pac_manager/ui/editor/connection_editor.py:2306
+#: src/pac_manager/ui/editor/connection_editor.py:2342
 msgid "Enter NAME=VALUE:"
 msgstr "Voer NAAM=WAARDE in:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2325
-#: src/pac_manager/ui/editor/connection_editor.py:2361
+#: src/pac_manager/ui/editor/connection_editor.py:2316
+#: src/pac_manager/ui/editor/connection_editor.py:2352
 msgid "Enter the variable as NAME=VALUE"
 msgstr "Voer de variabele in als NAAM=WAARDE"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2330
-#: src/pac_manager/ui/editor/connection_editor.py:2366
+#: src/pac_manager/ui/editor/connection_editor.py:2321
+#: src/pac_manager/ui/editor/connection_editor.py:2357
 msgid "Variable name is empty"
 msgstr "Variablenaam is leeg"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2350
+#: src/pac_manager/ui/editor/connection_editor.py:2341
 msgid "Edit Environment Variable"
 msgstr "Omgevingsvariabele bewerken"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2393
+#: src/pac_manager/ui/editor/connection_editor.py:2384
 msgid "Remove Environment Variable"
 msgstr "Omgevingsvariabele verwijderen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2394
+#: src/pac_manager/ui/editor/connection_editor.py:2385
 #, python-brace-format
 msgid "Remove '{key}'?"
 msgstr "'{key}' verwijderen?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2446
+#: src/pac_manager/ui/editor/connection_editor.py:2437
 msgid "No clusters defined"
 msgstr "Geen clusters gedefinieerd"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2447
+#: src/pac_manager/ui/editor/connection_editor.py:2438
 msgid "Create clusters via the Clusters editor"
 msgstr "Maak clusters via de clustereditor"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2454
+#: src/pac_manager/ui/editor/connection_editor.py:2445
 #: src/pac_manager/ui/editor/group_editor.py:221
 msgid "Discard unsaved changes?"
 msgstr "Niet-opgeslagen wijzigingen verwerpen?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2455
+#: src/pac_manager/ui/editor/connection_editor.py:2446
 #: src/pac_manager/ui/editor/group_editor.py:222
 msgid "You have unsaved changes. Do you want to discard them?"
 msgstr "U heeft niet-opgeslagen wijzigingen. Wilt u deze verwerpen?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2456
+#: src/pac_manager/ui/editor/connection_editor.py:2447
 #: src/pac_manager/ui/editor/group_editor.py:223
 msgid "Discard"
 msgstr "Verwerpen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2589
+#: src/pac_manager/ui/editor/connection_editor.py:2580
 msgid "Invalid Port Forward"
 msgstr "Ongeldige poortforward"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2623
+#: src/pac_manager/ui/editor/connection_editor.py:2614
 msgid "Invalid Network Settings"
 msgstr "Ongeldige netwerkinstellingen"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2803
+#: src/pac_manager/ui/editor/connection_editor.py:2793
 msgid "Validation Error"
 msgstr "Valideringsfout"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2820
+#: src/pac_manager/ui/editor/connection_editor.py:2810
 msgid "Notice"
 msgstr "Mededeling"
 
@@ -4826,6 +4802,33 @@ msgstr "Geen kleur"
 #: src/pac_manager/ui/widgets/icon_color_picker.py:409
 msgid "Custom:"
 msgstr "Aangepast:"
+
+#~ msgid "Single-Click to Open"
+#~ msgstr "Eénklik om te openen"
+
+#~ msgid "Open connection on single click"
+#~ msgstr "Verbinding openen bij éénklik"
+
+#~ msgid "Auto-Save Interval"
+#~ msgstr "Interval voor automatisch opslaan"
+
+#~ msgid "Seconds between automatic config saves"
+#~ msgstr "Seconden tussen automatische configuratie-opslagen"
+
+#~ msgid "When No Tabs"
+#~ msgstr "Zonder tabbladen"
+
+#~ msgid "What to show when all tabs are closed"
+#~ msgstr "Wat weergeven wanneer alle tabbladen zijn gesloten"
+
+#~ msgid "Placeholder"
+#~ msgstr "Placeholder"
+
+#~ msgid "Preflight Ping"
+#~ msgstr "Ping vooraf"
+
+#~ msgid "Ping host before connecting"
+#~ msgstr "Host pingen vóór het verbinden"
 
 #~ msgid "No clusters available. Create one first."
 #~ msgstr "Geen clusters beschikbaar. Maak eerst één."

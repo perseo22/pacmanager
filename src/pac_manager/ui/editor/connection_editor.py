@@ -51,6 +51,7 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     wrap_with_headerbar,
 )
 from pac_manager.ui.master_password import ensure_for_save  # noqa: E402
+from pac_manager.ui.regex_tester import show_regex_tester  # noqa: E402
 from pac_manager.ui.variable_insert import TokenSection, sections_for_connection  # noqa: E402
 from pac_manager.ui.widgets import (  # noqa: E402
     clear_string_list,
@@ -904,6 +905,10 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         # EntryRow has no subtitle in libadwaita 1.10; set_placeholder falls
         # back to a tooltip for it (the editor's convention for entry hints).
         set_placeholder(self._net_password_prompt_row, _("Leave empty to use the global pattern"))
+        self._net_password_prompt_test_btn = self._pattern_test_button(
+            self._net_password_prompt_row, _("Password Prompt Pattern")
+        )
+        self._net_password_prompt_row.add_suffix(self._net_password_prompt_test_btn)
         self._network_overrides_group.add(self._net_password_prompt_row)
 
         self._net_connected_pattern_row = Adw.EntryRow()
@@ -914,6 +919,10 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             self._net_connected_pattern_row,
             _("Leave empty to use the global pattern (empty marks connected on first output)"),
         )
+        self._net_connected_pattern_test_btn = self._pattern_test_button(
+            self._net_connected_pattern_row, _("Connected Pattern")
+        )
+        self._net_connected_pattern_row.add_suffix(self._net_connected_pattern_test_btn)
         self._network_overrides_group.add(self._net_connected_pattern_row)
 
         self._network_page.add(self._network_overrides_group)
@@ -2603,6 +2612,28 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             dialog.present(self)
             return False
         return True
+
+    def _pattern_test_button(self, row: Adw.EntryRow, title: str) -> Gtk.Button:
+        """A "Test…" suffix button opening the regex tester for *row*.
+
+        Applying in the tester writes the pattern back into the row; the
+        row's ``notify::text`` handler marks the form dirty, and Save runs
+        the usual ``_build_network_settings`` validation.
+        """
+        button = Gtk.Button(label=_("Test…"))
+        button.add_css_class("flat")
+        button.set_valign(Gtk.Align.CENTER)
+        button.set_tooltip_text(_("Open the regular-expression tester"))
+        button.connect(
+            "clicked",
+            lambda _btn: show_regex_tester(
+                title,
+                pattern=row.get_text(),
+                on_apply=lambda pattern: row.set_text(pattern),
+                parent=self,
+            ),
+        )
+        return button
 
     def _build_network_settings(self) -> NetworkSettings:
         """Build the per-connection NetworkSettings from the override fields.

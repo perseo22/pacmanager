@@ -175,5 +175,5 @@ connections:
     connect_timeout: null
     server_alive_interval: null
     server_alive_count_max: null
-    password_prompt: null
-    connected_pattern: null
+    password_prompt: "([p|P]ass|[p|P]ass[w|W]or[d|t](\\s+for\\s+)*|[c|C]ontrase.a|Enter passphrase for key '.+')\\s*:\\s*$"
+    connected_pattern: '[#%\\$>]|\\:\\/\\s*$'

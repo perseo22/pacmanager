@@ -36,6 +36,7 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     close_on_escape,
     wrap_with_headerbar,
 )
+from pac_manager.ui.regex_tester import show_regex_tester  # noqa: E402
 
 if TYPE_CHECKING:
     from pac_manager.core.config import ConfigStore
@@ -378,6 +379,10 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         )
         self._password_prompt_row.set_text(behavior.password_prompt)
         self._password_prompt_row.connect("notify::text", self._on_password_prompt_changed)
+        self._password_prompt_test_btn = self._pattern_test_button(
+            self._password_prompt_row, _("Password Prompt Pattern")
+        )
+        self._password_prompt_row.add_suffix(self._password_prompt_test_btn)
         connection_group.add(self._password_prompt_row)
 
         # Connection-detection pattern (regex; empty = first output marks connected)
@@ -392,6 +397,10 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         )
         self._connected_pattern_row.set_text(behavior.connected_pattern)
         self._connected_pattern_row.connect("notify::text", self._on_connected_pattern_changed)
+        self._connected_pattern_test_btn = self._pattern_test_button(
+            self._connected_pattern_row, _("Connected Pattern")
+        )
+        self._connected_pattern_row.add_suffix(self._connected_pattern_test_btn)
         connection_group.add(self._connected_pattern_row)
 
         # Session close grace (ms)
@@ -893,6 +902,27 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         with self._config_store.transaction():
             self._config_store.config.settings.behavior.test_timeout = float(row.get_value())
             self._config_store.save()
+
+    def _pattern_test_button(self, row: Adw.EntryRow, title: str) -> Gtk.Button:
+        """A "Test…" suffix button opening the regex tester for *row*.
+
+        Applying in the tester writes the pattern back into the row, whose
+        ``notify::text`` handler validates and persists it as usual.
+        """
+        button = Gtk.Button(label=_("Test…"))
+        button.add_css_class("flat")
+        button.set_valign(Gtk.Align.CENTER)
+        button.set_tooltip_text(_("Open the regular-expression tester"))
+        button.connect(
+            "clicked",
+            lambda _btn: show_regex_tester(
+                title,
+                pattern=row.get_text(),
+                on_apply=lambda pattern: row.set_text(pattern),
+                parent=self,
+            ),
+        )
+        return button
 
     def _on_password_prompt_changed(self, row: Adw.EntryRow, _pspec: GObject.ParamSpec) -> None:
         text = row.get_text()

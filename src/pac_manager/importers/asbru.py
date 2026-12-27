@@ -35,6 +35,7 @@ from pac_manager.core.model import (
     LoggingSettings,
     Macro,
     MacroScope,
+    NetworkSettings,
     ProxySettings,
     ProxyType,
     RdpSettings,
@@ -705,8 +706,80 @@ def _parse_connection(
         cluster_ids=cluster_ids,
         favourite=favourite,
         options=options,
+        network=_parse_connection_prompts(env, ctx, new_id, name),
     )
     return conn
+
+
+def _parse_connection_prompts(
+    env: dict[str, Any], ctx: _ImportContext, new_id: str, name: str
+) -> NetworkSettings:
+    """Map Ásbrú's per-connection prompt regexes onto the v5 NetworkSettings.
+
+    Ásbrú keeps three prompt regexes under each connection's ``terminal
+    options``: ``command prompt`` (shell-prompt detection — maps to our
+    ``connected_pattern``), ``password prompt`` (auto-send detection — maps to
+    our ``password_prompt``) and ``username prompt``. PAC 5.0.0 has no
+    username-prompt feature, so that one is dropped with a warning. Values are
+    mapped verbatim (the source config's own escaping is preserved).
+    """
+    term_opts = env.get("terminal options")
+    if not isinstance(term_opts, dict):
+        term_opts = {}
+    command = term_opts.get("command prompt")
+    password = term_opts.get("password prompt")
+    username = term_opts.get("username prompt")
+    if username:
+        ctx.report.add_warning(
+            ImportWarning(
+                entity_id=new_id,
+                entity_name=name,
+                category="dropped",
+                message="username prompt regex has no PAC 5.0.0 equivalent; dropped",
+                legacy_path="terminal options.username prompt",
+            )
+        )
+    return NetworkSettings(
+        connected_pattern=_validated_prompt(
+            command, ctx, new_id, name, "terminal options.command prompt"
+        ),
+        password_prompt=_validated_prompt(
+            password, ctx, new_id, name, "terminal options.password prompt"
+        ),
+    )
+
+
+def _validated_prompt(
+    value: Any,
+    ctx: _ImportContext,
+    new_id: str,
+    name: str,
+    legacy_path: str,
+) -> str | None:
+    """Return *value* as a string if it is a valid regex, else ``None``.
+
+    An uncompilable pattern is dropped with a warning instead of being
+    imported: the session layer would silently fall back to first-output
+    detection anyway, and the import report gives the user immediate
+    feedback instead.
+    """
+    if not value:
+        return None
+    text = str(value)
+    try:
+        re.compile(text)
+    except re.error:
+        ctx.report.add_warning(
+            ImportWarning(
+                entity_id=new_id,
+                entity_name=name,
+                category="dropped",
+                message=f"prompt regex does not compile; dropped: {legacy_path}",
+                legacy_path=legacy_path,
+            )
+        )
+        return None
+    return text
 
 
 def _map_method_to_type(method: str) -> ConnectionType:

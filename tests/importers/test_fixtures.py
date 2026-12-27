@@ -393,5 +393,76 @@ class TestFixtureEdgeCases:
         assert len(long_conn.get("description", "")) > 400
 
 
+class TestPromptRegexMapping:
+    """Ásbrú terminal-options prompt regexes map onto NetworkSettings (2026-12-27).
+
+    ``command prompt`` → ``network.connected_pattern``, ``password prompt`` →
+    ``network.password_prompt``, mapped verbatim; ``username prompt`` has no
+    PAC 5.0.0 home and is dropped with a warning.
+    """
+
+    def _load_min(self) -> dict:
+        path = FIXTURES_DIR / "asbru-min.yml"
+        with open(path) as f:
+            return yaml.safe_load(f)
+
+    def _conn_network(self, legacy: dict) -> dict:
+        config, _report = convert(legacy)
+        conn = next(c for c in config["connections"] if c["kind"] == "connection")
+        return conn["network"]
+
+    def test_command_prompt_maps_verbatim_to_connected_pattern(self) -> None:
+        legacy = self._load_min()
+        src = legacy["environments"]["conn-ssh"]["terminal options"]["command prompt"]
+        net = self._conn_network(legacy)
+        assert net["connected_pattern"] == src
+
+    def test_password_prompt_maps_verbatim_to_password_prompt(self) -> None:
+        legacy = self._load_min()
+        src = legacy["environments"]["conn-ssh"]["terminal options"]["password prompt"]
+        net = self._conn_network(legacy)
+        assert net["password_prompt"] == src
+
+    def test_username_prompt_dropped_with_warning(self) -> None:
+        legacy = self._load_min()
+        _config, report = convert(legacy)
+        dropped = [
+            w for w in report.warnings if w.category == "dropped" and "username prompt" in w.message
+        ]
+        assert len(dropped) == 1
+        assert dropped[0].legacy_path == "terminal options.username prompt"
+
+    def test_invalid_regex_dropped_with_warning(self) -> None:
+        legacy = self._load_min()
+        for env in legacy["environments"].values():
+            if not env.get("_is_group"):
+                env["terminal options"]["command prompt"] = "[unclosed"
+                env["terminal options"]["password prompt"] = "*"
+        config, report = convert(legacy)
+        conn = next(c for c in config["connections"] if c["kind"] == "connection")
+        assert conn["network"]["connected_pattern"] is None
+        assert conn["network"]["password_prompt"] is None
+        assert len([w for w in report.warnings if "does not compile" in w.message]) == 2
+
+    def test_no_terminal_options_leaves_prompts_inherited(self) -> None:
+        legacy = self._load_min()
+        for env in legacy["environments"].values():
+            if not env.get("_is_group"):
+                env.pop("terminal options", None)
+        net = self._conn_network(legacy)
+        assert net["connected_pattern"] is None
+        assert net["password_prompt"] is None
+
+    def test_empty_prompt_values_not_imported(self) -> None:
+        legacy = self._load_min()
+        for env in legacy["environments"].values():
+            if not env.get("_is_group"):
+                env["terminal options"]["command prompt"] = ""
+                env["terminal options"]["password prompt"] = ""
+        net = self._conn_network(legacy)
+        assert net["connected_pattern"] is None
+        assert net["password_prompt"] is None
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

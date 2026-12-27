@@ -906,6 +906,16 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         set_placeholder(self._net_password_prompt_row, _("Leave empty to use the global pattern"))
         self._network_overrides_group.add(self._net_password_prompt_row)
 
+        self._net_connected_pattern_row = Adw.EntryRow()
+        self._net_connected_pattern_row.set_title(_("Connected Pattern"))
+        # EntryRow has no subtitle in libadwaita 1.10; set_placeholder falls
+        # back to a tooltip for it (the editor's convention for entry hints).
+        set_placeholder(
+            self._net_connected_pattern_row,
+            _("Leave empty to use the global pattern (empty marks connected on first output)"),
+        )
+        self._network_overrides_group.add(self._net_connected_pattern_row)
+
         self._network_page.add(self._network_overrides_group)
 
         # Port forwards (P4-11): tunnels opened with the connection.
@@ -1366,6 +1376,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self._net_alive_interval_row.connect("notify::value", lambda *_: self._mark_dirty())
         self._net_alive_count_row.connect("notify::value", lambda *_: self._mark_dirty())
         self._net_password_prompt_row.connect("notify::text", lambda *_: self._mark_dirty())
+        self._net_connected_pattern_row.connect("notify::text", lambda *_: self._mark_dirty())
 
         # Logging fields
         self._log_enabled_switch.connect("notify::active", lambda *_: self._mark_dirty())
@@ -1645,6 +1656,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
                 net.server_alive_interval,
                 net.server_alive_count_max,
                 net.password_prompt,
+                net.connected_pattern,
             )
         )
         self._network_override_switch.set_active(override)
@@ -1667,6 +1679,11 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             net.password_prompt
             if net.password_prompt is not None
             else (behavior.password_prompt if behavior else "")
+        )
+        self._net_connected_pattern_row.set_text(
+            net.connected_pattern
+            if net.connected_pattern is not None
+            else (behavior.connected_pattern if behavior else "")
         )
         self._network_overrides_group.set_sensitive(override)
         self._populate_forwards()
@@ -2591,18 +2608,21 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         """Build the per-connection NetworkSettings from the override fields.
 
         Returns an all-``None`` (inherit) override when the switch is off.
-        Raises ``ValidationError`` for an invalid password prompt; the spin rows
-        clamp their ranges, so the regex is the only realistic failure. Used by
-        both :meth:`_validate_network` (at save time) and ``_collect_form_data``.
+        Raises ``ValidationError`` for an invalid password prompt or connected
+        pattern; the spin rows clamp their ranges, so the regexes are the only
+        realistic failure. Used by both :meth:`_validate_network` (at save time)
+        and ``_collect_form_data``.
         """
         if not self._network_override_switch.get_active():
             return NetworkSettings()
         prompt = self._net_password_prompt_row.get_text().strip()
+        connected = self._net_connected_pattern_row.get_text().strip()
         return NetworkSettings(
             connect_timeout=int(self._net_connect_timeout_row.get_value()),
             server_alive_interval=int(self._net_alive_interval_row.get_value()),
             server_alive_count_max=int(self._net_alive_count_row.get_value()),
             password_prompt=prompt or None,
+            connected_pattern=connected or None,
         )
 
     def _validate_network(self) -> bool:

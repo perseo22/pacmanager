@@ -380,6 +380,20 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         self._password_prompt_row.connect("notify::text", self._on_password_prompt_changed)
         connection_group.add(self._password_prompt_row)
 
+        # Connection-detection pattern (regex; empty = first output marks connected)
+        self._connected_pattern_row = Adw.EntryRow.new()
+        self._connected_pattern_row.set_title(_("Connected Pattern"))
+        # EntryRow has no subtitle in libadwaita 1.10; the hint goes in a tooltip.
+        self._connected_pattern_row.set_tooltip_text(
+            _(
+                "Regex marking a session connected when it appears in the output; "
+                "empty = first output marks it connected. Invalid patterns are not saved"
+            )
+        )
+        self._connected_pattern_row.set_text(behavior.connected_pattern)
+        self._connected_pattern_row.connect("notify::text", self._on_connected_pattern_changed)
+        connection_group.add(self._connected_pattern_row)
+
         # Session close grace (ms)
         self._close_grace_row = Adw.SpinRow()
         self._close_grace_row.set_title(_("Session Close Grace"))
@@ -896,6 +910,24 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
             return
         with self._config_store.transaction():
             self._config_store.config.settings.behavior.password_prompt = text
+            self._config_store.save()
+
+    def _on_connected_pattern_changed(self, row: Adw.EntryRow, _pspec: GObject.ParamSpec) -> None:
+        text = row.get_text()
+        # Empty is a valid value here (it means "first output marks connected");
+        # a non-empty value must compile. Invalid patterns are not saved (the
+        # last valid value stands) so the config never fails to load.
+        if text.strip():
+            try:
+                re.compile(text)
+            except re.error:
+                log.warning("ignoring invalid connected_pattern %r", text)
+                return
+            value = text
+        else:
+            value = ""
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.connected_pattern = value
             self._config_store.save()
 
     def _on_close_grace_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:

@@ -124,6 +124,53 @@ def _resolve_password_prompt_re(connection: Connection, settings: Any) -> re.Pat
         return _PASSWORD_PROMPT_RE
 
 
+# Rolling output buffer for connected-pattern matching (a prompt or banner can
+# span chunks, so we match against recent output rather than a single read).
+_CONNECTED_BUFFER_BYTES = 256
+
+
+def _resolve_connected_pattern(connection: Connection, settings: Any) -> re.Pattern[bytes] | None:
+    """Compile the connection-detection pattern for *connection*.
+
+    The per-connection ``network.connected_pattern`` wins (an explicit ``""``
+    there means "always treat the first output as connected"); otherwise the
+    global ``behavior.connected_pattern`` is used. Returns ``None`` when no
+    pattern is set — the historical "first output marks connected" behaviour.
+    An invalid pattern falls back to ``None`` (logged). Returns a *bytes*
+    pattern because it is matched against the raw pty output.
+    """
+    pattern: str | None = None
+    network = getattr(connection, "network", None)
+    if network is not None:
+        pattern = getattr(network, "connected_pattern", None)
+    if pattern is None and settings is not None:
+        pattern = getattr(getattr(settings, "behavior", None), "connected_pattern", None)
+    if not pattern:
+        return None
+    try:
+        return re.compile(pattern.encode("utf-8"))
+    except re.error:
+        logger.warning("invalid connected_pattern %r; using first-output detection", pattern)
+        return None
+
+
+def _output_marks_connected(state: dict[str, object], data: bytes) -> bool:
+    """Whether *data* marks this session connected (checked once per session).
+
+    No ``connected_pattern`` set -> the first output marks it connected (the
+    historical behaviour). With a pattern -> connected once the pattern appears
+    in the recent output, tracked with a rolling buffer so a prompt or banner
+    split across chunks still matches.
+    """
+    pattern = state.get("connected_pattern")
+    if not isinstance(pattern, re.Pattern):
+        return True
+    prev = state.get("connected_buf")
+    buf = ((prev if isinstance(prev, bytes) else b"") + data)[-_CONNECTED_BUFFER_BYTES:]
+    state["connected_buf"] = buf
+    return bool(pattern.search(buf))
+
+
 def tab_page_owner(tab_page: Any) -> Any | None:
     """Return the window (``Gtk.Root``) that *tab_page* belongs to, if any.
 
@@ -1015,6 +1062,8 @@ class SessionManager:
         # Password-prompt detection regex: per-connection override, else the
         # global setting (2026-12-26: previously a hard-coded module constant).
         autosend_state["prompt_re"] = _resolve_password_prompt_re(connection, settings)
+        # Connection-detection pattern (None = the first output marks connected).
+        autosend_state["connected_pattern"] = _resolve_connected_pattern(connection, settings)
         try:
             command_spec = build(
                 connection,
@@ -1066,10 +1115,13 @@ class SessionManager:
             if terminal_widget:
                 terminal_widget.feed(data)
             _maybe_autosend_password(client, autosend_state, data)
-            # First output means the remote side is reachable (banner,
-            # password prompt or shell prompt): let the UI stop showing its
-            # "connecting" state. Fire once per session.
-            if not autosend_state.get("connected_notified"):
+            # "connected" fires once per session: on the first output by
+            # default, or — when a connected_pattern is configured — once that
+            # pattern appears in the output. It lets the UI stop showing its
+            # "connecting" state and triggers cluster send-on-open scripts.
+            if not autosend_state.get("connected_notified") and _output_marks_connected(
+                autosend_state, data
+            ):
                 rec = self._sessions.get(session_id)
                 if rec is not None:
                     autosend_state["connected_notified"] = True

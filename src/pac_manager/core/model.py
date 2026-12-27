@@ -471,6 +471,11 @@ class BehaviorSettings(_Model):
     connecting_timeout_seconds: int = 10  # stop the "Connecting…" spinner after this long
     test_timeout: float = 10.0  # default "Test Connection" probe timeout (s)
     password_prompt: str = r"(?i)(password|passphrase|passcode)\s*:? ?$"
+    # Connection-detection regex. Empty (default) = "first output marks the
+    # session connected" (the historical behaviour). When set, a session is
+    # marked connected only once this pattern appears in the output (e.g. a
+    # shell prompt or a login banner), instead of on the first byte.
+    connected_pattern: str = ""
     session_close_grace_ms: int = 2000  # SIGTERM -> SIGKILL window per session
     session_shutdown_grace_ms: int = 3000  # application-shutdown grace window
     expect_default_timeout_ms: int = 15000  # used when a rule's timeout_ms is 0
@@ -488,6 +493,8 @@ class BehaviorSettings(_Model):
         _int_in_range(self.connecting_timeout_seconds, "connecting_timeout_seconds", 0)
         _number_in_range(self.test_timeout, "test_timeout", 0.1)
         _regex(self.password_prompt, "password_prompt")
+        if self.connected_pattern:
+            _regex(self.connected_pattern, "connected_pattern")
         _int_in_range(self.session_close_grace_ms, "session_close_grace_ms", 0)
         _int_in_range(self.session_shutdown_grace_ms, "session_shutdown_grace_ms", 0)
         _int_in_range(self.expect_default_timeout_ms, "expect_default_timeout_ms", 0)
@@ -992,6 +999,9 @@ class NetworkSettings(_Model):
     server_alive_count_max: int | None = None
     # Auto-send saved-password detection regex (None = behavior.password_prompt).
     password_prompt: str | None = None
+    # Connection-detection regex (None = behavior.connected_pattern; "" = always
+    # treat the first output as connected, overriding a global pattern).
+    connected_pattern: str | None = None
 
     def __post_init__(self) -> None:
         _optional_int(self.connect_timeout, "connect_timeout", 1)
@@ -999,6 +1009,8 @@ class NetworkSettings(_Model):
         _optional_int(self.server_alive_count_max, "server_alive_count_max", 1)
         if self.password_prompt is not None:
             _regex(self.password_prompt, "password_prompt")
+        if self.connected_pattern:
+            _regex(self.connected_pattern, "connected_pattern")
 
 
 @dataclass

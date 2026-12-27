@@ -129,6 +129,15 @@ def test_preferences_connection_rows_write_and_persist(
         assert store.config.settings.behavior.password_prompt == r"(?i)passwort:"
         prefs._password_prompt_row.set_text("")
         assert store.config.settings.behavior.password_prompt == r"(?i)passwort:"
+
+        # connected_pattern: empty is valid here (first-output); a valid regex
+        # persists; an invalid one is refused (last valid value stands).
+        prefs._connected_pattern_row.set_text(r"@host:~\$ $")
+        assert store.config.settings.behavior.connected_pattern == r"@host:~\$ $"
+        prefs._connected_pattern_row.set_text("[unclosed")
+        assert store.config.settings.behavior.connected_pattern == r"@host:~\$ $"
+        prefs._connected_pattern_row.set_text("")
+        assert store.config.settings.behavior.connected_pattern == ""
     finally:
         prefs.destroy()
         parent.destroy()
@@ -160,13 +169,19 @@ def test_editor_network_override_build_and_validate(
         editor._net_alive_interval_row.set_value(0)
         editor._net_alive_count_row.set_value(9)
         editor._net_password_prompt_row.set_text("")
+        editor._net_connected_pattern_row.set_text(r"READY")
         built = editor._build_network_settings()
         assert built.connect_timeout == 42
         assert built.server_alive_interval == 0
         assert built.server_alive_count_max == 9
         assert built.password_prompt is None
+        assert built.connected_pattern == "READY"
 
         editor._net_password_prompt_row.set_text("[unclosed")
+        with pytest.raises(ValidationError):
+            editor._build_network_settings()
+        editor._net_password_prompt_row.set_text("")
+        editor._net_connected_pattern_row.set_text("[bad")
         with pytest.raises(ValidationError):
             editor._build_network_settings()
     finally:
@@ -180,7 +195,11 @@ def test_editor_populates_existing_network_override(
 ) -> None:
     """A connection that already has overrides opens with the switch on and
     the values filled in; unset fields fall back to the global defaults."""
-    conn = _conn(network=NetworkSettings(connect_timeout=33, server_alive_interval=15))
+    conn = _conn(
+        network=NetworkSettings(
+            connect_timeout=33, server_alive_interval=15, connected_pattern=r"PROMPT"
+        )
+    )
     store = _store(tmp_path, [conn])
     parent = Gtk.Window()
     editor = ConnectionEditor(parent, store, conn)
@@ -190,10 +209,13 @@ def test_editor_populates_existing_network_override(
         assert editor._net_alive_interval_row.get_value() == 15
         # count max was None on the connection => the global default (3).
         assert editor._net_alive_count_row.get_value() == 3
+        # connected_pattern was set on the connection => populated from it.
+        assert editor._net_connected_pattern_row.get_text() == r"PROMPT"
         # The collect path reproduces the populated values.
         editor._collect_form_data()
         assert editor._connection.network.connect_timeout == 33
         assert editor._connection.network.server_alive_interval == 15
+        assert editor._connection.network.connected_pattern == r"PROMPT"
     finally:
         editor.destroy()
         parent.destroy()

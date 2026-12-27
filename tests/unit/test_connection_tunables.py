@@ -5,6 +5,8 @@ These pin the values that used to be hard-coded and are now settings:
 * ``build_ssh`` connect/keepalive resolution (global setting, per-connection
   ``NetworkSettings`` override, and the historical-literal defaults);
 * the password-prompt detection regex resolver (override / global / fallback);
+* the connection-detection pattern resolver + the first-output-vs-pattern
+  matcher (``connected_pattern``);
 * the session close / shutdown / command grace-timeout helpers;
 * the new ``BehaviorSettings`` / ``NetworkSettings`` defaults and validation.
 
@@ -13,6 +15,7 @@ GTK-free.
 
 from __future__ import annotations
 
+import re
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,7 +32,12 @@ from pac_manager.core.model import (
     NetworkSettings,
     Settings,
 )
-from pac_manager.sessions import SessionManager, _resolve_password_prompt_re
+from pac_manager.sessions import (
+    SessionManager,
+    _output_marks_connected,
+    _resolve_connected_pattern,
+    _resolve_password_prompt_re,
+)
 
 
 def _conn(**overrides: object) -> Connection:
@@ -145,6 +153,72 @@ def test_password_prompt_invalid_pattern_falls_back_to_default() -> None:
 
 
 # ---------------------------------------------------------------------------
+# connection-detection pattern (connected_pattern)
+# ---------------------------------------------------------------------------
+
+
+def test_connected_pattern_default_is_first_output() -> None:
+    """No pattern anywhere -> None, i.e. the first output marks connected."""
+    assert _resolve_connected_pattern(_conn(), None) is None
+    s = Settings()  # behavior.connected_pattern defaults to ""
+    assert _resolve_connected_pattern(_conn(), s) is None
+
+
+def test_connected_pattern_global_setting() -> None:
+    s = Settings()
+    s.behavior.connected_pattern = r"@host:~\$ $"
+    rx = _resolve_connected_pattern(_conn(), s)
+    assert rx is not None and rx.search(b"david@host:~$ ")
+
+
+def test_connected_pattern_per_connection_override() -> None:
+    c = _conn(network=NetworkSettings(connected_pattern=r"READY"))
+    s = Settings()
+    s.behavior.connected_pattern = r"@host:~\$ $"
+    rx = _resolve_connected_pattern(c, s)
+    assert rx is not None and rx.search(b"READY")
+    assert rx.search(b"david@host:~$ ") is None  # the per-connection pattern wins
+
+
+def test_connected_pattern_per_connection_empty_forces_first_output() -> None:
+    """An explicit "" per-connection means first-output, even with a global pattern."""
+    c = _conn(network=NetworkSettings(connected_pattern=""))
+    s = Settings()
+    s.behavior.connected_pattern = r"@host:~\$ $"
+    assert _resolve_connected_pattern(c, s) is None
+
+
+def test_connected_pattern_invalid_falls_back_to_first_output() -> None:
+    """Defensive: an invalid pattern (the model blocks it) falls back to None."""
+    conn = SimpleNamespace(network=SimpleNamespace(connected_pattern="[unclosed"))
+    assert _resolve_connected_pattern(conn, None) is None  # type: ignore[arg-type]
+
+
+def test_output_marks_connected_without_pattern_is_first_output() -> None:
+    state: dict[str, object] = {"connected_pattern": None}
+    assert _output_marks_connected(state, b"anything\r\n") is True
+
+
+def test_output_marks_connected_with_pattern_matches() -> None:
+    state: dict[str, object] = {"connected_pattern": re.compile(rb"@host:~\$ $")}
+    assert _output_marks_connected(state, b"OpenSSH 9.0\r\n") is False  # banner only
+    assert _output_marks_connected(state, b"david@host:~$ ") is True  # the prompt
+
+
+def test_output_marks_connected_pattern_spans_chunks() -> None:
+    """A rolling buffer lets a prompt split across output chunks still match."""
+    state: dict[str, object] = {"connected_pattern": re.compile(rb"@host:~\$ $")}
+    assert _output_marks_connected(state, b"david@ho") is False
+    assert _output_marks_connected(state, b"st:~$ ") is True
+
+
+def test_output_marks_connected_buffer_rolls() -> None:
+    state: dict[str, object] = {"connected_pattern": re.compile(rb"@host:~\$ $")}
+    assert _output_marks_connected(state, b"x" * 300) is False  # pushes old output out
+    assert _output_marks_connected(state, b"david@host:~$ ") is True
+
+
+# ---------------------------------------------------------------------------
 # session lifecycle grace / command timeout helpers
 # ---------------------------------------------------------------------------
 
@@ -191,6 +265,7 @@ def test_behavior_new_defaults() -> None:
     assert b.session_shutdown_grace_ms == 3000
     assert b.expect_default_timeout_ms == 15000
     assert b.command_timeout_seconds == 30.0
+    assert b.connected_pattern == ""  # empty = first output marks connected
 
 
 @pytest.mark.parametrize(
@@ -206,6 +281,7 @@ def test_behavior_new_defaults() -> None:
         {"expect_default_timeout_ms": -1},
         {"command_timeout_seconds": 0},
         {"password_prompt": "[unclosed"},
+        {"connected_pattern": "[unclosed"},
     ],
 )
 def test_behavior_validation_rejects_bad_values(kwargs: dict) -> None:
@@ -220,6 +296,7 @@ def test_network_settings_defaults_and_validation() -> None:
         "server_alive_interval": None,
         "server_alive_count_max": None,
         "password_prompt": None,
+        "connected_pattern": None,
     }
     with pytest.raises(ValidationError):
         NetworkSettings(connect_timeout=0)
@@ -227,6 +304,8 @@ def test_network_settings_defaults_and_validation() -> None:
         NetworkSettings(server_alive_count_max=0)
     with pytest.raises(ValidationError):
         NetworkSettings(password_prompt="[unclosed")
+    with pytest.raises(ValidationError):
+        NetworkSettings(connected_pattern="[unclosed")
     ok = NetworkSettings(connect_timeout=5, server_alive_interval=0)
     assert ok.connect_timeout == 5
     assert ok.server_alive_interval == 0

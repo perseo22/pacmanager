@@ -107,17 +107,30 @@ def test_dialog_reports_match_with_highlighted_preview(
 
 
 def test_highlight_match_markup_and_escaping() -> None:
-    """The preview builder bolds/underlines the match and escapes markup."""
-    match = re.search("READY", "server says READY now")
+    """The preview builder bolds/underlines the match and escapes markup.
+
+    Matches are BYTE matches (the tester mirrors the engine, which
+    searches the UTF-8-encoded output).
+    """
+    match = re.search(b"READY", b"server says READY now")
     assert match is not None
     out = _highlight_match("server says READY now", match)
     assert out == "server says <b><u>READY</u></b> now"
 
     # Markup in the sample is escaped, never injected.
-    match2 = re.search("<b>", "text <b> here")
+    match2 = re.search(b"<b>", b"text <b> here")
     assert match2 is not None
     out2 = _highlight_match("text <b> here", match2)
     assert out2 == "text <b><u>&lt;b&gt;</u></b> here"
+
+
+def test_highlight_match_maps_byte_offsets_to_characters() -> None:
+    """Byte span offsets are decoded back to character spans for display."""
+    sample = "Xñase end"  # ñ is 2 bytes; the match starts after it
+    match = re.search(rb"ase", sample.encode())
+    assert match is not None
+    assert match.span() == (3, 6)  # byte offsets
+    assert _highlight_match(sample, match) == "Xñ<b><u>ase</u></b> end"
 
 
 @needs_display
@@ -175,6 +188,27 @@ def test_dialog_preset_fills_pattern_and_sample(parent_window: Gtk.Window) -> No
         dialog._preset_combo.set_selected(0)
         assert dialog._pattern_entry.get_text() == presets[0].pattern
         assert _buffer_text(dialog) == presets[0].sample
+    finally:
+        dialog.close()
+
+
+@needs_display
+def test_dialog_bytes_mode_spanish_caveat(parent_window: Gtk.Window) -> None:
+    """The tester mirrors the engine's byte mode.
+
+    ``[cC]ontrase.a`` misses ``Contraseña: `` (``.`` matches one BYTE, and
+    ñ is two) — exactly as the session engine behaves — while the ASCII
+    spelling matches.
+    """
+    dialog = RegexTesterDialog(
+        "Password Prompt Pattern", pattern=r"[cC]ontrase.a", on_apply=lambda _p: None
+    )
+    dialog.present(parent_window)
+    try:
+        dialog._sample_buffer.set_text("Contraseña: ")
+        assert dialog._status_label.get_text() == "No match"
+        dialog._sample_buffer.set_text("contrasena: ")
+        assert dialog._status_label.get_text() == "Match found"
     finally:
         dialog.close()
 

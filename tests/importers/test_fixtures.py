@@ -412,10 +412,41 @@ class TestPromptRegexMapping:
         return conn["network"]
 
     def test_command_prompt_maps_verbatim_to_connected_pattern(self) -> None:
+        """A Python-portable command prompt maps verbatim.
+
+        The fixture carries Ásbrú's REAL $DEFAULT_COMMAND_PROMPT, which is
+        Perl-only (see the drop test below); this test swaps in a portable
+        value to pin the verbatim mapping itself.
+        """
+        legacy = self._load_min()
+        portable = r"[$#%>]\s*$"
+        for env in legacy["environments"].values():
+            if not env.get("_is_group"):
+                env["terminal options"]["command prompt"] = portable
+        net = self._conn_network(legacy)
+        assert net["connected_pattern"] == portable
+
+    def test_perl_only_command_prompt_dropped_with_warning(self) -> None:
+        """Ásbrú's real default command prompt is Perl-only — dropped.
+
+        ``$DEFAULT_COMMAND_PROMPT`` (PACUtils.pm) uses the Perl relative
+        backreference ``\\g{-1}``, which Python cannot compile; the importer
+        drops it with a warning instead of importing a broken pattern.
+        """
         legacy = self._load_min()
         src = legacy["environments"]["conn-ssh"]["terminal options"]["command prompt"]
+        assert "\\g{-1}" in src  # the fixture carries the real Perl default
         net = self._conn_network(legacy)
-        assert net["connected_pattern"] == src
+        assert net["connected_pattern"] is None
+        _config, report = convert(legacy)
+        dropped = [
+            w
+            for w in report.warnings
+            if w.category == "dropped"
+            and "does not compile" in w.message
+            and w.legacy_path == "terminal options.command prompt"
+        ]
+        assert len(dropped) == 1
 
     def test_password_prompt_maps_verbatim_to_password_prompt(self) -> None:
         legacy = self._load_min()

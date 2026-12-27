@@ -6,9 +6,13 @@ pattern, enter sample terminal output, and see live whether the pattern
 matches — with the matching span highlighted — before applying it to the
 field that opened it.
 
-Matching mirrors the session engine: a plain :func:`re.search` of the
-pattern against the sample (the engine searches a rolling output buffer
-the same way).
+Matching mirrors the session engine exactly: the pattern is compiled from
+its UTF-8 **bytes** and searched against the UTF-8-encoded sample with a
+plain :func:`re.search` (the engine compiles ``pattern.encode("utf-8")``
+and searches the rolling bytes output buffer). Byte-mode consequences are
+therefore visible here too: ``\\s``/``\\w`` are ASCII-only and ``.``
+matches one byte — e.g. ``[cC]ontrase.a`` will *not* match
+``Contraseña: ``.
 """
 
 from __future__ import annotations
@@ -178,8 +182,11 @@ class RegexTesterDialog(Adw.Dialog):  # type: ignore[misc]
             return
 
         try:
-            regex = re.compile(pattern)
-        except re.error as exc:
+            # Engine fidelity: sessions.py compiles the pattern as UTF-8
+            # bytes and searches the bytes output buffer — do the same.
+            regex = re.compile(pattern.encode("utf-8"))
+            sample_bytes = sample.encode("utf-8")
+        except (re.error, UnicodeEncodeError) as exc:
             self._status_label.add_css_class("error")
             self._status_label.set_text(_("Invalid pattern: {}").format(exc))
             self._preview_label.set_markup("")
@@ -195,7 +202,7 @@ class RegexTesterDialog(Adw.Dialog):  # type: ignore[misc]
             self._preview_label.set_markup("")
             return
 
-        match = regex.search(sample)
+        match = regex.search(sample_bytes)
         if match is None:
             self._status_label.set_markup("<b>" + _("No match") + "</b>")
             self._preview_label.set_markup(_escape_markup(sample))
@@ -216,15 +223,23 @@ def _escape_markup(text: str) -> str:
     return html.escape(text)
 
 
-def _highlight_match(text: str, match: re.Match[str]) -> str:
-    """Markup for *text* with the matched span bold and underlined."""
+def _highlight_match(text: str, match: re.Match[bytes]) -> str:
+    """Markup for *text* with the matched span bold and underlined.
+
+    The match offsets are BYTE offsets (the engine searches the UTF-8
+    encoded output); the slices are decoded back to characters, dropping
+    any partial character at a span boundary (practically unreachable
+    for real patterns — a match cannot start inside a UTF-8 sequence
+    unless the pattern itself uses byte-level constructs).
+    """
+    data = text.encode("utf-8")
     start, end = match.span()
     return (
-        html.escape(text[:start])
+        html.escape(data[:start].decode("utf-8", "ignore"))
         + "<b><u>"
-        + html.escape(text[start:end])
+        + html.escape(data[start:end].decode("utf-8", "ignore"))
         + "</u></b>"
-        + html.escape(text[end:])
+        + html.escape(data[end:].decode("utf-8", "ignore"))
     )
 
 

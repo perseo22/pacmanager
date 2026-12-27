@@ -774,7 +774,13 @@ def _validated_prompt(
                 entity_id=new_id,
                 entity_name=name,
                 category="dropped",
-                message=f"prompt regex does not compile; dropped: {legacy_path}",
+                # Ásbrú's defaults are Perl regexes; $DEFAULT_COMMAND_PROMPT
+                # in particular uses the Perl-only \g{-1} backreference.
+                message=(
+                    "prompt regex does not compile; dropped "
+                    "(Perl-specific syntax does not port to Python): "
+                    f"{legacy_path}"
+                ),
                 legacy_path=legacy_path,
             )
         )

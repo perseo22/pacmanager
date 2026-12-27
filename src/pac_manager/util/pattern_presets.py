@@ -1,19 +1,33 @@
 """Preset prompt patterns for the regex tester (2026-12-27).
 
-Ásbrú ships prompt-detection regexes for shell prompts, login prompts and
-password prompts.  The tester dialog offers a small set of ready-made
-starting points derived from them:
+The presets are derived from the REAL Ásbrú defaults in
+``/opt/asbru/lib/PACUtils.pm`` (``$DEFAULT_COMMAND_PROMPT``,
+``$DEFAULT_USERNAME_PROMPT``, ``$DEFAULT_PASSWORD_PROMPT`` — lines
+234-236), which is what Ásbrú writes into configs and what ``asbru_conn``
+matches with (as UTF-8 **byte** strings, through Perl's ``Expect``).
 
-* the password pattern is Ásbrú's own value, verbatim (it is the one of the
-  three that is clean in Ásbrú's configs);
-* the command/username patterns are correct functional equivalents — the
-  copies Ásbrú leaves in the wild are over-escaped (``\\\\s`` instead of
-  ``\\s``) and do not compile to what they look like, so they are not
-  reusable as-is.
+Perl/Python parity was verified engine-to-engine (Perl 5.44 vs Python,
+both in byte mode) over the defaults, the presets and a 24-string corpus:
+every portable construct behaves identically (``[p|P]``-style classes with
+a literal pipe, ``\\s``, ``\\w``, ``\\/``, ``\\033``, ``(?i)``, the ``$``
+anchor).  Two caveats carry over:
 
-Names and descriptions are gettext msgids; :func:`prompt_presets` builds
-the list at call time so the active locale is honoured (module-level
-``_()`` calls would freeze the language at import time).
+* **The real ``$DEFAULT_COMMAND_PROMPT`` is Perl-only** — its first
+  alternative uses a negative lookahead with a relative backreference
+  (``\\g{-1}``), a Perl-only construct Python
+  cannot compile.  The importer therefore drops it with a warning, and the
+  shell-prompt preset here is a simple Python-portable equivalent
+  (``[$#%>]\\s*$`` — "output ends with a prompt character"); Ásbrú's own
+  default also misses ``PS C:\\> `` while this one catches it.
+* **Byte mode** (shared by asbru_conn and PAC): ``\\s``/``\\w`` are
+  ASCII-only and ``.`` matches one BYTE, so ``[cC]ontrase.a`` does not
+  match ``Contraseña: `` in either engine — the Spanish password prompt
+  needs a byte-aware pattern to work at all.
+
+The username/password presets are Ásbrú's values **verbatim** (they are
+Python-portable); names and descriptions are gettext msgids, built at call
+time so the active locale is honoured (module-level ``_()`` calls would
+freeze the language at import time).
 """
 
 from __future__ import annotations
@@ -36,11 +50,20 @@ class PatternPreset:
     sample: str
 
 
-#: Ásbrú's password prompt pattern, verbatim.
+#: Ásbrú's real ``$DEFAULT_PASSWORD_PROMPT`` (PACUtils.pm), verbatim.
+#: Note the ``\w+@[\w\-\.]+`` alternative: it also matches
+#: "password for root@host:" and "root@host's password:" forms.  A bare
+#: "password for david:" still does NOT match (the group needs " for "
+#: followed by a colon or a user@host).
 ASBRU_PASSWORD_PROMPT = (
-    r"([p|P]ass|[p|P]ass[w|W]or[d|t](\s+for\s+)*|[c|C]ontrase.a"
+    r"([pP]ass|[pP]ass[wW]or[dt](\s+for\s+|\w+@[\w\-\.]+)*|[cC]ontrase.a"
     r"|Enter passphrase for key '.+')\s*:\s*$"
 )
+
+#: Ásbrú's real ``$DEFAULT_USERNAME_PROMPT`` (PACUtils.pm), verbatim.
+#: The ``.*`` after the name group also matches trailing text
+#: ("username is required:").
+ASBRU_USERNAME_PROMPT = r"([lL]ogin|[uU]suario|([uU]ser-?)*[nN]ame.*|[uU]ser)\s*:\s*$"
 
 
 def prompt_presets() -> list[PatternPreset]:
@@ -57,7 +80,7 @@ def prompt_presets() -> list[PatternPreset]:
         ),
         PatternPreset(
             name=_("Username / login prompt"),
-            pattern=r"(?i)(login|usuario|user[- ]?name)\s*:\s*$",
+            pattern=ASBRU_USERNAME_PROMPT,
             description=_(
                 "Matches SSH-style login prompts in English or Spanish, "
                 "such as 'login:' or 'username:'"
@@ -76,4 +99,9 @@ def prompt_presets() -> list[PatternPreset]:
     ]
 
 
-__all__ = ["ASBRU_PASSWORD_PROMPT", "PatternPreset", "prompt_presets"]
+__all__ = [
+    "ASBRU_PASSWORD_PROMPT",
+    "ASBRU_USERNAME_PROMPT",
+    "PatternPreset",
+    "prompt_presets",
+]

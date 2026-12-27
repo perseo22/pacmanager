@@ -62,10 +62,13 @@ environments:
       back color: '#000000000000'
       bold color: '#cc62cc62cc62'
       bold color like text: 1
-      command prompt: '[#%\\$>]|\\:\\/\\s*$'
+      # The REAL Ásbrú defaults from /opt/asbru/lib/PACUtils.pm ($DEFAULT_*).
+      # The command prompt is Perl-only ((?!\g{-1}) relative backreference) —
+      # PAC's importer drops it with a warning; that is the honest migration path.
+      command prompt: '(([#%:>~\$\] ])(?!\g{-1})){3,4}|(\w[@\/]\w|sftp).*?[#%>~\$\]]|([\w\-\.]+)[%>\$\]]( |\033)|^[#%\$>\:\]~] *$'
       cursor shape: block
       open in tab: 1
-      password prompt: "([p|P]ass|[p|P]ass[w|W]or[d|t](\\s+for\\s+)*|[c|C]ontrase.a|Enter passphrase for key '.+')\\s*:\\s*$"
+      password prompt: '([pP]ass|[pP]ass[wW]or[dt](\s+for\s+|\w+@[\w\-\.]+)*|[cC]ontrase.a|Enter passphrase for key ''.+'')\s*:\s*$'
       tab back color: '#000000000000'
       terminal backspace: auto
       terminal character encoding: UTF-8
@@ -81,7 +84,7 @@ environments:
       timeout connect: 40
       use personal settings: ''
       use tab back color: ''
-      username prompt: '([l|L]ogin|[u|U]suario|([u|U]ser-?)*[n|N]ame.*|[u|U]ser)\\s*:\\s*$'
+      username prompt: '([lL]ogin|[uU]suario|([uU]ser-?)*[nN]ame.*|[uU]ser)\s*:\s*$'
     favourite: 0
     connection options:
       randomSocksTunnel: ""

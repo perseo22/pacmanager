@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PAC Manager 5.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 09:08+0100\n"
+"POT-Creation-Date: 2026-12-27 12:14+0100\n"
 "PO-Revision-Date: 2026-12-14 18:40+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -39,8 +39,8 @@ msgid "PAC Manager — Configuration Error"
 msgstr "PAC Manager — 設定エラー"
 
 #: src/pac_manager/app.py:289 src/pac_manager/ui/dialogs.py:361
-#: src/pac_manager/ui/tab_view.py:391 src/pac_manager/ui/preferences.py:1221
-#: src/pac_manager/ui/preferences.py:1235
+#: src/pac_manager/ui/tab_view.py:391 src/pac_manager/ui/preferences.py:1253
+#: src/pac_manager/ui/preferences.py:1267
 #: src/pac_manager/ui/main_window.py:2429
 msgid "Close"
 msgstr "閉じる"
@@ -75,8 +75,8 @@ msgstr "この操作は元に戻せません。"
 #: src/pac_manager/ui/recording_browser.py:342
 #: src/pac_manager/ui/quick_connect.py:148 src/pac_manager/ui/feedback.py:146
 #: src/pac_manager/ui/feedback.py:197 src/pac_manager/ui/tab_view.py:391
-#: src/pac_manager/ui/preferences.py:1069
-#: src/pac_manager/ui/preferences.py:1285
+#: src/pac_manager/ui/preferences.py:1101
+#: src/pac_manager/ui/preferences.py:1317
 #: src/pac_manager/ui/main_window.py:1756
 #: src/pac_manager/ui/main_window.py:1923
 #: src/pac_manager/ui/main_window.py:3429
@@ -84,9 +84,9 @@ msgstr "この操作は元に戻せません。"
 #: src/pac_manager/ui/main_window.py:3830
 #: src/pac_manager/ui/main_window.py:4852
 #: src/pac_manager/ui/editor/connection_editor.py:234
-#: src/pac_manager/ui/editor/connection_editor.py:1926
-#: src/pac_manager/ui/editor/connection_editor.py:2078
-#: src/pac_manager/ui/editor/connection_editor.py:2447
+#: src/pac_manager/ui/editor/connection_editor.py:1943
+#: src/pac_manager/ui/editor/connection_editor.py:2095
+#: src/pac_manager/ui/editor/connection_editor.py:2464
 #: src/pac_manager/ui/editor/keybindings_editor.py:241
 #: src/pac_manager/ui/editor/keybindings_editor.py:405
 #: src/pac_manager/ui/editor/keybindings_editor.py:483
@@ -129,7 +129,7 @@ msgid "Favourites"
 msgstr "お気に入り"
 
 #: src/pac_manager/ui/tree_view.py:1571 src/pac_manager/ui/import_dialog.py:712
-#: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:676
+#: src/pac_manager/ui/menus.py:189 src/pac_manager/ui/preferences.py:690
 #: src/pac_manager/ui/editor/connection_editor.py:379
 #: src/pac_manager/ui/editor/cluster_editor.py:84
 #: src/pac_manager/ui/editor/cluster_editor.py:125
@@ -372,12 +372,12 @@ msgstr "設定の分析に失敗: {error}"
 #: src/pac_manager/ui/quick_connect.py:603 src/pac_manager/ui/feedback.py:130
 #: src/pac_manager/ui/feedback.py:145 src/pac_manager/ui/feedback.py:196
 #: src/pac_manager/ui/main_window.py:2150
-#: src/pac_manager/ui/editor/connection_editor.py:956
-#: src/pac_manager/ui/editor/connection_editor.py:1262
-#: src/pac_manager/ui/editor/connection_editor.py:2582
-#: src/pac_manager/ui/editor/connection_editor.py:2616
-#: src/pac_manager/ui/editor/connection_editor.py:2795
-#: src/pac_manager/ui/editor/connection_editor.py:2812
+#: src/pac_manager/ui/editor/connection_editor.py:966
+#: src/pac_manager/ui/editor/connection_editor.py:1272
+#: src/pac_manager/ui/editor/connection_editor.py:2599
+#: src/pac_manager/ui/editor/connection_editor.py:2636
+#: src/pac_manager/ui/editor/connection_editor.py:2815
+#: src/pac_manager/ui/editor/connection_editor.py:2832
 #: src/pac_manager/ui/editor/cluster_editor.py:698
 #: src/pac_manager/ui/editor/cluster_editor.py:826
 #: src/pac_manager/ui/editor/cluster_editor.py:964
@@ -532,7 +532,7 @@ msgstr "ターミナルに挿入"
 
 #: src/pac_manager/ui/pipe_view.py:239 src/pac_manager/ui/menus.py:106
 #: src/pac_manager/ui/menus.py:386 src/pac_manager/ui/actions.py:292
-#: src/pac_manager/ui/editor/connection_editor.py:1262
+#: src/pac_manager/ui/editor/connection_editor.py:1272
 msgid "Copy"
 msgstr "コピー"
 
@@ -833,10 +833,10 @@ msgstr "このスクリプトを削除しますか?"
 #: src/pac_manager/ui/pcc.py:696
 #: src/pac_manager/ui/editor/connection_editor.py:729
 #: src/pac_manager/ui/editor/connection_editor.py:780
-#: src/pac_manager/ui/editor/connection_editor.py:1153
-#: src/pac_manager/ui/editor/connection_editor.py:1179
-#: src/pac_manager/ui/editor/connection_editor.py:1926
-#: src/pac_manager/ui/editor/connection_editor.py:2078
+#: src/pac_manager/ui/editor/connection_editor.py:1163
+#: src/pac_manager/ui/editor/connection_editor.py:1189
+#: src/pac_manager/ui/editor/connection_editor.py:1943
+#: src/pac_manager/ui/editor/connection_editor.py:2095
 #: src/pac_manager/ui/editor/cluster_editor.py:268
 #: src/pac_manager/ui/editor/cluster_editor.py:590
 #: src/pac_manager/ui/editor/cluster_editor.py:652
@@ -1088,7 +1088,7 @@ msgid "Auth Method"
 msgstr "認証方式"
 
 #: src/pac_manager/ui/quick_connect.py:207
-#: src/pac_manager/ui/preferences.py:657
+#: src/pac_manager/ui/preferences.py:671
 #: src/pac_manager/ui/editor/connection_editor.py:458
 msgid "Key File"
 msgstr "鍵ファイル"
@@ -1117,7 +1117,7 @@ msgstr "例: Administrator"
 #: src/pac_manager/ui/editor/connection_editor.py:465
 #: src/pac_manager/ui/editor/connection_editor.py:478
 #: src/pac_manager/ui/editor/connection_editor.py:510
-#: src/pac_manager/ui/editor/connection_editor.py:1575
+#: src/pac_manager/ui/editor/connection_editor.py:1586
 msgid "Password"
 msgstr "パスワード"
 
@@ -1166,16 +1166,16 @@ msgstr "ホストは必須です"
 #: src/pac_manager/ui/quick_connect.py:452
 #: src/pac_manager/ui/quick_connect.py:479
 #: src/pac_manager/ui/quick_connect.py:502
-#: src/pac_manager/ui/editor/connection_editor.py:1460
-#: src/pac_manager/ui/editor/connection_editor.py:1479
-#: src/pac_manager/ui/editor/connection_editor.py:1498
+#: src/pac_manager/ui/editor/connection_editor.py:1471
+#: src/pac_manager/ui/editor/connection_editor.py:1490
+#: src/pac_manager/ui/editor/connection_editor.py:1509
 #: src/pac_manager/ui/editor/group_editor.py:532
 msgid "Port must be a number"
 msgstr "ポートは数値で入力してください"
 
 #: src/pac_manager/ui/quick_connect.py:411
 #: src/pac_manager/ui/quick_connect.py:512
-#: src/pac_manager/ui/editor/connection_editor.py:1504
+#: src/pac_manager/ui/editor/connection_editor.py:1515
 #: src/pac_manager/ui/editor/cluster_editor.py:944
 #: src/pac_manager/ui/editor/macro_editor.py:471
 msgid "Command is required"
@@ -1334,7 +1334,7 @@ msgid "Terminal Search…"
 msgstr "ターミナル検索…"
 
 #: src/pac_manager/ui/menus.py:163 src/pac_manager/ui/menus.py:401
-#: src/pac_manager/ui/actions.py:304 src/pac_manager/ui/preferences.py:1285
+#: src/pac_manager/ui/actions.py:304 src/pac_manager/ui/preferences.py:1317
 #: src/pac_manager/ui/editor/keybindings_editor.py:89
 msgid "Reset"
 msgstr "リセット"
@@ -1365,7 +1365,7 @@ msgid "_Tools"
 msgstr "ツール"
 
 #: src/pac_manager/ui/menus.py:199 src/pac_manager/ui/actions.py:121
-#: src/pac_manager/ui/dialogs.py:147 src/pac_manager/ui/preferences.py:709
+#: src/pac_manager/ui/dialogs.py:147 src/pac_manager/ui/preferences.py:723
 #: src/pac_manager/ui/editor/keybindings_editor.py:124
 #: src/pac_manager/ui/editor/keybindings_editor.py:153
 msgid "Keyboard Shortcuts"
@@ -1588,8 +1588,8 @@ msgstr "選択した接続をお気に入りに固定または解除"
 #: src/pac_manager/ui/actions.py:207 src/pac_manager/ui/preferences.py:255
 #: src/pac_manager/ui/editor/connection_editor.py:725
 #: src/pac_manager/ui/editor/connection_editor.py:779
-#: src/pac_manager/ui/editor/connection_editor.py:1150
-#: src/pac_manager/ui/editor/connection_editor.py:1176
+#: src/pac_manager/ui/editor/connection_editor.py:1160
+#: src/pac_manager/ui/editor/connection_editor.py:1186
 msgid "Edit"
 msgstr "編集"
 
@@ -1965,7 +1965,7 @@ msgstr "Python"
 msgid "Platform"
 msgstr "プラットフォーム"
 
-#: src/pac_manager/ui/dialogs.py:270 src/pac_manager/ui/preferences.py:761
+#: src/pac_manager/ui/dialogs.py:270 src/pac_manager/ui/preferences.py:775
 msgid "Configuration"
 msgstr "設定"
 
@@ -2001,11 +2001,11 @@ msgstr "PATHになし"
 msgid "External Binaries"
 msgstr "外部バイナリ"
 
-#: src/pac_manager/ui/dialogs.py:305 src/pac_manager/ui/preferences.py:628
+#: src/pac_manager/ui/dialogs.py:305 src/pac_manager/ui/preferences.py:642
 msgid "Secret Backend"
 msgstr "秘密情報バックエンド"
 
-#: src/pac_manager/ui/dialogs.py:307 src/pac_manager/ui/preferences.py:633
+#: src/pac_manager/ui/dialogs.py:307 src/pac_manager/ui/preferences.py:647
 msgid "Backend"
 msgstr "バックエンド"
 
@@ -2029,8 +2029,8 @@ msgstr "KeePassエントリグループ"
 msgid "Legacy Blowfish Migrated"
 msgstr "レガシーBlowfishをマイグレーション済み"
 
-#: src/pac_manager/ui/dialogs.py:323 src/pac_manager/ui/preferences.py:556
-#: src/pac_manager/ui/editor/connection_editor.py:1078
+#: src/pac_manager/ui/dialogs.py:323 src/pac_manager/ui/preferences.py:570
+#: src/pac_manager/ui/editor/connection_editor.py:1088
 msgid "Logging"
 msgstr "ログ"
 
@@ -2047,17 +2047,17 @@ msgstr "ディレクトリ"
 msgid "Pattern"
 msgstr "パターン"
 
-#: src/pac_manager/ui/dialogs.py:328 src/pac_manager/ui/preferences.py:596
+#: src/pac_manager/ui/dialogs.py:328 src/pac_manager/ui/preferences.py:610
 msgid "Timestamp Lines"
 msgstr "行にタイムスタンプ"
 
-#: src/pac_manager/ui/dialogs.py:329 src/pac_manager/ui/preferences.py:604
-#: src/pac_manager/ui/editor/connection_editor.py:1118
+#: src/pac_manager/ui/dialogs.py:329 src/pac_manager/ui/preferences.py:618
+#: src/pac_manager/ui/editor/connection_editor.py:1128
 msgid "Rotate Size (MB)"
 msgstr "ローテーションサイズ (MB)"
 
 #: src/pac_manager/ui/dialogs.py:342 src/pac_manager/ui/preferences.py:163
-#: src/pac_manager/ui/preferences.py:470 src/pac_manager/ui/preferences.py:518
+#: src/pac_manager/ui/preferences.py:484 src/pac_manager/ui/preferences.py:532
 #: src/pac_manager/ui/editor/connection_editor.py:623
 #: src/pac_manager/ui/editor/group_editor.py:411
 msgid "System"
@@ -2144,7 +2144,7 @@ msgstr "中文 (Zhōngwén)"
 msgid "日本語 (Nihongo)"
 msgstr "日本語 (Nihongo)"
 
-#: src/pac_manager/ui/preferences.py:149 src/pac_manager/ui/preferences.py:446
+#: src/pac_manager/ui/preferences.py:149 src/pac_manager/ui/preferences.py:460
 msgid "Appearance"
 msgstr "外観"
 
@@ -2245,7 +2245,7 @@ msgid "Maximum number of concurrent sessions"
 msgstr "同時セッションの最大数"
 
 #: src/pac_manager/ui/preferences.py:280
-#: src/pac_manager/ui/editor/connection_editor.py:1210
+#: src/pac_manager/ui/editor/connection_editor.py:1220
 msgid "Allow Local Commands"
 msgstr "ローカルコマンドを許可"
 
@@ -2328,162 +2328,173 @@ msgid ""
 msgstr "パスワードプロンプトを検出する正規表現。無効なパターンは保存されません"
 
 #: src/pac_manager/ui/preferences.py:385
+#: src/pac_manager/ui/editor/connection_editor.py:910
+msgid "Connected Pattern"
+msgstr "接続パターン"
+
+#: src/pac_manager/ui/preferences.py:389
+msgid ""
+"Regex marking a session connected when it appears in the output; empty = "
+"first output marks it connected. Invalid patterns are not saved"
+msgstr "出力に現れたときにセッションを接続とマークする正規表現。空欄の場合、最初の出力で接続とマークされます。無効なパターンは保存されません"
+
+#: src/pac_manager/ui/preferences.py:399
 msgid "Session Close Grace"
 msgstr "セッション終了猶予"
 
-#: src/pac_manager/ui/preferences.py:387
+#: src/pac_manager/ui/preferences.py:401
 msgid "Milliseconds to wait before force-killing a closing session"
 msgstr "閉じているセッションを強制的に終了するまでの待機ミリ秒数"
 
-#: src/pac_manager/ui/preferences.py:397
+#: src/pac_manager/ui/preferences.py:411
 msgid "Shutdown Grace"
 msgstr "終了猶予"
 
-#: src/pac_manager/ui/preferences.py:399
+#: src/pac_manager/ui/preferences.py:413
 msgid "Milliseconds to wait before force-killing sessions when PAC quits"
 msgstr "PAC 終了時にセッションを強制的に終了するまでの待機ミリ秒数"
 
-#: src/pac_manager/ui/preferences.py:409
+#: src/pac_manager/ui/preferences.py:423
 msgid "Expect Default Timeout"
 msgstr "Expect デフォルトタイムアウト"
 
-#: src/pac_manager/ui/preferences.py:411
+#: src/pac_manager/ui/preferences.py:425
 msgid "Timeout in milliseconds for expect rules whose own timeout is 0"
 msgstr "自身のタイムアウトが 0 の expect ルールに対するタイムアウト（ミリ秒）"
 
-#: src/pac_manager/ui/preferences.py:421
+#: src/pac_manager/ui/preferences.py:435
 msgid "Command Timeout"
 msgstr "コマンドタイムアウト"
 
-#: src/pac_manager/ui/preferences.py:423
+#: src/pac_manager/ui/preferences.py:437
 msgid "Timeout in seconds for pre/post and local commands"
 msgstr "事前/事後コマンドおよびローカルコマンドのタイムアウト（秒）"
 
-#: src/pac_manager/ui/preferences.py:439
+#: src/pac_manager/ui/preferences.py:453
 #: src/pac_manager/ui/editor/connection_editor.py:575
 msgid "Terminal"
 msgstr "ターミナル"
 
-#: src/pac_manager/ui/preferences.py:451
+#: src/pac_manager/ui/preferences.py:465
 #: src/pac_manager/ui/editor/connection_editor.py:605
 #: src/pac_manager/ui/editor/group_editor.py:403
 msgid "Font"
 msgstr "フォント"
 
-#: src/pac_manager/ui/preferences.py:458
+#: src/pac_manager/ui/preferences.py:472
 msgid "Color Theme"
 msgstr "カラースキーム"
 
-#: src/pac_manager/ui/preferences.py:459
+#: src/pac_manager/ui/preferences.py:473
 msgid "Terminal color palette"
 msgstr "ターミナルの色パレット"
 
-#: src/pac_manager/ui/preferences.py:471
+#: src/pac_manager/ui/preferences.py:485
 #: src/pac_manager/ui/editor/connection_editor.py:624
 #: src/pac_manager/ui/editor/group_editor.py:412
 msgid "Tango"
 msgstr "Tango"
 
-#: src/pac_manager/ui/preferences.py:472
+#: src/pac_manager/ui/preferences.py:486
 #: src/pac_manager/ui/editor/connection_editor.py:625
 #: src/pac_manager/ui/editor/group_editor.py:413
 msgid "Solarized Light"
 msgstr "Solarized Light"
 
-#: src/pac_manager/ui/preferences.py:473
+#: src/pac_manager/ui/preferences.py:487
 #: src/pac_manager/ui/editor/connection_editor.py:626
 #: src/pac_manager/ui/editor/group_editor.py:414
 msgid "Solarized Dark"
 msgstr "Solarized Dark"
 
-#: src/pac_manager/ui/preferences.py:474
+#: src/pac_manager/ui/preferences.py:488
 #: src/pac_manager/ui/editor/connection_editor.py:627
 #: src/pac_manager/ui/editor/group_editor.py:415
 msgid "Dracula"
 msgstr "Dracula"
 
-#: src/pac_manager/ui/preferences.py:475
+#: src/pac_manager/ui/preferences.py:489
 #: src/pac_manager/ui/editor/connection_editor.py:628
 #: src/pac_manager/ui/editor/group_editor.py:416
 msgid "Nord"
 msgstr "Nord"
 
-#: src/pac_manager/ui/preferences.py:476
+#: src/pac_manager/ui/preferences.py:490
 #: src/pac_manager/ui/editor/connection_editor.py:629
 #: src/pac_manager/ui/editor/group_editor.py:417
 msgid "One Dark"
 msgstr "One Dark"
 
-#: src/pac_manager/ui/preferences.py:487
+#: src/pac_manager/ui/preferences.py:501
 msgid "Scrollback Lines"
 msgstr "スクロールバック行数"
 
-#: src/pac_manager/ui/preferences.py:488
+#: src/pac_manager/ui/preferences.py:502
 msgid "Number of lines to keep in scrollback buffer"
 msgstr "スクロールバックバッファに保持する行数"
 
-#: src/pac_manager/ui/preferences.py:497
+#: src/pac_manager/ui/preferences.py:511
 msgid "Cursor Shape"
 msgstr "カーソル形状"
 
-#: src/pac_manager/ui/preferences.py:498
+#: src/pac_manager/ui/preferences.py:512
 msgid "Block"
 msgstr "ブロック"
 
-#: src/pac_manager/ui/preferences.py:498
+#: src/pac_manager/ui/preferences.py:512
 msgid "I-Beam"
 msgstr "Iビーム"
 
-#: src/pac_manager/ui/preferences.py:498
+#: src/pac_manager/ui/preferences.py:512
 msgid "Underline"
 msgstr "下線"
 
-#: src/pac_manager/ui/preferences.py:510
+#: src/pac_manager/ui/preferences.py:524
 msgid "Cursor Blink"
 msgstr "カーソルの点滅"
 
-#: src/pac_manager/ui/preferences.py:517
+#: src/pac_manager/ui/preferences.py:531
 msgid "Bell Mode"
 msgstr "ベルモード"
 
-#: src/pac_manager/ui/preferences.py:518
+#: src/pac_manager/ui/preferences.py:532
 msgid "Visual"
 msgstr "ビジュアル"
 
-#: src/pac_manager/ui/preferences.py:518
+#: src/pac_manager/ui/preferences.py:532
 msgid "None"
 msgstr "なし"
 
-#: src/pac_manager/ui/preferences.py:528
+#: src/pac_manager/ui/preferences.py:542
 msgid "Copy on Select"
 msgstr "選択でコピー"
 
-#: src/pac_manager/ui/preferences.py:529
+#: src/pac_manager/ui/preferences.py:543
 msgid "Automatically copy selected text to clipboard"
 msgstr "選択したテキストを自動的にクリップボードへコピー"
 
-#: src/pac_manager/ui/preferences.py:536
+#: src/pac_manager/ui/preferences.py:550
 msgid "Middle-Click Paste"
 msgstr "中クリックでペースト"
 
-#: src/pac_manager/ui/preferences.py:537
+#: src/pac_manager/ui/preferences.py:551
 msgid "Paste clipboard on middle-click"
 msgstr "中クリックでクリップボードをペースト"
 
-#: src/pac_manager/ui/preferences.py:544
+#: src/pac_manager/ui/preferences.py:558
 msgid "Word Characters"
 msgstr "ワード文字"
 
-#: src/pac_manager/ui/preferences.py:563
-#: src/pac_manager/ui/editor/connection_editor.py:1083
+#: src/pac_manager/ui/preferences.py:577
+#: src/pac_manager/ui/editor/connection_editor.py:1093
 msgid "Session Logging"
 msgstr "セッションログ"
 
-#: src/pac_manager/ui/preferences.py:569
+#: src/pac_manager/ui/preferences.py:583
 msgid "Automatically Keep Session Logs"
 msgstr "セッションログを自動的に保持"
 
-#: src/pac_manager/ui/preferences.py:572
+#: src/pac_manager/ui/preferences.py:586
 msgid ""
 "Every session is recorded. With this off, recordings are temporary and are "
 "kept only with the Save Session Log action."
@@ -2491,120 +2502,120 @@ msgstr ""
 "すべてのセッションは記録されます。オフにすると記録は一時となり、「セッション"
 "ログを保存」操作でのみ保持されます。"
 
-#: src/pac_manager/ui/preferences.py:582
-#: src/pac_manager/ui/editor/connection_editor.py:1094
+#: src/pac_manager/ui/preferences.py:596
+#: src/pac_manager/ui/editor/connection_editor.py:1104
 msgid "Log Directory"
 msgstr "ログディレクトリ"
 
-#: src/pac_manager/ui/preferences.py:589
-#: src/pac_manager/ui/editor/connection_editor.py:1100
+#: src/pac_manager/ui/preferences.py:603
+#: src/pac_manager/ui/editor/connection_editor.py:1110
 msgid "Filename Pattern"
 msgstr "ファイル名パターン"
 
-#: src/pac_manager/ui/preferences.py:597
+#: src/pac_manager/ui/preferences.py:611
 msgid "Prefix each line with [YYYY-MM-DD HH:MM:SS]"
 msgstr "各行の先頭に [YYYY-MM-DD HH:MM:SS] を付加"
 
-#: src/pac_manager/ui/preferences.py:606
+#: src/pac_manager/ui/preferences.py:620
 msgid "Rotate log file when it reaches this size (0 = disabled)"
 msgstr "ログファイルがこのサイズに達したらローテーション (0 = 無効)"
 
-#: src/pac_manager/ui/preferences.py:621
+#: src/pac_manager/ui/preferences.py:635
 msgid "Secrets"
 msgstr "秘密情報"
 
-#: src/pac_manager/ui/preferences.py:634
+#: src/pac_manager/ui/preferences.py:648
 msgid "Where to store passwords and passphrases"
 msgstr "パスワードとパスフレーズの保存先"
 
-#: src/pac_manager/ui/preferences.py:644
+#: src/pac_manager/ui/preferences.py:658
 msgid "KeePassXC Settings"
 msgstr "KeePassXC設定"
 
-#: src/pac_manager/ui/preferences.py:650
+#: src/pac_manager/ui/preferences.py:664
 msgid "Database File"
 msgstr "データベースファイル"
 
-#: src/pac_manager/ui/preferences.py:664
+#: src/pac_manager/ui/preferences.py:678
 msgid "Entry Group"
 msgstr "エントリグループ"
 
-#: src/pac_manager/ui/preferences.py:683
+#: src/pac_manager/ui/preferences.py:697
 msgid "Cluster Defaults"
 msgstr "クラスタのデフォルト"
 
-#: src/pac_manager/ui/preferences.py:688
+#: src/pac_manager/ui/preferences.py:702
 msgid "Default Broadcast"
 msgstr "デフォルトのブロードキャスト"
 
-#: src/pac_manager/ui/preferences.py:689
+#: src/pac_manager/ui/preferences.py:703
 msgid "Enable broadcast for new clusters by default"
 msgstr "新しいクラスタでデフォルトとしてブロードキャストを有効化"
 
-#: src/pac_manager/ui/preferences.py:696
+#: src/pac_manager/ui/preferences.py:710
 msgid "Show Badge on Tabs"
 msgstr "タブにバッジを表示"
 
-#: src/pac_manager/ui/preferences.py:697
+#: src/pac_manager/ui/preferences.py:711
 msgid "Show cluster badge on cluster member tabs"
 msgstr "クラスタメンバーのタブにクラスタバッジを表示"
 
-#: src/pac_manager/ui/preferences.py:713
+#: src/pac_manager/ui/preferences.py:727
 msgid "Custom Shortcuts"
 msgstr "カスタムショートカット"
 
-#: src/pac_manager/ui/preferences.py:715
+#: src/pac_manager/ui/preferences.py:729
 msgid "Override default keyboard shortcuts. Leave empty to use defaults."
 msgstr ""
 "デフォルトのキーボードショートカットを上書きします。空のままにするとデフォル"
 "トを使用します。"
 
-#: src/pac_manager/ui/preferences.py:756
-#: src/pac_manager/ui/editor/connection_editor.py:1132
+#: src/pac_manager/ui/preferences.py:770
+#: src/pac_manager/ui/editor/connection_editor.py:1142
 msgid "Advanced"
 msgstr "詳細"
 
-#: src/pac_manager/ui/preferences.py:766
+#: src/pac_manager/ui/preferences.py:780
 msgid "Config File"
 msgstr "設定ファイル"
 
-#: src/pac_manager/ui/preferences.py:775
+#: src/pac_manager/ui/preferences.py:789
 msgid "Open Config Folder"
 msgstr "設定フォルダを開く"
 
-#: src/pac_manager/ui/preferences.py:776
+#: src/pac_manager/ui/preferences.py:790
 msgid "Open the configuration directory in file manager"
 msgstr "ファイルマネージャで設定ディレクトリを開く"
 
-#: src/pac_manager/ui/preferences.py:784
+#: src/pac_manager/ui/preferences.py:798
 msgid "Reset All Preferences"
 msgstr "すべての設定をリセット"
 
-#: src/pac_manager/ui/preferences.py:785
+#: src/pac_manager/ui/preferences.py:799
 msgid "Restore all settings to defaults"
 msgstr "すべての設定をデフォルトに戻す"
 
-#: src/pac_manager/ui/preferences.py:1025
+#: src/pac_manager/ui/preferences.py:1057
 msgid "Auto"
 msgstr "自動"
 
-#: src/pac_manager/ui/preferences.py:1026
+#: src/pac_manager/ui/preferences.py:1058
 msgid "Encrypted file (master password)"
 msgstr "暗号化ファイル (マスターパスワード)"
 
-#: src/pac_manager/ui/preferences.py:1027
+#: src/pac_manager/ui/preferences.py:1059
 msgid "System keyring"
 msgstr "システムキーリング"
 
-#: src/pac_manager/ui/preferences.py:1028
+#: src/pac_manager/ui/preferences.py:1060
 msgid "KeePassXC"
 msgstr "KeePassXC"
 
-#: src/pac_manager/ui/preferences.py:1032
+#: src/pac_manager/ui/preferences.py:1064
 msgid "None (secrets are not saved)"
 msgstr "なし（秘密は保存されません）"
 
-#: src/pac_manager/ui/preferences.py:1054
+#: src/pac_manager/ui/preferences.py:1086
 #, python-brace-format
 msgid ""
 "PAC Manager will store your passwords in a different place.\n"
@@ -2623,7 +2634,7 @@ msgstr ""
 "現在のバックエンドに保存されたパスワードは新しいバックエンドにコピーできま"
 "す。 古いバックエンドのコピーは決して削除されません。"
 
-#: src/pac_manager/ui/preferences.py:1062
+#: src/pac_manager/ui/preferences.py:1094
 msgid ""
 "\n"
 "\n"
@@ -2635,19 +2646,19 @@ msgstr ""
 "警告：「なし」バックエンドはパスワードをメモリ上にのみ保持します。PAC "
 "Manager の終了時に失われます。"
 
-#: src/pac_manager/ui/preferences.py:1066
+#: src/pac_manager/ui/preferences.py:1098
 msgid "Change Secret Backend?"
 msgstr "秘密ストレージバックエンドを変更しますか？"
 
-#: src/pac_manager/ui/preferences.py:1070
+#: src/pac_manager/ui/preferences.py:1102
 msgid "Switch without migrating"
 msgstr "移行せずに切り替える"
 
-#: src/pac_manager/ui/preferences.py:1071
+#: src/pac_manager/ui/preferences.py:1103
 msgid "Switch and migrate"
 msgstr "切り替えて移行する"
 
-#: src/pac_manager/ui/preferences.py:1211
+#: src/pac_manager/ui/preferences.py:1243
 #, python-brace-format
 msgid ""
 "Migrated {moved} of {total} secrets. {count} could not be copied; they are "
@@ -2656,33 +2667,33 @@ msgstr ""
 "{total} 件の秘密のうち {moved} 件を移行しました。{count} 件はコピーできません"
 "でした。旧バックエンドに残ります。"
 
-#: src/pac_manager/ui/preferences.py:1215
+#: src/pac_manager/ui/preferences.py:1247
 msgid "There were no saved secrets to migrate."
 msgstr "移行する保存済みの秘密はありませんでした。"
 
-#: src/pac_manager/ui/preferences.py:1217
+#: src/pac_manager/ui/preferences.py:1249
 #, python-brace-format
 msgid "Migrated {moved} secrets."
 msgstr "{moved} 件の秘密を移行しました。"
 
-#: src/pac_manager/ui/preferences.py:1219
+#: src/pac_manager/ui/preferences.py:1251
 msgid "Secret Backend Changed"
 msgstr "秘密ストレージバックエンドを変更しました"
 
-#: src/pac_manager/ui/preferences.py:1231
+#: src/pac_manager/ui/preferences.py:1263
 #, python-brace-format
 msgid "Could not migrate your secrets: {error}"
 msgstr "秘密を移行できませんでした: {error}"
 
-#: src/pac_manager/ui/preferences.py:1233
+#: src/pac_manager/ui/preferences.py:1265
 msgid "Migration Failed"
 msgstr "移行に失敗しました"
 
-#: src/pac_manager/ui/preferences.py:1280
+#: src/pac_manager/ui/preferences.py:1312
 msgid "Reset All Preferences?"
 msgstr "すべての設定をリセットしますか?"
 
-#: src/pac_manager/ui/preferences.py:1282
+#: src/pac_manager/ui/preferences.py:1314
 msgid ""
 "This will restore all settings to their default values. This action cannot "
 "be undone."
@@ -3226,7 +3237,7 @@ msgid "Edit Connection: {name}"
 msgstr "接続を編集: {name}"
 
 #: src/pac_manager/ui/editor/connection_editor.py:238
-#: src/pac_manager/ui/editor/connection_editor.py:2447
+#: src/pac_manager/ui/editor/connection_editor.py:2464
 #: src/pac_manager/ui/editor/keybindings_editor.py:245
 #: src/pac_manager/ui/editor/cluster_editor.py:170
 #: src/pac_manager/ui/editor/cluster_editor.py:458
@@ -3256,7 +3267,7 @@ msgid "Select the parent group"
 msgstr "親グループを選択"
 
 #: src/pac_manager/ui/editor/connection_editor.py:339
-#: src/pac_manager/ui/editor/connection_editor.py:2399
+#: src/pac_manager/ui/editor/connection_editor.py:2416
 #: src/pac_manager/ui/editor/group_editor.py:263
 #: src/pac_manager/ui/editor/group_editor.py:654
 msgid "Root"
@@ -3384,7 +3395,7 @@ msgid "Connection Variables"
 msgstr "接続変数"
 
 #: src/pac_manager/ui/editor/connection_editor.py:666
-#: src/pac_manager/ui/editor/connection_editor.py:1864
+#: src/pac_manager/ui/editor/connection_editor.py:1881
 #: src/pac_manager/ui/editor/cluster_editor.py:422
 #: src/pac_manager/ui/editor/cluster_editor.py:517
 #: src/pac_manager/ui/editor/group_editor.py:304
@@ -3447,8 +3458,8 @@ msgid "Local commands to run after disconnecting"
 msgstr "切断後に実行するローカルコマンド"
 
 #: src/pac_manager/ui/editor/connection_editor.py:778
-#: src/pac_manager/ui/editor/connection_editor.py:1147
-#: src/pac_manager/ui/editor/connection_editor.py:1173
+#: src/pac_manager/ui/editor/connection_editor.py:1157
+#: src/pac_manager/ui/editor/connection_editor.py:1183
 msgid "Add"
 msgstr "追加"
 
@@ -3548,11 +3559,16 @@ msgstr "SSH がリンク切れと判定するまでのロス数"
 msgid "Leave empty to use the global pattern"
 msgstr "空欄にするとグローバルパターンを使用します"
 
-#: src/pac_manager/ui/editor/connection_editor.py:913
+#: src/pac_manager/ui/editor/connection_editor.py:915
+msgid ""
+"Leave empty to use the global pattern (empty marks connected on first output)"
+msgstr "空欄にするとグローバルパターンを使用します（空欄の場合、最初の出力で接続とみなします）"
+
+#: src/pac_manager/ui/editor/connection_editor.py:923
 msgid "Port Forwards"
 msgstr "ポートフォワード"
 
-#: src/pac_manager/ui/editor/connection_editor.py:916
+#: src/pac_manager/ui/editor/connection_editor.py:926
 msgid ""
 "Tunnels opened with this SSH connection: local (-L), remote (-R) or a "
 "dynamic SOCKS proxy (-D)"
@@ -3560,150 +3576,150 @@ msgstr ""
 "このSSH接続で開くトンネル: ローカル (-L)、リモート (-R)、または動的SOCKSプロ"
 "キシ (-D)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:920
+#: src/pac_manager/ui/editor/connection_editor.py:930
 msgid "Add…"
 msgstr "追加…"
 
-#: src/pac_manager/ui/editor/connection_editor.py:933
+#: src/pac_manager/ui/editor/connection_editor.py:943
 msgid "Local (-L)"
 msgstr "ローカル (-L)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:933
+#: src/pac_manager/ui/editor/connection_editor.py:943
 msgid "Remote (-R)"
 msgstr "リモート (-R)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:933
+#: src/pac_manager/ui/editor/connection_editor.py:943
 msgid "Dynamic SOCKS (-D)"
 msgstr "動的SOCKS (-D)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:954
+#: src/pac_manager/ui/editor/connection_editor.py:964
 msgid "Too Many Port Forwards"
 msgstr "ポートフォワードが多すぎます"
 
-#: src/pac_manager/ui/editor/connection_editor.py:955
+#: src/pac_manager/ui/editor/connection_editor.py:965
 msgid "A connection supports at most 16 port forwards."
 msgstr "1つの接続が対応するポートフォワードは最大16個です。"
 
-#: src/pac_manager/ui/editor/connection_editor.py:986
+#: src/pac_manager/ui/editor/connection_editor.py:996
 msgid "Enable this forward"
 msgstr "このフォワードを有効化"
 
-#: src/pac_manager/ui/editor/connection_editor.py:992
+#: src/pac_manager/ui/editor/connection_editor.py:1002
 msgid "Remove this forward"
 msgstr "このフォワードを削除"
 
-#: src/pac_manager/ui/editor/connection_editor.py:999
+#: src/pac_manager/ui/editor/connection_editor.py:1009
 msgid "Bind address"
 msgstr "バインドアドレス"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1003
+#: src/pac_manager/ui/editor/connection_editor.py:1013
 msgid "Listen port"
 msgstr "リッスンポート"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1008
+#: src/pac_manager/ui/editor/connection_editor.py:1018
 msgid "Target host"
 msgstr "接続先ホスト"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1012
+#: src/pac_manager/ui/editor/connection_editor.py:1022
 msgid "Target port"
 msgstr "接続先ポート"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1084
+#: src/pac_manager/ui/editor/connection_editor.py:1094
 msgid "Configure session log file output"
 msgstr "セッションログファイルの出力を設定"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1087
+#: src/pac_manager/ui/editor/connection_editor.py:1097
 msgid "Enable Session Logging"
 msgstr "セッションログを有効化"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1088
+#: src/pac_manager/ui/editor/connection_editor.py:1098
 msgid "Write session output to log file"
 msgstr "セッション出力をログファイルに書き込み"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1095
+#: src/pac_manager/ui/editor/connection_editor.py:1105
 msgid "e.g., ~/.local/state/pac-manager/logs"
 msgstr "例: ~/.local/state/pac-manager/logs"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1101
+#: src/pac_manager/ui/editor/connection_editor.py:1111
 msgid "%n_%Y%m%d_%H%M%S.log"
 msgstr "%n_%Y%m%d_%H%M%S.log"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1106
+#: src/pac_manager/ui/editor/connection_editor.py:1116
 msgid "Log Path Preview"
 msgstr "ログパスのプレビュー"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1107
+#: src/pac_manager/ui/editor/connection_editor.py:1117
 msgid "Preview will appear here"
 msgstr "プレビューがここに表示されます"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1112
+#: src/pac_manager/ui/editor/connection_editor.py:1122
 msgid "Timestamp Each Line"
 msgstr "各行にタイムスタンプ"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1113
+#: src/pac_manager/ui/editor/connection_editor.py:1123
 msgid "Prefix each line with timestamp"
 msgstr "各行の先頭にタイムスタンプを付加"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1119
+#: src/pac_manager/ui/editor/connection_editor.py:1129
 msgid "0 = no rotation"
 msgstr "0 = ローテーションなし"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1137
-#: src/pac_manager/ui/editor/connection_editor.py:1142
+#: src/pac_manager/ui/editor/connection_editor.py:1147
+#: src/pac_manager/ui/editor/connection_editor.py:1152
 msgid "Extra Arguments"
 msgstr "追加引数"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1138
+#: src/pac_manager/ui/editor/connection_editor.py:1148
 msgid "Additional arguments passed to the connection command"
 msgstr "接続コマンドに渡される追加引数"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1163
-#: src/pac_manager/ui/editor/connection_editor.py:1168
+#: src/pac_manager/ui/editor/connection_editor.py:1173
+#: src/pac_manager/ui/editor/connection_editor.py:1178
 msgid "Environment Variables"
 msgstr "環境変数"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1164
+#: src/pac_manager/ui/editor/connection_editor.py:1174
 msgid "Additional environment variables for the connection"
 msgstr "接続の追加環境変数"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1189
-#: src/pac_manager/ui/editor/connection_editor.py:1192
+#: src/pac_manager/ui/editor/connection_editor.py:1199
+#: src/pac_manager/ui/editor/connection_editor.py:1202
 msgid "Open In"
 msgstr "開く場所"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1193
+#: src/pac_manager/ui/editor/connection_editor.py:1203
 msgid "Where to open the session"
 msgstr "セッションを開く場所"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1202
+#: src/pac_manager/ui/editor/connection_editor.py:1212
 msgid "Ask Before Close"
 msgstr "閉じる前に確認"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1204
+#: src/pac_manager/ui/editor/connection_editor.py:1214
 msgid "Confirm before closing tab with active session"
 msgstr "アクティブなセッションがあるタブを閉じる前に確認"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1211
+#: src/pac_manager/ui/editor/connection_editor.py:1221
 msgid "Allow pre/post commands to run"
 msgstr "事前/事後コマンドの実行を許可"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1223
+#: src/pac_manager/ui/editor/connection_editor.py:1233
 msgid "RDP Password"
 msgstr "RDPパスワード"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1227
+#: src/pac_manager/ui/editor/connection_editor.py:1237
 msgid "VNC Password"
 msgstr "VNCパスワード"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1233
+#: src/pac_manager/ui/editor/connection_editor.py:1243
 msgid "No password set"
 msgstr "パスワードが設定されていません"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1271
+#: src/pac_manager/ui/editor/connection_editor.py:1281
 msgid "Password copied to clipboard"
 msgstr "パスワードをクリップボードにコピーしました"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1432
+#: src/pac_manager/ui/editor/connection_editor.py:1443
 #: src/pac_manager/ui/editor/cluster_editor.py:676
 #: src/pac_manager/ui/editor/cluster_editor.py:803
 #: src/pac_manager/ui/editor/cluster_editor.py:939
@@ -3711,251 +3727,251 @@ msgstr "パスワードをクリップボードにコピーしました"
 msgid "Name is required"
 msgstr "名前は必須です"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1449
+#: src/pac_manager/ui/editor/connection_editor.py:1460
 msgid "Host is required for this connection type"
 msgstr "この接続タイプではホストが必須です"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1457
-#: src/pac_manager/ui/editor/connection_editor.py:1475
-#: src/pac_manager/ui/editor/connection_editor.py:1494
+#: src/pac_manager/ui/editor/connection_editor.py:1468
+#: src/pac_manager/ui/editor/connection_editor.py:1486
+#: src/pac_manager/ui/editor/connection_editor.py:1505
 #: src/pac_manager/ui/editor/group_editor.py:528
 msgid "Port must be between 1 and 65535"
 msgstr "ポートは1から65535の間で指定してください"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1466
+#: src/pac_manager/ui/editor/connection_editor.py:1477
 msgid "Host is required for RDP"
 msgstr "RDPではホストが必須です"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1485
+#: src/pac_manager/ui/editor/connection_editor.py:1496
 msgid "Host is required for VNC"
 msgstr "VNCではホストが必須です"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1573
+#: src/pac_manager/ui/editor/connection_editor.py:1584
 msgid "Password (saved)"
 msgstr "パスワード (保存済み)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1821
+#: src/pac_manager/ui/editor/connection_editor.py:1838
 #: src/pac_manager/ui/editor/group_editor.py:719
 msgid "Secret (stored in secret store)"
 msgstr "秘密情報 (秘密情報ストアに保存)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1853
+#: src/pac_manager/ui/editor/connection_editor.py:1870
 #: src/pac_manager/ui/editor/group_editor.py:751
 msgid "Secret (inherited)"
 msgstr "秘密情報 (継承)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1855
+#: src/pac_manager/ui/editor/connection_editor.py:1872
 #: src/pac_manager/ui/editor/group_editor.py:753
 #, python-brace-format
 msgid "{} (inherited)"
 msgstr "{} (継承)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1865
+#: src/pac_manager/ui/editor/connection_editor.py:1882
 #: src/pac_manager/ui/editor/group_editor.py:763
 msgid "Enter variable name:"
 msgstr "変数名を入力:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1878
+#: src/pac_manager/ui/editor/connection_editor.py:1895
 #: src/pac_manager/ui/editor/group_editor.py:776
 #, python-brace-format
 msgid "Variable '{}' already exists"
 msgstr "変数 '{}' は既に存在します"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1888
+#: src/pac_manager/ui/editor/connection_editor.py:1905
 #: src/pac_manager/ui/editor/group_editor.py:786
 #, python-brace-format
 msgid "Variable '{}' is inherited from parent group"
 msgstr "変数 '{}' は親グループから継承されています"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1904
+#: src/pac_manager/ui/editor/connection_editor.py:1921
 #: src/pac_manager/ui/editor/cluster_editor.py:574
 #: src/pac_manager/ui/editor/group_editor.py:807
 msgid "Edit Variable"
 msgstr "変数を編集"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1905
+#: src/pac_manager/ui/editor/connection_editor.py:1922
 #: src/pac_manager/ui/editor/group_editor.py:808
 #, python-brace-format
 msgid "Enter new value for '{}':"
 msgstr "'{}' の新しい値を入力:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1924
+#: src/pac_manager/ui/editor/connection_editor.py:1941
 #: src/pac_manager/ui/editor/cluster_editor.py:588
 msgid "Remove Variable"
 msgstr "変数を削除"
 
-#: src/pac_manager/ui/editor/connection_editor.py:1925
+#: src/pac_manager/ui/editor/connection_editor.py:1942
 #, python-brace-format
 msgid "Are you sure you want to remove variable '{}'?"
 msgstr "変数 '{}' を削除しますか?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2022
+#: src/pac_manager/ui/editor/connection_editor.py:2039
 msgid "Enter command:"
 msgstr "コマンドを入力:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2051
-#: src/pac_manager/ui/editor/connection_editor.py:2152
-#: src/pac_manager/ui/editor/connection_editor.py:2200
-#: src/pac_manager/ui/editor/connection_editor.py:2238
-#: src/pac_manager/ui/editor/connection_editor.py:2280
-#: src/pac_manager/ui/editor/connection_editor.py:2335
-#: src/pac_manager/ui/editor/connection_editor.py:2374
+#: src/pac_manager/ui/editor/connection_editor.py:2068
+#: src/pac_manager/ui/editor/connection_editor.py:2169
+#: src/pac_manager/ui/editor/connection_editor.py:2217
+#: src/pac_manager/ui/editor/connection_editor.py:2255
+#: src/pac_manager/ui/editor/connection_editor.py:2297
+#: src/pac_manager/ui/editor/connection_editor.py:2352
+#: src/pac_manager/ui/editor/connection_editor.py:2391
 msgid "Select an entry first"
 msgstr "まずエントリを選択してください"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2057
+#: src/pac_manager/ui/editor/connection_editor.py:2074
 msgid "Edit command:"
 msgstr "コマンドを編集:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2098
+#: src/pac_manager/ui/editor/connection_editor.py:2115
 #, python-brace-format
 msgid "Expect: {pattern}  →  Send: {send}"
 msgstr "Expect: {pattern}  →  送信: {send}"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2099
+#: src/pac_manager/ui/editor/connection_editor.py:2116
 msgid "(no pattern)"
 msgstr "(パターンなし)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2100
+#: src/pac_manager/ui/editor/connection_editor.py:2117
 msgid "(nothing)"
 msgstr "(なし)"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2108
+#: src/pac_manager/ui/editor/connection_editor.py:2125
 msgid "Add Expect Rule"
 msgstr "Expectルールを追加"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2109
+#: src/pac_manager/ui/editor/connection_editor.py:2126
 msgid "Pattern to match (regex):"
 msgstr "一致させるパターン (正規表現):"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2129
+#: src/pac_manager/ui/editor/connection_editor.py:2146
 msgid "Config store unavailable"
 msgstr "設定ストアが利用できません"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2162
+#: src/pac_manager/ui/editor/connection_editor.py:2179
 msgid "Remove Expect Rule"
 msgstr "Expectルールを削除"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2163
+#: src/pac_manager/ui/editor/connection_editor.py:2180
 #, python-brace-format
 msgid "Remove the rule matching '{pattern}'?"
 msgstr "パターン '{pattern}' に一致するルールを削除しますか?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2180
+#: src/pac_manager/ui/editor/connection_editor.py:2197
 msgid "Add Pre-Command"
 msgstr "事前コマンドを追加"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2191
+#: src/pac_manager/ui/editor/connection_editor.py:2208
 msgid "Edit Pre-Command"
 msgstr "事前コマンドを編集"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2210
+#: src/pac_manager/ui/editor/connection_editor.py:2227
 msgid "Remove Pre-Command"
 msgstr "事前コマンドを削除"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2211
-#: src/pac_manager/ui/editor/connection_editor.py:2249
+#: src/pac_manager/ui/editor/connection_editor.py:2228
+#: src/pac_manager/ui/editor/connection_editor.py:2266
 #, python-brace-format
 msgid "Remove '{command}'?"
 msgstr "'{command}' を削除しますか?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2218
+#: src/pac_manager/ui/editor/connection_editor.py:2235
 msgid "Add Post-Command"
 msgstr "事後コマンドを追加"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2229
+#: src/pac_manager/ui/editor/connection_editor.py:2246
 msgid "Edit Post-Command"
 msgstr "事後コマンドを編集"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2248
+#: src/pac_manager/ui/editor/connection_editor.py:2265
 msgid "Remove Post-Command"
 msgstr "事後コマンドを削除"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2262
+#: src/pac_manager/ui/editor/connection_editor.py:2279
 msgid "Add Extra Argument"
 msgstr "追加引数を追加"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2272
+#: src/pac_manager/ui/editor/connection_editor.py:2289
 msgid "Edit Extra Argument"
 msgstr "追加引数を編集"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2290
+#: src/pac_manager/ui/editor/connection_editor.py:2307
 msgid "Remove Extra Argument"
 msgstr "追加引数を削除"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2291
+#: src/pac_manager/ui/editor/connection_editor.py:2308
 #, python-brace-format
 msgid "Remove '{arg}'?"
 msgstr "'{arg}' を削除しますか?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2305
+#: src/pac_manager/ui/editor/connection_editor.py:2322
 msgid "Add Environment Variable"
 msgstr "環境変数を追加"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2306
-#: src/pac_manager/ui/editor/connection_editor.py:2342
+#: src/pac_manager/ui/editor/connection_editor.py:2323
+#: src/pac_manager/ui/editor/connection_editor.py:2359
 msgid "Enter NAME=VALUE:"
 msgstr "NAME=VALUEを入力:"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2316
-#: src/pac_manager/ui/editor/connection_editor.py:2352
+#: src/pac_manager/ui/editor/connection_editor.py:2333
+#: src/pac_manager/ui/editor/connection_editor.py:2369
 msgid "Enter the variable as NAME=VALUE"
 msgstr "変数をNAME=VALUEの形式で入力"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2321
-#: src/pac_manager/ui/editor/connection_editor.py:2357
+#: src/pac_manager/ui/editor/connection_editor.py:2338
+#: src/pac_manager/ui/editor/connection_editor.py:2374
 msgid "Variable name is empty"
 msgstr "変数名が空です"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2341
+#: src/pac_manager/ui/editor/connection_editor.py:2358
 msgid "Edit Environment Variable"
 msgstr "環境変数を編集"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2384
+#: src/pac_manager/ui/editor/connection_editor.py:2401
 msgid "Remove Environment Variable"
 msgstr "環境変数を削除"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2385
+#: src/pac_manager/ui/editor/connection_editor.py:2402
 #, python-brace-format
 msgid "Remove '{key}'?"
 msgstr "'{key}' を削除しますか?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2437
+#: src/pac_manager/ui/editor/connection_editor.py:2454
 msgid "No clusters defined"
 msgstr "クラスタが定義されていません"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2438
+#: src/pac_manager/ui/editor/connection_editor.py:2455
 msgid "Create clusters via the Clusters editor"
 msgstr "クラスタエディタでクラスタを作成"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2445
+#: src/pac_manager/ui/editor/connection_editor.py:2462
 #: src/pac_manager/ui/editor/group_editor.py:221
 msgid "Discard unsaved changes?"
 msgstr "未保存の変更を破棄しますか?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2446
+#: src/pac_manager/ui/editor/connection_editor.py:2463
 #: src/pac_manager/ui/editor/group_editor.py:222
 msgid "You have unsaved changes. Do you want to discard them?"
 msgstr "未保存の変更があります。破棄しますか?"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2447
+#: src/pac_manager/ui/editor/connection_editor.py:2464
 #: src/pac_manager/ui/editor/group_editor.py:223
 msgid "Discard"
 msgstr "破棄"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2580
+#: src/pac_manager/ui/editor/connection_editor.py:2597
 msgid "Invalid Port Forward"
 msgstr "不正なポートフォワード"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2614
+#: src/pac_manager/ui/editor/connection_editor.py:2634
 msgid "Invalid Network Settings"
 msgstr "無効なネットワーク設定"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2793
+#: src/pac_manager/ui/editor/connection_editor.py:2813
 msgid "Validation Error"
 msgstr "検証エラー"
 
-#: src/pac_manager/ui/editor/connection_editor.py:2810
+#: src/pac_manager/ui/editor/connection_editor.py:2830
 msgid "Notice"
 msgstr "通知"
 

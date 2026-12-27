@@ -312,6 +312,26 @@ def _optional_int(
     _int_in_range(value, path, minimum, maximum)
 
 
+def _number_in_range(
+    value: Any,
+    path: str,
+    minimum: float,
+    maximum: float | None = None,
+) -> None:
+    """Require an int/float (bools rejected) within an inclusive range.
+
+    Used for the fractional-second timeout settings; a YAML ``3`` and ``3.0``
+    both validate, so an integer in the file is accepted where a float is
+    expected.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValidationError(path, "type", "must be a number")
+    if value < minimum:
+        raise ValidationError(path, "range", f"must be >= {minimum}")
+    if maximum is not None and value > maximum:
+        raise ValidationError(path, "range", f"must be <= {maximum}")
+
+
 def _uuid4_hex(value: Any, path: str, *, optional: bool = False) -> None:
     """Require a canonical lowercase UUID4 hex string."""
     if value is None:
@@ -440,7 +460,12 @@ class BehaviorSettings(_Model):
     auto_save_interval_seconds: int = 30
     allow_local_commands: bool = True
     when_no_tabs: WhenNoTabs = WhenNoTabs.PLACEHOLDER
-    connect_timeout: int = 40
+    # SSH connect timeout (seconds). This field already existed with a
+    # Preferences row but was never consumed — ``build_ssh`` hard-coded
+    # ``ConnectTimeout=10``. It is now wired; the default is lowered 40 -> 10 to
+    # match the long-standing *effective* value, so wiring it does not silently
+    # slow dead-host detection. Configs that stored an explicit value keep it.
+    connect_timeout: int = 10
     max_sessions: int = 200
     # P2-13: whether a tab moved or exploded into another window may keep its
     # live session running after the window it came from is closed. Off by
@@ -448,6 +473,19 @@ class BehaviorSettings(_Model):
     # windows) then ends every session in the application, so nothing lingers
     # unnoticed. Additive with a default — old configs simply get ``False``.
     sessions_outlive_window: bool = False
+    # --- Connection detection, timeouts & lifecycle (2026-12-26) -----------
+    # Previously hard-coded constants, now surfaced in Preferences. Defaults
+    # preserve the historical effective values exactly.
+    server_alive_interval: int = 60  # SSH keepalive probe interval (s); 0 disables
+    server_alive_count_max: int = 3  # probes before ssh declares the link dead
+    startup_failure_seconds: float = 3.0  # a fast non-zero exit counts as a failure
+    connecting_timeout_seconds: int = 10  # stop the "Connecting…" spinner after this long
+    test_timeout: float = 10.0  # default "Test Connection" probe timeout (s)
+    password_prompt: str = r"(?i)(password|passphrase|passcode)\s*:? ?$"
+    session_close_grace_ms: int = 2000  # SIGTERM -> SIGKILL window per session
+    session_shutdown_grace_ms: int = 3000  # application-shutdown grace window
+    expect_default_timeout_ms: int = 15000  # used when a rule's timeout_ms is 0
+    command_timeout_seconds: float = 30.0  # pre/post + local command execution
 
     def __post_init__(self) -> None:
         self.double_click_action = _enum_value(
@@ -457,6 +495,16 @@ class BehaviorSettings(_Model):
         self.when_no_tabs = _enum_value(self.when_no_tabs, WhenNoTabs, "when_no_tabs")
         _int_in_range(self.connect_timeout, "connect_timeout", 1)
         _int_in_range(self.max_sessions, "max_sessions", 1)
+        _int_in_range(self.server_alive_interval, "server_alive_interval", 0)
+        _int_in_range(self.server_alive_count_max, "server_alive_count_max", 1)
+        _number_in_range(self.startup_failure_seconds, "startup_failure_seconds", 0.0)
+        _int_in_range(self.connecting_timeout_seconds, "connecting_timeout_seconds", 0)
+        _number_in_range(self.test_timeout, "test_timeout", 0.1)
+        _regex(self.password_prompt, "password_prompt")
+        _int_in_range(self.session_close_grace_ms, "session_close_grace_ms", 0)
+        _int_in_range(self.session_shutdown_grace_ms, "session_shutdown_grace_ms", 0)
+        _int_in_range(self.expect_default_timeout_ms, "expect_default_timeout_ms", 0)
+        _number_in_range(self.command_timeout_seconds, "command_timeout_seconds", 0.1)
 
 
 @dataclass
@@ -941,6 +989,33 @@ class ConnectionOptions(_Model):
 
 
 @dataclass
+class NetworkSettings(_Model):
+    """Per-connection network/timeout overrides (2026-12-26).
+
+    Every field is optional: ``None`` means *inherit the global value* from
+    ``settings.behavior`` / ``settings.cluster``. These let a slow or flaky
+    host be tuned without changing the global defaults. Additive with
+    defaults, so existing configs load unchanged (the block simply materialises
+    with all-``None`` overrides on the next save).
+    """
+
+    # SSH ``-o ConnectTimeout`` in seconds (None = behavior.connect_timeout).
+    connect_timeout: int | None = None
+    # SSH keepalive probe interval / count (None = behavior.server_alive_*).
+    server_alive_interval: int | None = None
+    server_alive_count_max: int | None = None
+    # Auto-send saved-password detection regex (None = behavior.password_prompt).
+    password_prompt: str | None = None
+
+    def __post_init__(self) -> None:
+        _optional_int(self.connect_timeout, "connect_timeout", 1)
+        _optional_int(self.server_alive_interval, "server_alive_interval", 0)
+        _optional_int(self.server_alive_count_max, "server_alive_count_max", 1)
+        if self.password_prompt is not None:
+            _regex(self.password_prompt, "password_prompt")
+
+
+@dataclass
 class GroupDefaults(_Model):
     """Optional values inherited by a group's descendants (plan §5.4)."""
 
@@ -1010,6 +1085,10 @@ class Connection(_EntityBase):
     # flag instead of dropping it.
     favourite: bool = False
     options: ConnectionOptions = field(default_factory=ConnectionOptions)
+    # Per-connection network/timeout overrides (2026-12-26). Additive with a
+    # default: existing connections load unchanged and gain an all-``None``
+    # override block on the next save. ``None`` fields inherit the global value.
+    network: NetworkSettings = field(default_factory=NetworkSettings)
 
     @property
     def kind(self) -> str:

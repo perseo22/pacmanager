@@ -100,6 +100,30 @@ class SessionRecord:
 _PASSWORD_PROMPT_RE = re.compile(rb"(?i)(password|passphrase|passcode)\s*:? ?$")
 
 
+def _resolve_password_prompt_re(connection: Connection, settings: Any) -> re.Pattern[bytes]:
+    """Compile the password-prompt detection regex for *connection*.
+
+    The per-connection ``network.password_prompt`` override wins; otherwise the
+    global ``behavior.password_prompt`` setting is used. An invalid pattern
+    falls back to the built-in default (logged) rather than breaking the
+    session. Returns a *bytes* pattern because it is matched against the raw
+    pty output buffer.
+    """
+    pattern: str | None = None
+    network = getattr(connection, "network", None)
+    if network is not None and network.password_prompt is not None:
+        pattern = network.password_prompt
+    elif settings is not None:
+        pattern = getattr(getattr(settings, "behavior", None), "password_prompt", None)
+    if not pattern:
+        return _PASSWORD_PROMPT_RE
+    try:
+        return re.compile(pattern.encode("utf-8"))
+    except re.error:
+        logger.warning("invalid password_prompt pattern %r; using the built-in default", pattern)
+        return _PASSWORD_PROMPT_RE
+
+
 def tab_page_owner(tab_page: Any) -> Any | None:
     """Return the window (``Gtk.Root``) that *tab_page* belongs to, if any.
 
@@ -246,7 +270,8 @@ def _maybe_autosend_password(client: SessionClient, state: dict[str, object], da
     prev = state.get("buf")
     buf = ((prev if isinstance(prev, bytes) else b"") + data)[-128:]
     state["buf"] = buf
-    if _PASSWORD_PROMPT_RE.search(buf):
+    prompt_re = cast("re.Pattern[bytes]", state.get("prompt_re") or _PASSWORD_PROMPT_RE)
+    if prompt_re.search(buf):
         # If an enabled user expect rule matches this exact prompt, the
         # backend ExpectEngine will answer it (e.g. a rule using a custom
         # literal); do not also auto-send. Rules for *other* prompts (a sudo
@@ -586,6 +611,19 @@ class SessionManager:
         # Check per-connection setting
         return connection.options.allow_local_commands
 
+    def _command_timeout(self, config_store: Any) -> float:
+        """Configured pre/post local-command timeout in seconds (2026-12-26).
+
+        Previously a hard-coded 30 s default in :func:`run_local_commands`; now
+        read from ``behavior.command_timeout_seconds``. Falls back to 30 s when
+        no store/settings are available.
+        """
+        store = config_store if config_store is not None else self._config_store
+        try:
+            return float(store.config.settings.behavior.command_timeout_seconds)
+        except (AttributeError, TypeError, ValueError):
+            return 30.0
+
     def _run_pre_commands(
         self,
         connection: Connection,
@@ -621,6 +659,7 @@ class SessionManager:
                 pre_commands,
                 context=expansion_context,
                 check=True,  # Fail on error
+                timeout=self._command_timeout(config_store),
                 redact_values=redact_values,
             )
             logger.info("Pre-commands completed for connection %s", connection.id)
@@ -759,6 +798,7 @@ class SessionManager:
                 post_commands,
                 context=expansion_context,
                 check=False,  # Don't fail the session cleanup on post-command errors
+                timeout=self._command_timeout(config_store),
                 redact_values=redact_values,
             )
             logger.info("Post-commands completed for connection %s", connection.id)
@@ -972,6 +1012,9 @@ class SessionManager:
 
         # Build command line
         settings = config_store.config.settings if config_store else None
+        # Password-prompt detection regex: per-connection override, else the
+        # global setting (2026-12-26: previously a hard-coded module constant).
+        autosend_state["prompt_re"] = _resolve_password_prompt_re(connection, settings)
         try:
             command_spec = build(
                 connection,
@@ -1109,6 +1152,13 @@ class SessionManager:
         # Plain dicts raised AttributeError on encode / KeyError on decode, which
         # open_connection's except swallowed -> the session silently never opened.
         # <V:...> tokens in send are expanded by the backend's writer.
+        # A rule with timeout_ms=0 means "use the default". Resolve that to the
+        # configured global default *here*, app-side: the backend ExpectEngine's
+        # own default is not part of the wire protocol, so populating the
+        # per-rule field is what makes the setting take effect.
+        expect_default_timeout_ms = (
+            settings.behavior.expect_default_timeout_ms if settings is not None else 15000
+        )
         expect_rules: list[ExpectRule] = []
         if connection.expect and connection.expect.enabled:
             for rule in connection.expect.rules:
@@ -1117,7 +1167,7 @@ class SessionManager:
                         expect=rule.expect,
                         send=rule.send,
                         delay_ms=rule.delay_ms,
-                        timeout_ms=rule.timeout_ms,
+                        timeout_ms=rule.timeout_ms or expect_default_timeout_ms,
                         once=rule.once,
                         case_sensitive=rule.case_sensitive,
                         on_timeout=rule.on_timeout,
@@ -1375,16 +1425,35 @@ class SessionManager:
         logger.info("Opened external session %s for connection %s", session_id, connection.id)
         return record
 
-    def close_session(self, session_id: str, grace_ms: int = 2000) -> bool:
+    def _close_grace_ms(self) -> int:
+        """Configured SIGTERM->SIGKILL grace for closing a session (ms)."""
+        try:
+            return int(self._config_store.config.settings.behavior.session_close_grace_ms)
+        except (AttributeError, TypeError, ValueError):
+            return 2000
+
+    def _shutdown_grace_ms(self) -> int:
+        """Configured grace period for application shutdown (ms)."""
+        try:
+            return int(self._config_store.config.settings.behavior.session_shutdown_grace_ms)
+        except (AttributeError, TypeError, ValueError):
+            return 3000
+
+    def close_session(self, session_id: str, grace_ms: int | None = None) -> bool:
         """Close a session gracefully.
 
         Args:
             session_id: The session to close
-            grace_ms: Grace period in milliseconds before force-killing
+            grace_ms: Grace period in milliseconds before force-killing. When
+                None, the configured ``behavior.session_close_grace_ms`` is used
+                (2026-12-26: previously a hard-coded 2000 ms). Callers passing an
+                explicit value (e.g. the faster window-close reap) keep it.
 
         Returns:
             True if session was found and close initiated, False otherwise
         """
+        if grace_ms is None:
+            grace_ms = self._close_grace_ms()
         record = self._sessions.get(session_id)
         if not record:
             return False
@@ -1402,8 +1471,8 @@ class SessionManager:
             record.client.stop(grace_ms=grace_ms)
         return True
 
-    def close_all_sessions(self, grace_ms: int = 2000) -> None:
-        """Close all running sessions."""
+    def close_all_sessions(self, grace_ms: int | None = None) -> None:
+        """Close all running sessions (None = configured close grace)."""
         for session_id in list(self._sessions.keys()):
             self.close_session(session_id, grace_ms)
 
@@ -1743,12 +1812,16 @@ class SessionManager:
             if record:
                 self._emit("error", record, code, message)
 
-    def shutdown(self, grace_ms: int = 3000) -> None:
+    def shutdown(self, grace_ms: int | None = None) -> None:
         """Shutdown all sessions (called on app quit).
 
         Args:
-            grace_ms: Grace period before force-killing
+            grace_ms: Grace period before force-killing. When None, the
+                configured ``behavior.session_shutdown_grace_ms`` is used
+                (2026-12-26: previously a hard-coded 3000 ms).
         """
+        if grace_ms is None:
+            grace_ms = self._shutdown_grace_ms()
         logger.info("SessionManager shutdown with grace_ms=%d", grace_ms)
         self.close_all_sessions(grace_ms)
 

@@ -199,6 +199,7 @@ def build_ssh(
     allocate_tty: bool = False,
     config_store: ConfigStore | None = None,
     password_available: bool = False,
+    settings: Settings | None = None,
 ) -> CommandSpec:
     """Build an OpenSSH invocation.
 
@@ -214,6 +215,8 @@ def build_ssh(
         batch_mode: If True, sets -o BatchMode=yes (disables password prompts).
         allocate_tty: If True, forces pseudo-terminal allocation (-t).
         config_store: Optional ConfigStore to resolve jump proxy connections.
+        settings: Global settings supplying the connect/keepalive timeouts when
+            the connection carries no per-connection override.
     """
     _require_type(connection, ConnectionType.SSH)
     _host(connection)
@@ -271,10 +274,28 @@ def build_ssh(
         # Default: prefer publickey then password
         argv.extend(["-o", "PreferredAuthentications=publickey,password"])
 
-    # Standard SSH options
-    argv.extend(["-o", "ConnectTimeout=10"])
-    argv.extend(["-o", "ServerAliveInterval=60"])
-    argv.extend(["-o", "ServerAliveCountMax=3"])
+    # Standard SSH options. Connect/keepalive timings come from the
+    # per-connection NetworkSettings overrides when set, otherwise from the
+    # global behavior settings (2026-12-26: these used to be hard-coded
+    # literals, and behavior.connect_timeout was never consumed at all).
+    net = connection.network
+    behavior = (settings or Settings()).behavior
+    connect_timeout = (
+        net.connect_timeout if net.connect_timeout is not None else behavior.connect_timeout
+    )
+    server_alive_interval = (
+        net.server_alive_interval
+        if net.server_alive_interval is not None
+        else behavior.server_alive_interval
+    )
+    server_alive_count_max = (
+        net.server_alive_count_max
+        if net.server_alive_count_max is not None
+        else behavior.server_alive_count_max
+    )
+    argv.extend(["-o", f"ConnectTimeout={connect_timeout}"])
+    argv.extend(["-o", f"ServerAliveInterval={server_alive_interval}"])
+    argv.extend(["-o", f"ServerAliveCountMax={server_alive_count_max}"])
 
     if batch_mode:
         argv.extend(["-o", "BatchMode=yes"])
@@ -637,6 +658,7 @@ def build(
             cwd=cwd,
             config_store=config_store,
             password_available=password_available,
+            settings=settings,
         )
     if connection.type == ConnectionType.LOCAL:
         return build_local(connection, settings=settings, env=env, cwd=cwd)

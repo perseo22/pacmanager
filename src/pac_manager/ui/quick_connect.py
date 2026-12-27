@@ -6,6 +6,7 @@ Supports SSH, Local Shell, RDP, VNC, Telnet, MOSH, and Custom Command.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import threading
 from collections.abc import Callable
@@ -512,9 +513,14 @@ class QuickConnectDialog(Adw.Dialog):  # type: ignore[misc]
                 return
             kwargs["command"] = command
 
-        # Start async test
+        # Start async test. The probe timeout honours the configured
+        # behavior.test_timeout (2026-12-26: previously a hard-coded 10 s).
         self._test_in_progress = True
-        self._test_tester = ConnectionTester(timeout=10.0)
+        test_timeout = 10.0
+        if self._config_store is not None:
+            with contextlib.suppress(AttributeError, TypeError, ValueError):
+                test_timeout = float(self._config_store.config.settings.behavior.test_timeout)
+        self._test_tester = ConnectionTester(timeout=test_timeout)
 
         # Disable test button during test
         test_btn = _button

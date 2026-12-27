@@ -9,6 +9,7 @@ through ``ConfigStore.transaction()``.
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from collections.abc import Callable
 from gettext import gettext as _
@@ -283,18 +284,6 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         self._auto_save_row.connect("notify::value", self._on_auto_save_changed)
         general_group.add(self._auto_save_row)
 
-        # Connect timeout
-        self._connect_timeout_row = Adw.SpinRow()
-        self._connect_timeout_row.set_title(_("Connect Timeout"))
-        self._connect_timeout_row.set_subtitle(
-            _("Seconds before giving up on a connection attempt")
-        )
-        self._connect_timeout_row.set_adjustment(
-            Gtk.Adjustment.new(behavior.connect_timeout, 1, 300, 1, 10, 0)
-        )
-        self._connect_timeout_row.connect("notify::value", self._on_connect_timeout_changed)
-        general_group.add(self._connect_timeout_row)
-
         # Max sessions
         self._max_sessions_row = Adw.SpinRow()
         self._max_sessions_row.set_title(_("Maximum Sessions"))
@@ -327,6 +316,151 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         self._allow_local_cmd_row.set_active(behavior.allow_local_commands)
         self._allow_local_cmd_row.connect("notify::active", self._on_allow_local_cmd_changed)
         general_group.add(self._allow_local_cmd_row)
+
+        # Connection & Timeouts (exposed 2026-12-26): the connect/keepalive,
+        # detection, lifecycle and automation timings that used to be hard-coded
+        # — or, for Connect Timeout, defined-but-never-consumed — are now real
+        # settings. Per-host overrides live in the connection editor's Network
+        # section.
+        connection_group = Adw.PreferencesGroup.new()
+        # No bare "&": libadwaita parses group titles as markup.
+        connection_group.set_title(_("Connection and Timeouts"))
+        connection_group.set_description(_("Connection detection, keepalives and timeout defaults"))
+        page.add(connection_group)
+
+        # Connect timeout (moved here from General; now actually consumed).
+        self._connect_timeout_row = Adw.SpinRow()
+        self._connect_timeout_row.set_title(_("Connect Timeout"))
+        self._connect_timeout_row.set_subtitle(
+            _("Seconds before giving up on a connection attempt")
+        )
+        self._connect_timeout_row.set_adjustment(
+            Gtk.Adjustment.new(behavior.connect_timeout, 1, 300, 1, 10, 0)
+        )
+        self._connect_timeout_row.connect("notify::value", self._on_connect_timeout_changed)
+        connection_group.add(self._connect_timeout_row)
+
+        # Server alive interval
+        self._server_alive_interval_row = Adw.SpinRow()
+        self._server_alive_interval_row.set_title(_("Server Alive Interval"))
+        self._server_alive_interval_row.set_subtitle(
+            _("SSH keepalive probe interval in seconds; 0 disables keepalives")
+        )
+        self._server_alive_interval_row.set_adjustment(
+            Gtk.Adjustment.new(behavior.server_alive_interval, 0, 600, 5, 30, 0)
+        )
+        self._server_alive_interval_row.connect(
+            "notify::value", self._on_server_alive_interval_changed
+        )
+        connection_group.add(self._server_alive_interval_row)
+
+        # Server alive count max
+        self._server_alive_count_row = Adw.SpinRow()
+        self._server_alive_count_row.set_title(_("Server Alive Count Max"))
+        self._server_alive_count_row.set_subtitle(
+            _("Missed keepalive probes before SSH declares the link dead")
+        )
+        self._server_alive_count_row.set_adjustment(
+            Gtk.Adjustment.new(behavior.server_alive_count_max, 1, 20, 1, 5, 0)
+        )
+        self._server_alive_count_row.connect("notify::value", self._on_server_alive_count_changed)
+        connection_group.add(self._server_alive_count_row)
+
+        # Startup failure window (fractional seconds)
+        self._startup_failure_row = Adw.SpinRow()
+        self._startup_failure_row.set_title(_("Startup Failure Window"))
+        self._startup_failure_row.set_subtitle(
+            _("A fast non-zero exit within this many seconds counts as a connection failure")
+        )
+        self._startup_failure_row.set_adjustment(
+            Gtk.Adjustment.new(behavior.startup_failure_seconds, 0.0, 60.0, 0.5, 5.0, 0.0)
+        )
+        self._startup_failure_row.set_digits(1)
+        self._startup_failure_row.connect("notify::value", self._on_startup_failure_changed)
+        connection_group.add(self._startup_failure_row)
+
+        # Connecting spinner timeout
+        self._connecting_timeout_row = Adw.SpinRow()
+        self._connecting_timeout_row.set_title(_("Connecting Spinner Timeout"))
+        self._connecting_timeout_row.set_subtitle(
+            _("Stop the connecting indicator after this many seconds if no output arrives")
+        )
+        self._connecting_timeout_row.set_adjustment(
+            Gtk.Adjustment.new(behavior.connecting_timeout_seconds, 0, 120, 5, 30, 0)
+        )
+        self._connecting_timeout_row.connect("notify::value", self._on_connecting_timeout_changed)
+        connection_group.add(self._connecting_timeout_row)
+
+        # Test connection timeout (fractional seconds)
+        self._test_timeout_row = Adw.SpinRow()
+        self._test_timeout_row.set_title(_("Test Connection Timeout"))
+        self._test_timeout_row.set_subtitle(_("Timeout for the Test Connection probe"))
+        self._test_timeout_row.set_adjustment(
+            Gtk.Adjustment.new(behavior.test_timeout, 1.0, 120.0, 1.0, 10.0, 0.0)
+        )
+        self._test_timeout_row.set_digits(1)
+        self._test_timeout_row.connect("notify::value", self._on_test_timeout_changed)
+        connection_group.add(self._test_timeout_row)
+
+        # Password prompt pattern (regex)
+        self._password_prompt_row = Adw.EntryRow.new()
+        self._password_prompt_row.set_title(_("Password Prompt Pattern"))
+        # EntryRow has no subtitle in libadwaita 1.10; the hint goes in a tooltip.
+        self._password_prompt_row.set_tooltip_text(
+            _("Regular expression detecting a password prompt; invalid patterns are not saved")
+        )
+        self._password_prompt_row.set_text(behavior.password_prompt)
+        self._password_prompt_row.connect("notify::text", self._on_password_prompt_changed)
+        connection_group.add(self._password_prompt_row)
+
+        # Session close grace (ms)
+        self._close_grace_row = Adw.SpinRow()
+        self._close_grace_row.set_title(_("Session Close Grace"))
+        self._close_grace_row.set_subtitle(
+            _("Milliseconds to wait before force-killing a closing session")
+        )
+        self._close_grace_row.set_adjustment(
+            Gtk.Adjustment.new(behavior.session_close_grace_ms, 0, 30000, 500, 5000, 0)
+        )
+        self._close_grace_row.connect("notify::value", self._on_close_grace_changed)
+        connection_group.add(self._close_grace_row)
+
+        # Shutdown grace (ms)
+        self._shutdown_grace_row = Adw.SpinRow()
+        self._shutdown_grace_row.set_title(_("Shutdown Grace"))
+        self._shutdown_grace_row.set_subtitle(
+            _("Milliseconds to wait before force-killing sessions when PAC quits")
+        )
+        self._shutdown_grace_row.set_adjustment(
+            Gtk.Adjustment.new(behavior.session_shutdown_grace_ms, 0, 60000, 500, 5000, 0)
+        )
+        self._shutdown_grace_row.connect("notify::value", self._on_shutdown_grace_changed)
+        connection_group.add(self._shutdown_grace_row)
+
+        # Expect default timeout (ms)
+        self._expect_timeout_row = Adw.SpinRow()
+        self._expect_timeout_row.set_title(_("Expect Default Timeout"))
+        self._expect_timeout_row.set_subtitle(
+            _("Timeout in milliseconds for expect rules whose own timeout is 0")
+        )
+        self._expect_timeout_row.set_adjustment(
+            Gtk.Adjustment.new(behavior.expect_default_timeout_ms, 0, 300000, 1000, 10000, 0)
+        )
+        self._expect_timeout_row.connect("notify::value", self._on_expect_timeout_changed)
+        connection_group.add(self._expect_timeout_row)
+
+        # Command timeout (fractional seconds)
+        self._command_timeout_row = Adw.SpinRow()
+        self._command_timeout_row.set_title(_("Command Timeout"))
+        self._command_timeout_row.set_subtitle(
+            _("Timeout in seconds for pre/post and local commands")
+        )
+        self._command_timeout_row.set_adjustment(
+            Gtk.Adjustment.new(behavior.command_timeout_seconds, 1.0, 600.0, 5.0, 30.0, 0.0)
+        )
+        self._command_timeout_row.set_digits(1)
+        self._command_timeout_row.connect("notify::value", self._on_command_timeout_changed)
+        connection_group.add(self._command_timeout_row)
 
         return page
 
@@ -756,6 +890,85 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
     def _on_connect_timeout_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
         with self._config_store.transaction():
             self._config_store.config.settings.behavior.connect_timeout = int(row.get_value())
+            self._config_store.save()
+
+    def _on_server_alive_interval_changed(
+        self, row: Adw.SpinRow, _pspec: GObject.ParamSpec
+    ) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.server_alive_interval = int(row.get_value())
+            self._config_store.save()
+
+    def _on_server_alive_count_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.server_alive_count_max = int(
+                row.get_value()
+            )
+            self._config_store.save()
+
+    def _on_startup_failure_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.startup_failure_seconds = float(
+                row.get_value()
+            )
+            self._config_store.save()
+
+    def _on_connecting_timeout_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.connecting_timeout_seconds = int(
+                row.get_value()
+            )
+            self._config_store.save()
+
+    def _on_test_timeout_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.test_timeout = float(row.get_value())
+            self._config_store.save()
+
+    def _on_password_prompt_changed(self, row: Adw.EntryRow, _pspec: GObject.ParamSpec) -> None:
+        text = row.get_text()
+        # Guard against persisting a pattern that would make the config fail to
+        # load: empty or non-compiling values are not saved (the last valid
+        # value stands), and the row keeps the user's text so they can keep
+        # editing.
+        if not text.strip():
+            log.warning("ignoring empty password_prompt pattern")
+            return
+        try:
+            re.compile(text)
+        except re.error:
+            log.warning("ignoring invalid password_prompt pattern %r", text)
+            return
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.password_prompt = text
+            self._config_store.save()
+
+    def _on_close_grace_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.session_close_grace_ms = int(
+                row.get_value()
+            )
+            self._config_store.save()
+
+    def _on_shutdown_grace_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.session_shutdown_grace_ms = int(
+                row.get_value()
+            )
+            self._config_store.save()
+
+    def _on_expect_timeout_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.expect_default_timeout_ms = int(
+                row.get_value()
+            )
+            self._config_store.save()
+
+    def _on_command_timeout_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.behavior.command_timeout_seconds = float(
+                row.get_value()
+            )
             self._config_store.save()
 
     def _on_max_sessions_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:

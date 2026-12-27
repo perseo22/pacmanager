@@ -864,13 +864,32 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 if loading:
                     self._connecting_pages.add(page)
                     GLib.timeout_add_seconds(
-                        CONNECTING_TIMEOUT_SECONDS,
+                        int(
+                            self._behavior_number(
+                                "connecting_timeout_seconds", CONNECTING_TIMEOUT_SECONDS
+                            )
+                        ),
                         self._clear_connecting_timeout,
                         page,
                     )
                 else:
                     self._connecting_pages.discard(page)
             setter(loading)
+
+    def _behavior_number(self, name: str, fallback: float) -> float:
+        """Read a numeric ``settings.behavior`` value, falling back if absent.
+
+        Used by the connection-detection knobs that used to be module-level
+        constants (2026-12-26); the constant is the fallback, so headless/test
+        paths and stores without the field keep working.
+        """
+        store = self._config_store
+        if store is None:
+            return fallback
+        try:
+            return float(getattr(store.config.settings.behavior, name))
+        except (AttributeError, TypeError, ValueError):
+            return fallback
 
     def _clear_connecting_timeout(self, page: Any) -> bool:
         """Safety net: stop a spinner that somehow never got its first output."""
@@ -1040,7 +1059,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             exit_code is not None
             and exit_code != 0
             and startup_elapsed is not None
-            and startup_elapsed < SESSION_STARTUP_FAILURE_SECONDS
+            and startup_elapsed
+            < self._behavior_number("startup_failure_seconds", SESSION_STARTUP_FAILURE_SECONDS)
         )
         failed = (
             bool(record.error_message)
@@ -1495,6 +1515,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                     old_entity.proxy = edited_connection.proxy
                     old_entity.logging = edited_connection.logging
                     old_entity.wol = edited_connection.wol
+                    # forwards: the editor collects (and validates) them, but
+                    # this whitelist never wrote them back, so edited port
+                    # forwards were silently dropped on save (pre-existing).
+                    old_entity.forwards = edited_connection.forwards
+                    # network: per-connection timeout/keepalive overrides
+                    # (2026-12-26); the editor validates them at save time.
+                    old_entity.network = edited_connection.network
                     old_entity.options = edited_connection.options
                     old_entity.variables = edited_connection.variables
                     # Update both membership representations (connection
@@ -3038,7 +3065,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         def run() -> None:
             try:
-                result = run_connection_test(entity.type, timeout=10.0, **kwargs)
+                result = run_connection_test(
+                    entity.type, timeout=self._behavior_number("test_timeout", 10.0), **kwargs
+                )
             except Exception as exc:
                 log.exception("Connection test failed")
                 GLib.idle_add(self._show_error, _("Test failed: {error}").format(error=str(exc)))

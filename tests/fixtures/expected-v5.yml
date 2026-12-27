@@ -26,9 +26,19 @@ settings:
     auto_save_interval_seconds: 30
     allow_local_commands: true
     when_no_tabs: placeholder
-    connect_timeout: 40
+    connect_timeout: 10
     max_sessions: 200
     sessions_outlive_window: false
+    server_alive_interval: 60
+    server_alive_count_max: 3
+    startup_failure_seconds: 3.0
+    connecting_timeout_seconds: 10
+    test_timeout: 10.0
+    password_prompt: (?i)(password|passphrase|passcode)\s*:? ?$
+    session_close_grace_ms: 2000
+    session_shutdown_grace_ms: 3000
+    expect_default_timeout_ms: 15000
+    command_timeout_seconds: 30.0
   local_shell:
     binary: /bin/bash
     options:
@@ -164,3 +174,8 @@ connections:
       max_attempts: 50
       backoff_ms: 2000
       only_on_exit_codes: []
+  network:
+    connect_timeout: null
+    server_alive_interval: null
+    server_alive_count_max: null
+    password_prompt: null

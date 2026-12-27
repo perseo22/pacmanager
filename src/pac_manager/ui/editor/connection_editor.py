@@ -34,6 +34,7 @@ from pac_manager.core.model import (  # noqa: E402
     ExpectRule,
     ExpectSettings,
     ForwardKind,
+    NetworkSettings,
     OpenIn,
     PortForward,
     ProxyType,
@@ -160,6 +161,9 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
                 forwards=list(connection.forwards),
                 logging=connection.logging,
                 wol=connection.wol,
+                # _collect_form_data replaces this wholesale, so a reference
+                # copy is safe (the original profile is never mutated).
+                network=connection.network,
                 cluster_ids=list(connection.cluster_ids),
                 variables=list(connection.variables),
                 options=ConnectionOptions(
@@ -643,6 +647,10 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         """Handle terminal inherit toggle change."""
         inherit = self._terminal_inherit_switch.get_active()
         self._terminal_overrides_group.set_sensitive(not inherit)
+
+    def _on_network_override_changed(self, _switch: Adw.SwitchRow, _param: Any) -> None:
+        """Handle the network override toggle: enable/disable the override fields."""
+        self._network_overrides_group.set_sensitive(self._network_override_switch.get_active())
         self._mark_dirty()
 
     def _build_variables_page(self) -> None:
@@ -849,6 +857,57 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         wol_group.add(self._wol_port_entry)
 
         self._network_page.add(wol_group)
+
+        # Connection & Timeouts overrides (2026-12-26): per-host connect and
+        # keepalive timings. The switch off = inherit the global defaults from
+        # Preferences; on = use the values below for this connection only.
+        net_group = Adw.PreferencesGroup()
+        # No bare "&": libadwaita parses group titles as markup.
+        net_group.set_title(_("Connection and Timeouts"))
+        net_group.set_description(_("Per-connection connect and keepalive overrides for this host"))
+        self._network_override_switch = Adw.SwitchRow()
+        self._network_override_switch.set_title(_("Override global network settings"))
+        self._network_override_switch.set_subtitle(
+            _("Use connection-specific timeouts instead of the global defaults")
+        )
+        self._network_override_switch.connect("notify::active", self._on_network_override_changed)
+        net_group.add(self._network_override_switch)
+        self._network_page.add(net_group)
+
+        self._network_overrides_group = Adw.PreferencesGroup()
+        self._network_overrides_group.set_title(_("Overrides"))
+        self._network_overrides_group.set_description(
+            _("These values override the global defaults when the switch above is on")
+        )
+
+        self._net_connect_timeout_row = Adw.SpinRow()
+        self._net_connect_timeout_row.set_title(_("Connect Timeout"))
+        self._net_connect_timeout_row.set_subtitle(_("Seconds before giving up on this host"))
+        self._net_connect_timeout_row.set_adjustment(Gtk.Adjustment.new(10, 1, 300, 1, 10, 0))
+        self._network_overrides_group.add(self._net_connect_timeout_row)
+
+        self._net_alive_interval_row = Adw.SpinRow()
+        self._net_alive_interval_row.set_title(_("Server Alive Interval"))
+        self._net_alive_interval_row.set_subtitle(
+            _("SSH keepalive probe interval in seconds; 0 disables keepalives")
+        )
+        self._net_alive_interval_row.set_adjustment(Gtk.Adjustment.new(60, 0, 600, 5, 30, 0))
+        self._network_overrides_group.add(self._net_alive_interval_row)
+
+        self._net_alive_count_row = Adw.SpinRow()
+        self._net_alive_count_row.set_title(_("Server Alive Count Max"))
+        self._net_alive_count_row.set_subtitle(_("Missed probes before SSH declares the link dead"))
+        self._net_alive_count_row.set_adjustment(Gtk.Adjustment.new(3, 1, 20, 1, 5, 0))
+        self._network_overrides_group.add(self._net_alive_count_row)
+
+        self._net_password_prompt_row = Adw.EntryRow()
+        self._net_password_prompt_row.set_title(_("Password Prompt Pattern"))
+        # EntryRow has no subtitle in libadwaita 1.10; set_placeholder falls
+        # back to a tooltip for it (the editor's convention for entry hints).
+        set_placeholder(self._net_password_prompt_row, _("Leave empty to use the global pattern"))
+        self._network_overrides_group.add(self._net_password_prompt_row)
+
+        self._network_page.add(self._network_overrides_group)
 
         # Port forwards (P4-11): tunnels opened with the connection.
         forward_group = Adw.PreferencesGroup()
@@ -1308,6 +1367,12 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self._wol_mac_entry.connect("notify::text", lambda *_: self._mark_dirty())
         self._wol_broadcast_entry.connect("notify::text", lambda *_: self._mark_dirty())
         self._wol_port_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        # Network timeout overrides (2026-12-26)
+        self._network_override_switch.connect("notify::active", lambda *_: self._mark_dirty())
+        self._net_connect_timeout_row.connect("notify::value", lambda *_: self._mark_dirty())
+        self._net_alive_interval_row.connect("notify::value", lambda *_: self._mark_dirty())
+        self._net_alive_count_row.connect("notify::value", lambda *_: self._mark_dirty())
+        self._net_password_prompt_row.connect("notify::text", lambda *_: self._mark_dirty())
 
         # Logging fields
         self._log_enabled_switch.connect("notify::active", lambda *_: self._mark_dirty())
@@ -1577,6 +1642,41 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self._wol_mac_entry.set_text(conn.wol.mac or "")
         self._wol_broadcast_entry.set_text(conn.wol.broadcast)
         self._wol_port_entry.set_text(str(conn.wol.port))
+        # Network timeout overrides (2026-12-26): on when any field is set;
+        # pre-fill from the connection's overrides, else the global defaults.
+        net = conn.network
+        behavior = self._config_store.config.settings.behavior if self._config_store else None
+        override = any(
+            v is not None
+            for v in (
+                net.connect_timeout,
+                net.server_alive_interval,
+                net.server_alive_count_max,
+                net.password_prompt,
+            )
+        )
+        self._network_override_switch.set_active(override)
+        self._net_connect_timeout_row.set_value(
+            net.connect_timeout
+            if net.connect_timeout is not None
+            else (behavior.connect_timeout if behavior else 10)
+        )
+        self._net_alive_interval_row.set_value(
+            net.server_alive_interval
+            if net.server_alive_interval is not None
+            else (behavior.server_alive_interval if behavior else 60)
+        )
+        self._net_alive_count_row.set_value(
+            net.server_alive_count_max
+            if net.server_alive_count_max is not None
+            else (behavior.server_alive_count_max if behavior else 3)
+        )
+        self._net_password_prompt_row.set_text(
+            net.password_prompt
+            if net.password_prompt is not None
+            else (behavior.password_prompt if behavior else "")
+        )
+        self._network_overrides_group.set_sensitive(override)
         self._populate_forwards()
 
         # Logging page
@@ -2386,8 +2486,11 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         if not self._validate_form():
             return
         # Port forwards (P4-11) are validated here rather than on every
-        # keystroke — see _validate_forwards.
+        # keystroke — see _validate_forwards. The network timeout overrides
+        # (2026-12-26) validate the same way (the password-prompt regex).
         if not self._validate_forwards():
+            return
+        if not self._validate_network():
             return
 
         if self._needs_master_password():
@@ -2484,6 +2587,40 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         except ValidationError as exc:
             dialog = alert_dialog(
                 _("Invalid Port Forward"),
+                str(exc),
+                [("ok", _("OK"))],
+                suggested_response="ok",
+                close_response="ok",
+            )
+            dialog.present(self)
+            return False
+        return True
+
+    def _build_network_settings(self) -> NetworkSettings:
+        """Build the per-connection NetworkSettings from the override fields.
+
+        Returns an all-``None`` (inherit) override when the switch is off.
+        Raises ``ValidationError`` for an invalid password prompt; the spin rows
+        clamp their ranges, so the regex is the only realistic failure. Used by
+        both :meth:`_validate_network` (at save time) and ``_collect_form_data``.
+        """
+        if not self._network_override_switch.get_active():
+            return NetworkSettings()
+        prompt = self._net_password_prompt_row.get_text().strip()
+        return NetworkSettings(
+            connect_timeout=int(self._net_connect_timeout_row.get_value()),
+            server_alive_interval=int(self._net_alive_interval_row.get_value()),
+            server_alive_count_max=int(self._net_alive_count_row.get_value()),
+            password_prompt=prompt or None,
+        )
+
+    def _validate_network(self) -> bool:
+        """Validate the network overrides at save time (not per keystroke)."""
+        try:
+            self._build_network_settings()
+        except ValidationError as exc:
+            dialog = alert_dialog(
+                _("Invalid Network Settings"),
                 str(exc),
                 [("ok", _("OK"))],
                 suggested_response="ok",
@@ -2627,6 +2764,8 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         conn.wol.port = int(wol_port) if wol_port else 9
         # Port forwards (P4-11); already validated by _validate_form_with_errors.
         conn.forwards = self._collect_forwards()
+        # Network timeout overrides (2026-12-26); validated by _validate_network.
+        conn.network = self._build_network_settings()
 
         # Logging
         conn.logging.enabled = self._log_enabled_switch.get_active()

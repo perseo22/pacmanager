@@ -62,6 +62,10 @@ def _pump(seconds: float = 0.35) -> None:
 def _store_with_connection(tmp_path: Path, *, close_on_exit: bool = True) -> ConfigStore:
     store = ConfigStore(tmp_path / "pac.yml")
     store.config.settings.behavior.close_tab_on_exit = close_on_exit
+    # These tests exercise the visual effects (spinner, tab classes, dim),
+    # not connection detection: pin the historical first-output behaviour
+    # (the default flipped to shell-prompt detection on 2026-12-27).
+    store.config.settings.behavior.connected_pattern = ""
     conn = Connection(id=uuid.uuid4().hex, name="fx-conn", type=ConnectionType.LOCAL)
     store.add_connection(conn)
     return store

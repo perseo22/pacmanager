@@ -917,7 +917,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         # back to a tooltip for it (the editor's convention for entry hints).
         set_placeholder(
             self._net_connected_pattern_row,
-            _("Leave empty to use the global pattern (empty marks connected on first output)"),
+            _("Leave empty to use the global pattern (shell-prompt detection by default)"),
         )
         self._net_connected_pattern_test_btn = self._pattern_test_button(
             self._net_connected_pattern_row, _("Connected Pattern")

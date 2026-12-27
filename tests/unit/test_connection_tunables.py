@@ -157,11 +157,19 @@ def test_password_prompt_invalid_pattern_falls_back_to_default() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_connected_pattern_default_is_first_output() -> None:
-    """No pattern anywhere -> None, i.e. the first output marks connected."""
+def test_connected_pattern_default_is_shell_prompt() -> None:
+    """The default detects shell prompts (flipped 2026-12-27, human decision).
+
+    An explicit "" anywhere still means the historical first-output
+    behaviour; no settings at all resolves to None.
+    """
+    s = Settings()  # behavior.connected_pattern defaults to the prompt regex
+    rx = _resolve_connected_pattern(_conn(), s)
+    assert rx is not None and rx.search(b"david@host:~$ ")
     assert _resolve_connected_pattern(_conn(), None) is None
-    s = Settings()  # behavior.connected_pattern defaults to ""
-    assert _resolve_connected_pattern(_conn(), s) is None
+    s_empty = Settings()
+    s_empty.behavior.connected_pattern = ""
+    assert _resolve_connected_pattern(_conn(), s_empty) is None
 
 
 def test_connected_pattern_global_setting() -> None:
@@ -265,7 +273,8 @@ def test_behavior_new_defaults() -> None:
     assert b.session_shutdown_grace_ms == 3000
     assert b.expect_default_timeout_ms == 15000
     assert b.command_timeout_seconds == 30.0
-    assert b.connected_pattern == ""  # empty = first output marks connected
+    # Default flipped 2026-12-27 (human decision): shell-prompt detection.
+    assert b.connected_pattern == r"[$#%>]\s*$"
 
 
 @pytest.mark.parametrize(

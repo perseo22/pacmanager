@@ -471,11 +471,13 @@ class BehaviorSettings(_Model):
     connecting_timeout_seconds: int = 10  # stop the "Connecting…" spinner after this long
     test_timeout: float = 10.0  # default "Test Connection" probe timeout (s)
     password_prompt: str = r"(?i)(password|passphrase|passcode)\s*:? ?$"
-    # Connection-detection regex. Empty (default) = "first output marks the
-    # session connected" (the historical behaviour). When set, a session is
-    # marked connected only once this pattern appears in the output (e.g. a
-    # shell prompt or a login banner), instead of on the first byte.
-    connected_pattern: str = ""
+    # Connection-detection regex. The default (flipped 2026-12-27, human
+    # decision) detects a shell prompt — the session is marked connected once
+    # the output ends with a prompt character (#, %, $ or >), Ásbrú-style;
+    # this mirrors the shell-prompt preset in util/pattern_presets.py (kept
+    # in sync by a unit test). An explicit "" means "first output marks the
+    # session connected" (the historical behaviour, still available).
+    connected_pattern: str = r"[$#%>]\s*$"
     session_close_grace_ms: int = 2000  # SIGTERM -> SIGKILL window per session
     session_shutdown_grace_ms: int = 3000  # application-shutdown grace window
     expect_default_timeout_ms: int = 15000  # used when a rule's timeout_ms is 0

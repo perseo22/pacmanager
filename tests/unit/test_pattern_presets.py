@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 
+from pac_manager.core.model import BehaviorSettings
 from pac_manager.util.pattern_presets import (
     ASBRU_PASSWORD_PROMPT,
     ASBRU_USERNAME_PROMPT,
@@ -48,6 +49,17 @@ def test_password_preset_is_asbru_verbatim() -> None:
     """The password preset carries Ásbrú's clean value unchanged."""
     password_preset = next(p for p in prompt_presets() if "Password" in p.name)
     assert password_preset.pattern == ASBRU_PASSWORD_PROMPT
+
+
+def test_shell_preset_matches_the_connected_pattern_default() -> None:
+    """The model default and the shell-preset stay in sync.
+
+    ``BehaviorSettings.connected_pattern`` defaults to the same regex the
+    tester offers as the "Shell prompt" preset (flipped 2026-12-27); if
+    either side changes, this test forces the divergence to be a decision.
+    """
+    shell_preset = next(p for p in prompt_presets() if "Shell" in p.name)
+    assert BehaviorSettings().connected_pattern == shell_preset.pattern
 
 
 def test_password_preset_matches_common_password_prompts() -> None:

@@ -376,6 +376,69 @@ def test_unknown_type_ignored():
     assert exit_msgs[0]["payload"]["code"] == 0
 
 
+def test_write_payloads_are_never_logged():
+    """Write payloads carry the auto-sent password — the DEBUG logs must
+    never contain their content.
+
+    Field report 2026-12-28: a ``pac --debug`` run logged the plaintext
+    secret (``_handle_write called with payload.data=…``) and the raw
+    stdin envelope (base64 — trivially reversible). The backend now logs
+    sizes only; this pins it. The backend logs at DEBUG unconditionally,
+    so stderr carries every debug line.
+    """
+    secret = b"SUPERSECRET-TOKEN-DO-NOT-LOG-9f3a"
+    messages = [
+        {
+            "v": 1,
+            "id": "s-redact",
+            "type": "start",
+            "payload": {
+                "argv": [
+                    sys.executable,
+                    "/home/david/Projects/pac-manager/scripts/fake-ssh.py",
+                    "--mode",
+                    "wait-exit",
+                ],
+                "env": {"TERM": "xterm-256color"},
+                "cwd": "/home/david/Projects/pac-manager",
+                "term": {"rows": 24, "cols": 80},
+                "expect": [],
+                "log": {
+                    "enabled": False,
+                    "path": "",
+                    "timestamp_lines": False,
+                    "rotate_size_mb": 0,
+                },
+                "redact": [],
+                "close_on_child_exit": True,
+            },
+        },
+        {
+            "v": 1,
+            "id": "s-redact",
+            "type": "write",
+            "payload": {"data": base64.b64encode(secret).decode()},
+        },
+        {
+            "v": 1,
+            "id": "s-redact",
+            "type": "write",
+            "payload": {"data": base64.b64encode(b"exit\n").decode()},
+        },
+    ]
+
+    result = _run_backend(messages)
+    stderr = result.stderr
+
+    # The secret must appear in neither form (plaintext nor base64 envelope).
+    assert secret not in stderr
+    assert base64.b64encode(secret) not in stderr
+
+    # The size-only replacements are present (the debug lines still work).
+    assert b"_handle_write called with" in stderr
+    assert b"Received stdin:" in stderr
+
+
 def test_session_logging(tmp_path):
     """Test session logging to file."""
     log_file = tmp_path / "session.log"

@@ -181,9 +181,12 @@ def _handle_start(state: SessionState, payload: Any) -> None:
 
 def _handle_write(state: SessionState, payload: Any) -> None:
     """Handle write message: write decoded data to PTY."""
+    # Never log the payload content: writes carry typed input and the
+    # auto-sent password (field report 2026-12-28: a DEBUG run logged the
+    # plaintext secret). Size only.
     logger.debug(
-        "_handle_write called with payload.data=%s",
-        payload.data[:100] if hasattr(payload, "data") else "N/A",
+        "_handle_write called with %d bytes",
+        len(payload.data) if hasattr(payload, "data") else -1,
     )
     try:
         # Data is already decoded by the protocol module
@@ -484,7 +487,11 @@ def main() -> int:
                         if not line:
                             continue
 
-                        logger.debug("Received stdin: %s", line[:200])
+                        # Never dump the raw line: write payloads carry the
+                        # auto-sent password (base64 in the envelope —
+                        # trivially reversible). Log the size only; the
+                        # decoded type is logged below.
+                        logger.debug("Received stdin: %d bytes", len(line))
 
                         # Decode message
                         try:

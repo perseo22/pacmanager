@@ -74,6 +74,15 @@ ASBRU_USERNAME_PROMPT = r"([lL]ogin|[uU]suario|([uU]ser-?)*[nN]ame.*|[uU]ser)\s*
 #: ``[$#%>]\s*$`` misses the coloured prompts (found in the field
 #: 2026-12-28: the spinner ran to the connecting timeout); this mirrors
 #: ``BehaviorSettings.connected_pattern`` (pinned equal by a unit test).
+#:
+#: When is the escape tail needed? Only for patterns that anchor to the
+#: END of the output (``$``): the byte stream's end includes invisible
+#: resets the terminal never shows, so "ends with" must look past them.
+#: Plain unanchored substring patterns (``READY``, ``login:``, ``[#%$>]``)
+#: need no escape handling at all — a search finds them wherever they
+#: are — which is why prompt patterns written for the Perl PAC/Ásbrú
+#: (which also matched raw, unstripped bytes) worked without ever
+#: mentioning escapes.
 SHELL_PROMPT_PATTERN = r"[$#%>](?:\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\s)*$"
 
 

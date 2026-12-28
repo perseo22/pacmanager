@@ -16,8 +16,10 @@ anchor).  Two caveats carry over:
   alternative uses a negative lookahead with a relative backreference
   (``\\g{-1}``), a Perl-only construct Python
   cannot compile.  The importer therefore drops it with a warning, and the
-  shell-prompt preset here is a simple Python-portable equivalent
-  (``[$#%>]\\s*$`` — "output ends with a prompt character"); Ásbrú's own
+  shell-prompt preset here is a Python-portable equivalent (output ends
+  with a prompt character, tolerating trailing terminal escapes — a naive
+  ``[$#%>]\\s*$`` misses coloured prompts whose PS1 emits a colour reset
+  AFTER the prompt character, found in the field 2026-12-28); Ásbrú's own
   default also misses ``PS C:\\> `` while this one catches it.
 * **Byte mode** (shared by asbru_conn and PAC): ``\\s``/``\\w`` are
   ASCII-only and ``.`` matches one BYTE, so ``[cC]ontrase.a`` does not
@@ -65,13 +67,22 @@ ASBRU_PASSWORD_PROMPT = (
 #: ("username is required:").
 ASBRU_USERNAME_PROMPT = r"([lL]ogin|[uU]suario|([uU]ser-?)*[nN]ame.*|[uU]ser)\s*:\s*$"
 
+#: The shell-prompt preset: the output ends with a prompt character (#, %, $
+#: or >), tolerating trailing terminal escape sequences (colour resets such
+#: as ``\x1b[00m`` that coloured PS1s emit AFTER the prompt, window-title
+#: OSC sequences, bracketed-paste mode) and whitespace. A naive
+#: ``[$#%>]\s*$`` misses the coloured prompts (found in the field
+#: 2026-12-28: the spinner ran to the connecting timeout); this mirrors
+#: ``BehaviorSettings.connected_pattern`` (pinned equal by a unit test).
+SHELL_PROMPT_PATTERN = r"[$#%>](?:\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\s)*$"
+
 
 def prompt_presets() -> list[PatternPreset]:
     """Return the tester's preset list, localised, fresh on every call."""
     return [
         PatternPreset(
             name=_("Shell prompt (bash, zsh, cmd, PowerShell)"),
-            pattern=r"[$#%>]\s*$",
+            pattern=SHELL_PROMPT_PATTERN,
             description=_(
                 "Matches when the output ends with a shell prompt character "
                 "— use it as a connected pattern"
@@ -102,6 +113,7 @@ def prompt_presets() -> list[PatternPreset]:
 __all__ = [
     "ASBRU_PASSWORD_PROMPT",
     "ASBRU_USERNAME_PROMPT",
+    "SHELL_PROMPT_PATTERN",
     "PatternPreset",
     "prompt_presets",
 ]

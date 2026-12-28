@@ -14,6 +14,7 @@ from pac_manager.core.model import BehaviorSettings
 from pac_manager.util.pattern_presets import (
     ASBRU_PASSWORD_PROMPT,
     ASBRU_USERNAME_PROMPT,
+    SHELL_PROMPT_PATTERN,
     PatternPreset,
     prompt_presets,
 )
@@ -114,6 +115,31 @@ def test_shell_preset_matches_typical_prompts() -> None:
     assert pat.search("root@host:# ")
     assert pat.search("C:\\Windows\\System32> ")
     assert pat.search("PS C:\\> ")
+
+
+def test_shell_preset_tolerates_trailing_terminal_escapes() -> None:
+    """Coloured prompts emit escape sequences AFTER the prompt character.
+
+    Field report 2026-12-28: a coloured PS1 whose colour reset
+    (``\\x1b[00m``) follows the ``$`` made the naive ``[$#%>]\\s*$`` never
+    match — the connecting spinner ran to its timeout on a healthy
+    session. The preset/default tolerate CSI and OSC tails; the real
+    captured bytes from the reporter's shell are pinned here.
+    """
+    pat = re.compile(SHELL_PROMPT_PATTERN.encode("utf-8"))
+    # Real capture (2026-12-28, this machine's bashrc coloured PS1).
+    real_capture = b"[david@host\x1b[01;37m ~\x1b[01;32m]$\x1b[00m "
+    assert pat.search(real_capture)
+    # The naive pattern really did miss it — the pinned bug:
+    assert not re.compile(rb"[$#%>]\s*$").search(real_capture)
+    # Other realistic tails: colour reset, window-title OSC, bracketed
+    # paste mode — and the plain forms still match.
+    assert pat.search(b"host:~$ \x1b[0m")
+    assert pat.search(b"host:~$ \x1b]0;david@host:~\x07")
+    assert pat.search(b"host:~$ \x1b[?2004h")
+    assert pat.search(b"david@host:~$ ")
+    # MOTD noise still does not match at the end.
+    assert not pat.search(b"Welcome to the server\nsome text")
 
 
 def test_username_preset_matches_login_prompts() -> None:

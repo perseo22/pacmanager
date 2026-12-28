@@ -273,8 +273,12 @@ def test_behavior_new_defaults() -> None:
     assert b.session_shutdown_grace_ms == 3000
     assert b.expect_default_timeout_ms == 15000
     assert b.command_timeout_seconds == 30.0
-    # Default flipped 2026-12-27 (human decision): shell-prompt detection.
-    assert b.connected_pattern == r"[$#%>]\s*$"
+    # Default flipped 2026-12-27 (human decision): shell-prompt detection,
+    # escape-tolerant tail added 2026-12-28 (coloured PS1s emit the reset
+    # after the prompt character).
+    assert b.connected_pattern == (
+        r"[$#%>](?:\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\s)*$"
+    )
 
 
 @pytest.mark.parametrize(

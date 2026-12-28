@@ -32,7 +32,7 @@ settings:
     connecting_timeout_seconds: 10
     test_timeout: 10.0
     password_prompt: (?i)(password|passphrase|passcode)\s*:? ?$
-    connected_pattern: '[$#%>]\s*$'
+    connected_pattern: '[$#%>](?:\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\s)*$'
     session_close_grace_ms: 2000
     session_shutdown_grace_ms: 3000
     expect_default_timeout_ms: 15000

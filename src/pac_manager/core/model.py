@@ -475,9 +475,15 @@ class BehaviorSettings(_Model):
     # decision) detects a shell prompt — the session is marked connected once
     # the output ends with a prompt character (#, %, $ or >), Ásbrú-style;
     # this mirrors the shell-prompt preset in util/pattern_presets.py (kept
-    # in sync by a unit test). An explicit "" means "first output marks the
-    # session connected" (the historical behaviour, still available).
-    connected_pattern: str = r"[$#%>]\s*$"
+    # in sync by a unit test). Trailing terminal escape sequences are
+    # tolerated (colour resets like \x1b[00m that shells emit AFTER the
+    # prompt character — a plain "[$#%>]\s*$" misses those and the spinner
+    # would run to the connecting timeout; found via the real-world
+    # coloured PS1 on 2026-12-28). An explicit "" means "first output marks
+    # the session connected" (the historical behaviour, still available).
+    connected_pattern: str = (
+        r"[$#%>](?:\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\s)*$"
+    )
     session_close_grace_ms: int = 2000  # SIGTERM -> SIGKILL window per session
     session_shutdown_grace_ms: int = 3000  # application-shutdown grace window
     expect_default_timeout_ms: int = 15000  # used when a rule's timeout_ms is 0

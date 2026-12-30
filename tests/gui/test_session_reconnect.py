@@ -605,6 +605,121 @@ def test_split_exit_dims_only_ended_pane_when_tab_kept(
 
 
 @needs_display
+def test_split_connecting_spinner_clears_on_its_own_pane(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A split pane's "Connecting…" overlay follows its own session, not focus.
+
+    Regression (field report 2026-12-30): split from the third pane, click
+    back onto the source pane, then close the source pane — the new split
+    kept spinning forever. ``_set_tab_loading`` acted on the focused pane,
+    so the new session's first output hid the focused source pane's overlay
+    and left the new pane's overlay visible.
+    """
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.config.settings.behavior.close_tab_on_exit = True
+    store.config.settings.behavior.connected_pattern = ""
+    conn = Connection(id=uuid.uuid4().hex, name="local-test", type=ConnectionType.LOCAL)
+    store.add_connection(conn)
+
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        sm = window._session_manager
+        assert sm is not None
+        window._open_connection(conn)
+        rec_a = sm.get_all_sessions()[0]
+        page = rec_a.tab_page
+        tm = window._tab_manager
+        assert tm is not None
+        controller = tm.get_pane_controller(page)
+        assert controller is not None
+        rec_a.client.on_output(b"prompt")
+
+        # Three live split panes, all connected.
+        window._on_split(horizontal=True)
+        rec_b = next(r for r in sm.get_all_sessions() if r is not rec_a)
+        rec_b.client.on_output(b"prompt")
+        window._on_split(horizontal=True)
+        rec_c = next(r for r in sm.get_all_sessions() if r not in (rec_a, rec_b))
+        rec_c.client.on_output(b"prompt")
+
+        # Close the first (initial) pane, leaving B and C.
+        rec_a.client.on_exit(0, None, 100)
+        assert _pump(lambda: len(controller.leaves) == 2)
+
+        # Split from C -> new pane D; while D is connecting, focus stays on
+        # the source pane C (the user clicks it to close it).
+        leaf_c = next(leaf for leaf in controller.leaves if leaf.terminal is rec_c.terminal_widget)
+        controller._focused_leaf = leaf_c
+        window._on_split(horizontal=True)
+        rec_d = next(r for r in sm.get_all_sessions() if r not in (rec_b, rec_c))
+        assert rec_d.terminal_widget._connecting_overlay.get_visible() is True
+        assert page.get_loading() is True
+        controller._focused_leaf = next(
+            leaf for leaf in controller.leaves if leaf.terminal is rec_c.terminal_widget
+        )
+
+        # D's first output arrives while the source pane C has focus. It must
+        # clear D's own overlay (the old bug left D spinning).
+        rec_d.client.on_output(b"prompt")
+        assert rec_d.terminal_widget._connecting_overlay.get_visible() is False, (
+            "new split pane kept its Connecting overlay after its session connected"
+        )
+        assert page.get_loading() is False
+
+        # Closing the source pane C still leaves D displayed and not spinning.
+        rec_c.client.on_exit(0, None, 100)
+        assert _pump(lambda: len(controller.leaves) == 2)
+        assert all(leaf.terminal is not rec_c.terminal_widget for leaf in controller.leaves)
+        assert any(leaf.terminal is rec_d.terminal_widget for leaf in controller.leaves)
+        assert rec_d.terminal_widget._connecting_overlay.get_visible() is False
+    finally:
+        window.destroy()
+
+
+@needs_display
+def test_split_connecting_spinner_tracks_each_connecting_pane(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The tab spinner stays on until every connecting split pane has output."""
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.config.settings.behavior.connected_pattern = ""
+    conn = Connection(id=uuid.uuid4().hex, name="local-test", type=ConnectionType.LOCAL)
+    store.add_connection(conn)
+
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        sm = window._session_manager
+        assert sm is not None
+        window._open_connection(conn)
+        rec_a = sm.get_all_sessions()[0]
+        page = rec_a.tab_page
+        assert rec_a.terminal_widget._connecting_overlay.get_visible() is True
+        window._on_split(horizontal=True)
+        rec_b = next(r for r in sm.get_all_sessions() if r is not rec_a)
+        assert rec_b.terminal_widget._connecting_overlay.get_visible() is True
+        assert page.get_loading() is True
+
+        # B connects first: only B's overlay clears; the tab stays loading
+        # while A is still connecting.
+        rec_b.client.on_output(b"prompt")
+        assert rec_b.terminal_widget._connecting_overlay.get_visible() is False
+        assert rec_a.terminal_widget._connecting_overlay.get_visible() is True
+        assert page.get_loading() is True
+
+        # A connects: now the overlay and tab spinner clear.
+        rec_a.client.on_output(b"prompt")
+        assert rec_a.terminal_widget._connecting_overlay.get_visible() is False
+        assert page.get_loading() is False
+    finally:
+        window.destroy()
+
+
+@needs_display
 def test_close_pane_terminates_only_its_session(
     application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

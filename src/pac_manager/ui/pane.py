@@ -410,7 +410,16 @@ class PaneController:
         parent_was_child1 = grandparent is not None and grandparent.child1 == parent
 
         if grandparent is None:
-            # Parent was root
+            # Parent was root: the sibling becomes the new root. Detach it
+            # from the discarded root Paned FIRST, clearing the Paned's child
+            # slot (see _detach). sync_root only calls unparent() on a widget
+            # it is reparenting, which leaves the old Paned pointing at the
+            # sibling; when that discarded Paned is finalized it yanks the
+            # sibling (or the whole remaining split) back out of the tab
+            # container — the page goes blank and every remaining pane
+            # appears closed while their sessions keep running.
+            if sibling.widget is not None:
+                self._detach(sibling.widget)
             self._root = sibling
             sibling.parent = None
         else:

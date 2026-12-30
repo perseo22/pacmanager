@@ -544,6 +544,11 @@ def test_tab_kept_when_split_sibling_still_live(
         assert controller.leaves[0].terminal is terminal2
         assert controller.focused_leaf is leaf2, "closing a non-focused pane stole focus"
         assert _page_in_view(window, page), "tab was closed while a sibling session is live"
+        # The surviving terminal must still be displayed, not detached from
+        # the page's container by the discarded root Paned's stale child slot.
+        assert _pump(lambda: page.get_child().get_first_child() is terminal2), (
+            "surviving pane vanished from the tab after the initial pane closed"
+        )
         assert sm.session_count == 1
         assert getattr(page, "_pac_session_record", None) is record2
 

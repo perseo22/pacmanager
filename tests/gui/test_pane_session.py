@@ -128,6 +128,62 @@ def test_split_right_keeps_terminals_in_tree(adw_initialized: None) -> None:
 
 
 @needs_display
+def test_closing_root_child_keeps_remaining_panes_displayed(adw_initialized: None) -> None:
+    """Closing the initial (root-child) pane keeps siblings in the container.
+
+    Regression (desktop report 2026-12-30): in a split tab, closing the first
+    pane made every other pane vanish with the tab looking empty (their
+    sessions kept running until the window closed). ``close_leaf`` replaced
+    the root with the sibling node and only called ``unparent()`` on the
+    sibling widget; the discarded Gtk.Paned kept a stale child pointer and
+    yanked the whole surviving split out of the page when it was finalized.
+    """
+    import gc
+
+    from gi.repository import GLib
+
+    def pump() -> None:
+        ctx = GLib.MainContext.default()
+        while ctx.pending():
+            ctx.iteration(False)
+
+    tm = _make_manager()
+    page = tm.append_page("terminal")
+    ctrl = tm.get_pane_controller(page)
+    assert ctrl is not None
+    assert tm.split_right() is True  # H[leaf1, leaf2]
+    assert tm.split_right() is True  # H[leaf1, H[leaf2, leaf3]]
+    leaf1, leaf2, leaf3 = ctrl.leaves
+    container = ctrl.widget.get_parent()
+    assert isinstance(container, Gtk.Box)
+
+    # Close the first / initial pane (a child of the root Paned whose sibling
+    # is the nested split).
+    assert ctrl.close_leaf(leaf1) is True
+    pump()
+    gc.collect()
+    pump()
+
+    assert container.get_first_child() is ctrl.widget
+    assert ctrl.leaves == [leaf2, leaf3]
+    for leaf in (leaf2, leaf3):
+        assert leaf.terminal is not None
+        assert leaf.terminal.get_parent() is not None
+        assert _has_ancestor(leaf.terminal, container), "surviving pane left the page"
+
+    # And the common two-pane case: closing the root-child leaf promotes the
+    # sibling terminal itself; it must stay in the container too.
+    assert ctrl.close_leaf(leaf3) is True
+    pump()
+    gc.collect()
+    pump()
+    assert container.get_first_child() is ctrl.widget
+    assert ctrl.leaves == [leaf2]
+    assert leaf2.terminal is not None
+    assert _has_ancestor(leaf2.terminal, container)
+
+
+@needs_display
 def test_split_down_then_close_pane_restores_single_terminal(adw_initialized: None) -> None:
     """Closing the focused pane reparents the sibling back into the container."""
     tm = _make_manager()

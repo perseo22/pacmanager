@@ -367,19 +367,31 @@ class PaneController:
         Returns:
             True if a pane was closed, False if not (e.g., only one pane).
         """
-        if not self._focused_leaf or not self._focused_leaf.is_leaf():
+        return self.close_leaf(self._focused_leaf)
+
+    def close_leaf(self, leaf: PaneNode | None) -> bool:
+        """Close *leaf*, collapsing its parent split into the sibling.
+
+        Works for any leaf of the tree, not only the focused one (used when a
+        split session ends and only its own pane must disappear — the sibling
+        panes stay live). Focus moves to the sibling only when the closed pane
+        owned it, or when the focused leaf disappeared with it.
+
+        Returns:
+            True if the pane was closed, False if *leaf* is not a closable
+            leaf of this tree (None, the only pane, or already gone).
+        """
+        if leaf is None or not leaf.is_leaf():
+            return False
+        if leaf not in self._leaf_nodes:
             return False
 
-        # Don't close if it's the only pane
-        if self._root == self._focused_leaf and not self._root.is_split():
-            return False
-
-        leaf_to_close = self._focused_leaf
+        leaf_to_close = leaf
         parent = leaf_to_close.parent
         root_before = self._root
 
         if parent is None:
-            # Should not happen (checked above)
+            # The only pane (root leaf) cannot be closed this way.
             return False
 
         # Determine sibling
@@ -388,6 +400,8 @@ class PaneController:
         if sibling is None:
             # Should not happen for a split node, but handle gracefully
             return False
+
+        was_focused = self._focused_leaf is leaf_to_close
 
         # Replace parent with sibling in grandparent
         grandparent = parent.parent
@@ -419,13 +433,17 @@ class PaneController:
         # Clean up
         self._rebuild_leaf_list()
 
-        # Focus the sibling
-        self._focus_sibling_or_ancestor(sibling)
+        # Focus the sibling when the closed pane had focus (or when the
+        # focused leaf is somehow no longer part of the tree). Closing a
+        # non-focused pane leaves keyboard focus where the user put it.
+        if was_focused or self._focused_leaf not in self._leaf_nodes:
+            self._focus_sibling_or_ancestor(sibling)
 
         # Destroy the old terminal widget
         if leaf_to_close.terminal:
             self._detach(leaf_to_close.terminal)
 
+        leaf_to_close.parent = None
         return True
 
     def _focus_sibling_or_ancestor(self, sibling: PaneNode | None) -> None:

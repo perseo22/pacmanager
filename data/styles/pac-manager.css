@@ -213,16 +213,18 @@ window.pac-manager-window .group-row .group-icon {
 }
 
 /* Tab styling */
-/* New pages fade in gently; a page whose session ended (tab kept open with
- * Close Tab on Exit off, or failed before it could close) dims and fades back
- * to full strength when Reconnect starts a new session. */
+/* New pages fade in gently. A terminal pane whose session ended (tab/pane kept
+ * open with Close Tab on Exit off, or failed before it could close) dims and
+ * fades back to full strength when a session starts on it. In a split tab
+ * only the ended pane dims — the live siblings stay at full strength. */
 window.pac-manager-window .pac-tab-enter {
   animation: pac-tab-in 180ms ease-out;
   transition: opacity 220ms ease;
 }
 
-window.pac-manager-window .pac-tab-enter.pac-disconnected {
+window.pac-manager-window .terminal-focus-ring.pac-disconnected {
   opacity: 0.62;
+  transition: opacity 220ms ease;
 }
 
 @keyframes pac-tab-in {

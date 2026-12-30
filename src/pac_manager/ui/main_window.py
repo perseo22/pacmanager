@@ -734,7 +734,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             # split terminal would be dead.
             "split-right": lambda a, p: self._on_split(horizontal=True),
             "split-down": lambda a, p: self._on_split(horizontal=False),
-            "close-pane": lambda a, p: tm.close_pane(),
+            "close-pane": lambda a, p: self._on_close_pane(),
             "focus-next-pane": lambda a, p: tm.focus_next_pane(),
             "focus-prev-pane": lambda a, p: tm.focus_prev_pane(),
             "equalize-panes": lambda a, p: tm.equalize_panes(),
@@ -960,33 +960,34 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         self._refresh_connection_running(record.connection_id)
 
-    def _set_tab_disconnected(self, page: Any, disconnected: bool) -> None:
-        """Dim/restore *page*'s content when its session ends or reconnects.
+    def _set_terminal_disconnected(self, terminal: Any, disconnected: bool) -> None:
+        """Dim/restore the terminal pane whose session ends or reconnects.
 
-        Adw.TabPage is not a widget (it has no CSS classes); the page's child
-        carries ``pac-tab-enter`` and the opacity transition. Stub pages in
-        tests have no get_child, so this is best-effort.
+        The class goes on the terminal widget, not the page container: in a
+        split tab only the pane whose session ended may look disconnected —
+        its live siblings must stay at full strength and keep taking input.
+        (The page-container class dimmed the entire tab when one split pane
+        disconnected.) Stub terminals in tests without CSS methods are
+        ignored.
         """
-        if page is None:
+        if terminal is None:
             return
-        getter = getattr(page, "get_child", None)
-        if not callable(getter):
+        adder = getattr(terminal, "add_css_class", None)
+        remover = getattr(terminal, "remove_css_class", None)
+        if not callable(adder) or not callable(remover):
             return
         with contextlib.suppress(Exception):
-            child = getter()
-            if child is None:
-                return
             if disconnected:
-                child.add_css_class("pac-disconnected")
+                adder("pac-disconnected")
             else:
-                child.remove_css_class("pac-disconnected")
+                remover("pac-disconnected")
 
     def _on_session_started(self, record: SessionRecord) -> None:
         """Handle session started callback."""
         if self._closing:
             return
-        # A (re)started session restores the tab from its dimmed ended state.
-        self._set_tab_disconnected(record.tab_page, False)
+        # A (re)started session restores its pane from the dimmed ended state.
+        self._set_terminal_disconnected(record.terminal_widget, False)
         # Update tree view running indicator (colour + launched count)
         self._refresh_connection_running(record.connection_id)
 
@@ -1014,9 +1015,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         # Stop the connecting spinner if the session ended before output.
         self._set_tab_loading(record.tab_page, False)
-        # Subtle disconnect cue: if the tab stays open its content dims; a
-        # reconnect fades it back in (_on_session_started).
-        self._set_tab_disconnected(record.tab_page, True)
+        # Subtle disconnect cue: only the terminal pane whose session ended
+        # dims (a split tab's live siblings stay normal); a reconnect fades it
+        # back in (_on_session_started).
+        self._set_terminal_disconnected(record.terminal_widget, True)
         # An ended session leaves its broadcast clusters; clear the tab's
         # badge if the tab stays open (it no longer mirrors input).
         self._set_tab_broadcast_badge(record.tab_page, False)
@@ -1031,12 +1033,25 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         behavior = self._config_store.config.settings.behavior if self._config_store else None
         close_on_exit = behavior.close_tab_on_exit if behavior else True
         page = record.tab_page
+        # A tab can host several sessions (split panes). The ended record was
+        # already popped from the manager, so the records still attached to
+        # this page are its live siblings. Keep ``_pac_session_record``
+        # pointing at one of them when any remain (the tab-close confirmation
+        # heuristic must still protect live sessions); clear it when the page
+        # has no live session left, so the dead tab is not treated as running
+        # and can be auto-closed. (Split cleanup below uses this list too.)
+        live_on_page = (
+            [
+                r
+                for r in (self._session_manager.get_all_sessions() if self._session_manager else [])
+                if r.tab_page is page
+            ]
+            if page is not None
+            else []
+        )
         if page is not None:
-            # The session is over: the page's record attribute is stale. Clear
-            # it (before any early return below) so the tab-close heuristic —
-            # which protects *running* sessions with a confirmation dialog —
-            # does not treat this dead tab as live and veto its close.
-            setattr(page, "_pac_session_record", None)  # noqa: B010
+            page_record = live_on_page[-1] if live_on_page else None
+            setattr(page, "_pac_session_record", page_record)  # noqa: B010
 
         # A FAILED session (backend error or non-zero exit) keeps its tab: the
         # terminal still shows the client's stderr and a dialog explains the
@@ -1079,23 +1094,51 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             )
             self._show_toast(_("Connection failed: {detail}").format(detail=detail), timeout=6)
             return
+        if record.pane_closed:
+            # The pane is already gone (manual Close Pane): the tab's
+            # remaining panes must survive its deferred exit event, and no
+            # "Session ended" toast is due for a deliberate pane close.
+            return
         if close_on_exit and page is not None:
-            # A split tab can host other live sessions — only close when this
-            # was the last one on the page.
-            others_live = any(
-                r.tab_page is page
-                for r in (self._session_manager.get_all_sessions() if self._session_manager else [])
-            )
-            if not others_live and self._tab_manager is not None:
-                # Defer out of the exit dispatch (we are inside a GLib callback
-                # fired by the backend client); closing widgets mid-dispatch is
-                # safer once the stack has unwound. Bypass confirmation: the
-                # session is already gone, so there is nothing to protect.
-                GLib.idle_add(self._tab_manager.close_page_without_confirmation, page)
+            if not live_on_page:
+                # Last session on the page: close the tab. Defer out of the
+                # exit dispatch (we are inside a GLib callback fired by the
+                # backend client); closing widgets mid-dispatch is safer once
+                # the stack has unwound. Bypass confirmation: the session is
+                # already gone, so there is nothing to protect.
+                if self._tab_manager is not None:
+                    GLib.idle_add(self._tab_manager.close_page_without_confirmation, page)
+            else:
+                # Split tab: close ONLY the pane whose session ended. Leaving
+                # it there showed a dead split pane forever; closing the whole
+                # tab would kill the live siblings.
+                terminal = record.terminal_widget
+                if terminal is not None and not any(
+                    r.terminal_widget is terminal for r in live_on_page
+                ):
+                    GLib.idle_add(self._close_pane_for_terminal, page, terminal)
             return
 
         # Tab kept open: show the exit page (Reconnect/Close).
         self._show_exit_page(record)
+
+    def _close_pane_for_terminal(self, page: Any, terminal: Any) -> bool:
+        """Close the split pane showing *terminal* (one-shot idle callback).
+
+        Deferred out of the session-exit dispatch, like the tab close above.
+        Guarded: the page may have been closed, or the pane removed by hand,
+        before this idle callback runs.
+        """
+        if self._tab_manager is None or page is None or terminal is None:
+            return False
+        controller = self._tab_manager.get_pane_controller(page)
+        if controller is None:
+            return False
+        leaf = next((leaf for leaf in controller.leaves if leaf.terminal is terminal), None)
+        if leaf is None:
+            return False
+        controller.close_leaf(leaf)
+        return False
 
     def _on_session_error(self, record: SessionRecord, code: str, message: str) -> None:
         """Handle session error callback."""
@@ -2573,6 +2616,35 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             return
         # After a split the controller focuses the new leaf.
         self._attach_session_to_leaf(page, controller.focused_leaf, old_conn_id)
+
+    def _on_close_pane(self) -> bool:
+        """Close the focused pane and terminate only its session.
+
+        Closing the pane used to just drop the widget: the pane's backend kept
+        running with no terminal attached (a leaked process and session
+        record). Terminate the session tied to that pane's terminal first.
+        Sibling panes and their sessions are left alone.
+        """
+        tm = self._tab_manager
+        if tm is None:
+            return False
+        page = tm._tab_view.get_selected_page()
+        controller = tm.get_pane_controller(page)
+        if page is None or controller is None or len(controller.leaves) <= 1:
+            return False
+        leaf = controller.focused_leaf
+        terminal = leaf.terminal if leaf is not None else None
+        if not tm.close_pane():
+            return False
+        manager = self._session_manager
+        if manager is not None and terminal is not None:
+            for record in list(manager.get_all_sessions()):
+                if record.tab_page is page and record.terminal_widget is terminal:
+                    record.pane_closed = True
+                    log.info("pane closed; terminating session %s", record.session_id)
+                    delete_session_log(record)
+                    manager.close_session(record.session_id)
+        return True
 
     def _close_session_tab(self, tab_page: Any) -> None:
         """Close a tab and its session."""

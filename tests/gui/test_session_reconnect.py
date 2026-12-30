@@ -497,8 +497,14 @@ def test_tab_closed_on_session_exit_when_configured(
 def test_tab_kept_when_split_sibling_still_live(
     application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A split tab hosting another live session must NOT be closed when one
-    of its sessions ends (closing it would kill the sibling too)."""
+    """Ctrl-D in one split pane closes only THAT pane; the tab and its live
+    sibling stay.
+
+    Regression (field report 2026-12-30): the ended session's split pane was
+    never removed (it stayed on screen as a dead pane), and its exit dimmed
+    the whole tab. Now the pane collapses out of the tree, focus stays on the
+    live sibling, and only the last session closes the tab.
+    """
     monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
 
     store = ConfigStore(tmp_path / "pac.yml")
@@ -516,24 +522,125 @@ def test_tab_kept_when_split_sibling_still_live(
         tm = window._tab_manager
         assert tm is not None
         controller = tm.get_pane_controller(page)
-        assert controller is not None and controller.focused_leaf is not None
+        assert controller is not None and len(controller.leaves) == 1
 
-        # A second session on the SAME tab (as a split pane would have).
-        record2 = sm.open_connection(
-            conn,
-            terminal_widget=controller.focused_leaf.terminal,
-            tab_page=page,
-            config_store=store,
-        )
-        assert record2 is not None
+        # Split into a real second pane (new live session, distinct terminal).
+        window._on_split(horizontal=True)
+        records = sm.get_all_sessions()
+        assert len(records) == 2
+        record2 = next(r for r in records if r is not record1)
+        assert record2.terminal_widget is not record1.terminal_widget
+        assert len(controller.leaves) == 2
+        terminal1 = record1.terminal_widget
+        terminal2 = record2.terminal_widget
+        leaf2 = next(leaf for leaf in controller.leaves if leaf.terminal is terminal2)
+        assert controller.focused_leaf is leaf2  # split focused the new pane
 
-        # One session ends: the tab must stay (the sibling is still live).
+        # Ctrl-D in the *non-focused* old pane: its pane closes, the sibling
+        # stays live and keeps focus, and the tab stays in the view.
         record1.client.on_exit(0, None, 100)
-        _pump(lambda: sm.session_count == 1)
+        assert _pump(lambda: len(controller.leaves) == 1), "dead split pane was not removed"
+        assert all(leaf.terminal is not terminal1 for leaf in controller.leaves)
+        assert controller.leaves[0].terminal is terminal2
+        assert controller.focused_leaf is leaf2, "closing a non-focused pane stole focus"
         assert _page_in_view(window, page), "tab was closed while a sibling session is live"
+        assert sm.session_count == 1
+        assert getattr(page, "_pac_session_record", None) is record2
 
         # The last session ends: now the tab closes.
         record2.client.on_exit(0, None, 100)
         assert _pump(lambda: not _page_in_view(window, page)), "tab not closed after last session"
+    finally:
+        window.destroy()
+
+
+@needs_display
+def test_split_exit_dims_only_ended_pane_when_tab_kept(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With Close Tab on Exit off, one ended split pane dims — not the tab.
+
+    Regression: ``pac-disconnected`` was applied to the page container, so
+    one dead split pane greyed the whole tab including live, typable
+    siblings.
+    """
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.config.settings.behavior.close_tab_on_exit = False
+    conn = Connection(id=uuid.uuid4().hex, name="local-test", type=ConnectionType.LOCAL)
+    store.add_connection(conn)
+
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        sm = window._session_manager
+        assert sm is not None
+        window._open_connection(conn)
+        record1 = sm.get_all_sessions()[0]
+        page = record1.tab_page
+        tm = window._tab_manager
+        assert tm is not None
+        controller = tm.get_pane_controller(page)
+        assert controller is not None
+        window._on_split(horizontal=True)
+        record2 = next(r for r in sm.get_all_sessions() if r is not record1)
+        child = page.get_child()
+        assert child is not None
+
+        record1.client.on_exit(0, None, 100)
+        assert sm.session_count == 1
+        assert len(controller.leaves) == 2, "kept split pane must remain in the layout"
+        assert record1.terminal_widget.has_css_class("pac-disconnected")
+        assert not record2.terminal_widget.has_css_class("pac-disconnected")
+        assert not child.has_css_class("pac-disconnected"), (
+            "page container dimmed — that greys the live split sibling too"
+        )
+    finally:
+        window.destroy()
+
+
+@needs_display
+def test_close_pane_terminates_only_its_session(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Close Pane must stop that pane's backend and spare the sibling.
+
+    Regression: the action only dropped the widget; the pane's session kept
+    running orphaned with no terminal attached.
+    """
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.config.settings.behavior.close_tab_on_exit = True
+    conn = Connection(id=uuid.uuid4().hex, name="local-test", type=ConnectionType.LOCAL)
+    store.add_connection(conn)
+
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        sm = window._session_manager
+        assert sm is not None
+        window._open_connection(conn)
+        record1 = sm.get_all_sessions()[0]
+        page = record1.tab_page
+        tm = window._tab_manager
+        assert tm is not None
+        controller = tm.get_pane_controller(page)
+        assert controller is not None
+        window._on_split(horizontal=True)
+        record2 = next(r for r in sm.get_all_sessions() if r is not record1)
+        terminal2 = record2.terminal_widget
+
+        # The new pane is focused: Close Pane targets record2's session only.
+        assert window._on_close_pane() is True
+        assert len(controller.leaves) == 1
+        assert controller.leaves[0].terminal is record1.terminal_widget
+        assert any(r is record1 for r in sm.get_all_sessions())
+        assert record2.pane_closed is True
+
+        # Its deferred backend exit must not close the tab with the sibling.
+        record2.client.on_exit(-15, None, 100)
+        assert _pump(lambda: sm.session_count == 1)
+        assert _page_in_view(window, page), "closing a pane closed the whole tab"
+        assert terminal2 is not controller.leaves[0].terminal
     finally:
         window.destroy()

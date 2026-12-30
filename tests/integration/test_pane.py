@@ -254,6 +254,33 @@ class TestPaneController:
         remaining = self.controller._leaf_nodes
         assert len(remaining) == 2
 
+    def test_close_leaf_non_focused_keeps_focus(self) -> None:
+        """Closing a specific leaf (split-session exit) leaves focus alone.
+
+        A non-focused pane whose session ends must collapse out of the tree
+        while keyboard focus stays on the pane the user is using.
+        """
+        self.controller = PaneController(on_focus_change=self._on_focus_change)
+        leaf1 = self.controller.create_initial_leaf(TerminalSettings())
+        leaf2 = self.controller.split_right()  # focus leaf2
+        _leaf3 = self.controller.split_down()  # focus leaf3, tree: H[leaf1, V[leaf2, leaf3]]
+        assert self.controller.focused_leaf is _leaf3
+
+        assert self.controller.close_leaf(leaf1) is True
+        assert leaf1 not in self.controller.leaves
+        assert self.controller.focused_leaf is _leaf3
+        assert isinstance(self.controller.widget, Gtk.Paned)
+
+        # Closing the focused leaf moves focus to the remaining sibling.
+        assert self.controller.close_leaf(_leaf3) is True
+        assert self.controller.leaves == [leaf2]
+        assert self.controller.focused_leaf is leaf2
+
+        # The only remaining pane cannot be closed via close_leaf.
+        assert self.controller.close_leaf(leaf2) is False
+        assert self.controller.close_leaf(leaf1) is False  # already gone
+        assert self.controller.close_leaf(None) is False
+
     def test_close_last_pane_returns_false(self) -> None:
         """Test that closing the only pane returns False."""
         self.controller = PaneController(on_focus_change=self._on_focus_change)

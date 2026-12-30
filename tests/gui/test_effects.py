@@ -148,6 +148,7 @@ def test_connecting_spinner_and_tab_enter_class_clear_on_first_output(
         record.client.on_output(b"second byte")
         assert page.get_loading() is False
         assert not child.has_css_class("pac-disconnected")
+        assert not record.terminal_widget.has_css_class("pac-disconnected")
     finally:
         window.destroy()
 
@@ -184,12 +185,18 @@ def test_disconnect_dims_kept_tab_and_reconnect_restores_it(
         assert label.has_css_class("connection-name")
         assert label.has_css_class("running"), "running session not marked in the sidebar"
 
-        # Session exits while "Close Tab on Exit" is off: tab is kept and
-        # dims, running marker clears.
+        # Session exits while "Close Tab on Exit" is off: the ended terminal
+        # pane is kept and dims, the page container is NOT dimmed, running
+        # marker clears.
         assert record.client is not None
         record.client.on_exit(0, None, 100)
         assert sm.session_count == 0
-        assert child.has_css_class("pac-disconnected"), "ended tab was not dimmed"
+        assert record.terminal_widget.has_css_class("pac-disconnected"), (
+            "ended terminal pane was not dimmed"
+        )
+        assert not child.has_css_class("pac-disconnected"), (
+            "the page container must not be dimmed (it greys split siblings too)"
+        )
         _pump()
         label = _row_label_for(tree_view, record.connection_id)
         assert label is not None
@@ -200,7 +207,9 @@ def test_disconnect_dims_kept_tab_and_reconnect_restores_it(
         assert sm.session_count == 1
         new_record = sm.get_all_sessions()[0]
         assert new_record.tab_page is page
-        assert not child.has_css_class("pac-disconnected"), "reconnect did not restore tab opacity"
+        assert not record.terminal_widget.has_css_class("pac-disconnected"), (
+            "reconnect did not restore terminal opacity"
+        )
         assert page.get_loading() is True
         assert new_record.client is not None
         new_record.client.on_output(b"shell")

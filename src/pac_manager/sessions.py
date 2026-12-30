@@ -87,6 +87,9 @@ class SessionRecord:
     # True when the user (or shutdown) closed the session on purpose: a
     # killed session must not be reported as a connection failure.
     user_closed: bool = False
+    # True when the session's split pane was already closed by the user:
+    # its exit must not close the whole tab (live sibling panes remain).
+    pane_closed: bool = False
     # True once the backend reported ready: a session that ran and then
     # exited (ctrl-d, `exit`, remote shutdown) is NOT a connection failure,
     # however its exit code looks (ctrl-d showed up as 130).

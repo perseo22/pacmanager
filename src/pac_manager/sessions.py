@@ -420,6 +420,12 @@ class SessionManager:
         # Registry: session_id -> SessionRecord
         self._sessions: dict[str, SessionRecord] = {}
 
+        # Sessions whose process exited while an automatic reconnect is
+        # scheduled. They are no longer live in ``_sessions`` (so session
+        # limits and sidebar counts reflect reality), but the timer still
+        # needs the record's tab/terminal/connection/attempt state.
+        self._pending_reconnects: dict[str, SessionRecord] = {}
+
         # Finished sessions whose disposable recording outlives the record
         # because their tab is still open (P3-14):
         # session_id -> (tab_page, path). Deleted when that tab closes.
@@ -1142,7 +1148,7 @@ class SessionManager:
 
         def on_error(code: str, message: str, details: str) -> None:
             logger.error("Session %s error: %s - %s", session_id, code, message)
-            self._notify_error(connection.id, code, message)
+            self._notify_error(connection.id, code, message, session_id=session_id)
 
         # The backend resolves the recording path itself (it adds a collision
         # suffix if the name is taken), so capture what it actually opened,
@@ -1447,11 +1453,10 @@ class SessionManager:
             )
         except Exception as e:
             logger.exception("Failed to launch external process for %s: %s", connection.id, e)
+            # No session record exists yet; _notify_error stashes the reason in
+            # _open_errors so the UI can explain the failure (e.g. "executable
+            # not found in PATH: xfreerdp").
             self._notify_error(connection.id, "start_failed", str(e))
-            # No session record exists yet, so _notify_error has nothing to
-            # attach to; stash the reason so the UI can explain the failure
-            # (e.g. "executable not found in PATH: xfreerdp").
-            self._open_errors[connection.id] = str(e)
             return None
 
         # Create session record for external connection
@@ -1528,6 +1533,8 @@ class SessionManager:
 
     def close_all_sessions(self, grace_ms: int | None = None) -> None:
         """Close all running sessions (None = configured close grace)."""
+        for session_id in list(self._pending_reconnects.keys()):
+            self.cancel_reconnect(session_id)
         for session_id in list(self._sessions.keys()):
             self.close_session(session_id, grace_ms)
 
@@ -1606,6 +1613,9 @@ class SessionManager:
 
         # Check if we should attempt reconnect
         if self._should_reconnect(record, code, signal):
+            # The record left the live registry; update running indicators
+            # now (the replacement's started event flips them back).
+            self._notify_running_changed(record, False)
             self._schedule_reconnect(record)
         else:
             # No reconnect - notify session ended
@@ -1653,15 +1663,13 @@ class SessionManager:
         return signal != "close"
 
     def _notify_reconnect_gave_up(self, record: SessionRecord) -> None:
-        """Show a toast notification when reconnect gives up."""
-        # This will be called by the UI via a callback
-        if self._on_session_ended:
-            # Use the error callback to show a toast
-            self._notify_error(
-                record.connection_id,
-                "reconnect_failed",
-                f"Reconnect failed after {record.reconnect_attempt} attempts",
-            )
+        """Show a notification when reconnect gives up."""
+        self._notify_error(
+            record.connection_id,
+            "reconnect_failed",
+            f"Reconnect failed after {record.reconnect_attempt} attempts",
+            record=record,
+        )
 
     def _schedule_reconnect(self, record: SessionRecord) -> None:
         """Schedule a reconnect attempt with backoff."""
@@ -1671,6 +1679,10 @@ class SessionManager:
         # Increment attempt counter
         record.reconnect_attempt += 1
         attempt = record.reconnect_attempt
+
+        # Keep the record reachable for the timer callback: it has already
+        # been removed from the live registry because its process exited.
+        self._pending_reconnects[record.session_id] = record
 
         logger.info(
             "Scheduling reconnect attempt %d/%d for %s in %dms",
@@ -1709,7 +1721,11 @@ class SessionManager:
 
     def _execute_reconnect(self, session_id: str) -> bool:
         """Execute a reconnect attempt. Returns False to not repeat the timer."""
-        record = self._sessions.get(session_id)
+        record = self._pending_reconnects.pop(session_id, None)
+        if record is None:
+            # Compatibility for records still present in the live registry
+            # (unit/integration callers that seed _sessions directly).
+            record = self._sessions.get(session_id)
         if not record:
             return False
 
@@ -1743,31 +1759,50 @@ class SessionManager:
             )
         ):
             reconnect_cluster_id = record.profile.cluster_id
-        new_record = self.open_connection(
-            record.connection,
-            tab_page=record.tab_page,
-            terminal_widget=record.terminal_widget,
-            config_store=self._config_store,
-            cluster_id=reconnect_cluster_id,
-        )
+        try:
+            new_record = self.open_connection(
+                record.connection,
+                tab_page=record.tab_page,
+                terminal_widget=record.terminal_widget,
+                config_store=self._config_store,
+                cluster_id=reconnect_cluster_id,
+            )
+        except Exception:
+            logger.exception("Reconnect attempt failed for %s", record.connection_id)
+            new_record = None
 
         if new_record:
+            self._open_errors.pop(record.connection_id, None)
             # Transfer reconnect state to new record
             new_record.reconnect_attempt = record.reconnect_attempt
             new_record.reconnect_cancelled = record.reconnect_cancelled
 
-            # Update tab subtitle
-            if new_record.tab_page:
-                try:
+            # Update the page's session pointer and tab subtitle.
+            if new_record.tab_page is not None:
+                with contextlib.suppress(Exception):
+                    setattr(new_record.tab_page, "_pac_session_record", new_record)  # noqa: B010
+                with contextlib.suppress(Exception):
                     reconnect = record.connection.options.reconnect
                     new_record.tab_page.set_tooltip(
                         f"Reconnected (attempt {record.reconnect_attempt}/{reconnect.max_attempts})"
                     )
-                except Exception:
-                    pass
         else:
-            # Reconnect failed - will trigger _cleanup_session which may schedule another attempt
-            pass
+            # Any open error stashed by open_connection belongs to this failed
+            # attempt, not to the next user-initiated open.
+            self._open_errors.pop(record.connection_id, None)
+            # Reconnect failed: schedule the next attempt while available,
+            # otherwise report the failure and let the UI treat the session
+            # as ended (no ghost "Reconnecting..." tab forever).
+            reconnect = record.connection.options.reconnect
+            if record.reconnect_cancelled:
+                self._emit("ended", record)
+            elif record.reconnect_attempt < reconnect.max_attempts and self._should_reconnect(
+                record, record.exit_code, None
+            ):
+                self._schedule_reconnect(record)
+            else:
+                self._notify_reconnect_gave_up(record)
+                self._emit("ended", record)
 
         return False  # Don't repeat the timer
 
@@ -1776,7 +1811,9 @@ class SessionManager:
 
         Call this when the user explicitly closes a tab.
         """
-        record = self._sessions.get(session_id)
+        record = self._pending_reconnects.pop(session_id, None)
+        if record is None:
+            record = self._sessions.get(session_id)
         if not record:
             return False
 
@@ -1790,6 +1827,28 @@ class SessionManager:
 
         logger.info("Reconnect cancelled for session %s", session_id)
         return True
+
+    def get_pending_reconnects(self) -> list[SessionRecord]:
+        """Return sessions waiting for an automatic reconnect timer."""
+        return list(self._pending_reconnects.values())
+
+    def cancel_reconnects_for_page(self, tab_page: Any) -> int:
+        """Cancel every pending reconnect tied to *tab_page*."""
+        stale = [
+            session_id
+            for session_id, record in self._pending_reconnects.items()
+            if record.tab_page is tab_page
+        ]
+        return sum(1 for session_id in stale if self.cancel_reconnect(session_id))
+
+    def cancel_reconnects_for_terminal(self, terminal: Any) -> int:
+        """Cancel every pending reconnect tied to *terminal*."""
+        stale = [
+            session_id
+            for session_id, record in self._pending_reconnects.items()
+            if record.terminal_widget is terminal
+        ]
+        return sum(1 for session_id in stale if self.cancel_reconnect(session_id))
 
     def toggle_logging(self, session_id: str) -> bool:
         """Toggle logging on/off for a session.
@@ -1855,17 +1914,34 @@ class SessionManager:
             logger.error("Failed to open log folder: %s", e)
             return False
 
-    def _notify_error(self, connection_id: str, code: str, message: str) -> None:
-        """Notify error callback."""
-        if self._on_session_error:
-            # Find a session for this connection to pass to callback
-            record = None
-            for r in self._sessions.values():
-                if r.connection_id == connection_id:
-                    record = r
-                    break
-            if record:
-                self._emit("error", record, code, message)
+    def _notify_error(
+        self,
+        connection_id: str,
+        code: str,
+        message: str,
+        *,
+        session_id: str | None = None,
+        record: SessionRecord | None = None,
+    ) -> None:
+        """Deliver a session error to the record's owning window or stash it.
+
+        Runtime errors (backend error, reconnect give-up) are routed through
+        :meth:`_emit` to the window owning the record's tab — the shared
+        manager has no constructor callbacks, so gating on
+        ``self._on_session_error`` silently dropped every error. A runtime
+        error is looked up by *session_id* rather than connection id so split
+        panes sharing one connection don't mark the wrong record. Failures
+        before a record exists (profile/command/pre-command/spawn) are kept
+        in ``_open_errors`` for the open-failure dialog.
+        """
+        if record is None and session_id is not None:
+            record = self._sessions.get(session_id)
+        if record is not None:
+            record.error_message = message
+            self._emit("error", record, code, message)
+            return
+        if session_id is None:
+            self._open_errors[connection_id] = message
 
     def shutdown(self, grace_ms: int | None = None) -> None:
         """Shutdown all sessions (called on app quit).

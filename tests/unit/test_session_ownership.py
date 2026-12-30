@@ -289,3 +289,48 @@ def test_shared_manager_has_no_constructor_callbacks() -> None:
         assert manager._on_session_ended is None
     finally:
         reset_shared_session_managers()
+
+
+# ---------------------------------------------------------------------------
+# Error routing (no constructor callback on the shared manager)
+# ---------------------------------------------------------------------------
+
+
+def test_runtime_error_routes_to_exact_record_without_constructor_callback() -> None:
+    """_notify_error must not early-return when ``_on_session_error`` is unset.
+
+    The shared manager has no constructor callbacks and routes through
+    ``_emit``; gating on ``self._on_session_error`` silently dropped every
+    runtime backend error. Lookup is by session id so split panes sharing one
+    connection mark only the session that actually errored.
+    """
+    manager = SessionManager()
+    owner = FakeWindow()
+    page = FakePage(owner)
+    first = _record(tab_page=page)
+    first.session_id = "s1"
+    second = _record(tab_page=page)
+    second.session_id = "s2"
+    second.connection_id = first.connection_id
+    second.connection = first.connection
+    manager._sessions[first.session_id] = first
+    manager._sessions[second.session_id] = second
+
+    manager._notify_error(first.connection_id, "backend_error", "boom", session_id="s2")
+
+    assert second.error_message == "boom"
+    assert first.error_message is None
+    assert owner.errors == [(second, "backend_error", "boom")]
+
+    # An error for an already-gone session must not fall back to another
+    # session of the same connection.
+    manager._notify_error(first.connection_id, "late", "late", session_id="gone")
+    assert first.error_message is None
+    assert owner.errors == [(second, "backend_error", "boom")]
+
+
+def test_open_failure_error_is_stashed_for_take_open_error() -> None:
+    manager = SessionManager()
+    manager._notify_error("conn-1", "start_failed", "no such binary")
+    assert manager.take_open_error("conn-1") == "no such binary"
+    assert manager.take_open_error("conn-1") is None

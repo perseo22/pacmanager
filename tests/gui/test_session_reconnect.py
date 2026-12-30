@@ -26,7 +26,12 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from pac_manager.backends.client import SessionClient  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
-from pac_manager.core.model import Connection, ConnectionType  # noqa: E402
+from pac_manager.core.model import (  # noqa: E402
+    Connection,
+    ConnectionOptions,
+    ConnectionType,
+    ReconnectPolicy,
+)
 from pac_manager.ui import main_window as main_window_module  # noqa: E402
 
 needs_display = pytest.mark.skipif(
@@ -762,5 +767,254 @@ def test_close_pane_terminates_only_its_session(
         assert _pump(lambda: sm.session_count == 1)
         assert _page_in_view(window, page), "closing a pane closed the whole tab"
         assert terminal2 is not controller.leaves[0].terminal
+    finally:
+        window.destroy()
+
+
+@needs_display
+def test_auto_reconnect_schedules_on_exit_and_resumes_same_tab(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression (audit 2026-12-30): automatic reconnect was dead.
+
+    ``_cleanup_session`` popped the record before scheduling the timer, so
+    ``_execute_reconnect`` could not find it, returned immediately, never
+    opened a replacement, and never emitted ``ended`` — the tab stayed stuck
+    on "Reconnecting..." forever.
+    """
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+    store = ConfigStore(tmp_path / "pac.yml")
+    conn = Connection(
+        id=uuid.uuid4().hex,
+        name="local-reconnect",
+        type=ConnectionType.LOCAL,
+        options=ConnectionOptions(
+            reconnect=ReconnectPolicy(enabled=True, max_attempts=2, backoff_ms=20)
+        ),
+    )
+    store.add_connection(conn)
+
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        sm = window._session_manager
+        assert sm is not None
+        window._open_connection(conn)
+        record = sm.get_all_sessions()[0]
+        page = record.tab_page
+        terminal = record.terminal_widget
+        assert page is not None
+
+        record.client.on_exit(1, None, 100)
+        assert sm.session_count == 0
+        pending = sm.get_pending_reconnects()
+        assert [r.session_id for r in pending] == [record.session_id]
+        assert record.reconnect_attempt == 1
+        assert _page_in_view(window, page), "pending reconnect must keep its tab"
+
+        assert _pump(lambda: sm.session_count == 1), "scheduled reconnect never ran"
+        new_record = sm.get_all_sessions()[0]
+        assert new_record.session_id != record.session_id
+        assert new_record.tab_page is page, "reconnect must reuse the same tab"
+        assert new_record.terminal_widget is terminal, "reconnect must reuse the same pane"
+        assert new_record.reconnect_attempt == 1
+        assert getattr(page, "_pac_session_record", None) is new_record
+        assert sm.get_pending_reconnects() == []
+    finally:
+        window.destroy()
+
+
+@needs_display
+def test_closing_tab_cancels_pending_reconnect(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pending auto-reconnect must not fire into a closed tab."""
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+    store = ConfigStore(tmp_path / "pac.yml")
+    conn = Connection(
+        id=uuid.uuid4().hex,
+        name="local-reconnect",
+        type=ConnectionType.LOCAL,
+        options=ConnectionOptions(
+            reconnect=ReconnectPolicy(enabled=True, max_attempts=2, backoff_ms=5000)
+        ),
+    )
+    store.add_connection(conn)
+
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        sm = window._session_manager
+        tm = window._tab_manager
+        assert sm is not None and tm is not None
+        window._open_connection(conn)
+        record = sm.get_all_sessions()[0]
+        page = record.tab_page
+        assert page is not None
+
+        record.client.on_exit(1, None, 100)
+        assert len(sm.get_pending_reconnects()) == 1
+        assert record.reconnect_timer_id is not None
+
+        tm.close_page_without_confirmation(page)
+        assert sm.get_pending_reconnects() == []
+        assert record.reconnect_cancelled is True
+        assert record.reconnect_timer_id is None
+    finally:
+        window.destroy()
+
+
+@needs_display
+def test_connecting_timeout_is_per_pane_not_page(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression (audit 2026-12-30): one pane's connecting timeout cleared
+    every split sibling on the tab early. Each pane owns its own timeout."""
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.config.settings.behavior.connected_pattern = ""
+    conn = Connection(id=uuid.uuid4().hex, name="local-test", type=ConnectionType.LOCAL)
+    store.add_connection(conn)
+
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        real_add_seconds = main_window_module.GLib.timeout_add_seconds
+        scheduled: dict[int, tuple[object, tuple[object, ...]]] = {}
+
+        def fake_add_seconds(_seconds: int, callback: object, *args: object) -> int:
+            source_id = real_add_seconds(3600, lambda: True)
+            scheduled[source_id] = (callback, args)
+            return source_id
+
+        monkeypatch.setattr(main_window_module.GLib, "timeout_add_seconds", fake_add_seconds)
+
+        sm = window._session_manager
+        assert sm is not None
+        window._open_connection(conn)
+        rec_a = sm.get_all_sessions()[0]
+        page = rec_a.tab_page
+        assert page is not None
+        window._on_split(horizontal=True)
+        rec_b = next(r for r in sm.get_all_sessions() if r is not rec_a)
+
+        key_a = id(rec_a.terminal_widget)
+        key_b = id(rec_b.terminal_widget)
+        timers = dict(window._connecting_timers[id(page)])
+        assert set(timers) == {key_a, key_b}
+        assert timers[key_a] != timers[key_b]
+
+        callback_a, args_a = scheduled[timers[key_a]]
+        assert args_a == (page, key_a)
+        assert callback_a(*args_a) == GLib.SOURCE_REMOVE  # type: ignore[operator]
+        GLib.source_remove(timers[key_a])
+
+        assert rec_a.terminal_widget._connecting_overlay.get_visible() is False
+        assert rec_b.terminal_widget._connecting_overlay.get_visible() is True, (
+            "A's timeout cleared B's still-connecting overlay"
+        )
+        assert page.get_loading() is True, "tab spinner stopped while B still connects"
+        assert key_b in window._connecting_timers[id(page)]
+
+        rec_b.client.on_output(b"ready\n")
+        assert rec_b.terminal_widget._connecting_overlay.get_visible() is False
+        assert page.get_loading() is False
+        assert id(page) not in window._connecting_timers
+    finally:
+        window.destroy()
+
+
+@needs_display
+def test_background_split_pane_exit_does_not_grab_focus(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression (audit 2026-12-30): a session ending in a background split
+    tab grabbed focus for its sibling, pulling keyboard focus out of the tab
+    the user was working in."""
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.config.settings.behavior.close_tab_on_exit = True
+    conn = Connection(id=uuid.uuid4().hex, name="local-test", type=ConnectionType.LOCAL)
+    store.add_connection(conn)
+
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        sm = window._session_manager
+        tm = window._tab_manager
+        assert sm is not None and tm is not None
+        window._open_connection(conn)
+        rec_a = sm.get_all_sessions()[0]
+        page = rec_a.tab_page
+        assert page is not None
+        controller = tm.get_pane_controller(page)
+        assert controller is not None
+        window._on_split(horizontal=True)
+        rec_b = next(r for r in sm.get_all_sessions() if r is not rec_a)
+        leaf_a = next(leaf for leaf in controller.leaves if leaf.terminal is rec_a.terminal_widget)
+        leaf_b = next(leaf for leaf in controller.leaves if leaf.terminal is rec_b.terminal_widget)
+        # A was the last focused pane before the user switched tabs.
+        controller._focused_leaf = leaf_a
+
+        other = tm.new_local_shell()
+        _pump_idle(0.2)
+        assert tm._tab_view.get_selected_page() is other
+
+        grabbed: list[object] = []
+        orig_grab = Gtk.Widget.grab_focus
+
+        def spy(widget: Gtk.Widget) -> bool:
+            grabbed.append(widget)
+            return orig_grab(widget)
+
+        monkeypatch.setattr(Gtk.Widget, "grab_focus", spy)
+
+        rec_a.client.on_exit(0, None, 100)
+        assert _pump(lambda: len(controller.leaves) == 1)
+        assert controller.leaves[0] is leaf_b
+        assert controller.focused_leaf is leaf_b
+        assert tm._tab_view.get_selected_page() is other
+        assert rec_b.terminal_widget.get_terminal() not in grabbed, (
+            "background split-pane exit grabbed focus for its sibling"
+        )
+    finally:
+        window.destroy()
+
+
+@needs_display
+def test_foreground_split_pane_exit_focuses_sibling(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The selected tab still hands focus to the surviving sibling on exit."""
+    monkeypatch.setattr(SessionClient, "start", lambda self, **kwargs: None)
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.config.settings.behavior.close_tab_on_exit = True
+    conn = Connection(id=uuid.uuid4().hex, name="local-test", type=ConnectionType.LOCAL)
+    store.add_connection(conn)
+
+    window = main_window_module.PacManagerWindow(application=application, config_store=store)
+    try:
+        sm = window._session_manager
+        tm = window._tab_manager
+        assert sm is not None and tm is not None
+        window._open_connection(conn)
+        rec_a = sm.get_all_sessions()[0]
+        page = rec_a.tab_page
+        assert page is not None
+        controller = tm.get_pane_controller(page)
+        assert controller is not None
+        window._on_split(horizontal=True)
+        rec_b = next(r for r in sm.get_all_sessions() if r is not rec_a)
+        leaf_a = next(leaf for leaf in controller.leaves if leaf.terminal is rec_a.terminal_widget)
+        controller._focused_leaf = leaf_a
+
+        grabbed: list[object] = []
+        orig_grab = Gtk.Widget.grab_focus
+
+        def spy(widget: Gtk.Widget) -> bool:
+            grabbed.append(widget)
+            return orig_grab(widget)
+
+        monkeypatch.setattr(Gtk.Widget, "grab_focus", spy)
+
+        rec_a.client.on_exit(0, None, 100)
+        assert _pump(lambda: len(controller.leaves) == 1)
+        assert rec_b.terminal_widget.get_terminal() in grabbed
     finally:
         window.destroy()

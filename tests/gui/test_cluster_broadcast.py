@@ -614,3 +614,60 @@ def test_toggle_broadcast_action_prefers_active_cluster_then_opened_cluster(
     finally:
         window.destroy()
         _pump(0.2)
+
+
+@needs_display
+def test_split_tab_badge_survives_one_broadcasting_pane_ending(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression (audit 2026-12-30): ending one session cleared the tab's
+    broadcast badge even while a live split sibling on that same tab was still
+    broadcasting."""
+    _stub_running_backend(monkeypatch)
+    conn = _connection("one")
+    cluster = Cluster(id=uuid.uuid4().hex, name="prod", members=[conn.id])
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    store.replace_clusters([cluster])
+    store.add_connection(conn)
+    window = _open(application, store)
+    try:
+        window._open_connection(conn)
+        _pump(0.2)
+        window._on_split(horizontal=True)
+        _pump(0.2)
+
+        sm = window._session_manager
+        assert sm is not None
+        records = sm.get_all_sessions()
+        assert len(records) == 2
+        rec_a, rec_b = records
+        page = rec_a.tab_page
+        assert page is not None and rec_b.tab_page is page
+        coordinator = sm.cluster_coordinator
+        coordinator.enable_broadcast(cluster, records)
+        window._update_broadcast_badges()
+        assert coordinator.is_broadcasting(cluster.id)
+        assert _badge(page) == main_window_module._BROADCAST_BADGE_ICON
+
+        # One split pane exits; its sibling keeps broadcasting on the tab.
+        controller = window._tab_manager.get_pane_controller(page)
+        assert controller is not None
+        rec_a.client.on_exit(0, None, 100)
+        _pump(0.2)
+        assert sm.session_count == 1
+        assert len(controller.leaves) == 1
+        assert controller.leaves[0].terminal is rec_b.terminal_widget
+        assert coordinator.is_session_broadcasting(rec_b.session_id)
+        assert _badge(page) == main_window_module._BROADCAST_BADGE_ICON, (
+            "badge cleared while the sibling pane was still broadcasting"
+        )
+
+        # The last broadcasting session ends: broadcast stops and the badge
+        # clears before the tab auto-closes.
+        rec_b.client.on_exit(0, None, 100)
+        assert not coordinator.is_broadcasting(cluster.id)
+        assert _badge(page) is None
+    finally:
+        window.destroy()
+        _pump(0.2)

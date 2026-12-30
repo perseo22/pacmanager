@@ -369,13 +369,15 @@ class PaneController:
         """
         return self.close_leaf(self._focused_leaf)
 
-    def close_leaf(self, leaf: PaneNode | None) -> bool:
+    def close_leaf(self, leaf: PaneNode | None, *, focus: bool = True) -> bool:
         """Close *leaf*, collapsing its parent split into the sibling.
 
         Works for any leaf of the tree, not only the focused one (used when a
         split session ends and only its own pane must disappear — the sibling
         panes stay live). Focus moves to the sibling only when the closed pane
-        owned it, or when the focused leaf disappeared with it.
+        owned it, or when the focused leaf disappeared with it. *focus* False
+        updates the controller's focused leaf without grabbing keyboard focus,
+        for a pane closing on a background tab.
 
         Returns:
             True if the pane was closed, False if *leaf* is not a closable
@@ -446,7 +448,7 @@ class PaneController:
         # focused leaf is somehow no longer part of the tree). Closing a
         # non-focused pane leaves keyboard focus where the user put it.
         if was_focused or self._focused_leaf not in self._leaf_nodes:
-            self._focus_sibling_or_ancestor(sibling)
+            self._focus_sibling_or_ancestor(sibling, grab_focus=focus)
 
         # Destroy the old terminal widget
         if leaf_to_close.terminal:
@@ -455,13 +457,19 @@ class PaneController:
         leaf_to_close.parent = None
         return True
 
-    def _focus_sibling_or_ancestor(self, sibling: PaneNode | None) -> None:
-        """Focus a sibling leaf or find another leaf to focus."""
+    def _focus_sibling_or_ancestor(
+        self, sibling: PaneNode | None, *, grab_focus: bool = True
+    ) -> None:
+        """Focus a sibling leaf or find another leaf to focus.
+
+        With *grab_focus* False only the controller's focused leaf changes;
+        GTK focus is left where the user put it (background tab close).
+        """
         if sibling is None:
             # Fallback: focus any leaf
             if self._leaf_nodes:
                 self._focused_leaf = self._leaf_nodes[0]
-                if self._leaf_nodes[0].terminal:
+                if grab_focus and self._leaf_nodes[0].terminal:
                     self._leaf_nodes[0].terminal.get_terminal().grab_focus()
                 if self._on_focus_change:
                     self._on_focus_change(self._leaf_nodes[0])
@@ -471,7 +479,7 @@ class PaneController:
         leaf = self._find_leaf(sibling)
         if leaf:
             self._focused_leaf = leaf
-            if leaf.terminal:
+            if grab_focus and leaf.terminal:
                 leaf.terminal.get_terminal().grab_focus()
             if self._on_focus_change:
                 self._on_focus_change(leaf)
@@ -479,7 +487,7 @@ class PaneController:
             # Fallback: focus any leaf
             if self._leaf_nodes:
                 self._focused_leaf = self._leaf_nodes[0]
-                if self._leaf_nodes[0].terminal:
+                if grab_focus and self._leaf_nodes[0].terminal:
                     self._leaf_nodes[0].terminal.get_terminal().grab_focus()
                 if self._on_focus_change:
                     self._on_focus_change(self._leaf_nodes[0])

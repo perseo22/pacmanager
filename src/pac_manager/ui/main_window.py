@@ -361,6 +361,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # tab each session's first output must clear only its own pane, never
         # whichever pane happens to have focus.
         self._connecting_terminals: dict[int, dict[int, Any]] = {}
+        # Per page, per target (same keys as _connecting_terminals): the safety
+        # timeout source for that pane so one pane's timeout never clears a
+        # sibling that started later, and closing a pane/page cancels it.
+        self._connecting_timers: dict[int, dict[int, int]] = {}
 
         # Broadcast state changes fan out to every live window (P2-12).
         self._session_manager.cluster_coordinator.add_broadcast_callback(
@@ -868,13 +872,19 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         focus. The page spinner stays on while ANY pane on the page is still
         connecting. Without *terminal* the focused pane is targeted
         (new-tab open paths). Tolerates stub pages in tests and pages without
-        Adw.TabPage's loading property. Also cancels the safety timeout by
-        removing the page from the connecting set.
+        Adw.TabPage's loading property. Each connecting pane gets its own
+        safety timeout, cancelled when that pane connects/ends or the page
+        closes.
         """
         if page is None:
             return
         target = terminal if terminal is not None else self._terminal_for_page(page)
+        target_key = id(target) if target is not None else id(_PAGE_LOADING)
         tracked_map = getattr(self, "_connecting_terminals", None)
+        timers_map: dict[int, dict[int, int]] | None = getattr(self, "_connecting_timers", None)
+        if timers_map is None:
+            timers_map = {}
+            self._connecting_timers = timers_map
         page_key = id(page)
         tracked: dict[int, Any] = {}
         if tracked_map is not None:
@@ -882,22 +892,26 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if loading:
             if target is not None:
                 self._set_terminal_connecting(target, True)
-                tracked[id(target)] = target
+                tracked[target_key] = target
             else:
-                tracked[id(_PAGE_LOADING)] = _PAGE_LOADING
+                tracked[target_key] = _PAGE_LOADING
             page_loading = True
         else:
             if target is not None:
                 self._set_terminal_connecting(target, False)
-                tracked.pop(id(target), None)
-            else:
-                tracked.pop(id(_PAGE_LOADING), None)
+            tracked.pop(target_key, None)
+            timer_id = timers_map.get(page_key, {}).pop(target_key, None)
+            if timer_id is not None:
+                with contextlib.suppress(Exception):
+                    GLib.source_remove(timer_id)
             # A pane-targeted stop leaves the tab spinner up while sibling
             # panes are still connecting; a page-level stop with no targets
             # left clears it (also the stub-page path).
             page_loading = bool(tracked)
         if tracked_map is not None and not tracked:
             tracked_map.pop(page_key, None)
+        if not page_loading:
+            timers_map.pop(page_key, None)
         setter = getattr(page, "set_loading", None)
         if not callable(setter):
             return
@@ -905,7 +919,16 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             if hasattr(self, "_connecting_pages"):
                 if page_loading:
                     self._connecting_pages.add(page)
-                    GLib.timeout_add_seconds(
+                else:
+                    self._connecting_pages.discard(page)
+                if loading:
+                    # One timeout per connecting pane; reset this pane's timer
+                    # if loading is re-armed for the same target.
+                    timers = timers_map.setdefault(page_key, {})
+                    old_timer = timers.pop(target_key, None)
+                    if old_timer is not None:
+                        GLib.source_remove(old_timer)
+                    timers[target_key] = GLib.timeout_add_seconds(
                         int(
                             self._behavior_number(
                                 "connecting_timeout_seconds", CONNECTING_TIMEOUT_SECONDS
@@ -913,9 +936,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                         ),
                         self._clear_connecting_timeout,
                         page,
+                        target_key,
                     )
-                else:
-                    self._connecting_pages.discard(page)
             setter(page_loading)
 
     def _behavior_number(self, name: str, fallback: float) -> float:
@@ -933,20 +955,49 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         except (AttributeError, TypeError, ValueError):
             return fallback
 
-    def _clear_connecting_timeout(self, page: Any) -> bool:
-        """Safety net: stop a spinner that somehow never got its first output."""
-        if hasattr(self, "_connecting_pages") and page in self._connecting_pages:
+    def _clear_connecting_timeout(self, page: Any, target_key: int | None = None) -> bool:
+        """Safety net: stop a spinner that somehow never got its first output.
+
+        With *target_key* only that pane's overlay clears (and the tab spinner
+        stays while any sibling pane is still connecting); without it every
+        tracked target on the page clears.
+        """
+        if not hasattr(self, "_connecting_pages") or page in self._connecting_pages:
+            page_key = id(page)
             tracked_map = getattr(self, "_connecting_terminals", {})
-            tracked = tracked_map.pop(id(page), {})
-            for target in tracked.values():
-                if target is not _PAGE_LOADING:
+            timers_map = getattr(self, "_connecting_timers", {})
+            tracked = tracked_map.get(page_key, {})
+            keys = list(tracked) if target_key is None else [target_key]
+            timers = timers_map.get(page_key, {})
+            for key in keys:
+                timers.pop(key, None)
+                target = tracked.pop(key, None)
+                if target is not None and target is not _PAGE_LOADING:
                     self._set_terminal_connecting(target, False)
+            if tracked:
+                # Siblings are still connecting; keep the page spinner on.
+                return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
+            tracked_map.pop(page_key, None)
+            timers_map.pop(page_key, None)
             self._connecting_pages.discard(page)
             setter = getattr(page, "set_loading", None)
             if callable(setter):
                 with contextlib.suppress(Exception):
                     setter(False)
         return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
+
+    def _drop_page_connecting(self, page: Any) -> None:
+        """Cancel per-pane connecting timers and bookkeeping for a closed page."""
+        page_key = id(page)
+        timers_map = getattr(self, "_connecting_timers", {})
+        for timer_id in timers_map.pop(page_key, {}).values():
+            if timer_id is not None:
+                with contextlib.suppress(Exception):
+                    GLib.source_remove(timer_id)
+        if hasattr(self, "_connecting_terminals"):
+            self._connecting_terminals.pop(page_key, None)
+        if hasattr(self, "_connecting_pages"):
+            self._connecting_pages.discard(page)
 
     def _on_session_connected(self, record: SessionRecord) -> None:
         """Handle first output: the connection is live, stop the spinner."""
@@ -1071,9 +1122,6 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # dims (a split tab's live siblings stay normal); a reconnect fades it
         # back in (_on_session_started).
         self._set_terminal_disconnected(record.terminal_widget, True)
-        # An ended session leaves its broadcast clusters; clear the tab's
-        # badge if the tab stays open (it no longer mirrors input).
-        self._set_tab_broadcast_badge(record.tab_page, False)
         # Update tree view running indicator (colour + launched count)
         self._refresh_connection_running(record.connection_id)
 
@@ -1104,6 +1152,17 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if page is not None:
             page_record = live_on_page[-1] if live_on_page else None
             setattr(page, "_pac_session_record", page_record)  # noqa: B010
+        # An ended session leaves its broadcast clusters; the tab keeps its
+        # badge while a live sibling pane is still broadcasting, and clears it
+        # otherwise.
+        coordinator = (
+            self._session_manager.cluster_coordinator if self._session_manager is not None else None
+        )
+        still_broadcasting = bool(
+            coordinator is not None
+            and any(coordinator.is_session_broadcasting(r.session_id) for r in live_on_page)
+        )
+        self._set_tab_broadcast_badge(page, still_broadcasting)
 
         # A FAILED session (backend error or non-zero exit) keeps its tab: the
         # terminal still shows the client's stderr and a dialog explains the
@@ -1189,7 +1248,13 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         leaf = next((leaf for leaf in controller.leaves if leaf.terminal is terminal), None)
         if leaf is None:
             return False
-        controller.close_leaf(leaf)
+        # Only a pane on the currently shown tab may take keyboard focus when
+        # it closes; a session ending in a background split tab must not yank
+        # focus away from the user's active tab.
+        selected = False
+        with contextlib.suppress(Exception):
+            selected = self._tab_manager._tab_view.get_selected_page() is page
+        controller.close_leaf(leaf, focus=selected)
         return False
 
     def _on_session_error(self, record: SessionRecord, code: str, message: str) -> None:
@@ -2688,8 +2753,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         terminal = leaf.terminal if leaf is not None else None
         if not tm.close_pane():
             return False
+        # The closed pane can no longer be "connecting": drop its overlay and
+        # per-pane timeout without touching its live siblings.
+        self._set_tab_loading(page, False, terminal)
         manager = self._session_manager
         if manager is not None and terminal is not None:
+            manager.cancel_reconnects_for_terminal(terminal)
             for record in list(manager.get_all_sessions()):
                 if record.tab_page is page and record.terminal_widget is terminal:
                     record.pane_closed = True
@@ -2767,6 +2836,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             delete_session_log(record)
             with contextlib.suppress(Exception):
                 manager.close_session(record.session_id, grace_ms=grace_ms)
+        for record in manager.get_pending_reconnects():
+            if not reap_all and not self._owns_session(record):
+                continue
+            with contextlib.suppress(Exception):
+                manager.cancel_reconnect(record.session_id)
 
     def _release_shared_resources(self) -> None:
         """Detach this window from the shared, application-level resources."""
@@ -2818,9 +2892,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         # ... and so do the recordings of sessions that already ended while
         # this tab stayed open.
         manager.discard_scratch_logs_for_page(page)
-        # Drop any per-pane connecting bookkeeping for the closed page.
-        self._connecting_pages.discard(page)
-        self._connecting_terminals.pop(id(page), None)
+        # A pending auto-reconnect on this tab must not fire into a dead page.
+        manager.cancel_reconnects_for_page(page)
+        # Drop any per-pane connecting bookkeeping/timers for the closed page.
+        self._drop_page_connecting(page)
 
         # A detached window exists for the session it was exploded from. When
         # its last tab goes — the session ended and "close tab on exit" took

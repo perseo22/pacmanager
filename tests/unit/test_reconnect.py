@@ -347,3 +347,138 @@ class TestReconnectWithFakeClock:
 
             mock_open.assert_not_called()
             assert result is False
+
+
+class TestPendingReconnectLifecycle:
+    """The reconnect timer must find its record after cleanup removed it.
+
+    Regression (2026-12-30): ``_cleanup_session`` popped the dead record from
+    ``_sessions`` before scheduling the timer, and ``_execute_reconnect`` only
+    looked in ``_sessions`` — every automatic reconnect returned immediately
+    and left the tab stuck on "Reconnecting..." forever.
+    """
+
+    def _connection(self, max_attempts: int = 2, backoff_ms: int = 10) -> Connection:
+        return Connection(
+            id=_uid(),
+            name="reconnect",
+            type=ConnectionType.LOCAL,
+            options=ConnectionOptions(
+                reconnect=ReconnectPolicy(
+                    enabled=True,
+                    max_attempts=max_attempts,
+                    backoff_ms=backoff_ms,
+                )
+            ),
+        )
+
+    def test_cleanup_keeps_scheduled_record_reachable_by_timer(self) -> None:
+        ended: list[SessionRecord] = []
+        manager = SessionManager(on_session_ended=ended.append)
+        conn = self._connection()
+        record = SessionRecord(session_id="s1", connection_id=conn.id, connection=conn)
+        manager._sessions[record.session_id] = record
+
+        new_record = MagicMock(spec=SessionRecord)
+        new_record.tab_page = None
+        new_record.reconnect_attempt = 0
+        new_record.reconnect_cancelled = False
+
+        with patch("pac_manager.sessions.GLib.timeout_add", return_value=99) as mock_add:
+            manager._cleanup_session(record.session_id, 1, None)
+            assert manager.session_count == 0
+            assert record.session_id not in manager._sessions
+            assert manager._pending_reconnects[record.session_id] is record
+            assert record.reconnect_attempt == 1
+            assert record.reconnect_timer_id == 99
+            assert ended == [], "a pending reconnect must not emit ended yet"
+            mock_add.assert_called_once()
+            assert mock_add.call_args.args[1] == manager._execute_reconnect
+            assert mock_add.call_args.args[2] == record.session_id
+
+        with patch.object(manager, "open_connection", return_value=new_record) as mock_open:
+            assert manager._execute_reconnect(record.session_id) is False
+            mock_open.assert_called_once_with(
+                conn,
+                tab_page=record.tab_page,
+                terminal_widget=record.terminal_widget,
+                config_store=None,
+                cluster_id=None,
+            )
+            assert manager._pending_reconnects == {}
+            assert new_record.reconnect_attempt == 1
+            assert ended == []
+
+    def test_failed_reconnect_retries_until_max_then_emits_ended(self) -> None:
+        ended: list[SessionRecord] = []
+        manager = SessionManager(on_session_ended=ended.append)
+        conn = self._connection(max_attempts=2)
+        record = SessionRecord(session_id="s1", connection_id=conn.id, connection=conn)
+
+        with patch("pac_manager.sessions.GLib.timeout_add", return_value=1):
+            manager._schedule_reconnect(record)
+        assert record.reconnect_attempt == 1
+        assert manager._pending_reconnects[record.session_id] is record
+
+        # First attempt fails: reschedule rather than silently vanishing.
+        with (
+            patch.object(manager, "open_connection", return_value=None),
+            patch("pac_manager.sessions.GLib.timeout_add", return_value=2) as mock_add,
+        ):
+            assert manager._execute_reconnect(record.session_id) is False
+            mock_add.assert_called_once()
+        assert record.reconnect_attempt == 2
+        assert manager._pending_reconnects[record.session_id] is record
+        assert record.error_message is None
+        assert ended == []
+
+        # Last attempt fails: report the failure and emit ended exactly once.
+        with (
+            patch.object(manager, "open_connection", return_value=None),
+            patch("pac_manager.sessions.GLib.timeout_add") as mock_add,
+        ):
+            assert manager._execute_reconnect(record.session_id) is False
+            mock_add.assert_not_called()
+        assert manager._pending_reconnects == {}
+        assert record.error_message == "Reconnect failed after 2 attempts"
+        assert ended == [record]
+
+    def test_cancel_removes_pending_reconnect_and_its_timer(self) -> None:
+        manager = SessionManager()
+        page1, page2 = object(), object()
+        terminal1, terminal2 = object(), object()
+        first = SessionRecord(session_id="s1", connection_id=_uid(), connection=MagicMock())
+        first.tab_page, first.terminal_widget = page1, terminal1
+        second = SessionRecord(session_id="s2", connection_id=_uid(), connection=MagicMock())
+        second.tab_page, second.terminal_widget = page2, terminal2
+
+        with patch("pac_manager.sessions.GLib.timeout_add", side_effect=[11, 22]):
+            manager._schedule_reconnect(first)
+            manager._schedule_reconnect(second)
+        assert set(manager._pending_reconnects) == {"s1", "s2"}
+
+        with patch("pac_manager.sessions.GLib.source_remove") as mock_remove:
+            assert manager.cancel_reconnects_for_page(page1) == 1
+            assert first.reconnect_cancelled is True
+            assert first.reconnect_timer_id is None
+            assert list(manager._pending_reconnects) == ["s2"]
+
+            assert manager.cancel_reconnects_for_page(object()) == 0
+            assert manager.cancel_reconnects_for_terminal(terminal2) == 1
+            assert second.reconnect_cancelled is True
+            assert manager._pending_reconnects == {}
+            assert [c.args for c in mock_remove.call_args_list] == [
+                (11,),
+                (22,),
+            ]
+
+    def test_close_all_sessions_cancels_pending_reconnects(self) -> None:
+        manager = SessionManager()
+        record = SessionRecord(session_id="s1", connection_id=_uid(), connection=MagicMock())
+        with patch("pac_manager.sessions.GLib.timeout_add", return_value=5):
+            manager._schedule_reconnect(record)
+        with patch("pac_manager.sessions.GLib.source_remove") as mock_remove:
+            manager.close_all_sessions()
+        assert manager._pending_reconnects == {}
+        assert record.reconnect_cancelled is True
+        mock_remove.assert_called_once_with(5)

@@ -479,7 +479,7 @@ class BehaviorSettings(_Model):
     password_prompt: str = r"(?i)(password|passphrase|passcode)\s*:? ?$"
     # Connection-detection regex. The default (flipped 2026-12-27, human
     # decision) detects a shell prompt — the session is marked connected once
-    # the output ends with a prompt character (#, %, $ or >), Ásbrú-style;
+    # the output ends with a prompt character (#, %, $ or >), Old PAC Manager-style;
     # this mirrors the shell-prompt preset in util/pattern_presets.py (kept
     # in sync by a unit test). Trailing terminal escape sequences are
     # tolerated (colour resets like \x1b[00m that shells emit AFTER the
@@ -1094,7 +1094,7 @@ class Connection(_EntityBase):
     rdp: RdpSettings = field(default_factory=RdpSettings)
     vnc: VncSettings = field(default_factory=VncSettings)
     cluster_ids: list[str] = field(default_factory=list)
-    # Favourite (Ásbrú parity, 2026-12-21): a pinned connection for quick
+    # Favourite (Old PAC Manager parity, 2026-12-21): a pinned connection for quick
     # access in the sidebar's Favourites tab. Additive (default False), so
     # existing configs load unchanged; the importer now PRESERVES the legacy
     # flag instead of dropping it.

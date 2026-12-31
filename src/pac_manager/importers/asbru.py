@@ -1,6 +1,6 @@
-"""Legacy Asbru/PAC 4.x importer (plan P8-06).
+"""Legacy Old PAC Manager 4.x importer (plan P8-06).
 
-Maps legacy Ásbrú/PAC 4.x configuration to v5 PACConfig.
+Maps legacy Old PAC Manager 4.x configuration to v5 PACConfig.
 Pure function: convert(legacy_dict) -> (PACConfig, ImportReport).
 """
 
@@ -199,7 +199,7 @@ class _ImportContext:
 
 
 def convert(legacy_dict: dict[str, Any]) -> tuple[dict[str, Any], ImportReport]:
-    """Convert a legacy Ásbrú/PAC 4.x configuration dict to v5 document dict.
+    """Convert a legacy Old PAC Manager 4.x configuration dict to v5 document dict.
 
     Args:
         legacy_dict: Parsed legacy YAML dict (from asbru.yml or pac.yml)
@@ -662,7 +662,7 @@ def _parse_connection(
     icon = env.get("icon")
     color = env.get("color")
 
-    # Favourite (Ásbrú parity): PRESERVE the legacy flag instead of dropping
+    # Favourite (Old PAC Manager parity): PRESERVE the legacy flag instead of dropping
     # it — the sidebar has a Favourites tab again (2026-12-21). Truthy like the
     # _protected flag below; YAML parses `favourite: true/false` to a bool.
     favourite = bool(env.get("favourite", False))
@@ -714,9 +714,9 @@ def _parse_connection(
 def _parse_connection_prompts(
     env: dict[str, Any], ctx: _ImportContext, new_id: str, name: str
 ) -> NetworkSettings:
-    """Map Ásbrú's per-connection prompt regexes onto the v5 NetworkSettings.
+    """Map Old PAC Manager's per-connection prompt regexes onto the v5 NetworkSettings.
 
-    Ásbrú keeps three prompt regexes under each connection's ``terminal
+    Old PAC Manager keeps three prompt regexes under each connection's ``terminal
     options``: ``command prompt`` (shell-prompt detection — maps to our
     ``connected_pattern``), ``password prompt`` (auto-send detection — maps to
     our ``password_prompt``) and ``username prompt``. PAC 5.0.0 has no
@@ -774,7 +774,7 @@ def _validated_prompt(
                 entity_id=new_id,
                 entity_name=name,
                 category="dropped",
-                # Ásbrú's defaults are Perl regexes; $DEFAULT_COMMAND_PROMPT
+                # Old PAC Manager's defaults are Perl regexes; $DEFAULT_COMMAND_PROMPT
                 # in particular uses the Perl-only \g{-1} backreference.
                 message=(
                     "prompt regex does not compile; dropped "

@@ -1,6 +1,6 @@
 """Import wizard dialog (P8-07).
 
-Provides a wizard for importing legacy Ásbrú/PAC 4.x configurations:
+Provides a wizard for importing legacy Old PAC Manager 4.x configurations:
 - File chooser for selecting the legacy config file
 - Dry-run progress (off-thread for big files)
 - Report view (counts, warnings expander, failed secrets list)
@@ -44,7 +44,7 @@ log = logging.getLogger(__name__)
 
 
 def _parse_asbru_file(path: Path) -> tuple[dict[str, Any], ImportReport]:
-    """Parse an Ásbrú/PAC 4.x YAML file into a v5 document."""
+    """Parse an Old PAC Manager 4.x YAML file into a v5 document."""
     import yaml
 
     with open(path, encoding="utf-8") as f:
@@ -70,14 +70,14 @@ def _read_text(path: Path) -> str:
 
 
 #: Import sources offered by the wizard (phase 1, approved 2026-12-17:
-#: Ásbrú/PAC, OpenSSH config, Konsole SSH bookmarks, PuTTY sessions; see
+#: Old PAC Manager, OpenSSH config, Konsole SSH bookmarks, PuTTY sessions; see
 #: ledger decision D9).  ``parse`` maps a file to (v5 document, report),
 #: ``sniff`` is a cheap content check for the file label and ``defaults``
 #: lists candidate paths for Auto-Detect.
 _SOURCE_DEFS: list[dict[str, Any]] = [
     {
         "id": "asbru",
-        "label": _("Ásbrú / PAC 4.x (YAML)"),
+        "label": _("Old PAC Manager 4.x (YAML)"),
         "parse": _parse_asbru_file,
         "sniff": _sniff_asbru,
         "defaults": lambda: [
@@ -126,7 +126,7 @@ class ImportWizardResult:
 
 
 class ImportWizard(Adw.Window):  # type: ignore[misc]
-    """Import wizard dialog for legacy Ásbrú/PAC 4.x configurations."""
+    """Import wizard dialog for legacy Old PAC Manager 4.x configurations."""
 
     def __init__(
         self,
@@ -166,7 +166,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
 
         The source is picked by asking each source definition's ``sniff``
         predicate, so an OpenSSH config or a Konsole bookmark file lands on the
-        right parser instead of always trying the Ásbrú one. Order matters: the
+        right parser instead of always trying the Old PAC Manager one. Order matters: the
         combo assignment fires ``_on_source_changed``, which clears the file
         selection, so the file is assigned *after* it.
         """
@@ -253,7 +253,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         subtitle.set_markup(
             _(
                 "No configuration found. Would you like to import your existing "
-                "Ásbrú/PAC 4.x configuration, or start fresh?"
+                "Old PAC Manager 4.x configuration, or start fresh?"
             )
         )
         subtitle.set_wrap(True)
@@ -270,7 +270,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
         box.append(btn_box)
 
         # Import button
-        import_btn = Gtk.Button(label=_("Import from Ásbrú/PAC"))
+        import_btn = Gtk.Button(label=_("Import from Old PAC Manager"))
         import_btn.add_css_class("pac-primary")
         import_btn.set_size_request(280, 48)
         import_btn.connect("clicked", self._on_welcome_import)
@@ -525,7 +525,7 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
     # -----------------------------------------------------------------------
 
     def _on_welcome_import(self, _btn: Gtk.Button) -> None:
-        """Handle 'Import from Ásbrú/PAC' button on welcome page."""
+        """Handle 'Import from Old PAC Manager' button on welcome page."""
         self._stack.set_visible_child_name("file")
 
     def _on_welcome_fresh(self, _btn: Gtk.Button) -> None:
@@ -556,9 +556,9 @@ class ImportWizard(Adw.Window):  # type: ignore[misc]
 
         # Set default folder to common locations
         GLib.get_home_dir()
-        asbru_path = Path(GLib.get_home_dir()) / ".config" / "asbru"
-        if asbru_path.exists():
-            dialog.set_initial_folder(Gio.File.new_for_path(str(asbru_path)))
+        old_pac_path = Path(GLib.get_home_dir()) / ".config" / "asbru"
+        if old_pac_path.exists():
+            dialog.set_initial_folder(Gio.File.new_for_path(str(old_pac_path)))
 
         dialog.open(self, None, self._on_file_selected)
 

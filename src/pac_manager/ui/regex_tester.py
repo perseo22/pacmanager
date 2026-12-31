@@ -34,7 +34,7 @@ from pac_manager.util.pattern_presets import PatternPreset, prompt_presets  # no
 
 
 class RegexTesterDialog(Adw.Dialog):  # type: ignore[misc]
-    """Live regex tester with Ásbrú-style prompt presets.
+    """Live regex tester with Old PAC Manager-style prompt presets.
 
     Args:
         title: Dialog title (normally the name of the field being tested).

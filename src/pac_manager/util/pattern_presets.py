@@ -1,9 +1,9 @@
 """Preset prompt patterns for the regex tester (2026-12-27).
 
-The presets are derived from the REAL Ásbrú defaults in
+The presets are derived from the REAL Old PAC Manager defaults in
 ``/opt/asbru/lib/PACUtils.pm`` (``$DEFAULT_COMMAND_PROMPT``,
 ``$DEFAULT_USERNAME_PROMPT``, ``$DEFAULT_PASSWORD_PROMPT`` — lines
-234-236), which is what Ásbrú writes into configs and what ``asbru_conn``
+234-236), which is what Old PAC Manager writes into configs and what ``asbru_conn``
 matches with (as UTF-8 **byte** strings, through Perl's ``Expect``).
 
 Perl/Python parity was verified engine-to-engine (Perl 5.44 vs Python,
@@ -19,14 +19,14 @@ anchor).  Two caveats carry over:
   shell-prompt preset here is a Python-portable equivalent (output ends
   with a prompt character, tolerating trailing terminal escapes — a naive
   ``[$#%>]\\s*$`` misses coloured prompts whose PS1 emits a colour reset
-  AFTER the prompt character, found in the field 2026-12-28); Ásbrú's own
+  AFTER the prompt character, found in the field 2026-12-28); Old PAC Manager's own
   default also misses ``PS C:\\> `` while this one catches it.
 * **Byte mode** (shared by asbru_conn and PAC): ``\\s``/``\\w`` are
   ASCII-only and ``.`` matches one BYTE, so ``[cC]ontrase.a`` does not
   match ``Contraseña: `` in either engine — the Spanish password prompt
   needs a byte-aware pattern to work at all.
 
-The username/password presets are Ásbrú's values **verbatim** (they are
+The username/password presets are Old PAC Manager's values **verbatim** (they are
 Python-portable); names and descriptions are gettext msgids, built at call
 time so the active locale is honoured (module-level ``_()`` calls would
 freeze the language at import time).
@@ -52,20 +52,20 @@ class PatternPreset:
     sample: str
 
 
-#: Ásbrú's real ``$DEFAULT_PASSWORD_PROMPT`` (PACUtils.pm), verbatim.
+#: Old PAC Manager's real ``$DEFAULT_PASSWORD_PROMPT`` (PACUtils.pm), verbatim.
 #: Note the ``\w+@[\w\-\.]+`` alternative: it also matches
 #: "password for root@host:" and "root@host's password:" forms.  A bare
 #: "password for david:" still does NOT match (the group needs " for "
 #: followed by a colon or a user@host).
-ASBRU_PASSWORD_PROMPT = (
+OLD_PAC_PASSWORD_PROMPT = (
     r"([pP]ass|[pP]ass[wW]or[dt](\s+for\s+|\w+@[\w\-\.]+)*|[cC]ontrase.a"
     r"|Enter passphrase for key '.+')\s*:\s*$"
 )
 
-#: Ásbrú's real ``$DEFAULT_USERNAME_PROMPT`` (PACUtils.pm), verbatim.
+#: Old PAC Manager's real ``$DEFAULT_USERNAME_PROMPT`` (PACUtils.pm), verbatim.
 #: The ``.*`` after the name group also matches trailing text
 #: ("username is required:").
-ASBRU_USERNAME_PROMPT = r"([lL]ogin|[uU]suario|([uU]ser-?)*[nN]ame.*|[uU]ser)\s*:\s*$"
+OLD_PAC_USERNAME_PROMPT = r"([lL]ogin|[uU]suario|([uU]ser-?)*[nN]ame.*|[uU]ser)\s*:\s*$"
 
 #: The shell-prompt preset: the output ends with a prompt character (#, %, $
 #: or >), tolerating trailing terminal escape sequences (colour resets such
@@ -80,7 +80,7 @@ ASBRU_USERNAME_PROMPT = r"([lL]ogin|[uU]suario|([uU]ser-?)*[nN]ame.*|[uU]ser)\s*
 #: resets the terminal never shows, so "ends with" must look past them.
 #: Plain unanchored substring patterns (``READY``, ``login:``, ``[#%$>]``)
 #: need no escape handling at all — a search finds them wherever they
-#: are — which is why prompt patterns written for the Perl PAC/Ásbrú
+#: are — which is why prompt patterns written for the Perl Old PAC Manager
 #: (which also matched raw, unstripped bytes) worked without ever
 #: mentioning escapes.
 SHELL_PROMPT_PATTERN = r"[$#%>](?:\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\s)*$"
@@ -100,7 +100,7 @@ def prompt_presets() -> list[PatternPreset]:
         ),
         PatternPreset(
             name=_("Username / login prompt"),
-            pattern=ASBRU_USERNAME_PROMPT,
+            pattern=OLD_PAC_USERNAME_PROMPT,
             description=_(
                 "Matches SSH-style login prompts in English or Spanish, "
                 "such as 'login:' or 'username:'"
@@ -108,10 +108,10 @@ def prompt_presets() -> list[PatternPreset]:
             sample="Username: ",
         ),
         PatternPreset(
-            name=_("Password prompt (Ásbrú default)"),
-            pattern=ASBRU_PASSWORD_PROMPT,
+            name=_("Password prompt (Old PAC Manager default)"),
+            pattern=OLD_PAC_PASSWORD_PROMPT,
             description=_(
-                "Ásbrú's password detection pattern: English, Spanish and "
+                "Old PAC Manager's password detection pattern: English, Spanish and "
                 "SSH key passphrase prompts"
             ),
             sample="Password: ",
@@ -120,8 +120,8 @@ def prompt_presets() -> list[PatternPreset]:
 
 
 __all__ = [
-    "ASBRU_PASSWORD_PROMPT",
-    "ASBRU_USERNAME_PROMPT",
+    "OLD_PAC_PASSWORD_PROMPT",
+    "OLD_PAC_USERNAME_PROMPT",
     "SHELL_PROMPT_PATTERN",
     "PatternPreset",
     "prompt_presets",

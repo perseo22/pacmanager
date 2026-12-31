@@ -36,7 +36,7 @@ LEGACY_KEY = b"12345678"  # 8 bytes
 LEGACY_IV = b"12345678"  # 8 bytes, same as key
 LEGACY_KEY_HEX = "3132333435363738"  # hex representation of "12345678"
 
-# Modern asbru/PAC builds encrypt secrets with Crypt::CBC:
+# Modern Old PAC Manager builds encrypt secrets with Crypt::CBC:
 #   Crypt::CBC->new(-key => LEGACY_OPENSSL_KEY, -cipher => 'Blowfish',
 #                   -salt => pack('Q', '12345678'), -pbkdf => 'opensslv1')
 # i.e. an OpenSSL "Salted__" header, EVP_BytesToKey(MD5) and Blowfish-CBC.

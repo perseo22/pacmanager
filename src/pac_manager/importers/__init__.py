@@ -1,1 +1,1 @@
-"""Legacy Ásbrú/PAC configuration importers and import reports."""
+"""Legacy Old PAC Manager configuration importers and import reports."""

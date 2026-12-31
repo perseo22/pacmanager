@@ -309,7 +309,7 @@ def save_session_log(
 def _maybe_autosend_password(client: SessionClient, state: dict[str, object], data: bytes) -> None:
     """Inject the saved password when the pty shows a password prompt.
 
-    Legacy asbru answered the prompt itself; without this, password-auth
+    Legacy Old PAC Manager answered the prompt itself; without this, password-auth
     connections stall at "…'s password:" forever (desktop report
     2026-12-17: "Demo-ActiveSwitching expects the password, which is never
     sent"), and key auth with a stored password fallback never completes.
@@ -1052,7 +1052,7 @@ class SessionManager:
 
         # Resolve secrets before building the command: key-auth connections
         # with a stored password get a publickey->password fallback (the
-        # legacy asbru behaviour), and the pty auto-send injects the password
+        # legacy Old PAC Manager behaviour), and the pty auto-send injects the password
         # at password prompts.
         resolved_secrets = self._secret_resolver.resolve_connection_secrets(connection)
         self._resolve_additional_secrets(connection, resolved_secrets)

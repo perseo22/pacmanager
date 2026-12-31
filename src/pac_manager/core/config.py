@@ -927,7 +927,7 @@ class ConfigStore:
         imported: list[str] = []
         with self.transaction():
             # Add in parent-before-child order: documents may list a child
-            # before its parent (the asbru converter interleaves by legacy
+            # before its parent (the Old PAC Manager converter interleaves by legacy
             # key order), and Tree.add requires an existing parent.
             pending = list(entities)
             while pending:

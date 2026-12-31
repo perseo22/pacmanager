@@ -12,8 +12,8 @@ import re
 
 from pac_manager.core.model import BehaviorSettings
 from pac_manager.util.pattern_presets import (
-    ASBRU_PASSWORD_PROMPT,
-    ASBRU_USERNAME_PROMPT,
+    OLD_PAC_PASSWORD_PROMPT,
+    OLD_PAC_USERNAME_PROMPT,
     SHELL_PROMPT_PATTERN,
     PatternPreset,
     prompt_presets,
@@ -46,10 +46,10 @@ def test_preset_names_and_descriptions_are_non_empty() -> None:
         assert preset.sample.strip()
 
 
-def test_password_preset_is_asbru_verbatim() -> None:
-    """The password preset carries Ásbrú's clean value unchanged."""
+def test_password_preset_is_old_pac_verbatim() -> None:
+    """The password preset carries Old PAC Manager's clean value unchanged."""
     password_preset = next(p for p in prompt_presets() if "Password" in p.name)
-    assert password_preset.pattern == ASBRU_PASSWORD_PROMPT
+    assert password_preset.pattern == OLD_PAC_PASSWORD_PROMPT
 
 
 def test_shell_preset_matches_the_connected_pattern_default() -> None:
@@ -64,7 +64,7 @@ def test_shell_preset_matches_the_connected_pattern_default() -> None:
 
 
 def test_password_preset_matches_common_password_prompts() -> None:
-    pat = re.compile(ASBRU_PASSWORD_PROMPT)
+    pat = re.compile(OLD_PAC_PASSWORD_PROMPT)
     for prompt in (
         "Password: ",
         "password: ",
@@ -79,17 +79,17 @@ def test_password_preset_matches_common_password_prompts() -> None:
 
 
 def test_password_preset_documented_bare_user_limitation() -> None:
-    """Ásbrú's value does NOT match bare "password for USER:" prompts.
+    """Old PAC Manager's value does NOT match bare "password for USER:" prompts.
 
     The real ``$DEFAULT_PASSWORD_PROMPT`` repeats ``(\\s+for\\s+|
     \\w+@[\\w\\-\\.]+)`` — " for " only chains when followed by another
     alternative or a colon, so a bare "password for david:" (no @host)
     slips through while "password for root@host:" and the SSH
     "root@host's password:" form match.  Kept verbatim anyway (the import
-    maps Ásbrú's value as-is and the preset mirrors it); users who need
+    maps Old PAC Manager's value as-is and the preset mirrors it); users who need
     bare-"for" detection can extend the pattern in the tester.
     """
-    pat = re.compile(ASBRU_PASSWORD_PROMPT)
+    pat = re.compile(OLD_PAC_PASSWORD_PROMPT)
     assert pat.search("[sudo] password: ")
     assert not pat.search("[sudo] password for david: ")
     assert not pat.search("Password for: ")
@@ -98,15 +98,15 @@ def test_password_preset_documented_bare_user_limitation() -> None:
 def test_password_preset_bytes_mode_spanish_caveat() -> None:
     """Engine fidelity: in BYTES mode [cC]ontrase.a misses Contraseña.
 
-    Both asbru_conn (encode('utf8', …) + Expect) and PAC (pattern.compile
+    Both Old PAC Manager (encode('utf8', …) + Expect) and PAC (pattern.compile
     on .encode("utf-8"), bytes buffer) match byte strings, where ``.`` is
     one BYTE — the 2-byte ñ breaks the class+dot+literal alignment.  The
     pattern works in str mode only; documented in the presets module.
     """
-    byte_pat = re.compile(ASBRU_PASSWORD_PROMPT.encode("utf-8"))
+    byte_pat = re.compile(OLD_PAC_PASSWORD_PROMPT.encode("utf-8"))
     assert not byte_pat.search("Contraseña: ".encode())
     # The same pattern in str mode DOES match — the caveat is byte-mode only.
-    assert re.compile(ASBRU_PASSWORD_PROMPT).search("Contraseña: ")
+    assert re.compile(OLD_PAC_PASSWORD_PROMPT).search("Contraseña: ")
 
 
 def test_shell_preset_matches_typical_prompts() -> None:
@@ -143,7 +143,7 @@ def test_shell_preset_tolerates_trailing_terminal_escapes() -> None:
 
 
 def test_username_preset_matches_login_prompts() -> None:
-    pat = re.compile(ASBRU_USERNAME_PROMPT)
+    pat = re.compile(OLD_PAC_USERNAME_PROMPT)
     assert pat.search("login: ")
     assert pat.search("Username: ")
     assert pat.search("user name: ")

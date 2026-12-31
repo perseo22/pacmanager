@@ -368,7 +368,7 @@ class PacManagerApplication(Adw.Application):  # type: ignore[misc]
             log.exception("failed to mark first run as done")
 
     def _detect_legacy_config(self) -> Path | None:
-        """Detect legacy Ásbrú/PAC 4.x configuration files."""
+        """Detect legacy Old PAC Manager 4.x configuration files."""
         from gi.repository import GLib
 
         home = Path(GLib.get_home_dir())

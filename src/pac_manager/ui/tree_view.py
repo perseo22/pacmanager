@@ -126,6 +126,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
 
     __gsignals__: ClassVar[dict[str, tuple[Any, ...]]] = {
         "entity-activated": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
+        "filter-changed": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
     }
 
     def __init__(
@@ -1396,6 +1397,8 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
                 return name_match or host_match or group_match
 
             self._filter_model.set_filter(Gtk.CustomFilter.new(filter_func))
+        # Emit signal for UI sync (e.g., header search entry)
+        self.emit("filter-changed", text)
 
     def _get_current_filter_group(self) -> str | None:
         """Get the current group for filter scope.
@@ -1535,6 +1538,8 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
         "action-requested": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
         # (cluster_id, action) from the right-click menu on a cluster row.
         "cluster-action-requested": (GObject.SignalFlags.RUN_FIRST, None, (str, str)),
+        # Emitted when the filter text changes in the Connections tab.
+        "filter-changed": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
     }
 
     def __init__(
@@ -1563,6 +1568,7 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
         self._cluster_header_rows: dict[Gtk.Widget, str] = {}
 
         self._tree_view = ConnectionTreeView(tree, actions, config_store)
+        self._tree_view.connect("filter-changed", self._on_tree_filter_changed)
 
         self._stack = Gtk.Stack()
         self._stack.set_vexpand(True)
@@ -1756,6 +1762,10 @@ class ConnectionSidebar(Gtk.Box):  # type: ignore[misc]
         """Schedule a refresh of the sidebar lists after a config change."""
         if self._refresh_id is None:
             self._refresh_id = GLib.idle_add(self._refresh_idle)
+
+    def _on_tree_filter_changed(self, _tree_view: ConnectionTreeView, text: str) -> None:
+        """Forward filter change from the connections tree to the sidebar."""
+        self.emit("filter-changed", text)
 
     def _refresh_idle(self) -> bool:
         self._refresh_id = None

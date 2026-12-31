@@ -1,8 +1,8 @@
-"""Shared import-report types for every importer (Ásbrú, OpenSSH, Konsole, PuTTY…).
+"""Shared import-report types for every importer (Old PAC Manager, OpenSSH, Konsole, PuTTY…).
 
 Extracted from :mod:`pac_manager.importers.asbru` so all import sources can
 report through the same structure without depending on each other.  The
-Ásbrú module re-exports these names for backwards compatibility.
+Old PAC Manager module re-exports these names for backwards compatibility.
 """
 
 from __future__ import annotations

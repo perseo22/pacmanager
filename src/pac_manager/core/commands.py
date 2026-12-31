@@ -239,7 +239,7 @@ def build_ssh(
         argv.extend(["-l", connection.user])
 
     # Key file. NOTE: no IdentitiesOnly here on purpose — plain ssh (and
-    # legacy asbru) keeps trying agent/default identities after the specified
+    # legacy Old PAC Manager) keeps trying agent/default identities after the specified
     # key, and connections whose authorized key lives in the agent or in
     # ~/.ssh/id_rsa were denied with "Permission denied (publickey)" while
     # IdentitiesOnly pinned ssh to the (unauthorized) profile key.
@@ -251,7 +251,7 @@ def build_ssh(
     if method == AuthMethod.KEY:
         # Key-based auth: prefer publickey. With a stored password, allow ssh
         # to fall back to it (and keyboard-interactive) when the key is
-        # rejected — the legacy asbru behaviour for key+password connections;
+        # rejected — the legacy Old PAC Manager behaviour for key+password connections;
         # without a stored password, fail fast on publickey instead of
         # hanging at an interactive prompt.
         if password_available:

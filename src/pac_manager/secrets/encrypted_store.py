@@ -2,7 +2,7 @@
 
 Decision (2026-12-16): the user asked for passwords to persist "encrypted in
 config" by default, unlocked with a **master password** (the model the original
-Ásbrú/PAC Manager used). This store keeps every secret in a single
+Old PAC Manager used). This store keeps every secret in a single
 ``secrets.enc`` file beside the config, encrypted as one AES-256-GCM blob. The
 master password is stretched with PBKDF2-HMAC-SHA256 (random salt, high cost)
 and verified against a known token, so a wrong password is detected without

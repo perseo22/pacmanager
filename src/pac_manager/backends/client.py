@@ -332,7 +332,21 @@ class SessionClient:
     def _on_process_exit(self, pid: int, status: int, user_data: object = None) -> None:
         """Handle detection of backend process exit."""
         logger.debug("Backend process %d exited with status %d", pid, status)
+        # Extract exit code and signal from wait status
+        import os
+
+        if os.WIFEXITED(status):
+            exit_code = os.WEXITSTATUS(status)
+            signal = None
+        elif os.WIFSIGNALED(status):
+            exit_code = 128 + os.WTERMSIG(status)
+            signal = str(os.WTERMSIG(status))
+        else:
+            exit_code = 1
+            signal = "unknown"
         self._running = False
+        if self.on_exit:
+            self.on_exit(exit_code, signal, 0)
         self._cleanup()
 
     def _start_exit_watch(self) -> None:
@@ -437,8 +451,11 @@ class SessionClient:
                     self._process.kill()
                     with contextlib.suppress(subprocess.TimeoutExpired):
                         self._process.wait(timeout=1.0)
-                self._cleanup()
                 self._running = False
+                if self.on_exit:
+                    # Signal 9 = SIGKILL
+                    self.on_exit(128 + 9, "9", 0)
+                self._cleanup()
                 return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
             # Schedule fallback after grace period + buffer

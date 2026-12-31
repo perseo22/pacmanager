@@ -22,8 +22,6 @@ finish-args:
   - --talk-name=org.freedesktop.secrets
   # Desktop notifications
   - --talk-name=org.freedesktop.Notifications
-  # For flatpak-spawn --host (if needed for external clients)
-  - --talk-name=org.freedesktop.Flatpak
   # GPU acceleration for VTE
   - --device=dri
 
@@ -35,8 +33,8 @@ finish-args:
   # Access to /tmp for socket files
   - --filesystem=/tmp
 
-  # Python path for bundled packages
-  - --env=PYTHONPATH=/app/lib/python3.14/site-packages
+  # Python path - GNOME 51 runtime uses Python 3.12
+  - --env=PYTHONPATH=/app/lib/python3.12/site-packages
 
 build-options:
   # Strip binaries
@@ -112,74 +110,16 @@ modules:
     cleanup:
       - /bin/mosh-client
       - /share/man
-  - name: pyyaml
-    buildsystem: simple
-    builddir: true
-    build-commands:
-      - mkdir -p /app/lib/python3.14/site-packages/yaml
-      - cp -r lib/yaml/* /app/lib/python3.14/site-packages/yaml/
-      - mkdir -p /app/lib/python3.14/site-packages/_yaml
-      - cp -r lib/_yaml/* /app/lib/python3.14/site-packages/_yaml/ || true
-    sources:
-      - type: archive
-        url: https://files.pythonhosted.org/packages/source/P/PyYAML/PyYAML-6.0.1.tar.gz
-        sha256: bfdf460b1736c775f2ba9f6a92bca30bc2095067b8a9d77876d1fad6cc3b4a43
 
   # Main PAC Manager application
   - name: pac-manager
-    buildsystem: simple
-    build-commands:
-      - rm -rf .venv .flatpak-builder build-dir
-      - mkdir -p po/de/LC_MESSAGES po/es/LC_MESSAGES po/fr/LC_MESSAGES po/it/LC_MESSAGES po/ja/LC_MESSAGES po/zh_CN/LC_MESSAGES
-      - |
-        cat > po/de/LC_MESSAGES/pac-manager.po << 'EOF'
-        msgid ""
-        msgstr ""
-        "Content-Type: text/plain; charset=UTF-8\n"
-        EOF
-      - |
-        cat > po/es/LC_MESSAGES/pac-manager.po << 'EOF'
-        msgid ""
-        msgstr ""
-        "Content-Type: text/plain; charset=UTF-8\n"
-        EOF
-      - |
-        cat > po/fr/LC_MESSAGES/pac-manager.po << 'EOF'
-        msgid ""
-        msgstr ""
-        "Content-Type: text/plain; charset=UTF-8\n"
-        EOF
-      - |
-        cat > po/it/LC_MESSAGES/pac-manager.po << 'EOF'
-        msgid ""
-        msgstr ""
-        "Content-Type: text/plain; charset=UTF-8\n"
-        EOF
-      - |
-        cat > po/ja/LC_MESSAGES/pac-manager.po << 'EOF'
-        msgid ""
-        msgstr ""
-        "Content-Type: text/plain; charset=UTF-8\n"
-        EOF
-      - |
-        cat > po/zh_CN/LC_MESSAGES/pac-manager.po << 'EOF'
-        msgid ""
-        msgstr ""
-        "Content-Type: text/plain; charset=UTF-8\n"
-        EOF
-      - msgfmt -o po/de/LC_MESSAGES/pac-manager.mo po/de/LC_MESSAGES/pac-manager.po
-      - msgfmt -o po/es/LC_MESSAGES/pac-manager.mo po/es/LC_MESSAGES/pac-manager.po
-      - msgfmt -o po/fr/LC_MESSAGES/pac-manager.mo po/fr/LC_MESSAGES/pac-manager.po
-      - msgfmt -o po/it/LC_MESSAGES/pac-manager.mo po/it/LC_MESSAGES/pac-manager.po
-      - msgfmt -o po/ja/LC_MESSAGES/pac-manager.mo po/ja/LC_MESSAGES/pac-manager.po
-      - msgfmt -o po/zh_CN/LC_MESSAGES/pac-manager.mo po/zh_CN/LC_MESSAGES/pac-manager.po
-      - meson setup build --prefix=/app
-      - meson compile -C build
-      - meson install -C build
+    buildsystem: meson
+    config-opts:
+      - --prefix=/app
     sources:
       - type: git
-        url: /home/david/Projects/pac-manager
-        tag: HEAD
+        url: https://github.com/perseo22/pacmanager
+        tag: v5.0.0
     # Install the AppStream metainfo
     post-install:
       - install -Dm644 data/org.pacmanager.PACManager.metainfo.xml /app/share/metainfo/org.pacmanager.PACManager.metainfo.xml

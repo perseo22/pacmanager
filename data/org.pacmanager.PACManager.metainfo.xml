@@ -23,20 +23,20 @@
       <li>Secure secret storage via libsecret or KeePass</li>
       <li>Session logging with configurable rotation</li>
       <li>Wake-on-LAN support</li>
-      <li>Import from Ásbrú/PAC 4.x configurations</li>
+      <li>Import from Old PAC Manager 4.x configurations</li>
       <li>GTK4 + libadwaita native UI, adaptive design</li>
     </ul>
   </description>
-  <project_license>MIT</project_license>
+  <project_license>GPL-3.0-or-later</project_license>
   <metadata_license>CC0-1.0</metadata_license>
-  <developer_name>David</developer_name>
-  <url type="homepage">https://github.com/david/pac-manager</url>
-  <url type="bugtracker">https://github.com/david/pac-manager/issues</url>
-  <url type="help">https://github.com/david/pac-manager/wiki</url>
+  <developer_name>perseo22</developer_name>
+  <url type="homepage">https://github.com/perseo22/pacmanager</url>
+  <url type="bugtracker">https://github.com/perseo22/pacmanager/issues</url>
+  <url type="help">https://github.com/perseo22/pacmanager/wiki</url>
   <releases>
     <release version="5.0.0" date="2026-12-14">
       <description>
-        <p>Initial release of PAC Manager 5.0.0 — a complete rewrite of Ásbrú Connection Manager.</p>
+        <p>Initial release of PAC Manager 5.0.0 — a complete rewrite of Old PAC Manager.</p>
       </description>
     </release>
   </releases>

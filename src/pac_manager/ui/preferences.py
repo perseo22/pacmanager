@@ -469,12 +469,18 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         appearance_group.set_title(_("Appearance"))
         page.add(appearance_group)
 
-        # Font
-        self._font_row = Adw.EntryRow.new()
-        self._font_row.set_title(_("Font"))
-        self._font_row.set_text(terminal.font)
-        self._font_row.connect("notify::text", self._on_font_changed)
-        appearance_group.add(self._font_row)
+        # Font — use Gtk.FontDialogButton for native font picker (GTK 4.10+)
+        self._font_dialog = Gtk.FontDialog.new()
+        self._font_dialog.set_title(_("Select Terminal Font"))
+        self._font_button = Gtk.FontDialogButton.new(self._font_dialog)
+        # Set initial font from config
+        if terminal.font:
+            from gi.repository import Pango
+
+            font_desc = Pango.FontDescription(terminal.font)
+            self._font_button.set_font_desc(font_desc)
+        self._font_button.connect("notify::font-desc", self._on_font_changed)
+        appearance_group.add(self._font_button)
 
         # Theme
         self._terminal_theme_row = Adw.ComboRow.new()
@@ -998,10 +1004,30 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
             self._config_store.config.settings.behavior.allow_local_commands = row.get_active()
             self._config_store.save()
 
-    def _on_font_changed(self, row: Adw.EntryRow, _pspec: GObject.ParamSpec) -> None:
-        with self._config_store.transaction():
-            self._config_store.config.settings.terminal.font = row.get_text()
-            self._config_store.save()
+    def _on_font_changed(self, button: Gtk.FontDialogButton, _pspec: GObject.ParamSpec) -> None:
+        font_desc = button.get_font_desc()
+        if font_desc:
+            font_str = font_desc.to_string()
+            with self._config_store.transaction():
+                self._config_store.config.settings.terminal.font = font_str
+                self._config_store.save()
+            # Apply to all existing terminals in all windows
+            self._apply_font_to_all_terminals(font_str)
+
+    def _apply_font_to_all_terminals(self, font_str: str) -> None:
+        """Apply font change to all existing terminals across all windows."""
+        app = self.get_application()
+        if not app:
+            return
+        for window in app.get_windows():
+            if hasattr(window, "_tab_manager") and window._tab_manager:
+                tm = window._tab_manager
+                for i in range(tm._tab_view.get_n_pages()):
+                    page = tm._tab_view.get_nth_page(i)
+                    controller = tm.get_pane_controller(page)
+                    if controller:
+                        for terminal in controller.get_all_terminals():
+                            terminal.set_font(font_str)
 
     def _on_terminal_theme_changed(self, row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
         themes = [

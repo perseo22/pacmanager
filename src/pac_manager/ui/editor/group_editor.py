@@ -398,11 +398,16 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
         )
         self._terminal_overrides_group.set_sensitive(False)
 
-        # Font
-        self._default_terminal_font_entry = Adw.EntryRow()
-        self._default_terminal_font_entry.set_title(_("Font"))
-        set_placeholder(self._default_terminal_font_entry, _("e.g., Monospace 11"))
-        self._terminal_overrides_group.add(self._default_terminal_font_entry)
+        # Font — use Gtk.FontDialogButton for native font picker (GTK 4.10+)
+        self._default_terminal_font_dialog = Gtk.FontDialog.new()
+        self._default_terminal_font_dialog.set_title(_("Select Terminal Font"))
+        self._default_terminal_font_button = Gtk.FontDialogButton.new(
+            self._default_terminal_font_dialog
+        )
+        self._default_terminal_font_button.connect(
+            "notify::font-desc", lambda *_: self._mark_dirty()
+        )
+        self._terminal_overrides_group.add(self._default_terminal_font_button)
 
         # Theme
         self._default_terminal_theme_combo = Adw.ComboRow()
@@ -465,7 +470,9 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
         # Defaults
         self._default_user_entry.connect("notify::text", lambda *_: self._mark_dirty())
         self._default_port_entry.connect("notify::text", lambda *_: self._mark_dirty())
-        self._default_terminal_font_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        self._default_terminal_font_button.connect(
+            "notify::font-desc", lambda *_: self._mark_dirty()
+        )
         self._default_terminal_theme_combo.connect(
             "notify::selected", lambda *_: self._mark_dirty()
         )
@@ -616,7 +623,15 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
             # Set every field unconditionally (empty/first item when absent)
             # so a repopulated form never keeps a stale override from a
             # previous value — the user/port pairs above already do this.
-            self._default_terminal_font_entry.set_text(terminal.font or "")
+            if terminal.font:
+                from gi.repository import Pango
+
+                font_desc = Pango.FontDescription(terminal.font)
+                self._default_terminal_font_button.set_font_desc(font_desc)
+            else:
+                from gi.repository import Pango
+
+                self._default_terminal_font_button.set_font_desc(Pango.FontDescription())
             themes = [
                 "System",
                 "Tango",
@@ -641,7 +656,9 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
             self._terminal_overrides_group.set_sensitive(False)
             # Reset the override fields too: they stay readable while the
             # group is disabled, so stale text would still be visible.
-            self._default_terminal_font_entry.set_text("")
+            from gi.repository import Pango
+
+            self._default_terminal_font_button.set_font_desc(Pango.FontDescription())
             self._default_terminal_theme_combo.set_selected(0)
             self._default_terminal_scrollback_entry.set_text("")
 
@@ -893,7 +910,8 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
                 defaults.terminal = TerminalOverrides()
             terminal = defaults.terminal
             terminal.inherit = False
-            terminal.font = self._default_terminal_font_entry.get_text().strip() or None
+            font_desc = self._default_terminal_font_button.get_font_desc()
+            terminal.font = font_desc.to_string() if font_desc else None
             theme_idx = self._default_terminal_theme_combo.get_selected()
             themes = [
                 "System",

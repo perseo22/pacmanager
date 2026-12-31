@@ -253,7 +253,9 @@ def test_group_editor_resets_terminal_overrides_on_repopulate(tmp_path: Path) ->
     )
     editor = GroupEditor(None, store, group=overridden)  # type: ignore[arg-type]
     try:
-        assert editor._default_terminal_font_entry.get_text() == "Mono"
+        font_desc = editor._default_terminal_font_button.get_font_desc()
+        assert font_desc is not None
+        assert font_desc.to_string() == "Mono"
         assert editor._default_terminal_scrollback_entry.get_text() == "5000"
         assert editor._default_terminal_theme_combo.get_selected() != 0
 
@@ -263,7 +265,9 @@ def test_group_editor_resets_terminal_overrides_on_repopulate(tmp_path: Path) ->
         editor._group = inherited
         editor._populate_form()
 
-        assert editor._default_terminal_font_entry.get_text() == ""
+        font_desc = editor._default_terminal_font_button.get_font_desc()
+        assert font_desc is not None
+        assert font_desc.to_string() == "Normal"  # Empty font description
         assert editor._default_terminal_scrollback_entry.get_text() == ""
         assert editor._default_terminal_theme_combo.get_selected() == 0
     finally:

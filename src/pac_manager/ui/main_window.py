@@ -102,8 +102,9 @@ CONNECTING_TIMEOUT_SECONDS = 10
 SESSION_STARTUP_FAILURE_SECONDS = 3.0
 
 # Icon shown at the start of a tab whose session is broadcasting (the
-# AdwTabPage indicator slot). Standard Adwaita symbolic icon.
-_BROADCAST_BADGE_ICON = "network-transmit-receive-symbolic"
+# AdwTabPage indicator slot). Matches the Clusters sidebar icon and is
+# available across Adwaita, Breeze, and Papirus icon themes.
+_BROADCAST_BADGE_ICON = "view-grid-symbolic"
 # Placeholder in a page's connecting set for a page-level load with no pane
 # terminal yet (stub pages); never matches a real terminal widget.
 _PAGE_LOADING = object()
@@ -432,7 +433,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self.split_view.set_show_sidebar(self._sidebar_visible)
         self.split_view.set_min_sidebar_width(MIN_SIDEBAR_WIDTH)
         self.split_view.set_max_sidebar_width(MAX_SIDEBAR_WIDTH)
-        self.split_view.set_sidebar_width_fraction(self._sidebar_width / DEFAULT_WIDTH)
+        target_win_width = DEFAULT_WIDTH
+        if self._config_store is not None:
+            saved_w = self._config_store.config.settings.ui.window.width
+            if saved_w > 0:
+                target_win_width = saved_w
+        self.split_view.set_sidebar_width_fraction(self._sidebar_width / target_win_width)
 
         # Enable adaptive behavior: sidebar becomes overlay below 700px
         self.split_view.set_collapsed(self._should_collapse_sidebar())
@@ -495,6 +501,8 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         # Load window geometry after setting defaults (so it can be overridden)
         self._load_window_geometry()
+        self._sidebar_width_applied = False
+        self.split_view.connect("map", self._on_split_view_mapped)
 
         # Save window geometry on close
         self.connect("close-request", self._on_close_request)
@@ -1163,6 +1171,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             and any(coordinator.is_session_broadcasting(r.session_id) for r in live_on_page)
         )
         self._set_tab_broadcast_badge(page, still_broadcasting)
+        self._set_tab_cluster_title(page, self._cluster_name_for_records(live_on_page))
 
         # A FAILED session (backend error or non-zero exit) keeps its tab: the
         # terminal still shows the client's stderr and a dialog explains the
@@ -3918,7 +3927,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         return None
 
     def _update_broadcast_badges(self) -> None:
-        """Refresh the broadcast indicator on every tab.
+        """Refresh the broadcast indicator and cluster name on every tab.
 
         A tab can host several sessions (split panes); it shows the indicator
         when ANY of them broadcasts. Tabs whose session ended are not touched
@@ -3930,15 +3939,56 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         coordinator = self._session_manager.cluster_coordinator
 
         broadcasting: dict[Any, bool] = {}
+        page_records: dict[Any, list[SessionRecord]] = {}
         for record in self._session_manager.get_all_sessions():
             if record.tab_page is None:
                 continue
+            page_records.setdefault(record.tab_page, []).append(record)
             is_broadcasting = coordinator.is_session_broadcasting(record.session_id)
             broadcasting[record.tab_page] = broadcasting.get(record.tab_page, False) or (
                 is_broadcasting
             )
         for page, is_broadcasting in broadcasting.items():
             self._set_tab_broadcast_badge(page, is_broadcasting)
+            self._set_tab_cluster_title(page, self._cluster_name_for_records(page_records[page]))
+
+    def _cluster_name_for_records(self, records: list[SessionRecord]) -> str | None:
+        """Return the cluster name for *records* if any is in an active or opened cluster."""
+        if self._config_store is None or self._session_manager is None:
+            return None
+        coordinator = self._session_manager.cluster_coordinator
+        cluster_id: str | None = None
+        for record in records:
+            cluster_id = coordinator.get_cluster_for_session(record.session_id)
+            if cluster_id is not None:
+                break
+        if cluster_id is None:
+            for record in records:
+                cluster_id = self._cluster_id_for_record(record)
+                if cluster_id is not None:
+                    break
+        if cluster_id is None:
+            return None
+        for cluster in self._config_store.all_clusters:
+            if cluster.id == cluster_id:
+                return cluster.name or None
+        return None
+
+    def _set_tab_cluster_title(self, tab_page: Any, cluster_name: str | None) -> None:
+        """Include or clear *cluster_name* in *tab_page*'s title."""
+        if tab_page is None:
+            return
+        get_title = getattr(tab_page, "get_title", None)
+        set_title = getattr(tab_page, "set_title", None)
+        if get_title is None or set_title is None:
+            return
+        base_title = getattr(tab_page, "_pac_base_title", None)
+        if base_title is None:
+            base_title = get_title() or ""
+            setattr(tab_page, "_pac_base_title", base_title)  # noqa: B010
+        target_title = f"{base_title} [{cluster_name}]" if cluster_name else base_title
+        if get_title() != target_title:
+            set_title(target_title)
 
     def _set_tab_broadcast_badge(self, tab_page: Any, is_broadcasting: bool) -> None:
         """Show or clear the broadcast indicator on a member tab.
@@ -4700,7 +4750,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if self._is_detached:
             tab_bar.set_visible(tab_view.get_n_pages() > 1)
         else:
-            tab_bar.set_visible(True)
+            tab_bar.set_visible(tab_view.get_n_pages() >= 1)
 
     def _rename_tab(self) -> None:
         """Rename the current tab."""
@@ -4710,11 +4760,12 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if not page:
             return
 
+        base_title = getattr(page, "_pac_base_title", None) or page.get_title()
         dialog = EntryDialog.new(
             self,
             _("Rename Tab"),
             _("Enter a new name for the tab:"),
-            page.get_title(),
+            base_title,
             default_response="ok",
             close_response="cancel",
         )
@@ -4723,7 +4774,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             if response == "ok":
                 new_title = dialog.get_text().strip()
                 if new_title:
+                    setattr(page, "_pac_base_title", new_title)  # noqa: B010
                     self._tab_manager.rename_tab(page, new_title)
+                    self._update_broadcast_badges()
 
         dialog.connect("response", on_response)
         dialog.present()
@@ -4826,7 +4879,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             ui = self._config_store.config.settings.ui
             ui.window.sidebar_width = self._sidebar_width
             ui.window.sidebar_visible = self._sidebar_visible
-            self._save_config()
+        self._save_config()
 
     def _on_sidebar_width_changed(self, *args: object) -> None:
         """Debounced handler for sidebar width changes."""
@@ -4868,12 +4921,36 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         grip.add_controller(drag)
         return grip
 
+    def _on_split_view_mapped(self, *_args: object) -> None:
+        """Apply the saved pixel sidebar width once the split view has an allocation."""
+        if self._sidebar_width_applied:
+            return
+        self._sidebar_width_applied = True
+        add_tick = getattr(self.split_view, "add_tick_callback", None)
+        if add_tick is not None:
+            add_tick(lambda *_a: self._apply_saved_sidebar_width())
+        else:
+            GLib.idle_add(self._apply_saved_sidebar_width)
+
+    def _apply_saved_sidebar_width(self) -> bool:
+        """Convert saved pixel sidebar width to fraction using actual allocated width."""
+        if self._closing:
+            return False
+        total = self.split_view.get_width()
+        if total <= 0:
+            return True
+        self.split_view.set_sidebar_width_fraction(self._sidebar_width / total)
+        return False
+
     def _on_sidebar_grip_drag_begin(
         self, _gesture: Gtk.GestureDrag, _bx: float, _by: float
     ) -> None:
         total = self.split_view.get_width()
         frac = self.split_view.get_sidebar_width_fraction()
-        self._sidebar_drag_start_px = frac * total if total > 0 else float(self._sidebar_width)
+        current_px = frac * total if total > 0 else float(self._sidebar_width)
+        self._sidebar_drag_current_px = max(
+            float(MIN_SIDEBAR_WIDTH), min(float(MAX_SIDEBAR_WIDTH), current_px)
+        )
 
     def _on_sidebar_grip_drag_update(
         self, _gesture: Gtk.GestureDrag, offset_x: float, _offset_y: float
@@ -4881,10 +4958,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         total = self.split_view.get_width()
         if total <= 0:
             return
-        start = getattr(self, "_sidebar_drag_start_px", None)
-        if start is None:
-            start = self.split_view.get_sidebar_width_fraction() * total
-        new_px = max(MIN_SIDEBAR_WIDTH, min(MAX_SIDEBAR_WIDTH, start + offset_x))
+        # The grip is inside the sidebar host, so its local origin moves with
+        # the sidebar on each update; offset_x is therefore the incremental
+        # delta from the current width rather than from drag-begin.
+        current_px = getattr(self, "_sidebar_drag_current_px", None)
+        if current_px is None:
+            current_px = self.split_view.get_sidebar_width_fraction() * total
+        new_px = max(float(MIN_SIDEBAR_WIDTH), min(float(MAX_SIDEBAR_WIDTH), current_px + offset_x))
+        self._sidebar_drag_current_px = new_px
         self.split_view.set_sidebar_width_fraction(new_px / total)
 
     def _on_sidebar_grip_drag_end(
@@ -4896,9 +4977,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         total = self.split_view.get_width()
         if total > 0:
             frac = self.split_view.get_sidebar_width_fraction()
-            self._sidebar_width = max(MIN_SIDEBAR_WIDTH, min(MAX_SIDEBAR_WIDTH, int(frac * total)))
+            self._sidebar_width = max(
+                MIN_SIDEBAR_WIDTH, min(MAX_SIDEBAR_WIDTH, round(frac * total))
+            )
             self._persist_ui_state()
-        self._sidebar_drag_start_px = None
+        self._sidebar_drag_current_px = None
 
     def _should_collapse_sidebar(self) -> bool:
         """Determine if sidebar should be collapsed based on window width."""
@@ -4932,7 +5015,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                 ui.window.width = width
             if height > 0:
                 ui.window.height = height
-            self._save_config()
+            total = self.split_view.get_width()
+            if total > 0 and not self.split_view.get_collapsed():
+                frac = self.split_view.get_sidebar_width_fraction()
+                self._sidebar_width = max(
+                    MIN_SIDEBAR_WIDTH, min(MAX_SIDEBAR_WIDTH, round(frac * total))
+                )
+            ui.window.sidebar_width = self._sidebar_width
+        self._save_config()
 
     def _on_close_request(self, _window: Adw.ApplicationWindow) -> bool:
         """Handle window close request - save config and geometry (P5-12).
@@ -4950,6 +5040,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._release_shared_resources()
         if self._is_detached:
             return False  # Allow close (False = don't prevent close)
+        # Flush any pending tree expansion persistence before closing.
+        sidebar_tree = getattr(getattr(self, "sidebar", None), "tree_view", None)
+        if sidebar_tree is not None and hasattr(sidebar_tree, "flush_expanded_state"):
+            sidebar_tree.flush_expanded_state()
         # Persist the tab layout for session restore (proposal #2). No
         # dialogs: the window is going away. Tabs that are currently exploded
         # into other windows are saved collapsed under this window's entry.
@@ -5197,6 +5291,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         content.set_vexpand(True)
 
         self.tab_bar = Adw.TabBar()
+        self.tab_bar.set_autohide(False)
         self.tab_view = Adw.TabView()
         self.tab_bar.set_view(self.tab_view)
 

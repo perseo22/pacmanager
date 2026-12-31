@@ -291,11 +291,13 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         if self._config_store is None:
             return False
         changed: list[tuple[Group, bool]] = []
-        for item in self._store:
-            if isinstance(item, TreeItem) and item.is_group:
-                group = self._tree.get(item.entity.id)
-                if isinstance(group, Group) and group.expanded != item.expanded:
-                    changed.append((group, item.expanded))
+        for group_id in self._seeded_groups:
+            if group_id not in self._tree:
+                continue
+            group = self._tree.get(group_id)
+            target_expanded = group_id in self._expanded_groups
+            if isinstance(group, Group) and group.expanded != target_expanded:
+                changed.append((group, target_expanded))
         if not changed:
             return False
         with self._config_store.transaction():
@@ -306,17 +308,22 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         self._config_store.save()
         return False
 
-    def do_destroy(self) -> None:
-        """Clean up subscription and pending timers on destroy."""
+    def flush_expanded_state(self) -> None:
+        """Persist any pending group expansion changes immediately."""
         if self._expand_persist_id is not None:
             GLib.source_remove(self._expand_persist_id)
             self._expand_persist_id = None
+            self._persist_expanded()
+
+    def do_unroot(self) -> None:
+        """Clean up subscription and pending timers when removed from a window."""
+        self.flush_expanded_state()
         if self._auto_expand_id is not None:
             GLib.source_remove(self._auto_expand_id)
             self._auto_expand_id = None
         if hasattr(self, "_unsubscribe"):
             self._unsubscribe()
-        super().do_destroy()
+        super().do_unroot()
 
     def _setup_factory(self) -> None:
         """Set up the list item factory."""
@@ -1036,6 +1043,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         else:
             self._expanded_groups.add(group_id)
         self._refresh()
+        self._schedule_expand_persist()
 
     def _on_expander_clicked(self, button: Gtk.Button) -> None:
         """A single click on a group's expander button toggles that group.
@@ -1494,6 +1502,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         """Expand all groups (walks the tree, so nested groups count too)."""
         self._expand_all_group_ids(None)
         self._refresh()
+        self._schedule_expand_persist()
 
     def collapse_all(self) -> None:
         """Collapse all groups."""
@@ -1501,6 +1510,7 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
         # next refresh does not re-seed them open from entity.expanded.
         self._expanded_groups.clear()
         self._refresh()
+        self._schedule_expand_persist()
 
     def _expand_all_group_ids(self, parent_id: str | None) -> None:
         for child in self._tree.children(parent_id):

@@ -59,4 +59,43 @@ def test_persist_expanded_saves_after_transaction(tmp_path: Path) -> None:
         assert store.dirty is False
         assert store.config.tree.get(group.id).expanded is False  # type: ignore[attr-defined]
     finally:
+        window.set_child(None)
         window.destroy()
+        store.close()
+
+
+def test_toggle_group_persists_across_restart(tmp_path: Path) -> None:
+    """Toggling a group schedules persistence and flushes on destroy so the
+    collapsed/expanded state survives restarting PAC Manager."""
+    Adw.init()
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    parent = Group(id=uuid.uuid4().hex, name="Parent", expanded=True)
+    child = Group(id=uuid.uuid4().hex, name="Child", parent=parent.id, expanded=True)
+    store.add_group(parent)
+    store.add_group(child)
+    store.save()
+
+    view = ConnectionTreeView(store.config.tree, None, store)  # type: ignore[arg-type]
+    window = Gtk.Window()
+    window.set_child(view)
+    window.present()
+    try:
+        view._toggle_group(child.id)
+        view._toggle_group(parent.id)
+        assert view._expand_persist_id is not None
+    finally:
+        window.set_child(None)
+        window.destroy()
+        store.close()
+
+    reloaded = ConfigStore(tmp_path / "pac.yml")
+    reloaded.load()
+    try:
+        assert reloaded.config.tree.get(parent.id).expanded is False  # type: ignore[attr-defined]
+        assert reloaded.config.tree.get(child.id).expanded is False  # type: ignore[attr-defined]
+        view2 = ConnectionTreeView(reloaded.config.tree, None, reloaded)  # type: ignore[arg-type]
+        assert parent.id not in view2._expanded_groups
+        assert child.id not in view2._expanded_groups
+    finally:
+        reloaded.close()

@@ -671,3 +671,49 @@ def test_split_tab_badge_survives_one_broadcasting_pane_ending(
     finally:
         window.destroy()
         _pump(0.2)
+
+
+@needs_display
+def test_clustered_tabs_show_cluster_name_and_grid_badge(
+    application: Adw.Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Clustered connection tabs use the view-grid-symbolic badge and show the
+    cluster name in their tab title, updating on rename and reverting when
+    the cluster is removed."""
+    _stub_running_backend(monkeypatch)
+    assert main_window_module._BROADCAST_BADGE_ICON == "view-grid-symbolic"
+
+    c1, c2 = _connection("one"), _connection("two")
+    cluster = Cluster(id=uuid.uuid4().hex, name="prod", members=[c1.id, c2.id])
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    store.replace_clusters([cluster])
+    store.add_connection(c1)
+    store.add_connection(c2)
+    store.config.settings.cluster.default_broadcast = True
+    window = _open(application, store)
+    try:
+        window._open_cluster(cluster.id)
+        _pump(0.5)
+
+        records = {r.connection_id: r for r in window._session_manager.get_all_sessions()}
+        assert records[c1.id].tab_page.get_title() == "one [prod]"
+        assert records[c2.id].tab_page.get_title() == "two [prod]"
+        assert _badge(records[c1.id].tab_page) == "view-grid-symbolic"
+
+        # Renaming the cluster updates the tab titles live.
+        renamed = Cluster(id=cluster.id, name="staging", members=[c1.id, c2.id])
+        window._on_clusters_saved([renamed])
+        _pump(0.3)
+        assert records[c1.id].tab_page.get_title() == "one [staging]"
+        assert records[c2.id].tab_page.get_title() == "two [staging]"
+
+        # Removing the cluster clears the cluster name from the tab titles.
+        window._on_clusters_saved([])
+        _pump(0.3)
+        assert records[c1.id].tab_page.get_title() == "one"
+        assert records[c2.id].tab_page.get_title() == "two"
+        assert _badge(records[c1.id].tab_page) is None
+    finally:
+        window.destroy()
+        _pump(0.2)

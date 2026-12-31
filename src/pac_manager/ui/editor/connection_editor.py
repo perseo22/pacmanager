@@ -601,12 +601,12 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             _("These settings override global settings when inherit is disabled")
         )
 
-        # Font
-        self._terminal_font_entry = Adw.EntryRow()
-        self._terminal_font_entry.set_title(_("Font"))
-        set_placeholder(self._terminal_font_entry, _("e.g., Monospace 11"))
-        self._terminal_font_entry.connect("notify::text", lambda *_: self._mark_dirty())
-        self._terminal_overrides_group.add(self._terminal_font_entry)
+        # Font — use Gtk.FontDialogButton for native font picker (GTK 4.10+)
+        self._terminal_font_dialog = Gtk.FontDialog.new()
+        self._terminal_font_dialog.set_title(_("Select Terminal Font"))
+        self._terminal_font_button = Gtk.FontDialogButton.new(self._terminal_font_dialog)
+        self._terminal_font_button.connect("notify::font-desc", lambda *_: self._mark_dirty())
+        self._terminal_overrides_group.add(self._terminal_font_button)
 
         # Theme
         self._terminal_theme_combo = Adw.ComboRow()
@@ -1360,7 +1360,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
         # Terminal fields
         self._terminal_inherit_switch.connect("notify::active", lambda *_: self._mark_dirty())
-        self._terminal_font_entry.connect("notify::text", lambda *_: self._mark_dirty())
+        self._terminal_font_button.connect("notify::font-desc", lambda *_: self._mark_dirty())
         self._terminal_theme_combo.connect("notify::selected", lambda *_: self._mark_dirty())
         self._terminal_scrollback_entry.connect("notify::text", lambda *_: self._mark_dirty())
 
@@ -1429,7 +1429,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             "_vnc_host_entry",
             "_vnc_port_entry",
             "_command_entry",
-            "_terminal_font_entry",
+            "_terminal_font_button",
             "_terminal_scrollback_entry",
             "_wol_mac_entry",
             "_wol_broadcast_entry",
@@ -1614,7 +1614,15 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
         # Terminal page
         self._terminal_inherit_switch.set_active(conn.terminal.inherit)
-        self._terminal_font_entry.set_text(conn.terminal.font or "")
+        if conn.terminal.font:
+            from gi.repository import Pango
+
+            font_desc = Pango.FontDescription(conn.terminal.font)
+            self._terminal_font_button.set_font_desc(font_desc)
+        else:
+            from gi.repository import Pango
+
+            self._terminal_font_button.set_font_desc(Pango.FontDescription())
         # Reflect the connection's saved theme (map name -> combo index).
         theme = conn.terminal.theme
         if isinstance(theme, str) and theme in self._terminal_theme_names:
@@ -2766,7 +2774,8 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
         # Terminal
         conn.terminal.inherit = self._terminal_inherit_switch.get_active()
-        conn.terminal.font = self._terminal_font_entry.get_text().strip() or None
+        font_desc = self._terminal_font_button.get_font_desc()
+        conn.terminal.font = font_desc.to_string() if font_desc else None
         # Map the combo index back to a theme NAME. It used to store the raw
         # index (an int), which failed validation on reload and quarantined the
         # whole config — a data-loss loop on every connection save.

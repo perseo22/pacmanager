@@ -717,3 +717,22 @@ def test_application_is_strictly_single_instance(
     # stays intact.
     assert flags & Gio.ApplicationFlags.HANDLES_COMMAND_LINE
     assert flags & Gio.ApplicationFlags.HANDLES_OPEN
+
+
+def test_tab_bar_visible_with_single_tab(window: main_window.PacManagerWindow) -> None:
+    """Tab bar stays hidden with 0 tabs and is revealed even with a single tab
+    so a failed connection tab still has its close button."""
+    assert window.tab_bar.get_autohide() is False
+    assert window.tab_view.get_n_pages() == 0
+    assert window.tab_bar.get_visible() is False
+
+    page = window._tab_manager.new_connection_tab("multi2", "example.com")
+    _pump()
+    assert window.tab_view.get_n_pages() == 1
+    assert window.tab_bar.get_visible() is True
+    assert window.tab_bar.get_tabs_revealed() is True
+
+    window._tab_manager.close_page_without_confirmation(page)
+    _pump()
+    assert window.tab_view.get_n_pages() == 0
+    assert window.tab_bar.get_visible() is False

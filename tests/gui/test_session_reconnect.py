@@ -289,14 +289,37 @@ def test_sidebar_resize_grip(application: Adw.Application, tmp_path: Path) -> No
         before = sv.get_sidebar_width_fraction()
 
         window._on_sidebar_grip_drag_begin(None, 0.0, 0.0)
-        window._on_sidebar_grip_drag_update(None, 120.0, 0.0)  # drag +120px
+        window._on_sidebar_grip_drag_update(None, 60.0, 0.0)  # drag +60px
+        mid = sv.get_sidebar_width_fraction()
+        assert mid > before, f"grip did not widen the sidebar: {before} -> {mid}"
+        window._on_sidebar_grip_drag_update(None, 60.0, 0.0)  # incremental +60px more
         after = sv.get_sidebar_width_fraction()
-        assert after > before, f"grip did not widen the sidebar: {before} -> {after}"
+        assert after > mid, f"incremental grip drag snapped back: {mid} -> {after}"
 
-        window._on_sidebar_grip_drag_end(None, 120.0, 0.0)
-        assert window._sidebar_width > 0
+        window._on_sidebar_grip_drag_end(None, 0.0, 0.0)
+        saved_width = window._sidebar_width
+        assert saved_width > 0
+        assert store.config.settings.ui.window.sidebar_width == saved_width
     finally:
         window.destroy()
+        store.close()
+
+    # Reopening from the persisted config restores the exact sidebar width.
+    reloaded = ConfigStore(tmp_path / "pac.yml")
+    reloaded.load()
+    assert reloaded.config.settings.ui.window.sidebar_width == saved_width
+    window2 = main_window_module.PacManagerWindow(application=application, config_store=reloaded)
+    window2.present()
+    _pump_idle(0.4)
+    try:
+        sv2 = window2.split_view
+        total2 = sv2.get_width()
+        assert total2 > 0
+        restored_px = round(sv2.get_sidebar_width_fraction() * total2)
+        assert abs(restored_px - saved_width) <= 1
+    finally:
+        window2.destroy()
+        reloaded.close()
 
 
 @needs_display

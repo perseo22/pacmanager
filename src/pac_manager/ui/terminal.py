@@ -136,6 +136,11 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         link_motion.connect("motion", self._on_link_motion)
         self.terminal.add_controller(link_motion)
 
+        # Ctrl+Wheel to zoom font size (Ctrl+Wheel Up = zoom in, Ctrl+Wheel Down = zoom out)
+        scroll_controller = Gtk.EventControllerScroll.new(Gtk.EventControllerScrollFlags.VERTICAL)
+        scroll_controller.connect("scroll", self._on_scroll_zoom)
+        self.terminal.add_controller(scroll_controller)
+
         # Selection clipboard
         self.terminal.set_mouse_autohide(True)
 
@@ -411,6 +416,24 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
             self.terminal.set_cursor(
                 Gdk.Cursor.new_from_name("pointer", None) if over_link else None
             )
+
+    def _on_scroll_zoom(self, _controller: Gtk.EventControllerScroll, dx: float, dy: float) -> bool:
+        """Handle Ctrl+Wheel for font zoom.
+
+        Returns True to stop propagation when Ctrl is held (we handled the zoom),
+        False otherwise to let the normal scroll behaviour pass through.
+        """
+        # Check if Ctrl (Primary) modifier is held
+        state = self.terminal.get_current_event_state()
+        if state & Gdk.ModifierType.CONTROL_MASK:
+            if dy < 0:
+                # Wheel up = zoom in
+                self.zoom_in()
+            elif dy > 0:
+                # Wheel down = zoom out
+                self.zoom_out()
+            return True  # Event handled
+        return False  # Let normal scrolling happen
 
     def _open_uri(self, uri: str) -> None:
         """Open *uri* with the desktop default handler."""

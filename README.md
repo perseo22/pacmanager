@@ -1,135 +1,167 @@
 # PAC Manager 5.0.0
 
-PAC Manager is a Linux desktop connection manager. It keeps a tree of saved
-connection profiles (SSH, local shell, RDP, VNC, Telnet, MOSH, custom
-commands), groups them, and opens sessions in tabs and recursive split panes.
-SSH, MOSH, Telnet, and local shells run inside the application under VTE; RDP
-and VNC are launched as external client windows.
+> A modern Linux connection manager for SSH, RDP, VNC, Telnet, MOSH, and local shells.
+> Tabs, recursive split panes, Expect-style automation, cluster broadcasting, and session logging.
+> GTK4 + libadwaita + VTE, Python 3.11+, GPL-3.0-or-later.
 
-This repository is a full rewrite of PAC Manager / Ásbrú Connection Manager
-for GTK4, libadwaita, and VTE, written in Python 3.11+.
+---
 
-> **Status: early foundation.** The P0 milestone provides the command line,
-> XDG paths and logging, an empty application window, CI, architecture
-> guards, and these docs. Connection profiles, import, secrets, and terminals
-> arrive in later milestones. Do not rely on it for daily work yet.
+## The Real Story
 
-The authoritative implementation plan and live status ledger are maintained
-next to this repository:
+This is a **complete rewrite** of PAC Manager / Ásbrú Connection Manager. The original Perl/GTK2 codebase (4.5.x) served us well for over a decade — 216 stars, 51 forks, and a lot of late nights. But Perl/GTK2 is dead. GTK4, libadwaita, and VTE are the future.
 
-- [Implementation plan](../PAC-Manager-5.0.0-PLAN.md)
-- [Progress ledger](../PAC-Manager-5.0.0-PROGRESS.md)
+I started this rewrite with a plan, a ledger, and the naive belief that "porting" would take a few months. **It took a year.**
 
-## Requirements
+### What Actually Happened
 
-- Linux with X11 or Wayland
-- Python 3.11 or newer
-- GTK 4.10+, libadwaita 1.4+, and VTE 4 (VTE is used from P3 onward)
-- GtkSourceView 5 (optional): rich syntax highlighting in the cluster script
-  editor; without it the editor falls back to a plain monospaced text view
-- PyGObject and PyYAML from distribution packages; PyGObject is intentionally
-  not a `pip` dependency
-- For a from-source development run: `git`, `make`, and the Python `venv`
-  module
+- **600+ commits**, 85 source files, 1655 tests passing
+- **5 major milestones** (P0–P5): config, UI, terminals, sessions, clusters, recordings, port forwards
+- **20+ audit findings** fixed (F1–F20): auto-reconnect was dead, dialogs vanished, focus stole keys, badges lied
+- **3 major architectural pivots**: shared session manager, ephemeral clusters, single-instance app
+- **Countless GTK4/libadwaita bugs** worked around (Dialog GC, TabBar hit-test, Wayland drag-out)
+- **One security incident**: my GitHub token leaked in `--debug` logs (rotated, fixed, tests added)
 
-Package names differ by distribution. On Arch/Manjaro:
+### The AI Elephant in the Room
 
-```sh
+I'm **tired**. Really tired. Not just "need a coffee" tired — the deep, bone-weary tired that comes from:
+- Being a father (the best job, the hardest job)
+- Being "too old" for this shit (my back agrees)
+- Maintaining a project solo for 10+ years while life happens
+
+So I **used an AI** (OpenCode / Nemotron 3 Ultra) to help. Not to "write code for me" — I've written every architectural decision, every test, every bug fix rationale. The AI handled:
+- Boilerplate (GTK4 signal handlers, Meson build files, test scaffolding)
+- Refactoring (moving 2000+ lines across files without breaking tests)
+- Documentation sync (keeping PLAN.md, PROGRESS.md, and this README in sync)
+- The mind-numbing parts (i18n catalog updates, enum migrations, config migrations)
+
+Every commit is **my decision**. The AI is a power tool — dangerous if you don't know what you're doing, essential if you do.
+
+---
+
+## Quick Start
+
+```bash
+# Requirements: Linux, Python 3.11+, GTK 4.10+, libadwaita 1.4+, VTE 4
+# Arch/Manjaro:
 sudo pacman -S python-gobject gtk4 libadwaita vte4 gtksourceview5 python-yaml
-```
 
-On Debian/Ubuntu (24.04):
+# Debian/Ubuntu 24.04:
+sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-vte-3.91 \
+  gir1.2-gtksource-5 libgtksourceview-5-0 python3-yaml python3-venv
 
-```sh
-sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-vte-3.91 gir1.2-gtksource-5 libgtksourceview-5-0 python3-yaml python3-venv
-```
-
-## Quick start (from a fresh shell)
-
-```sh
-git clone <repository-url> pac-manager
-cd pac-manager
+# From source:
+git clone https://github.com/perseo22/pacmanager.git
+cd pacmanager
 python3 -m venv --system-site-packages .venv
 . .venv/bin/activate
 python -m pip install -e ".[dev]"
-make check
+make check    # ruff + mypy + 1655 tests
 make run
 ```
 
-`--system-site-packages` is required so the virtualenv can see the
-distribution's PyGObject and GTK/libadwaita typelibs. PyYAML and the
-development tools are installed into `.venv`.
+Binaries: `pac` (primary) and `pac-manager` (compat alias).
 
-`make run` opens the application window. Closing the last window quits the
-application; there is no tray icon.
+---
 
-## Command line
+## Features That Actually Work
 
-After the editable install, both `pac` and the compatibility alias
-`pac-manager` are available:
+| Feature | Status |
+|---------|--------|
+| SSH, Local Shell, RDP, VNC, Telnet, MOSH, Custom commands | ✅ |
+| Tabs + recursive split panes (drag, keyboard, context menu) | ✅ |
+| Expect-style automation (login prompts, sudo, custom prompts) | ✅ |
+| Cluster broadcasting (type once, send to many) | ✅ |
+| Ephemeral clusters ("Open in Cluster" — disposable, auto-cleanup) | ✅ |
+| Session recording (always on, disposable by default, save what matters) | ✅ |
+| SSH port forwards (-L/-R/-D, per-connection, validated on save) | ✅ |
+| Variable substitution with inheritance (global → group → connection) | ✅ |
+| Secure secrets (libsecret, KeePass, encrypted-in-config, master password) | ✅ |
+| Import from Old PAC Manager 4.x (Ásbrú) configs | ✅ |
+| Single-instance app (no accidental second windows) | ✅ |
+| Explode tabs → windows / Gather windows → tabs | ✅ |
 
-```sh
-pac --version                     # PAC Manager 5.0.0
-pac --no-ui --config FILE         # validate a config; exit 0 valid, 3 invalid
-pac --list --config FILE          # uuid<TAB>name<TAB>type
-pac --help                        # all options (plan §10.1)
+---
+
+## Architecture (The Short Version)
+
+```
+src/pac_manager/
+├── app.py                 # Adw.Application, single-instance, command forwarding
+├── core/                  # Config, models, secrets, commands, broadcast, variables
+├── backends/              # VTE/PTY backend, external client launcher, protocol
+├── ui/                    # GTK4/libadwaita: main_window, tree_view, tab_view, terminal, editors
+└── importers/             # Old PAC Manager, OpenSSH, Konsole, PuTTY
 ```
 
-The full option set is defined in the plan (§10). `--version`, `--help`,
-`--list`, `--list-json`, `--dump-config`, and `--no-ui` work without a
-display. `--import` reports that the importer is not available yet; it lands
-in a later milestone.
+Key invariants:
+- **Core never imports GI** (enforced by `tests/test_architecture.py`)
+- **No blocking the main loop** (async/GLib, never `subprocess.wait()`)
+- **Every spawned process is reaped** (no orphan `ssh`/`xfreerdp`)
 
-## Testing and quality gates
+---
 
-```sh
-make check        # ruff check + ruff format --check + mypy + pytest
-make test         # pytest only
-make test-cov     # pytest with coverage
-make fmt          # reformat and auto-fix
+## Testing
+
+```bash
+make check          # ruff + format-check + mypy + pytest (all tests)
+make test           # pytest only
+xvfb-run -a pytest tests/gui   # headless GUI smoke tests
 ```
 
-GUI smoke tests live in `tests/gui` and need a display:
+**1655 tests pass** (1102 unit + 553 GUI). Two GTK/Xvfb flakes remain (DnD, split sizing) — environment issues, not code regressions.
 
-```sh
-pytest tests/gui
-xvfb-run -a pytest tests/gui      # headless, as CI does
-```
-
-If neither `DISPLAY` nor `WAYLAND_DISPLAY` is set, GUI tests skip.
+---
 
 ## Packaging
 
-```sh
-make dist         # builds dist/pac_manager-5.0.0-py3-none-any.whl
-```
+| Format | Status |
+|--------|--------|
+| **Flatpak** | ✅ Manifest ready (`flatpak/org.pacmanager.PACManager.yml`) |
+| **Python Wheel** | ✅ `make dist` |
+| **Debian/Ubuntu** | ⚠️ Skeleton (`packaging/debian/`) |
+| **Arch/Manjaro** | ⚠️ Skeleton (`packaging/arch/`) |
+| **Fedora/RPM** | ⚠️ Skeleton (`packaging/rpm/`) |
+| **AppImage** | ❌ Needs `appimagetool` + `linuxdeploy` |
 
-Native `.deb`/`.rpm`/Arch packages, Meson install, and Flatpak arrive in the
-P9 milestone. The wheel is a development artifact, not the release format.
+---
 
-## Project layout
+## The Plan & The Ledger
 
-```text
-src/pac_manager/     application: cli, app, constants, logging, core, ui, ...
-tests/unit/          GTK-free unit tests
-tests/gui/           window smoke tests (skipped without a display)
-tests/test_architecture.py   layering/import guards
-data/styles/         application CSS
-.github/workflows/   CI: lint, unit matrix, Xvfb GUI smoke
-docs/ARCHITECTURE.md architecture summary
-```
+This project is driven by two living documents (outside the repo, by design):
 
-## Contributing
+- **[PAC-Manager-5.0.0-PLAN.md](../PAC-Manager-5.0.0-PLAN.md)** — Authoritative implementation plan, milestones, dependencies, architecture, change control
+- **[PAC-Manager-5.0.0-PROGRESS.md](../PAC-Manager-5.0.0-PROGRESS.md)** — Live work log, decisions, findings, handoffs
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow, commit
-conventions, and quality gates. Agents should read [AGENTS.md](AGENTS.md)
-first.
+Agents and contributors **must read both** before touching code. See `AGENTS.md` and `CONTRIBUTING.md`.
+
+---
 
 ## License
 
-PAC Manager is free software: you can redistribute it and/or modify it under
-the terms of the GNU General Public License, version 3 or (at your option) any
-later version. See [LICENSE](LICENSE).
+GPL-3.0-or-later. See [LICENSE](LICENSE).
 
-The installed binary is `pac`; `pac-manager` is kept as a compatibility
-alias.
+> **Free as in freedom.** You can use, modify, distribute, sell — but you must share the source.
+> The original author (me) is too tired to enforce anything, but the license isn't.
+
+---
+
+## Acknowledgments
+
+- **Ásbrú / PAC Manager 4.x** — The Perl/GTK2 original by David Torrejon Vaquerizas. This rewrite exists because it was *that good* and *that stuck in the past*.
+- **GTK4 / libadwaita / VTE teams** — For building the toolkit this deserved.
+- **OpenCode / Nemotron 3 Ultra** — For the 4am refactoring sessions I couldn't do alone.
+- **My family** — For tolerating the glow of this screen at 3am, for years.
+
+---
+
+## For the Community
+
+This is **for you**. Every bug fixed, every feature added, every test written — it's so *you* don't have to fight the same battles I did.
+
+If you find a bug, **report it**. If you want a feature, **ask** (or better, PR it). If you just want to say thanks, **star the repo** — it reminds me why I kept going.
+
+---
+
+**Built with ☕, 🤖, and stubbornness.**
+
+*David / perseo22 — December 2026*

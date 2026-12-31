@@ -430,6 +430,18 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
         set_placeholder(self._default_terminal_scrollback_entry, _("e.g., 10000"))
         self._terminal_overrides_group.add(self._default_terminal_scrollback_entry)
 
+        # Opacity (transparency)
+        self._default_terminal_opacity_entry = Adw.SpinRow()
+        self._default_terminal_opacity_entry.set_title(_("Background Opacity"))
+        self._default_terminal_opacity_entry.set_subtitle(
+            _("Terminal background opacity (1.0 = opaque, 0.0 = transparent)")
+        )
+        self._default_terminal_opacity_entry.set_adjustment(
+            Gtk.Adjustment.new(1.0, 0.0, 1.0, 0.05, 0.1, 0)
+        )
+        self._default_terminal_opacity_entry.set_digits(2)
+        self._terminal_overrides_group.add(self._default_terminal_opacity_entry)
+
         self._defaults_page.add(terminal_group)
         self._defaults_page.add(self._terminal_overrides_group)
 
@@ -479,6 +491,7 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
         self._default_terminal_scrollback_entry.connect(
             "notify::text", lambda *_: self._mark_dirty()
         )
+        self._default_terminal_opacity_entry.connect("notify::value", lambda *_: self._mark_dirty())
 
     def _mark_dirty(self) -> None:
         """Mark the form as dirty."""
@@ -651,6 +664,9 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
             self._default_terminal_scrollback_entry.set_text(
                 str(terminal.scrollback) if terminal.scrollback is not None else ""
             )
+            self._default_terminal_opacity_entry.set_value(
+                terminal.opacity if terminal.opacity is not None else 1.0
+            )
         else:
             self._default_terminal_combo.set_selected(0)  # Inherit
             self._terminal_overrides_group.set_sensitive(False)
@@ -661,6 +677,7 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
             self._default_terminal_font_button.set_font_desc(Pango.FontDescription())
             self._default_terminal_theme_combo.set_selected(0)
             self._default_terminal_scrollback_entry.set_text("")
+            self._default_terminal_opacity_entry.set_value(1.0)
 
     def _populate_parent_groups(self) -> None:
         """Populate parent group combo with available groups."""
@@ -932,6 +949,7 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
                     terminal.scrollback = None
             else:
                 terminal.scrollback = None
+            terminal.opacity = self._default_terminal_opacity_entry.get_value()
         else:
             defaults.terminal = None
 

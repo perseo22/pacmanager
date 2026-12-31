@@ -305,6 +305,10 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         if self._settings.word_chars:
             self.terminal.set_word_char_exceptions(self._settings.word_chars)
 
+        # Opacity (transparency) - VTE property range 0.0 (transparent) to 1.0 (opaque)
+        if self._settings.opacity is not None:
+            self.terminal.set_opacity(self._settings.opacity)
+
     def _apply_custom_palette(self) -> None:
         """Apply custom color palette from settings."""
         from gi.repository import Gdk
@@ -473,6 +477,11 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         font = Pango.FontDescription(font_desc)
         self.terminal.set_font(font)
         self._settings.font = font_desc
+
+    def set_opacity(self, opacity: float) -> None:
+        """Set terminal opacity (transparency). 0.0 = transparent, 1.0 = opaque."""
+        self.terminal.set_opacity(opacity)
+        self._settings.opacity = opacity
 
     def zoom_in(self) -> None:
         """Increase font size."""

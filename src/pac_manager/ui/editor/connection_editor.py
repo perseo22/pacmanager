@@ -641,6 +641,17 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         self._terminal_scrollback_entry.connect("notify::text", lambda *_: self._mark_dirty())
         self._terminal_overrides_group.add(self._terminal_scrollback_entry)
 
+        # Opacity (transparency)
+        self._terminal_opacity_entry = Adw.SpinRow()
+        self._terminal_opacity_entry.set_title(_("Background Opacity"))
+        self._terminal_opacity_entry.set_subtitle(
+            _("Terminal background opacity (1.0 = opaque, 0.0 = transparent)")
+        )
+        self._terminal_opacity_entry.set_adjustment(Gtk.Adjustment.new(1.0, 0.0, 1.0, 0.05, 0.1, 0))
+        self._terminal_opacity_entry.set_digits(2)
+        self._terminal_opacity_entry.connect("notify::value", lambda *_: self._mark_dirty())
+        self._terminal_overrides_group.add(self._terminal_opacity_entry)
+
         self._terminal_page.add(self._terminal_overrides_group)
 
     def _on_terminal_inherit_changed(self, _switch: Adw.SwitchRow, _param: Any) -> None:
@@ -1631,6 +1642,8 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
             self._terminal_theme_combo.set_selected(0)
         scrollback = conn.terminal.scrollback
         self._terminal_scrollback_entry.set_text(str(scrollback) if scrollback else "")
+        opacity = conn.terminal.opacity
+        self._terminal_opacity_entry.set_value(opacity if opacity is not None else 1.0)
         self._terminal_overrides_group.set_sensitive(not conn.terminal.inherit)
 
         # Variables
@@ -2782,6 +2795,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
         conn.terminal.theme = self._terminal_theme_names[self._terminal_theme_combo.get_selected()]
         scrollback_text = self._terminal_scrollback_entry.get_text().strip()
         conn.terminal.scrollback = int(scrollback_text) if scrollback_text else None
+        conn.terminal.opacity = self._terminal_opacity_entry.get_value()
 
         # Automation
         conn.expect.enabled = self._expect_enabled_switch.get_active()

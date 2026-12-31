@@ -427,6 +427,10 @@ class TerminalSettings(_Model):
     copy_on_select: bool = False
     middle_click_paste: bool = True
     word_chars: str = "-A-Za-z0-9,./?%&#:_"
+    # Opacity/transparency (0.0 = fully transparent, 1.0 = opaque). None = use
+    # theme default (which for VTE is 1.0). Only applied when a theme doesn't
+    # explicitly set background with alpha.
+    opacity: float | None = None
 
     def __post_init__(self) -> None:
         _require_text(self.font, "font")
@@ -437,6 +441,8 @@ class TerminalSettings(_Model):
         if self.palette is not None:
             _string_map(self.palette, "palette")
         _require_text(self.word_chars, "word_chars", allow_empty=True)
+        if self.opacity is not None:
+            _number_in_range(self.opacity, "opacity", 0.0, 1.0)
 
 
 @dataclass
@@ -780,11 +786,14 @@ class TerminalOverrides(_Model):
     font: str | None = None
     theme: str | None = None
     scrollback: int | None = None
+    opacity: float | None = None
 
     def __post_init__(self) -> None:
         _optional_text(self.font, "font")
         _optional_text(self.theme, "theme")
         _optional_int(self.scrollback, "scrollback", 0)
+        if self.opacity is not None:
+            _number_in_range(self.opacity, "opacity", 0.0, 1.0)
 
 
 @dataclass

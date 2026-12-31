@@ -575,6 +575,18 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         self._word_chars_row.connect("notify::text", self._on_word_chars_changed)
         appearance_group.add(self._word_chars_row)
 
+        # Opacity (transparency)
+        self._opacity_row = Adw.SpinRow()
+        self._opacity_row.set_title(_("Background Opacity"))
+        self._opacity_row.set_subtitle(
+            _("Terminal background opacity (1.0 = opaque, 0.0 = transparent)")
+        )
+        opacity_value = terminal.opacity if terminal.opacity is not None else 1.0
+        self._opacity_row.set_adjustment(Gtk.Adjustment.new(opacity_value, 0.0, 1.0, 0.05, 0.1, 0))
+        self._opacity_row.set_digits(2)
+        self._opacity_row.connect("notify::value", self._on_opacity_changed)
+        appearance_group.add(self._opacity_row)
+
         return page
 
     # -----------------------------------------------------------------------
@@ -1079,6 +1091,28 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         with self._config_store.transaction():
             self._config_store.config.settings.terminal.word_chars = row.get_text()
             self._config_store.save()
+
+    def _on_opacity_changed(self, row: Adw.SpinRow, _pspec: GObject.ParamSpec) -> None:
+        with self._config_store.transaction():
+            self._config_store.config.settings.terminal.opacity = row.get_value()
+            self._config_store.save()
+        # Apply to all existing terminals
+        self._apply_opacity_to_all_terminals(row.get_value())
+
+    def _apply_opacity_to_all_terminals(self, opacity: float) -> None:
+        """Apply opacity change to all existing terminals across all windows."""
+        app = self.get_application()
+        if not app:
+            return
+        for window in app.get_windows():
+            if hasattr(window, "_tab_manager") and window._tab_manager:
+                tm = window._tab_manager
+                for i in range(tm._tab_view.get_n_pages()):
+                    page = tm._tab_view.get_nth_page(i)
+                    controller = tm.get_pane_controller(page)
+                    if controller:
+                        for terminal in controller.get_all_terminals():
+                            terminal.set_opacity(opacity)
 
     def _on_log_enabled_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
         with self._config_store.transaction():

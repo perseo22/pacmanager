@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from gettext import gettext as _
 from typing import TYPE_CHECKING
 
@@ -18,8 +19,9 @@ import gi
 gi.require_version("Vte", "3.91")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
+gi.require_version("Adw", "1")
 
-from gi.repository import Gdk, Gio, GLib, Gtk, Vte  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Vte  # noqa: E402
 
 from pac_manager.core.model import TerminalSettings  # noqa: E402
 from pac_manager.ui.terminal_themes import apply_theme  # noqa: E402
@@ -64,6 +66,8 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         self._config_store = config_store
         self._font_size = 10  # Base font size for zoom
         self._zoom_level = 0  # Zoom level (0 = default)
+        self._exit_page_shown: bool = False
+        self._original_container: Gtk.Widget | None = None
 
         self.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.set_vexpand(True)
@@ -482,6 +486,57 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         """Set terminal opacity (transparency). 0.0 = transparent, 1.0 = opaque."""
         self.terminal.set_opacity(opacity)
         self._settings.opacity = opacity
+
+    def show_exit_page(
+        self,
+        title: str,
+        description: str,
+        on_reconnect: Callable[[], None] | None = None,
+        on_close: Callable[[], None] | None = None,
+    ) -> None:
+        """Show an exit page with Reconnect/Close buttons, replacing the terminal.
+
+        Stores the original container to restore later via hide_exit_page().
+        """
+        if hasattr(self, "_exit_page_shown") and self._exit_page_shown:
+            return
+        # Store original container
+        self._original_container = self.get_child()
+        # Create exit page
+        placeholder = Adw.StatusPage()
+        placeholder.set_icon_name("dialog-warning-symbolic")
+        placeholder.set_title(title)
+        placeholder.set_description(description)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        box.set_halign(Gtk.Align.CENTER)
+        box.set_margin_top(12)
+
+        if on_reconnect:
+            btn_reconnect = Gtk.Button(label=_("Reconnect"))
+            btn_reconnect.add_css_class("pac-primary")
+            btn_reconnect.connect("clicked", lambda _: on_reconnect())
+            box.append(btn_reconnect)
+
+        if on_close:
+            btn_close = Gtk.Button(label=_("Close"))
+            btn_close.connect("clicked", lambda _: on_close())
+            box.append(btn_close)
+
+        placeholder.set_child(box)
+        placeholder.set_vexpand(True)
+
+        self.set_child(placeholder)
+        self._exit_page_shown = True
+
+    def hide_exit_page(self) -> None:
+        """Restore the original terminal container."""
+        if not getattr(self, "_exit_page_shown", False):
+            return
+        if self._original_container is not None:
+            self.set_child(self._original_container)
+        self._exit_page_shown = False
+        self._original_container = None
 
     def zoom_in(self) -> None:
         """Increase font size."""

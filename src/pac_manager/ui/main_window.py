@@ -2574,41 +2574,21 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         return True
 
     def _show_exit_page(self, record: SessionRecord) -> None:
-        """Show an exit page with Reconnect/Close options."""
-        if not record.tab_page:
+        """Show an exit page with Reconnect/Close options on the terminal."""
+        if not record.tab_page or not record.terminal_widget:
             return
-
-        placeholder = Adw.StatusPage()
-        placeholder.set_icon_name("dialog-warning-symbolic")
-        placeholder.set_title(_("Session Ended"))
 
         exit_code = "unknown"
         if record.client and record.client._process:
             exit_code = str(record.client._process.poll() or "unknown")
-        placeholder.set_description(_("The session has ended (exit code: {}).").format(exit_code))
 
-        # Add Reconnect and Close buttons
-        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        box.set_halign(Gtk.Align.CENTER)
-        box.set_margin_top(12)
-
-        btn_reconnect = Gtk.Button(label=_("Reconnect"))
-        btn_reconnect.add_css_class("pac-primary")
-        btn_reconnect.connect("clicked", lambda _: self._reconnect_session(record))
-
-        btn_close = Gtk.Button(label=_("Close"))
-        btn_close.connect("clicked", lambda _: self._close_session_tab(record.tab_page))
-
-        box.append(btn_reconnect)
-        box.append(btn_close)
-
-        placeholder.set_child(box)
-        placeholder.set_vexpand(True)
-
-        # Replace the tab's content with the exit page
-        # Note: Adw.TabPage doesn't allow direct child replacement, so we need a different approach
-        # For now, we'll just show a toast and keep the tab open
-        self.feedback.toast(_("Session ended. Tab kept open for review."))
+        terminal = record.terminal_widget
+        terminal.show_exit_page(
+            title=_("Session Ended"),
+            description=_("The session has ended (exit code: {}).").format(exit_code),
+            on_reconnect=lambda: self._reconnect_session(record),
+            on_close=lambda: self._close_session_tab(record.tab_page),
+        )
 
     def _reconnect_session(self, record: SessionRecord) -> None:
         """Reconnect a session (spawn a new child).
@@ -2623,6 +2603,9 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         terminal_widget = record.terminal_widget
         if terminal_widget is None:
             return
+
+        # Hide exit page if shown (from a previous session end)
+        terminal_widget.hide_exit_page()
 
         # If there's already a live session on this terminal, don't duplicate it.
         if self._session_manager is not None:

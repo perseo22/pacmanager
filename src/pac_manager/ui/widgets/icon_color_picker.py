@@ -24,7 +24,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gdk, Gtk  # noqa: E402
 
-from pac_manager.ui.dialog_utils import configure_dialog  # noqa: E402
+from pac_manager.ui.dialog_utils import configure_dialog, present_dialog  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -481,7 +481,7 @@ def attach_icon_picker(entry: Adw.EntryRow, tooltip: str) -> Gtk.Button:
             current=entry.get_text().strip() or None,
             on_pick=lambda name: entry.set_text(name or ""),
         )
-        dialog.present()
+        present_dialog(dialog, entry)
 
     button.connect("clicked", on_clicked)
     return button
@@ -510,7 +510,7 @@ def attach_color_picker(entry: Adw.EntryRow, tooltip: str) -> Gtk.Button:
             current=entry.get_text().strip() or None,
             on_pick=lambda color: entry.set_text(color or ""),
         )
-        dialog.present()
+        present_dialog(dialog, entry)
 
     button.connect("clicked", on_clicked)
     return button

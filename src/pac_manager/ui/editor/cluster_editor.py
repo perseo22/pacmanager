@@ -30,6 +30,7 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     alert_dialog,
     close_on_escape,
     configure_dialog,
+    present_dialog,
     wrap_with_headerbar,
 )
 from pac_manager.ui.script_editor import ScriptEditor  # noqa: E402
@@ -278,7 +279,7 @@ class ClusterEditor(Adw.Window):  # type: ignore[misc]
                 self._mark_dirty()
 
         dialog.connect("response", on_response)
-        dialog.present(self)
+        present_dialog(dialog, self)
 
     def _on_move_cluster_up(self, cluster: Cluster) -> None:
         """Move a cluster up in the list."""

@@ -34,6 +34,7 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     alert_dialog,
     clear_row_error,
     close_on_escape,
+    present_dialog,
     show_row_error,
     wrap_with_headerbar,
 )
@@ -827,7 +828,7 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
                     self._mark_dirty()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        present_dialog(dialog, self)
 
     def _on_variable_secret_toggled(self, switch: Gtk.Switch, _param: Any, var: Variable) -> None:
         """Handle secret toggle for a variable."""
@@ -853,7 +854,7 @@ class GroupEditor(Adw.Window):  # type: ignore[misc]
                 self._mark_dirty()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        present_dialog(dialog, self)
 
     def _on_remove_variable(self, _button: Gtk.Button, var: Variable) -> None:
         """Remove a variable."""

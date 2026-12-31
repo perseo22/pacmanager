@@ -40,6 +40,7 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     EntryDialog,
     alert_dialog,
     configure_dialog,
+    present_dialog,
 )
 from pac_manager.ui.dialogs import DiagnosticsDialog, show_about_dialog  # noqa: E402
 from pac_manager.ui.editor.ask_dialog import (  # noqa: E402
@@ -2039,7 +2040,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                     self._show_toast(_("Renamed to {name}").format(name=new_name))
 
         dialog.connect("response", on_response)
-        dialog.present()
+        present_dialog(dialog, self)
 
     def _on_delete_selected_action(
         self, action: Gio.SimpleAction, param: GLib.Variant | None
@@ -2610,15 +2611,26 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self.feedback.toast(_("Session ended. Tab kept open for review."))
 
     def _reconnect_session(self, record: SessionRecord) -> None:
-        """Reconnect a session (spawn a new child)."""
+        """Reconnect a session (spawn a new child).
+
+        Uses the record's own terminal_widget (not the focused leaf) so that
+        split panes reconnect on the correct terminal. Also guards against
+        creating a duplicate session if one is already alive on that terminal.
+        """
         if not record.connection or not self._tab_manager or not self._session_manager:
             return
 
-        controller = self._tab_manager.get_pane_controller(record.tab_page)
-        if not controller or not controller.focused_leaf:
+        terminal_widget = record.terminal_widget
+        if terminal_widget is None:
             return
 
-        terminal_widget = controller.focused_leaf.terminal
+        # If there's already a live session on this terminal, don't duplicate it.
+        if self._session_manager is not None:
+            for live_record in self._session_manager.get_all_sessions():
+                if live_record.terminal_widget is terminal_widget:
+                    # Session already alive on this terminal — nothing to do.
+                    return
+
         self._set_tab_loading(record.tab_page, True, terminal_widget)
 
         # Open a new session for the same connection, keeping the saved
@@ -2633,7 +2645,6 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         if new_record:
             # Update the tab page's session record
-            # See _open_connection_impl: setattr for the same reason.
             setattr(record.tab_page, "_pac_session_record", new_record)  # noqa: B010
         else:
             self._set_tab_loading(record.tab_page, False, terminal_widget)
@@ -2986,6 +2997,11 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         if self._sidebar is not None and hasattr(self._sidebar, "tree_view"):
             self._sidebar.tree_view.set_filter_text(entry.get_text())
 
+    def _on_sidebar_filter_changed(self, _sidebar: Any, text: str) -> None:
+        """Sync header search entry when sidebar filter changes."""
+        if self.search_entry.get_text() != text:
+            self.search_entry.set_text(text)
+
     def _on_search_activate(self, entry: Gtk.SearchEntry) -> None:
         """Handle Enter in search - focus first result."""
         if self._sidebar is not None and hasattr(self._sidebar, "tree_view"):
@@ -3144,13 +3160,26 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._show_toast(_("ID copied to clipboard"))
 
     def _focused_session_record(self) -> Any | None:
-        """Return the session record for the focused terminal, if any."""
+        """Return the session record for the focused terminal, if any.
+
+        Checks live sessions first, then falls back to the tab page's
+        ``_pac_session_record`` attribute (which persists for ended sessions
+        with an exit page).
+        """
         if self._tab_manager is None or self._session_manager is None:
             return None
         terminal = self._tab_manager.get_focused_terminal()
         if terminal is None:
             return None
-        return self._find_session_for_terminal(terminal)
+        # Check live sessions first
+        record = self._find_session_for_terminal(terminal)
+        if record is not None:
+            return record
+        # Fallback: check the tab page's stored record (works for ended sessions)
+        page = self._tab_manager._tab_view.get_selected_page()
+        if page is not None:
+            return getattr(page, "_pac_session_record", None)
+        return None
 
     def _on_reconnect_action(self, action: Gio.SimpleAction, param: GLib.Variant | None) -> None:
         """Reconnect the focused session (``win.reconnect``)."""
@@ -4779,7 +4808,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
                     self._update_broadcast_badges()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        present_dialog(dialog, self)
 
     def _setup_menus(self) -> None:
         """Build and attach the standard menu bar.
@@ -5266,6 +5295,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             self._config_store,
             broadcast_state=self._cluster_broadcasting,
         )
+        self._sidebar.connect("filter-changed", self._on_sidebar_filter_changed)
         return self._sidebar
 
     def _activate_action(self, action_name: str) -> None:

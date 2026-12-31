@@ -87,6 +87,10 @@ class _FakeDialog:
     def present(self, *args: Any) -> None:
         self.shown_with = args
 
+    def connect(self, signal: str, handler: Any) -> None:
+        """Mock connect for present_dialog keep-alive."""
+        pass
+
 
 def _rows(editor: ConnectionEditor) -> list[Gtk.ListBoxRow]:
     return editor._forward_rows()

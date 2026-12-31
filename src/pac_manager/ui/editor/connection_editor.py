@@ -47,6 +47,7 @@ from pac_manager.ui.dialog_utils import (  # noqa: E402
     alert_dialog,
     clear_row_error,
     close_on_escape,
+    present_dialog,
     show_row_error,
     wrap_with_headerbar,
 )
@@ -980,13 +981,16 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
 
     def _on_add_forward(self, _button: Gtk.Button) -> None:
         if len(self._forward_rows()) >= MAX_PORT_FORWARDS:
-            alert_dialog(
-                _("Too Many Port Forwards"),
-                _("A connection supports at most 16 port forwards."),
-                [("ok", _("OK"))],
-                suggested_response="ok",
-                close_response="ok",
-            ).present()
+            present_dialog(
+                alert_dialog(
+                    _("Too Many Port Forwards"),
+                    _("A connection supports at most 16 port forwards."),
+                    [("ok", _("OK"))],
+                    suggested_response="ok",
+                    close_response="ok",
+                ),
+                self,
+            )
             return
         self._append_forward_row()
         self._mark_dirty()
@@ -1942,7 +1946,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
                     self._mark_dirty()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        present_dialog(dialog, self)
 
     def _on_edit_variable(self, _button: Gtk.Button, var: Variable) -> None:
         """Edit an existing variable."""
@@ -1963,7 +1967,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
                 self._mark_dirty()
 
         dialog.connect("response", on_response)
-        dialog.present()
+        present_dialog(dialog, self)
 
     def _on_remove_variable(self, _button: Gtk.Button, var: Variable) -> None:
         """Remove a variable."""
@@ -1983,7 +1987,7 @@ class ConnectionEditor(Adw.Window):  # type: ignore[misc]
                 self._mark_dirty()
 
         dialog.connect("response", on_response)
-        dialog.present(self)
+        present_dialog(dialog, self)
 
     def _on_variable_secret_toggled(self, switch: Gtk.Switch, var: Variable) -> None:
         """Toggle secret status of a variable."""

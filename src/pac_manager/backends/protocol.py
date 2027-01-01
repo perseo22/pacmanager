@@ -19,6 +19,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Literal, TypedDict
 
+from pac_manager import __version__
 from pac_manager.core.errors import ProtocolError
 
 # ---------------------------------------------------------------------------
@@ -716,7 +717,7 @@ def make_shutdown(session_id: str, grace_ms: int) -> Message:
 
 
 # Backend → UI constructors (used by the backend)
-def make_ready(session_id: str, pid: int, tty: str, backend_version: str = "5.0.0") -> Message:
+def make_ready(session_id: str, pid: int, tty: str, backend_version: str = __version__) -> Message:
     return Message(
         v=PROTOCOL_VERSION,
         id=session_id,

@@ -32,7 +32,7 @@ def _clear(monkeypatch: pytest.MonkeyPatch, names: tuple[str, ...]) -> None:
 def test_app_identity() -> None:
     assert constants.APP_ID == "org.pacmanager.PACManager"
     assert constants.APP_NAME == "PAC Manager"
-    assert constants.VERSION == "5.0.0"
+    assert constants.VERSION == "5.0.1"
 
 
 def test_xdg_defaults_follow_home(

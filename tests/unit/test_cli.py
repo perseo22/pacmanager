@@ -46,7 +46,7 @@ def test_version_prints_exactly(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as raised:
         cli.main(["--version"])
     assert raised.value.code == 0
-    assert capsys.readouterr().out == "PAC Manager 5.0.0\n"
+    assert capsys.readouterr().out == "PAC Manager 5.0.1\n"
 
 
 def test_unknown_option_exits_two(capsys: pytest.CaptureFixture[str]) -> None:

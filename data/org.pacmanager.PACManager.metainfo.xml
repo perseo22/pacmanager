@@ -37,6 +37,16 @@
   <url type="help">https://github.com/perseo22/pacmanager/wiki</url>
   <launchable type="desktop-id">org.pacmanager.PACManager.desktop</launchable>
   <releases>
+    <release version="5.0.1" date="2027-01-01">
+      <description>
+        <p>Groups now always appear above connections in the connection tree, while preserving the existing manual order within each kind.</p>
+        <ul>
+          <li>Groups-first ordering at every parent level, including nested groups</li>
+          <li>Existing position and name ordering preserved within groups and connections</li>
+          <li>Consistent ordering for drag-and-drop, keyboard reordering, search, and bulk connection actions</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.0.0" date="2026-12-14">
       <description>
         <p>Initial release of PAC Manager 5.0.0 — a complete rewrite of Old PAC Manager.</p>

@@ -4,7 +4,7 @@
 %global pythondir %(python3 -c "import sysconfig; print(sysconfig.get_path('purelib', vars={'base':'/usr','platbase':'/usr'}))")
 
 Name:           pac-manager
-Version:        5.0.0
+Version:        5.0.1
 Release:        1%{?dist}
 Summary:        Modern Linux connection manager for SSH, RDP, VNC, Telnet, MOSH
 
@@ -81,5 +81,9 @@ install -Dm644 LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE
 %{_datadir}/licenses/%{name}/LICENSE
 
 %changelog
+* Fri Jan 01 2027 perseo22 <perseo22@users.noreply.github.com> - 5.0.1-1
+- Groups now always appear above connections in the connection tree
+- Existing manual order is preserved within groups and connections
+
 * Fri Jan 01 2027 perseo22 <perseo22@users.noreply.github.com> - 5.0.0-1
 - Initial release of PAC Manager 5.0.0

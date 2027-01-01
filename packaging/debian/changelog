@@ -1,3 +1,12 @@
+pac-manager (5.0.1-1) unstable; urgency=medium
+
+  * Groups now always appear above connections in the connection tree, while
+    preserving the existing manual order within each kind.
+  * Consistent groups-first ordering for drag-and-drop, keyboard reordering,
+    search, and bulk connection actions.
+
+ -- perseo22 <perseo22@users.noreply.github.com>  Fri, 01 Jan 2027 12:34:09 +0000
+
 pac-manager (5.0.0-1) unstable; urgency=medium
 
   * Initial release of PAC Manager 5.0.0, a complete GTK4/libadwaita/VTE

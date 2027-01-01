@@ -26,11 +26,17 @@ python_version_str = run_command(python_installation, '-c', 'import sys; print("
 
 # Python dependencies
 pyyaml_dep = dependency('python3', modules: 'yaml', required: true)
-pygobject_dep = dependency('pygobject-3.0', required: true)
+# pygobject-3.0.pc is shipped by python-gobject on Arch/Fedora but not by
+# python3-gi on Debian/Ubuntu; fall back to importing gi with the target
+# interpreter when the pkg-config file is unavailable.
+pygobject_dep = dependency('pygobject-3.0', required: false)
+if not pygobject_dep.found()
+    run_command(python_installation, '-c', 'import gi', check: true)
+endif
 # Check for GTK4, libadwaita, VTE via pkg-config
 gtk_dep = dependency('gtk4', required: true, version: '>= 4.10')
 adw_dep = dependency('libadwaita-1', required: true, version: '>= 1.4')
-vte_dep = dependency('vte-2.91', required: true)
+vte_dep = dependency('vte-2.91-gtk4', required: true)
 
 # Version
 version = meson.project_version()
@@ -243,15 +249,3 @@ pac_manager_script = configure_file(
     install_dir: get_option('bindir'),
     install_mode: 'rwxr-xr-x',
 )
-
-# Package metadata for distribution
-pkg = import('pkgconfig')
-pkg.generate(
-    name: 'PAC Manager',
-    description: 'Modern Linux connection manager',
-    version: version,
-    requires: ['gi-4.0', 'python3'],
-)
-
-# Summary (printed via meson's built-in summary)
-# meson.summary() is deprecated, using built-in summary instead

@@ -29,10 +29,13 @@
   </description>
   <project_license>GPL-3.0-or-later</project_license>
   <metadata_license>CC0-1.0</metadata_license>
-  <developer_name>perseo22</developer_name>
+  <developer id="github.com.perseo22">
+    <name>perseo22</name>
+  </developer>
   <url type="homepage">https://github.com/perseo22/pacmanager</url>
   <url type="bugtracker">https://github.com/perseo22/pacmanager/issues</url>
   <url type="help">https://github.com/perseo22/pacmanager/wiki</url>
+  <launchable type="desktop-id">org.pacmanager.PACManager.desktop</launchable>
   <releases>
     <release version="5.0.0" date="2026-12-14">
       <description>
@@ -47,8 +50,6 @@
   <categories>
     <category>Network</category>
     <category>RemoteAccess</category>
-    <category>System</category>
-    <category>Utility</category>
   </categories>
   <keywords>
     <keyword>ssh</keyword>
@@ -67,12 +68,21 @@
     <content_attribute id="violence-fantasy">none</content_attribute>
     <content_attribute id="violence-realistic">none</content_attribute>
     <content_attribute id="violence-bloodshed">none</content_attribute>
-    <content_attribute id="sexual-content">none</content_attribute>
-    <content_attribute id="sexual-nudity">none</content_attribute>
-    <content_attribute id="profanity">none</content_attribute>
+    <content_attribute id="violence-sexual">none</content_attribute>
     <content_attribute id="drugs-alcohol">none</content_attribute>
+    <content_attribute id="drugs-narcotics">none</content_attribute>
     <content_attribute id="drugs-tobacco">none</content_attribute>
-    <content_attribute id="gambling">none</content_attribute>
-    <launchable type="desktop-id">org.pacmanager.PACManager.desktop</launchable>
-</content_rating>
+    <content_attribute id="sex-nudity">none</content_attribute>
+    <content_attribute id="sex-themes">none</content_attribute>
+    <content_attribute id="language-profanity">none</content_attribute>
+    <content_attribute id="language-humor">none</content_attribute>
+    <content_attribute id="language-discrimination">none</content_attribute>
+    <content_attribute id="money-gambling">none</content_attribute>
+    <content_attribute id="money-advertising">none</content_attribute>
+    <content_attribute id="social-chat">none</content_attribute>
+    <content_attribute id="social-info">none</content_attribute>
+    <content_attribute id="social-audio">none</content_attribute>
+    <content_attribute id="social-location">none</content_attribute>
+    <content_attribute id="social-contacts">none</content_attribute>
+  </content_rating>
 </component>

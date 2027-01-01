@@ -1,0 +1,6 @@
+pac-manager (5.0.0-1) unstable; urgency=medium
+
+  * Initial release of PAC Manager 5.0.0, a complete GTK4/libadwaita/VTE
+    rewrite of PAC Manager / Old PAC Manager.
+
+ -- perseo22 <perseo22@users.noreply.github.com>  Fri, 01 Jan 2027 12:00:00 +0000

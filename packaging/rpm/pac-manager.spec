@@ -1,0 +1,77 @@
+%global pythondir %(python3 -c "import sysconfig; print(sysconfig.get_path('purelib'))")
+
+Name:           pac-manager
+Version:        5.0.0
+Release:        1%{?dist}
+Summary:        Modern Linux connection manager for SSH, RDP, VNC, Telnet, MOSH
+
+License:        GPL-3.0-or-later
+URL:            https://github.com/perseo22/pacmanager
+Source0:        https://github.com/perseo22/pacmanager/archive/refs/tags/v%{version}.tar.gz
+
+BuildArch:      noarch
+
+BuildRequires:  meson
+BuildRequires:  ninja-build
+BuildRequires:  python3-devel
+BuildRequires:  python3-gobject
+BuildRequires:  python3-pyyaml
+BuildRequires:  python3-cryptography
+BuildRequires:  gtk4-devel
+BuildRequires:  libadwaita-devel
+BuildRequires:  vte291-gtk4-devel
+
+Requires:       python3
+Requires:       python3-gobject
+Requires:       python3-pyyaml
+Requires:       python3-cryptography
+Requires:       gtk4
+Requires:       libadwaita
+Requires:       vte291-gtk4
+
+Recommends:     gtksourceview5
+Recommends:     openssh-clients
+Recommends:     mosh
+Recommends:     freerdp
+Recommends:     tigervnc
+Recommends:     keepassxc
+
+%description
+PAC Manager keeps a tree of saved connection profiles (SSH, local shell,
+RDP, VNC, Telnet, MOSH, custom commands), groups them, and opens sessions
+in tabs and recursive split panes. It supports Expect-style automation,
+cluster broadcasting, session logging, port forwarding, variable
+substitution, secret storage, and import from Old PAC Manager 4.x
+configurations.
+
+%prep
+%autosetup -n pacmanager-%{version}
+
+%build
+meson setup build \
+  --prefix=%{_prefix} \
+  --libdir=%{_libdir} \
+  --buildtype=release \
+  -Dpython.install_env=prefix \
+  -Dpython.bytecompile=0
+meson compile -C build
+
+%install
+meson install -C build --destdir %{buildroot}
+install -Dm644 LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE
+
+%files
+%{_bindir}/pac
+%{_bindir}/pac-manager
+%{pythondir}/pac_manager
+%{_datadir}/applications/org.pacmanager.PACManager.desktop
+%{_datadir}/metainfo/org.pacmanager.PACManager.metainfo.xml
+%{_datadir}/icons/hicolor/*
+%{_datadir}/locale/*
+%{_mandir}/man1/pac.1*
+%{_datadir}/pac-manager
+%{_datadir}/licenses/%{name}/LICENSE
+
+%changelog
+* Fri Jan 01 2027 perseo22 <perseo22@users.noreply.github.com> - 5.0.0-1
+- Initial release of PAC Manager 5.0.0

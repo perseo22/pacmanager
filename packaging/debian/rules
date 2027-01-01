@@ -1,0 +1,22 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	meson setup build \
+		--prefix=/usr \
+		--buildtype=release \
+		-Dpython.install_env=system \
+		-Dpython.bytecompile=0
+
+override_dh_auto_build:
+	meson compile -C build
+
+override_dh_auto_test:
+
+override_dh_auto_install:
+	meson install -C build --destdir $(CURDIR)/debian/tmp
+
+override_dh_auto_clean:
+	rm -rf build

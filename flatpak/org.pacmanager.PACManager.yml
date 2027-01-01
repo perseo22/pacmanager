@@ -1,6 +1,7 @@
 # PAC Manager Flatpak Manifest
 # This manifest builds PAC Manager as a Flatpak application.
-# Run: flatpak-builder --user --install --force-clean build-dir flatpak/org.pacmanager.PACManager.yml
+# Run: flatpak-builder --user --install --force-clean --disable-rofiles-fuse \
+#        build-dir flatpak/org.pacmanager.PACManager.yml
 
 app-id: org.pacmanager.PACManager
 runtime: org.gnome.Platform
@@ -8,36 +9,24 @@ runtime-version: '51'
 sdk: org.gnome.Sdk
 command: pac
 finish-args:
-  # Network access for SSH, RDP, VNC connections
   - --share=network
-  # Wayland support (primary)
   - --socket=wayland
-  # X11 fallback for legacy apps
   - --socket=fallback-x11
-  # SSH agent forwarding
   - --socket=ssh-auth
-  # Home directory access for SSH keys, config, logs
-  - --filesystem=home
-  # Secret storage via portal
-  - --talk-name=org.freedesktop.secrets
-  # Desktop notifications
-  - --talk-name=org.freedesktop.Notifications
-  # GPU acceleration for VTE
-  - --device=dri
-
-  # Required for the terminal to work properly
   - --socket=cups
   - --socket=pulseaudio
-  # For accessing SSH keys and config
+  - --filesystem=home
   - --filesystem=xdg-run/ssh-agent
-  # Access to /tmp for socket files
   - --filesystem=/tmp
-
-  # Python path - GNOME 51 runtime uses Python 3.12
-  - --env=PYTHONPATH=/app/lib/python3.12/site-packages
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.freedesktop.Notifications
+  - --device=dri
+  # GNOME 51 runtime uses Python 3.14.
+  - --env=PYTHONPATH=/app/lib/python3.14/site-packages
+  - --env=PAC_MANAGER_DATA_DIR=/app/share
+  - --env=PAC_MANAGER_LOCALE_DIR=/app/share/locale
 
 build-options:
-  # Strip binaries
   strip: true
 
 modules:
@@ -81,12 +70,14 @@ modules:
       - /bin/protoc
       - /share/man
 
-  # VTE - terminal widget (not in GNOME SDK 51)
+  # VTE GTK4 widget and GObject bindings (not in the GNOME runtime)
   - name: vte
     buildsystem: meson
     builddir: true
     config-opts:
       - -Ddocs=false
+      - -Dgtk3=false
+      - -Dgtk4=true
       - -Dgir=true
       - -Dvapi=true
     sources:
@@ -101,7 +92,7 @@ modules:
     buildsystem: simple
     build-commands:
       - ./configure --prefix=/app --disable-strip
-      - make -j2
+      - make -j$(nproc)
       - make install
     sources:
       - type: archive
@@ -111,27 +102,56 @@ modules:
       - /bin/mosh-client
       - /share/man
 
+  # PyYAML (required at startup by the config schema)
+  - name: python3-pyyaml
+    buildsystem: simple
+    build-commands:
+      - python3 -m pip install --no-build-isolation --no-deps --no-cache-dir --prefix=/app .
+    sources:
+      - type: archive
+        url: https://files.pythonhosted.org/packages/e8/84/61687654a726c5a28b92f74c70745ee9bf769167e0222135399fe183abbe/pyyaml-6.0.5.tar.gz
+        sha256: 0a4ff1cc504d5eb9d6b29df2b701379809d9a98a6d30c09a0ae135feb9b3b5f4
+
+  # pycparser + cffi + cryptography are needed by the encrypted secret
+  # store.  Prebuilt x86_64 wheels are used because the SDK has no Rust
+  # toolchain to build cryptography from source.
+  - name: python3-pycparser
+    only-arches: [x86_64]
+    buildsystem: simple
+    build-commands:
+      - python3 -m pip install --no-index --no-deps --no-cache-dir --prefix=/app pycparser-3.0-py3-none-any.whl
+    sources:
+      - type: file
+        url: https://files.pythonhosted.org/packages/0c/c3/44f3fbbfa403ea2a7c779186dc20772604442dde72947e7d01069cbe98e3/pycparser-3.0-py3-none-any.whl
+        sha256: b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992
+
+  - name: python3-cffi
+    only-arches: [x86_64]
+    buildsystem: simple
+    build-commands:
+      - python3 -m pip install --no-index --no-deps --no-cache-dir --prefix=/app cffi-2.1.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+    sources:
+      - type: file
+        url: https://files.pythonhosted.org/packages/e9/02/4e7d553a7ac4b4238b38b3c1b80d486e9d4436f8d2acbf87a0997fe3f402/cffi-2.1.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+        sha256: b0431303acaea1089ad4b3e9ce4e6518193def1118d4073ca848635ee4ea2e96
+
+  - name: python3-cryptography
+    only-arches: [x86_64]
+    buildsystem: simple
+    build-commands:
+      - python3 -m pip install --no-index --no-deps --no-cache-dir --prefix=/app cryptography-51.0.1-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+    sources:
+      - type: file
+        url: https://files.pythonhosted.org/packages/c3/a6/019a2bc65b9d8cf6aea36a6556a4230ccebca8d0e7203e290779ae63ab0d/cryptography-51.0.1-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+        sha256: b5490f60ed5d4f30ac82248c09ed32fbf9c6db71d1bf71037063e4bbd7fce94f
+
   # Main PAC Manager application
   - name: pac-manager
     buildsystem: meson
     config-opts:
       - --prefix=/app
+      - -Dpython.bytecompile=0
     sources:
       - type: git
         url: https://github.com/perseo22/pacmanager
         tag: v5.0.0
-    # Install the AppStream metainfo
-    post-install:
-      - install -Dm644 data/org.pacmanager.PACManager.metainfo.xml /app/share/metainfo/org.pacmanager.PACManager.metainfo.xml
-      - install -Dm644 data/org.pacmanager.PACManager.desktop /app/share/applications/org.pacmanager.PACManager.desktop
-      - install -Dm644 data/styles/pac-manager.css /app/share/pac-manager/styles/pac-manager.css
-      - install -Dm644 data/icons/hicolor/scalable/apps/org.pacmanager.PACManager.svg /app/share/icons/hicolor/scalable/apps/org.pacmanager.PACManager.svg
-      - install -Dm644 data/icons/hicolor/symbolic/apps/org.pacmanager.PACManager-symbolic.svg /app/share/icons/hicolor/symbolic/apps/org.pacmanager.PACManager-symbolic.svg
-      - |
-        for size in 16 32 48 64 128 256; do
-          install -Dm644 data/icons/hicolor/${size}x${size}/apps/org.pacmanager.PACManager.png /app/share/icons/hicolor/${size}x${size}/apps/org.pacmanager.PACManager.png
-          install -Dm644 data/icons/hicolor/${size}x${size}/apps/org.pacmanager.PACManager-symbolic.png /app/share/icons/hicolor/${size}x${size}/apps/org.pacmanager.PACManager-symbolic.png
-        done
-
-# Patches for Flatpak-specific adjustments
-# This patch file will be created separately

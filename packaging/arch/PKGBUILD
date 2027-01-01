@@ -1,0 +1,43 @@
+# Maintainer: perseo22
+pkgname=pac-manager
+pkgver=5.0.0
+pkgrel=1
+pkgdesc="Modern Linux connection manager for SSH, RDP, VNC, Telnet, MOSH, and local shells"
+arch=('any')
+url="https://github.com/perseo22/pacmanager"
+license=('GPL-3.0-or-later')
+depends=(
+  'gtk4'
+  'libadwaita'
+  'python'
+  'python-cryptography'
+  'python-gobject'
+  'python-yaml'
+  'vte4'
+)
+makedepends=('meson' 'ninja')
+optdepends=(
+  'gtksourceview5: syntax highlighting in the cluster script editor'
+  'keepassxc: KeePassXC secret backend'
+  'mosh: MOSH connections'
+  'openssh: SSH and SFTP connections'
+  'freerdp: RDP connections'
+  'telnet: Telnet connections'
+  'tigervnc: VNC connections'
+)
+source=("$pkgname::git+https://github.com/perseo22/pacmanager.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/$pkgname"
+  meson setup build \
+    --prefix=/usr \
+    --buildtype=release
+  meson compile -C build
+}
+
+package() {
+  cd "$srcdir/$pkgname"
+  meson install -C build --destdir "$pkgdir"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

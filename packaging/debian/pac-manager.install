@@ -1,0 +1,8 @@
+usr/bin/*
+usr/lib/python3/dist-packages/pac_manager
+usr/share/applications/org.pacmanager.PACManager.desktop
+usr/share/metainfo/org.pacmanager.PACManager.metainfo.xml
+usr/share/icons/hicolor
+usr/share/locale
+usr/share/man/man1/pac.1
+usr/share/pac-manager

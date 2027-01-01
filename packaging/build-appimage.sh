@@ -40,6 +40,9 @@ cp data/org.pacmanager.PACManager.desktop "$APPDIR/"
 cp data/icons/hicolor/256x256/apps/org.pacmanager.PACManager.png "$APPDIR/"
 cp data/icons/hicolor/scalable/apps/org.pacmanager.PACManager.svg "$APPDIR/"
 
+chmod 755 "$APPDIR"
+chmod -R a+rX "$APPDIR"
+
 mkdir -p "$OUT_DIR"
 VERSION="$VERSION" ARCH="$ARCH" appimagetool --no-appstream \
   "$APPDIR" "$OUT_DIR/pac-manager-$VERSION-$ARCH.AppImage"

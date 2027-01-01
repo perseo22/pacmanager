@@ -162,7 +162,7 @@ def style_file() -> Path:
     candidates = [dev_path]
     data_dir = os.environ.get("PAC_MANAGER_DATA_DIR", "").strip()
     if data_dir:
-        candidates.append(Path(data_dir) / "styles" / "pac-manager.css")
+        candidates.append(Path(data_dir) / "pac-manager" / "styles" / "pac-manager.css")
     candidates.append(Path(sys.prefix) / "share" / "pac-manager" / "styles" / "pac-manager.css")
     for raw in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":"):
         if raw.strip():

@@ -114,14 +114,14 @@ xvfb-run -a pytest tests/gui   # headless GUI smoke tests
 
 ## Packaging
 
-| Format | Status |
-|--------|--------|
-| **Flatpak** | ✅ Manifest ready (`flatpak/org.pacmanager.PACManager.yml`) |
-| **Python Wheel** | ✅ `make dist` |
-| **Debian/Ubuntu** | ⚠️ Skeleton (`packaging/debian/`) |
-| **Arch/Manjaro** | ⚠️ Skeleton (`packaging/arch/`) |
-| **Fedora/RPM** | ⚠️ Skeleton (`packaging/rpm/`) |
-| **AppImage** | ❌ Needs `appimagetool` + `linuxdeploy` |
+| Format | Build command |
+|--------|---------------|
+| **Python Wheel / sdist** | `make dist` (or `python -m build`) |
+| **AppImage** | `packaging/build-appimage.sh` |
+| **Flatpak** | `flatpak-builder --user --force-clean --disable-rofiles-fuse build-dir flatpak/org.pacmanager.PACManager.yml` |
+| **Debian/Ubuntu** | Copy `packaging/debian` to `debian/` and run `dpkg-buildpackage -b -uc -us` |
+| **Arch/Manjaro** | `cd packaging/arch && makepkg -s` |
+| **Fedora/RPM** | `rpmbuild -bb packaging/rpm/pac-manager.spec` |
 
 ---
 

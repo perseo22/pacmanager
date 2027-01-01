@@ -229,7 +229,8 @@ def test_stylesheet_is_loaded_once_per_display(
 def test_style_file_uses_installed_data_dir(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    installed = tmp_path / "styles" / "pac-manager.css"
+    data_dir = tmp_path / "share"
+    installed = data_dir / "pac-manager" / "styles" / "pac-manager.css"
     installed.parent.mkdir(parents=True)
     installed.write_text("/* installed */", encoding="utf-8")
     monkeypatch.setattr(
@@ -237,7 +238,7 @@ def test_style_file_uses_installed_data_dir(
         "__file__",
         str(tmp_path / "lib" / "site-packages" / "pac_manager" / "ui" / "main_window.py"),
     )
-    monkeypatch.setenv("PAC_MANAGER_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("PAC_MANAGER_DATA_DIR", str(data_dir))
     assert main_window.style_file() == installed
 
 

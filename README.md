@@ -14,7 +14,7 @@ I started this rewrite with a plan, a ledger, and the naive belief that "porting
 
 ### What Actually Happened
 
-- **600+ commits**, 85 source files, 1655 tests passing
+- **600+ commits**, 85 source files, 1658 tests passing
 - **5 major milestones** (P0–P5): config, UI, terminals, sessions, clusters, recordings, port forwards
 - **20+ audit findings** fixed (F1–F20): auto-reconnect was dead, dialogs vanished, focus stole keys, badges lied
 - **3 major architectural pivots**: shared session manager, ephemeral clusters, single-instance app
@@ -55,7 +55,7 @@ cd pacmanager
 python3 -m venv --system-site-packages .venv
 . .venv/bin/activate
 python -m pip install -e ".[dev]"
-make check    # ruff + mypy + 1655 tests
+make check    # ruff + mypy + 1658 tests
 make run
 ```
 
@@ -108,7 +108,7 @@ make test           # pytest only
 xvfb-run -a pytest tests/gui   # headless GUI smoke tests
 ```
 
-**1656 tests pass** (1102 unit + 554 GUI; one libsecret test is skipped when a keyring is available). Two GTK/Xvfb flakes remain (DnD, split sizing) — environment issues, not code regressions.
+**1658 tests pass** (1103 unit + 555 GUI; one libsecret test is skipped when a keyring is available). Two GTK/Xvfb flakes remain (DnD, split sizing) — environment issues, not code regressions.
 
 ---
 

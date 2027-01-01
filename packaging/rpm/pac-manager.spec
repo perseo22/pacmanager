@@ -11,6 +11,7 @@ Source0:        https://github.com/perseo22/pacmanager/archive/refs/tags/v%{vers
 
 BuildArch:      noarch
 
+BuildRequires:  gettext
 BuildRequires:  meson
 BuildRequires:  ninja-build
 BuildRequires:  python3-devel

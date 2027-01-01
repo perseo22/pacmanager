@@ -57,6 +57,7 @@ packaging/debian/*.debhelper
 packaging/debian/pac-manager/
 packaging/arch/pkg/
 packaging/arch/src/
+packaging/arch/pac-manager/
 
 # Generated translations
 *.mo

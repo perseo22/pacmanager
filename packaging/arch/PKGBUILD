@@ -15,7 +15,7 @@ depends=(
   'python-yaml'
   'vte4'
 )
-makedepends=('meson' 'ninja')
+makedepends=('gettext' 'meson' 'ninja')
 optdepends=(
   'gtksourceview5: syntax highlighting in the cluster script editor'
   'keepassxc: KeePassXC secret backend'

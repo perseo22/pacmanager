@@ -4,6 +4,7 @@ Priority: optional
 Maintainer: perseo22 <perseo22@users.noreply.github.com>
 Build-Depends:
  debhelper-compat (= 13),
+ gettext,
  gir1.2-adw-1,
  gir1.2-gtk-4.0,
  gir1.2-vte-3.91,

@@ -180,15 +180,8 @@ foreach size : icon_sizes
     )
 endforeach
 
-# Translations
-languages = ['es', 'fr', 'it', 'de', 'zh_CN', 'ja']
-foreach lang : languages
-    install_data(
-        'po/@0@/LC_MESSAGES/pac-manager.mo'.format(lang),
-        install_dir: join_paths(get_option('localedir'), lang, 'LC_MESSAGES'),
-        rename: 'pac-manager.mo',
-    )
-endforeach
+# Translations (compiled from po/*.po at build time)
+subdir('po')
 
 # Man page
 if get_option('man_page')

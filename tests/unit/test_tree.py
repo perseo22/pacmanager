@@ -100,17 +100,36 @@ def test_get_returns_entities_and_rejects_missing() -> None:
     assert caught.value.path == "missing"
 
 
-def test_children_are_sorted_by_position_then_name() -> None:
+def test_children_are_groups_first_then_position_then_name() -> None:
     tree = sample_tree()
-    assert [item.id for item in tree.children(None)] == [G1, C3, G3]
-    assert [item.id for item in tree.children(G1)] == [C1, G2]
+    assert [item.id for item in tree.children(None)] == [G1, G3, C3]
+    assert [item.id for item in tree.children(G1)] == [G2, C1]
     assert [item.id for item in tree.children(G2)] == [C2]
     assert tree.children(C1) == []
 
     tree.get(C3).position = 0
     tree.get(G1).position = 0
     tree.get(G3).position = 0
-    assert [item.id for item in tree.children(None)] == [G1, C3, G3]
+    assert [item.id for item in tree.children(None)] == [G1, G3, C3]
+
+
+def test_groups_precede_connections_without_disturbing_either_order() -> None:
+    """The kind partition is stable: position/name order survives inside each kind."""
+    tree = Tree(
+        [
+            conn(uid(21), "zeta-connection", position=0),
+            group(uid(22), "beta-group", position=1),
+            conn(uid(23), "alpha-connection", position=2),
+            group(uid(24), "alpha-group", position=3),
+        ]
+    )
+
+    assert [item.name for item in tree.children(None)] == [
+        "beta-group",
+        "alpha-group",
+        "zeta-connection",
+        "alpha-connection",
+    ]
 
 
 def test_children_of_missing_parent_raises() -> None:
@@ -121,9 +140,9 @@ def test_children_of_missing_parent_raises() -> None:
 
 def test_flatten_is_depth_first_and_can_skip_groups() -> None:
     tree = sample_tree()
-    assert [item.id for item in tree.flatten()] == [G1, C1, G2, C2, C3, G3]
-    assert [item.id for item in tree.flatten(include_groups=False)] == [C1, C2, C3]
-    assert [item.id for item in tree.flatten(G1)] == [C1, G2, C2]
+    assert [item.id for item in tree.flatten()] == [G1, G2, C2, C1, G3, C3]
+    assert [item.id for item in tree.flatten(include_groups=False)] == [C2, C1, C3]
+    assert [item.id for item in tree.flatten(G1)] == [G2, C2, C1]
     assert tree.flatten(C1) == []
 
 
@@ -160,7 +179,7 @@ def test_add_appends_and_compacts_positions() -> None:
     tree = sample_tree()
     new = conn(uid(52), "new", parent=G1, position=99)
     tree.add(new, position=1)
-    assert [item.id for item in tree.children(G1)] == [C1, uid(52), G2]
+    assert [item.id for item in tree.children(G1)] == [G2, uid(52), C1]
     assert [item.position for item in tree.children(G1)] == [0, 1, 2]
 
 
@@ -168,7 +187,7 @@ def test_add_at_end_and_root() -> None:
     tree = sample_tree()
     new = group(uid(53), "new-group", parent=None)
     tree.add(new)
-    assert [item.id for item in tree.children(None)] == [G1, C3, G3, uid(53)]
+    assert [item.id for item in tree.children(None)] == [G1, G3, uid(53), C3]
 
 
 def test_add_rejects_duplicate_and_bad_parent() -> None:
@@ -199,18 +218,18 @@ def test_move_to_root_and_back() -> None:
     tree = sample_tree()
     tree.move(G2, None, 0)
     assert tree.get(G2).parent is None
-    assert [item.id for item in tree.children(None)] == [G2, G1, C3, G3]
+    assert [item.id for item in tree.children(None)] == [G2, G1, G3, C3]
     assert [item.id for item in tree.children(G2)] == [C2]
 
     tree.move(G2, G1, 1)
     assert tree.get(G2).parent == G1
-    assert [item.id for item in tree.children(G1)] == [C1, G2]
+    assert [item.id for item in tree.children(G1)] == [G2, C1]
 
 
 def test_move_clamps_position_and_rejects_bad_targets() -> None:
     tree = sample_tree()
     tree.move(C1, G1, -5)
-    assert [item.id for item in tree.children(G1)] == [C1, G2]
+    assert [item.id for item in tree.children(G1)] == [G2, C1]
     tree.move(C1, G1, 99)
     assert [item.id for item in tree.children(G1)] == [G2, C1]
 
@@ -265,11 +284,11 @@ def test_delete_connection_compacts_siblings() -> None:
 def test_delete_group_non_recursive_reparents_children_in_order() -> None:
     tree = sample_tree()
     report = tree.delete(G1)
-    assert report == DeleteReport(deleted=(G1,), reparented=(C1, G2))
+    assert report == DeleteReport(deleted=(G1,), reparented=(G2, C1))
     assert G1 not in tree
     assert tree.get(C1).parent is None
     assert tree.get(G2).parent is None
-    assert [item.id for item in tree.children(None)] == [C1, G2, C3, G3]
+    assert [item.id for item in tree.children(None)] == [G2, G3, C1, C3]
     assert [item.position for item in tree.children(None)] == [0, 1, 2, 3]
     # Subtrees move intact.
     assert tree.get(C2).parent == G2
@@ -280,17 +299,17 @@ def test_delete_nested_group_non_recursive() -> None:
     report = tree.delete(G2)
     assert report == DeleteReport(deleted=(G2,), reparented=(C2,))
     assert tree.get(C2).parent == G1
-    assert [item.id for item in tree.children(G1)] == [C1, C2]
+    assert [item.id for item in tree.children(G1)] == [C2, C1]
 
 
 def test_delete_group_recursive_removes_the_whole_subtree() -> None:
     tree = sample_tree()
     report = tree.delete(G1, recursive=True)
-    assert report.deleted == (G1, C1, G2, C2)
+    assert report.deleted == (G1, G2, C2, C1)
     assert report.reparented == ()
     assert set(tree.entities) == {C3, G3}
-    assert tree.get(C3).position == 0
-    assert tree.get(G3).position == 1
+    assert tree.get(G3).position == 0
+    assert tree.get(C3).position == 1
 
 
 def test_delete_empty_group_and_missing() -> None:
@@ -360,17 +379,17 @@ def test_duplicate_group_copies_the_subtree_with_new_ids() -> None:
     assert isinstance(clone, Group)
     assert clone.name == "Production (copy)"
     assert clone.parent is None
-    assert [item.id for item in tree.children(None)] == [G1, new_g1, C3, G3]
+    assert [item.id for item in tree.children(None)] == [G1, new_g1, G3, C3]
 
     clone_children = tree.children(new_g1)
-    assert [item.name for item in clone_children] == ["alpha (copy)", "Web (copy)"]
-    assert clone_children[1].id not in original_ids
-    clone_grandchildren = tree.children(clone_children[1].id)
+    assert [item.name for item in clone_children] == ["Web (copy)", "alpha (copy)"]
+    assert clone_children[0].id not in original_ids
+    clone_grandchildren = tree.children(clone_children[0].id)
     assert [item.name for item in clone_grandchildren] == ["beta (copy)"]
     assert clone_grandchildren[0].id not in original_ids
 
     # The original subtree is untouched.
-    assert [item.name for item in tree.children(G1)] == ["alpha", "Web"]
+    assert [item.name for item in tree.children(G1)] == ["Web", "alpha"]
     assert [item.name for item in tree.children(G2)] == ["beta"]
 
 
@@ -404,7 +423,7 @@ def test_duplicate_missing_entity() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_sort_alphabetically_and_optionally_groups_first() -> None:
+def test_sort_is_alphabetical_within_the_groups_first_display_order() -> None:
     tree = Tree(
         [
             group(G1, "zeta", position=0),
@@ -413,8 +432,8 @@ def test_sort_alphabetically_and_optionally_groups_first() -> None:
         ]
     )
     tree.sort()
-    assert [item.name for item in tree.children(None)] == ["Alpha", "beta", "zeta"]
-    assert [item.position for item in tree.children(None)] == [0, 1, 2]
+    assert [item.name for item in tree.children(None)] == ["beta", "zeta", "Alpha"]
+    assert [item.position for item in tree.children(None)] == [1, 2, 0]
 
     tree.sort(groups_first=True)
     assert [item.name for item in tree.children(None)] == ["beta", "zeta", "Alpha"]
@@ -477,9 +496,9 @@ def test_find_matches_names_metadata_type_and_ids() -> None:
     tree = sample_tree()
     assert [item.id for item in tree.find("alpha")] == [C1]
     assert [item.id for item in tree.find("PRODUCTION")] == [G1]
-    assert [item.id for item in tree.find("example.com")] == [C1, C2, C3]
-    assert [item.id for item in tree.find("deploy")] == [C1, C2, C3]
-    assert [item.id for item in tree.find("ssh")] == [C1, C2, C3]
+    assert [item.id for item in tree.find("example.com")] == [C2, C1, C3]
+    assert [item.id for item in tree.find("deploy")] == [C2, C1, C3]
+    assert [item.id for item in tree.find("ssh")] == [C2, C1, C3]
     assert [item.id for item in tree.find(C3[-4:])] == [C3]
     assert tree.find("") == []
     assert tree.find("   ") == []
@@ -578,9 +597,10 @@ def test_randomized_move_and_delete_never_break_invariants() -> None:
 
 
 def test_collect_connections_expands_groups_recursively() -> None:
-    # Production(G1) > [alpha(C1), Web(G2) > beta(C2)]; G1 must yield C1 and C2.
+    # Production(G1) > [Web(G2) > beta(C2), alpha(C1)]; the groups-first
+    # display order makes G1 yield C2 before C1.
     tree = sample_tree()
-    assert tree.collect_connections([G1]) == [C1, C2]
+    assert tree.collect_connections([G1]) == [C2, C1]
 
 
 def test_collect_connections_single_connection_passes_through() -> None:
@@ -590,7 +610,7 @@ def test_collect_connections_single_connection_passes_through() -> None:
 
 def test_collect_connections_preserves_selection_order() -> None:
     tree = sample_tree()
-    assert tree.collect_connections([C3, G1]) == [C3, C1, C2]
+    assert tree.collect_connections([C3, G1]) == [C3, C2, C1]
 
 
 def test_collect_connections_deduplicates_overlapping_selection() -> None:

@@ -1,9 +1,11 @@
 """Tree invariants and mutations for connections and groups (plan §5.3).
 
 The tree is a flat ``id -> Entity`` mapping with an implicit root
-(``parent is None``). All ordering is ``(position, name)`` with names compared
-locale-aware; mutations keep positions compact, never create cycles, and never
-leave an entity whose parent is missing or is not a :class:`Group`.
+(``parent is None``). Display ordering partitions siblings by kind — groups
+before connections — then preserves the existing ``(position, name)`` order
+within each partition, with names compared locale-aware. Mutations keep
+positions compact, never create cycles, and never leave an entity whose parent
+is missing or is not a :class:`Group`.
 """
 
 from __future__ import annotations
@@ -25,9 +27,14 @@ class DeleteReport:
     reparented: tuple[str, ...] = ()
 
 
-def _sort_key(entity: Entity) -> tuple[int, str, str]:
-    """Display order: sparse position, then locale-aware name."""
-    return (entity.position, locale.strxfrm(entity.name.casefold()), entity.name)
+def _sort_key(entity: Entity) -> tuple[int, int, str, str]:
+    """Display order: groups first, then sparse position, then locale-aware name."""
+    return (
+        0 if isinstance(entity, Group) else 1,
+        entity.position,
+        locale.strxfrm(entity.name.casefold()),
+        entity.name,
+    )
 
 
 def _clamp(value: int, low: int, high: int) -> int:
@@ -343,7 +350,7 @@ class Tree:
         *,
         recursive: bool = True,
     ) -> None:
-        """Renumber siblings 0..n-1, preserving ``(position, name)`` order."""
+        """Renumber siblings 0..n-1, preserving the groups-first display order."""
         if parent_id is not None:
             self.get(parent_id)
         self._set_positions(sorted(self.children(parent_id), key=_sort_key))

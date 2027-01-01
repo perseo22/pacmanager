@@ -108,7 +108,7 @@ make test           # pytest only
 xvfb-run -a pytest tests/gui   # headless GUI smoke tests
 ```
 
-**1655 tests pass** (1102 unit + 553 GUI). Two GTK/Xvfb flakes remain (DnD, split sizing) — environment issues, not code regressions.
+**1656 tests pass** (1102 unit + 554 GUI; one libsecret test is skipped when a keyring is available). Two GTK/Xvfb flakes remain (DnD, split sizing) — environment issues, not code regressions.
 
 ---
 
@@ -122,6 +122,10 @@ xvfb-run -a pytest tests/gui   # headless GUI smoke tests
 | **Debian/Ubuntu** | Copy `packaging/debian` to `debian/` and run `dpkg-buildpackage -b -uc -us` |
 | **Arch/Manjaro** | `cd packaging/arch && makepkg -s` |
 | **Fedora/RPM** | `rpmbuild -bb packaging/rpm/pac-manager.spec` |
+
+The AppImage relies on the system Python/GTK4/libadwaita/VTE4 stack listed in
+[Quick Start](#quick-start); the Flatpak bundles its Python modules and command
+line tools.
 
 ---
 

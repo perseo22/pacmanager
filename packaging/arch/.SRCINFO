@@ -1,0 +1,28 @@
+pkgbase = pac-manager
+	pkgdesc = Modern Linux connection manager for SSH, RDP, VNC, Telnet, MOSH, and local shells
+	pkgver = 5.0.0
+	pkgrel = 1
+	url = https://github.com/perseo22/pacmanager
+	arch = any
+	license = GPL-3.0-or-later
+	makedepends = gettext
+	makedepends = meson
+	makedepends = ninja
+	depends = gtk4
+	depends = libadwaita
+	depends = python
+	depends = python-cryptography
+	depends = python-gobject
+	depends = python-yaml
+	depends = vte4
+	optdepends = gtksourceview5: syntax highlighting in the cluster script editor
+	optdepends = keepassxc: KeePassXC secret backend
+	optdepends = mosh: MOSH connections
+	optdepends = openssh: SSH and SFTP connections
+	optdepends = freerdp: RDP connections
+	optdepends = telnet: Telnet connections
+	optdepends = tigervnc: VNC connections
+	source = pac-manager::git+https://github.com/perseo22/pacmanager.git#tag=v5.0.0
+	sha256sums = SKIP
+
+pkgname = pac-manager

@@ -87,6 +87,24 @@ modules:
     cleanup:
       - /share/gtk-doc
 
+  # Perl runtime for the mosh front-end script (not in the GNOME runtime)
+  - name: perl
+    buildsystem: simple
+    build-commands:
+      - ./Configure -des -Dprefix=/app -Duseshrplib -Dman1dir=none -Dman3dir=none
+      - make -j$(nproc)
+      - make install
+      # Perl installs some shared modules mode 0555; flatpak-builder needs
+      # them writable when stripping ELF files.
+      - chmod -R u+w /app
+    sources:
+      - type: archive
+        url: https://www.cpan.org/src/5.0/perl-5.40.1.tar.gz
+        sha256: 02f8c45bb379ed0c3de7514fad48c714fd46be8f0b536bfd5320050165a1ee26
+    cleanup:
+      - /share/man
+      - /lib/perl5/*/pod
+
   # Mosh (mobile shell) - for MOSH connections
   - name: mosh
     buildsystem: simple
@@ -99,7 +117,6 @@ modules:
         url: https://github.com/mobile-shell/mosh/releases/download/mosh-1.4.0/mosh-1.4.0.tar.gz
         sha256: 872e4b134e5df29c8933dff12350785054d2fd2839b5ae6b5587b14db1465ddd
     cleanup:
-      - /bin/mosh-client
       - /share/man
 
   # PyYAML (required at startup by the config schema)

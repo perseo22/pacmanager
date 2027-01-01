@@ -1,4 +1,7 @@
-%global pythondir %(python3 -c "import sysconfig; print(sysconfig.get_path('purelib'))")
+# Meson installs with --prefix=/usr (-Dpython.install_env=prefix), so derive
+# the target path with base/platbase overridden rather than using the build
+# interpreter's default prefix (which is /usr/local on Fedora's Python).
+%global pythondir %(python3 -c "import sysconfig; print(sysconfig.get_path('purelib', vars={'base':'/usr','platbase':'/usr'}))")
 
 Name:           pac-manager
 Version:        5.0.0
@@ -49,6 +52,10 @@ configurations.
 %autosetup -n pacmanager-%{version}
 
 %build
+# Prefer /usr/bin/python3 for the generated shebangs; on merged-/usr systems
+# PATH may resolve python3 through /usr/sbin, which yields script Requires on
+# a path no RPM owns.
+export PATH="%{_bindir}:$PATH"
 meson setup build \
   --prefix=%{_prefix} \
   --libdir=%{_libdir} \

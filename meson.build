@@ -117,19 +117,14 @@ python_sources = [
     'util/subprocess.py',
 ]
 
-# Install Python package using python module
-# This preserves directory structure automatically
-# We need to prefix each source file with the source directory
-python_sources_full = []
-foreach src_file : python_sources
-    python_sources_full += join_paths(src_dir, 'pac_manager', src_file)
-endforeach
-
-python_installation.install_sources(
-    python_sources_full,
-    subdir: '',
-    pure: true,
-    preserve_path: true,
+# Install the Python package as ``site-packages/pac_manager``.
+# ``install_subdir`` keeps the package directory itself at the root of the
+# installation directory (``install_sources`` would preserve the leading
+# ``src/`` component and install ``site-packages/src/pac_manager`` instead).
+install_subdir(
+    join_paths(src_dir, 'pac_manager'),
+    install_dir: python_installation.get_install_dir(),
+    exclude_directories: ['__pycache__'],
 )
 
 # Install data files

@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
+import sys
 import time
 import uuid
 from collections.abc import Callable
@@ -150,13 +151,26 @@ def _is_live_window(window: Any) -> bool:
 
 
 def style_file() -> Path:
-    """Return the development stylesheet path.
+    """Return the stylesheet path, preferring the in-tree development copy.
 
-    The file lives outside the package (``data/styles``) per plan §4.2.
-    Packaging installs it to the system data directory in P9; until then the
-    in-tree path is used.
+    Packaged builds install the file to ``$prefix/share/pac-manager/styles``
+    (or ``$PAC_MANAGER_DATA_DIR/styles`` inside AppImage/Flatpak bundles).
+    Falls back to the in-tree path when none of the installed locations exist
+    so the warning in :func:`install_styles` still names a useful path.
     """
-    return Path(__file__).resolve().parents[3] / "data" / "styles" / "pac-manager.css"
+    dev_path = Path(__file__).resolve().parents[3] / "data" / "styles" / "pac-manager.css"
+    candidates = [dev_path]
+    data_dir = os.environ.get("PAC_MANAGER_DATA_DIR", "").strip()
+    if data_dir:
+        candidates.append(Path(data_dir) / "styles" / "pac-manager.css")
+    candidates.append(Path(sys.prefix) / "share" / "pac-manager" / "styles" / "pac-manager.css")
+    for raw in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":"):
+        if raw.strip():
+            candidates.append(Path(raw.strip()) / "pac-manager" / "styles" / "pac-manager.css")
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return dev_path
 
 
 # libadwaita color names -> the Breeze variables kde-gtk-config generates.

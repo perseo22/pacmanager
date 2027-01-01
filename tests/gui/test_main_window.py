@@ -226,6 +226,21 @@ def test_stylesheet_is_loaded_once_per_display(
     assert main_window.install_styles(window.get_display()) is window.style_provider
 
 
+def test_style_file_uses_installed_data_dir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    installed = tmp_path / "styles" / "pac-manager.css"
+    installed.parent.mkdir(parents=True)
+    installed.write_text("/* installed */", encoding="utf-8")
+    monkeypatch.setattr(
+        main_window,
+        "__file__",
+        str(tmp_path / "lib" / "site-packages" / "pac_manager" / "ui" / "main_window.py"),
+    )
+    monkeypatch.setenv("PAC_MANAGER_DATA_DIR", str(tmp_path))
+    assert main_window.style_file() == installed
+
+
 def test_kde_colors_css_none_without_plasma_colors(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

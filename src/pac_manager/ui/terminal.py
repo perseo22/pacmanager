@@ -63,6 +63,7 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
     ) -> None:
         super().__init__()
         self._settings = settings or TerminalSettings()
+        self._base_font = self._settings.font
         self._config_store = config_store
         self._font_size = 10  # Base font size for zoom
         self._zoom_level = 0  # Zoom level (0 = default)
@@ -431,8 +432,9 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         Returns True to stop propagation when Ctrl is held (we handled the zoom),
         False otherwise to let the normal scroll behaviour pass through.
         """
-        # Check if Ctrl (Primary) modifier is held
-        state = self.terminal.get_current_event_state()
+        # Gtk.EventController owns the current event state (Vte.Terminal does
+        # not expose get_current_event_state).
+        state = _controller.get_current_event_state()
         if state & Gdk.ModifierType.CONTROL_MASK:
             if dy < 0:
                 # Wheel up = zoom in
@@ -479,6 +481,8 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         from gi.repository import Pango
 
         font = Pango.FontDescription(font_desc)
+        self._base_font = font_desc
+        self._zoom_level = 0
         self.terminal.set_font(font)
         self._settings.font = font_desc
 
@@ -557,8 +561,9 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
         """Update font size based on zoom level."""
         from gi.repository import Pango
 
-        # Parse base font to get family and base size
-        font_desc = self._settings.font
+        # Parse the base font (not the previous zoom result) so repeated zoom
+        # steps are linear and zoom_reset restores the original size.
+        font_desc = self._base_font
         if font_desc:
             import re
 
@@ -580,7 +585,6 @@ class TerminalWidget(Gtk.ScrolledWindow):  # type: ignore[misc]
 
         font = Pango.FontDescription(new_desc)
         self.terminal.set_font(font)
-        self._settings.font = new_desc
 
     def set_theme(self, theme_name: str) -> bool:
         """Set terminal color theme."""

@@ -171,4 +171,4 @@ modules:
     sources:
       - type: git
         url: https://github.com/perseo22/pacmanager
-        tag: v5.0.1
+        tag: v5.0.2

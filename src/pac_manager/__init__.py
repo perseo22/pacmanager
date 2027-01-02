@@ -9,6 +9,6 @@ from __future__ import annotations
 
 __all__ = ["__version__", "i18n"]
 
-__version__ = "5.0.1"
+__version__ = "5.0.2"
 
 from pac_manager import i18n

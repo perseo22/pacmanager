@@ -1,6 +1,6 @@
 # Maintainer: perseo22
 pkgname=pac-manager
-pkgver=5.0.1
+pkgver=5.0.2
 pkgrel=1
 pkgdesc="Modern Linux connection manager for SSH, RDP, VNC, Telnet, MOSH, and local shells"
 arch=('any')

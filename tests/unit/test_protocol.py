@@ -192,13 +192,13 @@ def test_shutdown_roundtrip():
 
 
 def test_ready_roundtrip():
-    msg = make_ready(SESSION_ID, pid=4242, tty="/dev/pts/7", backend_version="5.0.1")
+    msg = make_ready(SESSION_ID, pid=4242, tty="/dev/pts/7", backend_version="5.0.2")
     decoded = _assert_roundtrip(msg)
     payload = decoded.payload
     assert isinstance(payload, Ready)
     assert payload.pid == 4242
     assert payload.tty == "/dev/pts/7"
-    assert payload.backend_version == "5.0.1"
+    assert payload.backend_version == "5.0.2"
 
 
 def test_output_roundtrip():

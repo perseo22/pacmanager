@@ -1,6 +1,6 @@
 pkgbase = pac-manager
 	pkgdesc = Modern Linux connection manager for SSH, RDP, VNC, Telnet, MOSH, and local shells
-	pkgver = 5.0.1
+	pkgver = 5.0.2
 	pkgrel = 1
 	url = https://github.com/perseo22/pacmanager
 	arch = any
@@ -22,7 +22,7 @@ pkgbase = pac-manager
 	optdepends = freerdp: RDP connections
 	optdepends = telnet: Telnet connections
 	optdepends = tigervnc: VNC connections
-	source = pac-manager::git+https://github.com/perseo22/pacmanager.git#tag=v5.0.1
+	source = pac-manager::git+https://github.com/perseo22/pacmanager.git#tag=v5.0.2
 	sha256sums = SKIP
 
 pkgname = pac-manager

@@ -1,4 +1,4 @@
-# PAC Manager 5.0.1
+# PAC Manager 5.0.2
 
 > A modern Linux connection manager for SSH, RDP, VNC, Telnet, MOSH, and local shells.
 > Tabs, recursive split panes, Expect-style automation, cluster broadcasting, and session logging.

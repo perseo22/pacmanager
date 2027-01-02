@@ -37,6 +37,18 @@
   <url type="help">https://github.com/perseo22/pacmanager/wiki</url>
   <launchable type="desktop-id">org.pacmanager.PACManager.desktop</launchable>
   <releases>
+    <release version="5.0.2" date="2027-01-02">
+      <description>
+        <p>Usability fixes and a new sidebar layout option.</p>
+        <ul>
+          <li>Choose whether the connections sidebar is on the left or right in Preferences → Appearance → Layout</li>
+          <li>Compact GTK4 title bars that match KDE/Breeze window chrome, including the Tab Overview</li>
+          <li>Fixed Ctrl+mouse-wheel terminal zoom and terminal zoom reset</li>
+          <li>Fixed a crash when switching the sidebar to the right on an open window</li>
+          <li>Updated translations for the new interface strings (Arabic catalogue untouched)</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.0.1" date="2027-01-01">
       <description>
         <p>Groups now always appear above connections in the connection tree, while preserving the existing manual order within each kind.</p>

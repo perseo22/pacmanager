@@ -4,7 +4,7 @@
 %global pythondir %(python3 -c "import sysconfig; print(sysconfig.get_path('purelib', vars={'base':'/usr','platbase':'/usr'}))")
 
 Name:           pac-manager
-Version:        5.0.1
+Version:        5.0.2
 Release:        1%{?dist}
 Summary:        Modern Linux connection manager for SSH, RDP, VNC, Telnet, MOSH
 
@@ -81,6 +81,13 @@ install -Dm644 LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE
 %{_datadir}/licenses/%{name}/LICENSE
 
 %changelog
+* Sat Jan 02 2027 perseo22 <perseo22@users.noreply.github.com> - 5.0.2-1
+- Add a preference for left/right connections sidebar placement
+- Compact shared GTK4 title bars, including Tab Overview
+- Fix Ctrl+mouse-wheel terminal zoom and zoom reset
+- Fix a crash when switching the sidebar side on an open window
+- Refresh translations for new strings (Arabic untouched)
+
 * Fri Jan 01 2027 perseo22 <perseo22@users.noreply.github.com> - 5.0.1-1
 - Groups now always appear above connections in the connection tree
 - Existing manual order is preserved within groups and connections

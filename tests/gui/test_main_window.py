@@ -124,6 +124,97 @@ def test_header_has_title_and_menubar(window: main_window.PacManagerWindow) -> N
     assert len(buttons) == 3
     button_classes = {cls for button in buttons for cls in button.get_css_classes()}
     assert {"minimize", "maximize", "close"} <= button_classes
+    # Compact title bar compared with libadwaita's 46 px default; controls
+    # keep a usable hit target.
+    assert header.get_height() <= 42, f"header bar is still {header.get_height()}px tall"
+    assert all(button.get_height() >= 24 for button in buttons)
+
+
+def test_sidebar_position_defaults_left_and_restores_right(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """Sidebar side comes from settings.ui.window.sidebar_position; the
+    resize grip moves to the content-facing edge and drags in reverse on the
+    right."""
+    from pac_manager.core.config import ConfigStore
+    from pac_manager.core.model import SidebarPosition
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    store.config.settings.ui.window.sidebar_position = SidebarPosition.RIGHT
+    win = main_window.PacManagerWindow(application=application, config_store=store)
+    win.present()
+    _pump(0.3)
+    try:
+        assert win.split_view.get_sidebar_position() == Gtk.PackType.END
+        assert win._sidebar_host.get_first_child() is win._sidebar_grip
+        assert win._sidebar_host.get_first_child().get_next_sibling() is win.sidebar
+        assert "pac-sidebar-right" in win.get_css_classes()
+
+        total = win.split_view.get_width()
+        assert total > 0
+        win.split_view.set_sidebar_width_fraction(0.25)
+        before = win.split_view.get_sidebar_width_fraction()
+        win._on_sidebar_grip_drag_begin(None, 0.0, 0.0)
+        win._on_sidebar_grip_drag_update(None, -60.0, 0.0)
+        assert win.split_view.get_sidebar_width_fraction() > before
+        win._on_sidebar_grip_drag_end(None, 0.0, 0.0)
+        assert store.config.settings.ui.window.sidebar_position is SidebarPosition.RIGHT
+        assert store.config.settings.ui.window.sidebar_width > 0
+    finally:
+        win.destroy()
+        _pump()
+        store.close()
+
+    reopened = ConfigStore(tmp_path / "pac.yml")
+    reopened.load()
+    try:
+        assert reopened.config.settings.ui.window.sidebar_position is SidebarPosition.RIGHT
+    finally:
+        reopened.close()
+
+
+def test_preferences_sidebar_position_applies_live(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """Changing the Appearance > Layout combo updates open windows immediately
+    (left/right ordering, grip side and CSS class) and persists the setting."""
+    import yaml
+
+    from pac_manager.core.config import ConfigStore
+    from pac_manager.core.model import SidebarPosition
+    from pac_manager.ui.preferences import PreferencesWindow
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    win = main_window.PacManagerWindow(application=application, config_store=store)
+    win.present()
+    _pump(0.3)
+    prefs = PreferencesWindow(store, win)
+    try:
+        assert win.split_view.get_sidebar_position() == Gtk.PackType.START
+        assert prefs._sidebar_position_row.get_selected() == 0
+
+        prefs._sidebar_position_row.set_selected(1)
+        _pump(0.2)
+        assert store.config.settings.ui.window.sidebar_position is SidebarPosition.RIGHT
+        assert win.split_view.get_sidebar_position() == Gtk.PackType.END
+        assert win._sidebar_host.get_first_child() is win._sidebar_grip
+        assert "pac-sidebar-right" in win.get_css_classes()
+        on_disk = yaml.safe_load(Path(store.path).read_text(encoding="utf-8"))
+        assert on_disk["settings"]["ui"]["window"]["sidebar_position"] == "right"
+
+        prefs._sidebar_position_row.set_selected(0)
+        _pump(0.2)
+        assert store.config.settings.ui.window.sidebar_position is SidebarPosition.LEFT
+        assert win.split_view.get_sidebar_position() == Gtk.PackType.START
+        assert win._sidebar_host.get_first_child() is win.sidebar
+        assert "pac-sidebar-right" not in win.get_css_classes()
+    finally:
+        prefs.destroy()
+        win.destroy()
+        _pump()
+        store.close()
 
 
 def test_menubar_includes_former_hamburger_commands(

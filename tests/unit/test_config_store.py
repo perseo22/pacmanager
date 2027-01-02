@@ -27,7 +27,13 @@ from pac_manager.core.errors import (
     ValidationError,
     ValidationIssue,
 )
-from pac_manager.core.model import Connection, Group, Settings, Variable
+from pac_manager.core.model import (
+    Connection,
+    Group,
+    Settings,
+    SidebarPosition,
+    Variable,
+)
 from pac_manager.core.schema import default_document, default_meta, serialize_document
 from pac_manager.core.tree import DeleteReport
 
@@ -112,6 +118,16 @@ def test_load_missing_file_starts_empty_and_writes_nothing(path: Path) -> None:
     assert result.warnings == ()
     assert not path.exists()
     assert store.lock_path.exists()
+    store.close()
+
+
+def test_legacy_config_without_sidebar_position_defaults_left(path: Path) -> None:
+    document = default_document()
+    del document["settings"]["ui"]["window"]["sidebar_position"]
+    path.write_text(yaml.safe_dump(document), encoding="utf-8")
+    store = ConfigStore(path)
+    result = store.load()
+    assert result.config.settings.ui.window.sidebar_position is SidebarPosition.LEFT
     store.close()
 
 

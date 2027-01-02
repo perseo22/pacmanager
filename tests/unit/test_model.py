@@ -44,6 +44,7 @@ from pac_manager.core.model import (
     SecretBackend,
     SecretsSettings,
     Settings,
+    SidebarPosition,
     TerminalOverrides,
     TerminalSettings,
     TimeoutAction,
@@ -193,7 +194,13 @@ def make_settings(**overrides: Any) -> Settings:
             show_recent=False,
             recent=[UUID_A],
             keybindings={"win.new-tab": "<Primary>t"},
-            window=WindowSettings(width=800, height=600, sidebar_width=0, sidebar_visible=False),
+            window=WindowSettings(
+                width=800,
+                height=600,
+                sidebar_width=0,
+                sidebar_visible=False,
+                sidebar_position=SidebarPosition.RIGHT,
+            ),
         ),
         "cluster": ClusterSettings(default_broadcast=True, show_badge_on_tabs=False),
     }
@@ -280,6 +287,7 @@ def test_defaults_match_plan_section_5_2() -> None:
     assert settings.logging.filename_pattern == "%n_%Y%m%d_%H%M%S.log"
     assert settings.secrets.backend is SecretBackend.AUTO
     assert settings.ui.window.width == 1100
+    assert settings.ui.window.sidebar_position is SidebarPosition.LEFT
     assert settings.cluster.show_badge_on_tabs is True
 
 
@@ -470,6 +478,7 @@ def test_connection_subsystem_validation(factory: Any, path: str, code: str) -> 
         (lambda: WindowSettings(width=0), "width", "range"),
         (lambda: WindowSettings(height=0), "height", "range"),
         (lambda: WindowSettings(sidebar_width=-1), "sidebar_width", "range"),
+        (lambda: WindowSettings(sidebar_position="up"), "sidebar_position", "enum"),
         (lambda: UISettings(language=7), "language", "type"),
         (lambda: UISettings(theme=""), "theme", "required"),
         (lambda: UISettings(recent="nope"), "recent", "type"),

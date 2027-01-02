@@ -197,6 +197,19 @@ def test_settings_defaults_are_filled_recursively() -> None:
     assert terminal["font"] == "Fira Mono"
     assert terminal["scrollback"] == 10000
     assert terminal["cursor_shape"] == "block"
+    # Additive settings default even when an older config omits them.
+    assert document["settings"]["ui"]["window"]["sidebar_position"] == "left"
+
+
+def test_sidebar_position_is_canonicalized_and_preserved() -> None:
+    document, warnings = canonicalize_document(
+        {"version": 5, "settings": {"ui": {"window": {"sidebar_position": "right"}}}}
+    )
+    assert warnings == []
+    window = document["settings"]["ui"]["window"]
+    assert window["sidebar_position"] == "right"
+    assert window["sidebar_width"] == 280
+    assert window["sidebar_visible"] is True
 
 
 def test_settings_maps_are_sorted_and_explicit_values_kept() -> None:

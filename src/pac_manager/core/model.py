@@ -99,6 +99,13 @@ class DoubleClickAction(StrEnum):
     EDIT = "edit"
 
 
+class SidebarPosition(StrEnum):
+    """Which side of the main window hosts the connections sidebar."""
+
+    LEFT = "left"
+    RIGHT = "right"
+
+
 class SecretBackend(StrEnum):
     """Secret-store selection (plan §6)."""
 
@@ -595,6 +602,7 @@ class WindowSettings(_Model):
     height: int = 720
     sidebar_width: int = 280
     sidebar_visible: bool = True
+    sidebar_position: SidebarPosition = SidebarPosition.LEFT
     # X11 window position (not used on Wayland)
     x: int = -1
     y: int = -1
@@ -603,6 +611,9 @@ class WindowSettings(_Model):
         _int_in_range(self.width, "width", 1)
         _int_in_range(self.height, "height", 1)
         _int_in_range(self.sidebar_width, "sidebar_width", 0)
+        self.sidebar_position = _enum_value(
+            self.sidebar_position, SidebarPosition, "sidebar_position"
+        )
 
 
 @dataclass

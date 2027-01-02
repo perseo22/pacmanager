@@ -28,6 +28,7 @@ from pac_manager.core.model import (  # noqa: E402
     DoubleClickAction,
     SecretBackend,
     Settings,
+    SidebarPosition,
 )
 from pac_manager.ui.dialog_utils import (  # noqa: E402
     CONTENT_WINDOW_HEIGHT,
@@ -67,6 +68,12 @@ _SECRET_BACKEND_ORDER: list[SecretBackend] = [
     SecretBackend.LIBSECRET,
     SecretBackend.KEEPASS,
     SecretBackend.NONE,
+]
+
+#: Order of the sidebar-position choices in Preferences (index 0 = left).
+_SIDEBAR_POSITION_ORDER: list[SidebarPosition] = [
+    SidebarPosition.LEFT,
+    SidebarPosition.RIGHT,
 ]
 
 
@@ -190,6 +197,28 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
         self._show_recent_row.set_active(ui.show_recent)
         self._show_recent_row.connect("notify::active", self._on_show_recent_changed)
         theme_group.add(self._show_recent_row)
+
+        # Layout group
+        layout_group = Adw.PreferencesGroup.new()
+        layout_group.set_title(_("Layout"))
+        layout_group.set_description(_("Window and sidebar layout"))
+        page.add(layout_group)
+
+        # Connections sidebar position (left or right)
+        self._sidebar_position_row = Adw.ComboRow.new()
+        self._sidebar_position_row.set_title(_("Connections Sidebar Position"))
+        self._sidebar_position_row.set_subtitle(
+            _("Place the connections sidebar on the left or right side of the window")
+        )
+        self._sidebar_position_row.set_model(Gtk.StringList.new([_("Left"), _("Right")]))
+        selected = (
+            _SIDEBAR_POSITION_ORDER.index(ui.window.sidebar_position)
+            if ui.window.sidebar_position in _SIDEBAR_POSITION_ORDER
+            else 0
+        )
+        self._sidebar_position_row.set_selected(selected)
+        self._sidebar_position_row.connect("notify::selected", self._on_sidebar_position_changed)
+        layout_group.add(self._sidebar_position_row)
 
         return page
 
@@ -850,6 +879,17 @@ class PreferencesWindow(Adw.Window):  # type: ignore[misc]
     def _on_show_recent_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:
         with self._config_store.transaction():
             self._config_store.config.settings.ui.show_recent = row.get_active()
+            self._config_store.save()
+
+    def _on_sidebar_position_changed(self, row: Adw.ComboRow, _pspec: GObject.ParamSpec) -> None:
+        idx = row.get_selected()
+        position = (
+            _SIDEBAR_POSITION_ORDER[idx]
+            if 0 <= idx < len(_SIDEBAR_POSITION_ORDER)
+            else SidebarPosition.LEFT
+        )
+        with self._config_store.transaction():
+            self._config_store.config.settings.ui.window.sidebar_position = position
             self._config_store.save()
 
     def _on_close_tab_on_exit_changed(self, row: Adw.SwitchRow, _pspec: GObject.ParamSpec) -> None:

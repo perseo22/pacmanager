@@ -1,8 +1,8 @@
 """Main application window (P2-01/02/03).
 
 Sidebar + tab area + header bar, backed by a real ``ConfigStore``. Persists
-sidebar width and visibility in ``settings.ui``. Registers window actions and
-menu models. Uses ConnectionSidebar with tree view.
+sidebar width, visibility and side in ``settings.ui``. Registers window
+actions and menu models. Uses ConnectionSidebar with tree view.
 """
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ from pac_manager import constants  # noqa: E402
 from pac_manager.core.commands import external_client_missing_error  # noqa: E402
 from pac_manager.core.config import ConfigStore  # noqa: E402
 from pac_manager.core.errors import ConfigConflictError, ConfigLockError  # noqa: E402
+from pac_manager.core.model import SidebarPosition  # noqa: E402
 from pac_manager.sessions import (  # noqa: E402
     delete_session_log,
     save_session_log,
@@ -85,10 +86,11 @@ DEFAULT_WIDTH = 1100
 DEFAULT_HEIGHT = 720
 MIN_SIDEBAR_WIDTH = 180
 MAX_SIDEBAR_WIDTH = 480
-# Width of the drag-to-resize grip on the sidebar's right edge. Adw.
-# OverlaySplitView has NO built-in sidebar resize (and no sidebar-width
-# property in libadwaita 1.10), so a grip adjusting sidebar-width-fraction is
-# how the connection list becomes resizable.
+# Width of the drag-to-resize grip on the sidebar's content-facing edge
+# (right for a left sidebar, left for a right sidebar). Adw.OverlaySplitView
+# has NO built-in sidebar resize (and no sidebar-width property in libadwaita
+# 1.10), so a grip adjusting sidebar-width-fraction is how the connection list
+# becomes resizable.
 SIDEBAR_GRIP_WIDTH = 6
 # External-modification check interval (plan P5-12): how often the window
 # asks the store whether the config file changed on disk.
@@ -352,6 +354,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._config_store = config_store
         self._sidebar_width = DEFAULT_WIDTH // 4  # default fraction ~0.25
         self._sidebar_visible = True
+        self._sidebar_position = SidebarPosition.LEFT
         self._win_actions: dict[str, Gio.SimpleAction] = {}
         self._accel_overrides: dict[str, str] = accelerator_overrides or {}
 
@@ -446,6 +449,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         self.split_view = Adw.OverlaySplitView()
         self.split_view.set_show_sidebar(self._sidebar_visible)
+        self.split_view.set_sidebar_position(self._sidebar_pack_type())
         self.split_view.set_min_sidebar_width(MIN_SIDEBAR_WIDTH)
         self.split_view.set_max_sidebar_width(MAX_SIDEBAR_WIDTH)
         target_win_width = DEFAULT_WIDTH
@@ -460,16 +464,18 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
 
         self.sidebar = self._build_sidebar()
         self.content = self._build_content()
-        # Wrap the sidebar with a drag-to-resize grip on its right edge.
-        # Adw.OverlaySplitView has no built-in resize, so the grip adjusts
-        # sidebar-width-fraction. self.sidebar / self._sidebar stay the
-        # ConnectionSidebar (callers use .tree_view); the split view gets the
-        # host box.
+        # Wrap the sidebar with a drag-to-resize grip on its content-facing
+        # edge. Adw.OverlaySplitView has no built-in resize, so the grip
+        # adjusts sidebar-width-fraction. self.sidebar / self._sidebar stay
+        # the ConnectionSidebar (callers use .tree_view); the split view gets
+        # the host box.
         self._sidebar_host = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         if hasattr(self.sidebar, "set_hexpand"):
             self.sidebar.set_hexpand(True)
+        self._sidebar_grip = self._build_sidebar_resize_grip()
         self._sidebar_host.append(self.sidebar)
-        self._sidebar_host.append(self._build_sidebar_resize_grip())
+        self._sidebar_host.append(self._sidebar_grip)
+        self._apply_sidebar_position(self._sidebar_position)
         self.split_view.set_sidebar(self._sidebar_host)
         self.split_view.set_content(self.content)
 
@@ -1292,9 +1298,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self.feedback.show_error(f"Session error: {message}", message)
 
     def _on_config_changed_badges(self, _store: Any) -> None:
-        """Config changed: refresh the broadcast badges (preference toggle)."""
+        """Config changed: refresh UI that follows preference toggles."""
         if self._closing:
             return
+        self._apply_sidebar_position_from_config()
         self._update_broadcast_badges()
 
     def _on_broadcast_state_changed(self, cluster_id: str, is_active: bool) -> None:
@@ -4893,9 +4900,62 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         window = ui.window
         self._sidebar_width = max(MIN_SIDEBAR_WIDTH, min(MAX_SIDEBAR_WIDTH, window.sidebar_width))
         self._sidebar_visible = window.sidebar_visible
+        self._sidebar_position = SidebarPosition(window.sidebar_position)
         # The app action defaults to true; sync it with the restored state
         # (e.g. sidebar_visible: false) so the very first F9 shows it.
         self._sync_sidebar_action_state(self._sidebar_visible)
+
+    def _sidebar_pack_type(self, position: SidebarPosition | None = None) -> Gtk.PackType:
+        """Map the configured sidebar side onto ``Adw.OverlaySplitView``."""
+        pos = self._sidebar_position if position is None else position
+        if pos == SidebarPosition.RIGHT:
+            return Gtk.PackType.END
+        return Gtk.PackType.START
+
+    def _apply_sidebar_position(self, position: SidebarPosition) -> None:
+        """Place the sidebar (and its resize grip) on the requested side.
+
+        ``Adw.OverlaySplitView`` supports ``sidebar-position`` since
+        libadwaita 1.4.  The hand-built resize grip lives inside the sidebar
+        host, so it has to move to the content-facing edge of the sidebar:
+        right edge for a left sidebar, left edge for a right sidebar.
+        """
+        position = SidebarPosition(position)
+        self._sidebar_position = position
+        if hasattr(self, "split_view"):
+            self.split_view.set_sidebar_position(self._sidebar_pack_type(position))
+        right = position == SidebarPosition.RIGHT
+        if right:
+            self.add_css_class("pac-sidebar-right")
+        else:
+            self.remove_css_class("pac-sidebar-right")
+        host = getattr(self, "_sidebar_host", None)
+        grip = getattr(self, "_sidebar_grip", None)
+        sidebar = getattr(self, "sidebar", None)
+        if host is None or grip is None or sidebar is None:
+            return
+        desired_first = grip if right else sidebar
+        if host.get_first_child() is desired_first:
+            return
+        host.remove(sidebar)
+        host.remove(grip)
+        if right:
+            host.append(grip)
+            host.append(sidebar)
+        else:
+            host.append(sidebar)
+            host.append(grip)
+
+    def _apply_sidebar_position_from_config(self) -> None:
+        """React live to a sidebar-position change made in Preferences."""
+        if self._config_store is None or self._closing:
+            return
+        position = SidebarPosition(self._config_store.config.settings.ui.window.sidebar_position)
+        if (
+            position != self._sidebar_position
+            or self.split_view.get_sidebar_position() != self._sidebar_pack_type(position)
+        ):
+            self._apply_sidebar_position(position)
 
     def _persist_ui_state(self) -> None:
         """Save sidebar width and visibility to config store."""
@@ -4905,6 +4965,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
             ui = self._config_store.config.settings.ui
             ui.window.sidebar_width = self._sidebar_width
             ui.window.sidebar_visible = self._sidebar_visible
+            ui.window.sidebar_position = self._sidebar_position
         self._save_config()
 
     def _on_sidebar_width_changed(self, *args: object) -> None:
@@ -4929,7 +4990,7 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         self._persist_ui_state()
 
     def _build_sidebar_resize_grip(self) -> Gtk.Widget:
-        """A thin drag handle on the sidebar's right edge to resize it.
+        """A thin drag handle on the sidebar's content-facing edge.
 
         Adw.OverlaySplitView has NO built-in sidebar resize (and libadwaita
         1.10 has no sidebar-width property), so this grip adjusts
@@ -4990,7 +5051,10 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         current_px = getattr(self, "_sidebar_drag_current_px", None)
         if current_px is None:
             current_px = self.split_view.get_sidebar_width_fraction() * total
-        new_px = max(float(MIN_SIDEBAR_WIDTH), min(float(MAX_SIDEBAR_WIDTH), current_px + offset_x))
+        # With the sidebar on the right, dragging the grip left (negative
+        # offset_x) widens it, mirroring the left-side layout.
+        delta = -offset_x if self._sidebar_position == SidebarPosition.RIGHT else offset_x
+        new_px = max(float(MIN_SIDEBAR_WIDTH), min(float(MAX_SIDEBAR_WIDTH), current_px + delta))
         self._sidebar_drag_current_px = new_px
         self.split_view.set_sidebar_width_fraction(new_px / total)
 

@@ -11,6 +11,11 @@ window.pac-manager-window .pac-sidebar {
   background-color: @sidebar_bg_color;
 }
 
+window.pac-manager-window.pac-sidebar-right .pac-sidebar {
+  border-right: none;
+  border-left: 1px solid alpha(@borders, 0.6);
+}
+
 window.pac-manager-window .pac-sidebar .sidebar-header {
   background-color: alpha(@sidebar_bg_color, 0.9);
   border-bottom: 1px solid alpha(@borders, 0.4);
@@ -41,9 +46,10 @@ window.pac-manager-window button.tree-expander {
   border-radius: 4px;
 }
 
-/* Sidebar resize grip (drag its right edge to resize the connection list).
- * Adw.OverlaySplitView has no built-in resize; the grip adjusts the width
- * fraction. Subtle, highlighting on hover/drag like the pane separator. */
+/* Sidebar resize grip on the sidebar's content-facing edge (right edge for a
+ * left sidebar, left edge for a right sidebar). Adw.OverlaySplitView has no
+ * built-in resize; the grip adjusts the width fraction. Subtle, highlighting
+ * on hover/drag like the pane separator. */
 window.pac-manager-window .sidebar-resize-grip {
   background-color: transparent;
   min-width: 6px;
@@ -270,8 +276,25 @@ window.pac-manager-window .tab-close-button:hover {
  * by wrap_with_headerbar and the main window). One height, padding, title
  * style and window-control layout keeps the outer border identical. */
 window.pac-window headerbar {
-  min-height: 46px;
+  min-height: 38px;
   padding: 0 8px;
+}
+
+/* Trim the vertical white space around the header contents to match the
+ * more compact title bars of KDE/GTK3 applications. The buttons, title and
+ * menu bar keep their full hit targets. */
+window.pac-window headerbar > windowhandle > box {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+/* Some themes (notably Breeze) give header buttons vertical margins that
+ * inflate title bars — Adw.TabOverview's "Search Tabs" button would push the
+ * overview header above the shared height. Reset the vertical margins only;
+ * the buttons keep their padded hit targets. */
+window.pac-window headerbar button {
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
 window.pac-window headerbar .title {

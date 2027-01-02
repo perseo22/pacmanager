@@ -217,6 +217,77 @@ def test_preferences_sidebar_position_applies_live(
         store.close()
 
 
+def test_switching_sidebar_position_keeps_tree_view_rooted_and_subscribed(
+    application: Adw.Application, tmp_path: Path
+) -> None:
+    """Reordering the sidebar/grip must not unroot the sidebar subtree.
+
+    The previous remove()+append() implementation unrooted the connections
+    tree, which (a) triggered its do_unroot cleanup, dropping the config
+    subscription, and (b) crashed when its base vfunc chain was wrong. This
+    mirrors the real crash when flipping Preferences → Layout at runtime.
+    """
+    from pac_manager.core.config import ConfigStore
+    from pac_manager.core.model import SidebarPosition
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    win = main_window.PacManagerWindow(application=application, config_store=store)
+    win.present()
+    _pump(0.3)
+    try:
+        tree = win.sidebar.tree_view
+        assert tree.get_root() is win
+        assert tree._on_config_changed in store._subscribers
+
+        win._apply_sidebar_position(SidebarPosition.RIGHT)
+        _pump(0.2)
+        assert tree.get_root() is win
+        assert tree._on_config_changed in store._subscribers
+        assert win._sidebar_host.get_first_child() is win._sidebar_grip
+        assert win._sidebar_host.get_first_child().get_next_sibling() is win.sidebar
+
+        win._apply_sidebar_position(SidebarPosition.LEFT)
+        _pump(0.2)
+        assert tree.get_root() is win
+        assert tree._on_config_changed in store._subscribers
+        assert win._sidebar_host.get_first_child() is win.sidebar
+        assert win._sidebar_host.get_first_child().get_next_sibling() is win._sidebar_grip
+    finally:
+        win.destroy()
+        _pump()
+        store.close()
+
+
+def test_sidebar_tree_view_unroot_calls_base_vfunc_cleanly(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """Unparenting the tree view must run cleanup without a vfunc TypeError."""
+    from pac_manager.core.config import ConfigStore
+    from pac_manager.ui.tree_view import ConnectionTreeView
+
+    store = ConfigStore(tmp_path / "pac.yml")
+    store.load()
+    view = ConnectionTreeView(store.config.tree, None, store)  # type: ignore[arg-type]
+    root = Gtk.Window()
+    root.set_child(view)
+    root.present()
+    _pump(0.1)
+    assert view.get_root() is root
+
+    root.set_child(None)
+    _pump(0.1)
+    assert view.get_root() is None
+    assert view._on_config_changed not in store._subscribers
+    captured = capfd.readouterr()
+    assert "Traceback" not in captured.err
+    assert "TypeError" not in captured.err
+
+    root.destroy()
+    _pump(0.05)
+    store.close()
+
+
 def test_menubar_includes_former_hamburger_commands(
     window: main_window.PacManagerWindow,
 ) -> None:

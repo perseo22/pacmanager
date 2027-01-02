@@ -4937,14 +4937,14 @@ class PacManagerWindow(Adw.ApplicationWindow):  # type: ignore[misc]
         desired_first = grip if right else sidebar
         if host.get_first_child() is desired_first:
             return
-        host.remove(sidebar)
-        host.remove(grip)
+        # Reorder in place instead of remove + append: removing the sidebar
+        # subtree from the window unroots it (calling do_unroot and dropping
+        # its config subscription/timers), whereas reordering keeps the
+        # widgets rooted and their state intact.
         if right:
-            host.append(grip)
-            host.append(sidebar)
+            host.reorder_child_after(sidebar, grip)
         else:
-            host.append(sidebar)
-            host.append(grip)
+            host.reorder_child_after(grip, sidebar)
 
     def _apply_sidebar_position_from_config(self) -> None:
         """React live to a sidebar-position change made in Preferences."""

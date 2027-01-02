@@ -324,7 +324,12 @@ class ConnectionTreeView(Gtk.ListView):  # type: ignore[misc]
             self._auto_expand_id = None
         if hasattr(self, "_unsubscribe"):
             self._unsubscribe()
-        super().do_unroot()
+        # PyGObject exposes the base ``GtkWidget.unroot`` vfunc as
+        # ``Gtk.Widget.do_unroot(self)``; calling ``super().do_unroot()``
+        # resolves to an unbound wrapper expecting the widget and raises
+        # ``TypeError: Gtk.Widget.unroot() takes exactly 1 argument (0 given)``,
+        # leaving GTK's root pointer inconsistent (critical abort on unroot).
+        Gtk.Widget.do_unroot(self)
 
     def _setup_factory(self) -> None:
         """Set up the list item factory."""
